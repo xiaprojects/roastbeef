@@ -67,6 +67,7 @@ function SituationService($scope, $http) {
 
         $scope.situationSocket.onclose = function (msg) {
             bridgeQNHReset();
+            bridgeWindReset();
             baroReset();
             delete $scope.situationSocket;
             setTimeout(function () { connect($scope); }, 1000);
@@ -324,6 +325,84 @@ function SituationService($scope, $http) {
         situation.WindSpeed = wind.speed;
         situation.WindDirection = wind.direction;
         situation.WindSource = wind.source;
+        bridgeWindPublish(wind);
+    }
+
+    // RB-Addons: publish the wind estimate on the addons bridge, the same way as
+    // the QNH, so the daemon logs it (bridgefloat table, on change only) and 3rd
+    // party addons read it from GET /bridge/float or /bridge/float/ws:
+    //   windvalid     1 = estimate in use, 0 = none
+    //   windspeed     knots, whole
+    //   winddirection degrees true the wind blows FROM, whole, 0..359
+    //   windsource    1 = "tas", 2 = "ias", 3 = "gs", 0 = none
+    // Without an estimate only windvalid and windsource go out: the last speed and
+    // direction stay in the map, read them together with windvalid.
+    // Rounded to whole units so the change detector does not post the noise of
+    // the averaging, and throttled like the QNH because every accepted POST makes
+    // the daemon re-broadcast the whole bridge map.
+    var BRIDGE_WIND_MIN_INTERVAL = 2000;
+    var BRIDGE_WIND_SOURCES = { "tas": 1, "ias": 2, "gs": 3 };
+    var bridgeWindSent = null;    // JSON of the last accepted or in-flight POST
+    var bridgeWindPending = null; // values waiting for the interval to pass
+    var bridgeWindLastPost = 0;
+    var bridgeWindTimer = null;
+
+    function bridgeWindReset() {
+        // Same as bridgeQNHReset(): a daemon restart wipes the bridge map
+        bridgeWindSent = null;
+        bridgeWindPending = null;
+        if (bridgeWindTimer !== null) {
+            clearTimeout(bridgeWindTimer);
+            bridgeWindTimer = null;
+        }
+    }
+
+    function bridgeWindPublish(wind) {
+        var values;
+        if (wind.valid === true && isFinite(wind.speed) && isFinite(wind.direction)) {
+            values = {
+                "windvalid": 1,
+                "windspeed": Math.round(wind.speed),
+                "winddirection": Math.round(wind.direction) % 360,
+                "windsource": BRIDGE_WIND_SOURCES[wind.source] || 0
+            };
+        }
+        else {
+            values = { "windvalid": 0, "windsource": 0 };
+        }
+        if (JSON.stringify(values) === bridgeWindSent) {
+            bridgeWindPending = null; // back to what the daemon already has
+            return;
+        }
+        bridgeWindPending = values;
+        bridgeWindFlush();
+    }
+
+    function bridgeWindFlush() {
+        if (bridgeWindPending === null)
+            return;
+        var now = Date.now();
+        var elapsed = now - bridgeWindLastPost;
+        if (elapsed >= 0 && elapsed < BRIDGE_WIND_MIN_INTERVAL) {
+            if (bridgeWindTimer === null) {
+                bridgeWindTimer = setTimeout(function () {
+                    bridgeWindTimer = null;
+                    bridgeWindFlush();
+                }, BRIDGE_WIND_MIN_INTERVAL - elapsed);
+            }
+            return; // the trailing flush sends the settled value
+        }
+        var msg = JSON.stringify(bridgeWindPending);
+        bridgeWindPending = null;
+        bridgeWindSent = msg;
+        bridgeWindLastPost = now;
+        $http.post(URL_BRIDGE_FLOAT_SET, msg).
+            then(function (response) {
+            }, function (response) {
+                // Let the next update retry, unless something newer went out already
+                if (bridgeWindSent === msg)
+                    bridgeWindSent = null;
+            });
     }
 
     // Magnetic variation at the aircraft from /settings/deviation.json, East
