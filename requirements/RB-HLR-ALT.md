@@ -66,19 +66,55 @@ check.
 
 ### RB-HLR-ALT-030 — An implausible altitude is not used
 
-**The system shall not use a pressure altitude above 70 000 ft, or one more than 5000 ft
+**The system shall not use a pressure altitude above 70 000 ft, or one more than 3000 ft
 from the GPS altitude while the GPS has a valid fix, and shall then leave the last
 accepted altitude and its measurement time unchanged and raise the `BaroBroken` system
 error.**
 
 - **Parent:** RB-SYS-ALT-010
-- **Source:** `main/sensors.go` `tempAndPressureSender()`
+- **Source:** `main/sensors.go` `tempAndPressureSender()`, `baroAltitudeImplausible()`
 - **Verification:** test
 - **Derived:** no
 
-The 5000 ft limit catches a broken sensor, not a wrong one: a barometer reading 4000 ft
-wrong passes it. Nothing finer is specified because, with AUTO on, the setting absorbs any
-steady disagreement (see the preamble).
+3000 ft is the widest a working sensor can disagree with the GPS: the altimeter setting
+(27 ft/hPa, 950..1050 hPa: −1700..+1000 ft) plus the temperature error (ISA −30 °C at
+10 000 ft: about −1200 ft). It was 5000 ft until 2026-11-28, when a BMP280 reset in flight
+read 9389 ft, 4933 ft from the GPS, and was used for 10 s. It catches a broken sensor, not
+a wrong one: a barometer reading 2000 ft wrong passes it. Nothing finer is specified
+because, with AUTO on, the setting absorbs any steady disagreement (see the preamble).
+
+### RB-HLR-ALT-032 — An altitude step no aircraft can fly is not used
+
+**The system shall not use a pressure altitude that differs from the last accepted one by
+more than 30 000 ft/min times the time since that one was read, plus 50 ft, and shall then
+leave the last accepted altitude and its measurement time unchanged, raise the
+`BaroBroken` system error and restart the vertical speed from the next accepted
+altitude.**
+
+- **Parent:** RB-SYS-ALT-010
+- **Source:** `main/sensors.go` `tempAndPressureSender()`, `baroAltitudeImplausible()`
+- **Verification:** test
+- **Derived:** no
+
+Catches a fault the GPS check cannot, with or without a fix: the 2026-11-28 reset reading
+jumped 4900 ft in one 0.1 s read and its vertical speed, 49 919 ft/min, rolled the Simple
+AHRS to 163° of bank for 25 s in level flight. The allowance grows with the time since the
+last accepted altitude, so a sensor that comes back is taken back without a reconnect.
+
+### RB-HLR-ALT-036 — A reset barometer is not read as an altitude
+
+**The system shall treat a BMP280/BME280 reading equal to the compensated values of the
+chip's power-on data register value (0x80000 for both temperature and pressure) as a
+failed read, and shall then set the chip's configuration again, at most once a second.**
+
+- **Parent:** RB-SYS-ALT-010
+- **Source:** `sensors/bmp280.go` `Pressure()`, `rearm()`
+- **Verification:** test
+- **Derived:** no
+
+After a power-on or brown-out reset the chip sits in sleep mode, its configuration lost,
+and returns that value for ever: 9389 ft / 24.61 °C on I-RVDX, in both 2026-11-28 flights.
+Both values must match, as 24.61 °C alone is a temperature a working sensor reads.
 
 ### RB-HLR-ALT-035 — An impossible pressure is not used
 

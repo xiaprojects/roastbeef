@@ -143,7 +143,9 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
         const noFix = !(event.detail.GPSFixQuality > 0);
         if (noFix !== $scope.gpsNoFix) {
             $scope.gpsNoFix = noFix;
-            if (!$scope.$root.$$phase) $scope.$apply();
+            // Not skipped while a digest runs: that one may be past this scope
+            // already, and the cross would stay up until the next one.
+            $scope.$applyAsync();
         }
         if($scope.situation.GPSTrueCourse == event.detail.GPSTrueCourse) {
             return;

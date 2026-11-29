@@ -221,6 +221,44 @@ const (
 	baroMaxHPa = 1100.0
 )
 
+// The plausibility gates on a pressure altitude (RB-HLR-ALT-030, RB-HLR-ALT-032).
+//
+// baroGPSMaxDiffFt: pressure altitude and GPS altitude differ by the altimeter setting
+// (27 ft/hPa: 950..1050 hPa is -1700..+1000 ft) plus the temperature error (ISA-30 C at
+// 10 000 ft is about -1200 ft), so a working sensor stays inside 3000 ft. The 2026-11-28
+// flight's reset BMP280 read 4933 ft off and passed the old 5000 ft limit for 10 s.
+//
+// baroMaxRateFpm: no aircraft this equipment flies in climbs or dives at 30 000 ft/min
+// (500 ft/s); a step beyond that since the last accepted altitude, plus
+// baroStepSlackFt for noise, is a fault - that 4900 ft jump came in 0.1 s. The allowance
+// grows with the time since the last accepted altitude, so a sensor that recovers is
+// taken back without a reconnect.
+const (
+	baroMaxAltitudeFt = 70000.0
+	baroGPSMaxDiffFt  = 3000.0
+	baroMaxRateFpm    = 30000.0
+	baroStepSlackFt   = 50.0
+)
+
+// baroAltitudeImplausible says why alt, ft, cannot be a pressure altitude, or "" when
+// it can. gpsAlt is used while gpsValid; prevAlt, the last accepted altitude, while
+// sincePrev, the time since it was read, is above zero.
+func baroAltitudeImplausible(alt float64, gpsValid bool, gpsAlt float64, prevAlt float64, sincePrev time.Duration) string {
+	if alt > baroMaxAltitudeFt {
+		return fmt.Sprintf("above %.0f'", baroMaxAltitudeFt)
+	}
+	if gpsValid && math.Abs(gpsAlt-alt) > baroGPSMaxDiffFt {
+		return fmt.Sprintf("%.0f' from the GPS altitude", math.Abs(gpsAlt-alt))
+	}
+	if sincePrev > 0 {
+		step := math.Abs(alt - prevAlt)
+		if step > baroMaxRateFpm/60*sincePrev.Seconds()+baroStepSlackFt {
+			return fmt.Sprintf("jumped %.0f' in %.1f s", step, sincePrev.Seconds())
+		}
+	}
+	return ""
+}
+
 // isFinite reports whether v is a number: not NaN, not an infinity.
 func isFinite(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0)
@@ -240,6 +278,10 @@ func tempAndPressureSender() {
 		err      error
 		dt       = 0.1
 		failNum  uint8
+		// The last accepted altitude and when it was read, for the step gate
+		// (RB-HLR-ALT-032); goodAt is zero until the first one.
+		goodAlt float64
+		goodAt  time.Time
 	)
 
 	// Initialize variables for rate of climb calc
@@ -261,6 +303,9 @@ func tempAndPressureSender() {
 			err = fmt.Errorf("pressure %v hPa outside %g..%g hPa", press, baroMinHPa, baroMaxHPa)
 		}
 		if press == 0 || err != nil {
+			// Whatever comes next starts the vertical speed afresh: the EWMA below
+			// assumes one 0.1 s read between two altitudes.
+			altLast = -9999.9
 			if err != nil {
 				addSingleSystemErrorf("pressure-sensor-pressure-read", "AHRS Error: Couldn't read pressure from sensor: %s", err)
 			}
@@ -296,10 +341,17 @@ func tempAndPressureSender() {
 		}
 
 		altitude = common.CalcAltitude(press, globalSettings.AltitudeOffset)
-		if altitude > 70000 || (isGPSValid() && mySituation.GPSAltitudeMSL != 0 && math.Abs(float64(mySituation.GPSAltitudeMSL)-altitude) > 5000) {
-			addSingleSystemErrorf("BaroBroken", "Barometric altitude %d' out of expected range. Ignoring. Pressure sensor potentially broken.", int32(altitude))
+		gpsValid := isGPSValid() && mySituation.GPSAltitudeMSL != 0
+		var sinceGood time.Duration
+		if !goodAt.IsZero() {
+			sinceGood = stratuxClock.Since(goodAt)
+		}
+		if why := baroAltitudeImplausible(altitude, gpsValid, float64(mySituation.GPSAltitudeMSL), goodAlt, sinceGood); why != "" {
+			addSingleSystemErrorf("BaroBroken", "Barometric altitude %d' out of expected range (%s). Ignoring. Pressure sensor potentially broken.", int32(altitude), why)
+			altLast = -9999.9
 			continue
 		}
+		goodAlt, goodAt = altitude, stratuxClock.Time
 
 		// Update the Situation data.
 		mySituation.muBaro.Lock()
@@ -406,6 +458,53 @@ func initIMU(i2cbus embd.I2CBus) (ok bool) {
 }
 
 
+// lastIMUReadTime is the stratux clock of the last good IMU read, for the stats log.
+// AHRSLastAttitudeTime is not: the GPS attitude of an installation without an IMU
+// stamps it too.
+var lastIMUReadTime time.Time
+
+// invalidateAttitudeLocked marks every IMU-derived value of mySituation as not
+// available, ahrs.Invalid, the way the displays and the outputs recognise it. The
+// caller holds mySituation.muAttitude.
+func invalidateAttitudeLocked() {
+	mySituation.AHRSRoll = ahrs.Invalid
+	mySituation.AHRSPitch = ahrs.Invalid
+	mySituation.AHRSGyroHeading = ahrs.Invalid
+	mySituation.AHRSMagHeading = ahrs.Invalid
+	mySituation.AHRSSlipSkid = ahrs.Invalid
+	mySituation.AHRSTurnRate = ahrs.Invalid
+	mySituation.AHRSGLoad = ahrs.Invalid
+	mySituation.AHRSGLoadMin = ahrs.Invalid
+	mySituation.AHRSGLoadMax = 0
+	mySituation.AHRSLastAttitudeTime = time.Time{}
+}
+
+// invalidateIMUOutputs is invalidateAttitudeLocked plus the magnetometer: used when
+// there is no IMU to read, at start and when the IMU is given up on. On 2026-11-28 the
+// IMU died in flight and the attitude, heading and G kept their last values for 17
+// minutes, MagBody included, so the EFIS fed by mag-can-bridge showed a frozen heading
+// as valid.
+func invalidateIMUOutputs() {
+	mySituation.muAttitude.Lock()
+	invalidateAttitudeLocked()
+	mySituation.muAttitude.Unlock()
+	MagnetometerDataMutex.Lock()
+	mySituation.MagBody.Valid = false
+	MagnetometerDataMutex.Unlock()
+}
+
+// baroRateCurrent reports whether BaroVerticalSpeed is the internal barometer's and
+// current, so the AHRS may take it as the vertical speed. A rejected or stopped sensor
+// leaves the last value standing (7760 ft/min for the rest of the 2026-11-28 flight).
+func baroRateCurrent() bool {
+	mySituation.muBaro.Lock()
+	defer mySituation.muBaro.Unlock()
+	return globalSettings.BMP_Sensor_Enabled && globalStatus.BMPConnected &&
+		mySituation.BaroSourceType == BARO_TYPE_BMP280 &&
+		!mySituation.BaroLastMeasurementTime.IsZero() &&
+		stratuxClock.Since(mySituation.BaroLastMeasurementTime) < time.Second
+}
+
 func sensorAttitudeSender() {
 	var (
 		t                    time.Time
@@ -419,6 +518,10 @@ func sensorAttitudeSender() {
 		// imu-read is up, raised when the IMU was given up on.
 		imuAlerted bool
 	)
+
+	// Until the IMU gives a first attitude there is none: zero values would draw
+	// a level attitude, valid to look at (RB-HLR-ATT-380).
+	invalidateIMUOutputs()
 
 	engine := globalSettings.AHRSEngine
 	s := newAHRS(engine)
@@ -577,12 +680,20 @@ func sensorAttitudeSender() {
 			m.MValid = magError == nil
 			if mpuError != nil {
 				log.Printf("AHRS Gyro/Accel Error: %s\n", mpuError)
+				// No sample this time, so no magnetometer either: an external
+				// display fed MagBody must not take the last one as current.
+				MagnetometerDataMutex.Lock()
+				mySituation.MagBody.Valid = false
+				MagnetometerDataMutex.Unlock()
 				failNum++
 				if failNum > numRetries {
 					log.Printf("AHRS Gyro/Accel Error: failed to read %d times, restarting: %s\n",
 						failNum-1, mpuError)
 					myIMUReader.Close()
 					globalStatus.IMUConnected = false
+					// Nothing measures the attitude any more: every display shows its
+					// failure flag rather than the last values, frozen (RB-HLR-ATT-380).
+					invalidateIMUOutputs()
 					// The attitude function has failed: say so (RB-HLR-ALR-150).
 					addSingleSystemErrorf("imu-read", "AHRS Error: the IMU stopped answering, attitude lost: %s", mpuError)
 					imuAlerted = true
@@ -595,6 +706,7 @@ func sensorAttitudeSender() {
 				imuAlerted = false
 			}
 			failNum = 0
+			lastIMUReadTime = stratuxClock.Time
 			if magError == nil && magSampleUsable(m.M1, m.M2, m.M3) {
 				if magBad >= magFailReads {
 					removeSingleSystemError("mag-sensor-read")
@@ -659,7 +771,7 @@ func sensorAttitudeSender() {
 			if m.WValid {
 				m.W1 = mySituation.GPSGroundSpeed * math.Sin(float64(mySituation.GPSTrueCourse)*ahrs.Deg)
 				m.W2 = mySituation.GPSGroundSpeed * math.Cos(float64(mySituation.GPSTrueCourse)*ahrs.Deg)
-				if globalSettings.BMP_Sensor_Enabled && globalStatus.BMPConnected {
+				if baroRateCurrent() {
 					m.W3 = float64(mySituation.BaroVerticalSpeed * 60 / 6076.12)
 				} else {
 					m.W3 = float64(mySituation.GPSVerticalSpeed) * 3600 / 6076.12
@@ -720,6 +832,9 @@ func sensorAttitudeSender() {
 						mySituation.AHRSMagHeading)
 					mySituation.Magnetometer.Heading = mySituation.AHRSMagHeading
 					MagnetometerDataMutex.Unlock()
+				} else if magBad >= magFailReads {
+					// mag-sensor-read is up: the held heading is no longer one.
+					mySituation.AHRSMagHeading = ahrs.Invalid
 				}
 				mySituation.AHRSSlipSkid = s.SlipSkid()
 				mySituation.AHRSTurnRate = s.RateOfTurn()
@@ -733,16 +848,7 @@ func sensorAttitudeSender() {
 
 				mySituation.AHRSLastAttitudeTime = t
 			} else {
-				mySituation.AHRSRoll = ahrs.Invalid
-				mySituation.AHRSPitch = ahrs.Invalid
-				mySituation.AHRSGyroHeading = ahrs.Invalid
-				mySituation.AHRSMagHeading = ahrs.Invalid
-				mySituation.AHRSSlipSkid = ahrs.Invalid
-				mySituation.AHRSTurnRate = ahrs.Invalid
-				mySituation.AHRSGLoad = ahrs.Invalid
-				mySituation.AHRSGLoadMin = ahrs.Invalid
-				mySituation.AHRSGLoadMax = 0
-				mySituation.AHRSLastAttitudeTime = time.Time{}
+				invalidateAttitudeLocked()
 				// The Simple AHRS is invalid only when its arithmetic broke and
 				// it needs restarting; the Kalman filter is invalid while it is
 				// still converging and has to be left running.
@@ -1243,6 +1349,11 @@ func updateAHRSStatus() {
 		// Logging to csv
 		if imu && analysisLogger != nil {
 			msg += 1 << 4
+		}
+		// The attitude is the GPS estimate of an installation without an IMU
+		if !globalSettings.IMU_Sensor_Enabled && !gpsAttitudeTime.IsZero() &&
+			stratuxClock.Since(gpsAttitudeTime) < time.Second {
+			msg += 1 << 5
 		}
 		mySituation.AHRSStatus = msg
 	}

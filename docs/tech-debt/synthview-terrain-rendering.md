@@ -138,6 +138,21 @@ RB-01 JS.
 - In the ground pose the camera is now at 659 m over a 599 m node, where it used to be at
   524 m, inside the hill.
 
+## 6b. Camera locked to the aircraft (2026-11-28)
+
+Pilot's request after the 2026-11-28 flight: the own aircraft should stay still and the
+terrain move, as out of the cockpit. The default camera follows the track level and rolls by
+the AHRS roll (`RemoteController.set`) but never pitches, while the model pitches and rolls in
+the scene, so the aircraft moves on the glass.
+
+`synthview.json` `"cameraLockedToAircraft": true` turns on `Rendering.cameraRideItem()`: the
+camera sits behind the aircraft on its own axis and takes its heading, pitch and roll (Euler
+YXZ = -track, pitch, -roll). That is the model's attitude turned 180 degrees about its
+vertical axis, so the model keeps one place on the screen and the horizon banks and moves up
+and down. The `cameraClearanceMeters` floor still applies, and an invalid attitude (IMU lost)
+is drawn level. A drag still hands the view to the orbit controls. Default `false`: the old
+look, until it has been flown.
+
 ## 7. Proposal: strong colours, no smooth shading
 
 Owner's requirement: the scene must stay readable on a poor display in sunlight, so strong

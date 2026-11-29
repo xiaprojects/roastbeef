@@ -988,7 +988,7 @@ func (l *loopIMU) Close() { l.mu.Lock(); l.closed = true; l.mu.Unlock() }
 // magnetometer that stops giving a usable field for 1 s raises mag-sensor-read, a
 // heading alert, cleared by the next usable sample; the IMU given up on raises
 // imu-read, an attitude alert, cleared by the first good read after it reconnects.
-// Covers: RB-HLR-ATT-010, RB-HLR-ATT-020, RB-HLR-ATT-025, RB-HLR-ATT-040, RB-HLR-ATT-180, RB-HLR-ATT-240, RB-HLR-ATT-250, RB-HLR-ALR-150
+// Covers: RB-HLR-ATT-010, RB-HLR-ATT-020, RB-HLR-ATT-025, RB-HLR-ATT-040, RB-HLR-ATT-180, RB-HLR-ATT-240, RB-HLR-ATT-250, RB-HLR-ATT-380, RB-HLR-ALR-150
 func TestAttitudeLoop(t *testing.T) {
 	if !inChild(t) {
 		return
@@ -1128,6 +1128,23 @@ func TestAttitudeLoop(t *testing.T) {
 	if up, pushed := raised("imu-read"); !up || !alerted(pushed, EVENT_TYPE_SYSTEM_DANGER_ATTITUDE) {
 		t.Errorf("IMU disconnected: imu-read raised %v, alerts %v; want an attitude alert", up, pushed)
 	}
+	// Nothing frozen is left looking valid (RB-HLR-ATT-380): the attitude, the
+	// heading, the G and the vector mag-can-bridge forwards to the EFIS.
+	mySituation.muAttitude.Lock()
+	frozen := map[string]float64{"roll": mySituation.AHRSRoll, "pitch": mySituation.AHRSPitch,
+		"mag heading": mySituation.AHRSMagHeading, "G": mySituation.AHRSGLoad,
+		"turn rate": mySituation.AHRSTurnRate, "slip": mySituation.AHRSSlipSkid}
+	mySituation.muAttitude.Unlock()
+	for name, v := range frozen {
+		if v != ahrs.Invalid {
+			t.Errorf("IMU disconnected: %s %v, want ahrs.Invalid", name, v)
+		}
+	}
+	MagnetometerDataMutex.Lock()
+	if mySituation.MagBody.Valid {
+		t.Error("IMU disconnected: MagBody still valid")
+	}
+	MagnetometerDataMutex.Unlock()
 
 	// pollSensors reconnects it.
 	imu.mu.Lock()

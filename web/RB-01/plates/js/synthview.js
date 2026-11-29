@@ -323,7 +323,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     * AHRS and GPS Helper
     */
     function loadSituationInAHRS(situation) { // mySituation
-        $scope.instruments.forEach(i => { if (i.pointer != null) i.pointer.updateSituation(situation); });
+        $scope.instruments.forEach(i => { if (i.pointer != null) i.pointer.receiveSituation(situation); });
     }
 
 
@@ -782,13 +782,17 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             items[0].direction = situation.GPSTrueCourse;
             items[0].groundSpeedKt = situation.GPSGroundSpeed || 0;
             items[0].verticalFpm = (situation.GPSVerticalSpeed || 0) * 60;  // ft/s
-            items[0].roll = situation.AHRSRoll;
-            items[0].pitch = -situation.AHRSPitch + items[0].pitchModel;
+            // No attitude (ahrs.Invalid, the IMU lost) is drawn level, not as a 3276.7 deg angle
+            items[0].roll = globalAHRSValueIsValid(situation.AHRSRoll) ? situation.AHRSRoll : 0;
+            items[0].pitch = -(globalAHRSValueIsValid(situation.AHRSPitch) ? situation.AHRSPitch : 0) + items[0].pitchModel;
 
             return items;
         }
 
         set(pitch, roll, x, y, elevation, direction) {
+            if (resources.setup && resources.setup.cameraLockedToAircraft === true) {
+                return;  // cameraRideItem turned the camera with the whole attitude
+            }
             if (this.reset == false) {
                 if (direction % 360 >= 270 || direction % 360 <= 90) {
                     this.rendering.camera.rotation.z = -Math.PI * 2.0 * roll / 360.0
@@ -1003,6 +1007,10 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
 
 
         cameraFollowItem(item, resources, distance = 5) {
+            if (resources.setup.cameraLockedToAircraft === true && item === resources.items[0]) {
+                this.cameraRideItem(item, resources, distance);
+                return;
+            }
             this.camera.position.set(
                 item.x - distance * Math.sin((Math.PI * 2.0 / 360) * (item.direction + 0)) * resources.setup.cellSize / FollowMeDistance,
                 this.sceneY(item.elevation),
@@ -1023,6 +1031,40 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                 item.y + distance * Math.cos((Math.PI * 2.0 / 360) * (item.direction + 180)) * resources.setup.cellSize / FollowMeDistance
             );
             this.controls.update();
+        }
+
+        // synthview.json "cameraLockedToAircraft": the camera is fixed to the aircraft,
+        // behind it and turned with it in heading, pitch and roll, so the aircraft stays
+        // still on the glass and the terrain and the horizon move, as out of the
+        // cockpit. Without it (the default) the camera follows the track level, takes
+        // only the roll (RemoteController.set), and the model pitches and rolls in view.
+        //
+        // The model is drawn with rotation YXZ = (180 - track + directionModel,
+        // pitchModel - pitch, roll); a camera with YXZ = (-track, pitch, -roll) is that
+        // same attitude turned 180 degrees about its vertical axis, so the two keep a
+        // fixed relation and the model does not move on the screen. No attitude
+        // (ahrs.Invalid, the IMU lost) is drawn level.
+        cameraRideItem(item, resources, distance) {
+            const situation = $scope.situation || {};
+            const pitch = globalAHRSValueIsValid(situation.AHRSPitch) ? situation.AHRSPitch : 0;
+            const roll = globalAHRSValueIsValid(situation.AHRSRoll) ? situation.AHRSRoll : 0;
+            const deg = Math.PI / 180.0;
+            const attitude = new THREE.Euler(pitch * deg, -(item.direction || 0) * deg, -roll * deg, "YXZ");
+            const back = distance * resources.setup.cellSize / FollowMeDistance;
+            // Behind the aircraft along its own axis: +Z is behind a three.js camera
+            const offset = new THREE.Vector3(0, 0, back).applyEuler(attitude);
+            const at = new THREE.Vector3(item.x, this.sceneY(item.elevation), item.y);
+            this.camera.position.copy(at).add(offset);
+            const ground = this.groundAt(this.camera.position.x, this.camera.position.z);
+            if (ground != null) {
+                const clearance = resources.setup.cameraClearanceMeters != null ? resources.setup.cameraClearanceMeters : 60;
+                this.camera.position.y = Math.max(this.camera.position.y, ground + this.sceneY(clearance));
+            }
+            this.camera.rotation.copy(attitude);
+            // up stays vertical: a drag hands the view to the orbit controls, level
+            this.camera.up.set(0, 1, 0);
+            // Where the orbit controls pivot if the pilot drags the view: ahead on the axis
+            this.controls.target.copy(at).sub(offset);
         }
 
         // Scene height of a height in metres. One unit a metre by default, which

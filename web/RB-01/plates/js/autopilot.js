@@ -651,7 +651,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
                 $scope.situation = situation;
                 loadSituationInAutopilot(situation);
                 // The attitude handles its own failures (X / AHRS ALIGN), so it gets every frame
-                $scope.instruments.forEach(i => { if (i.pointer != null) i.pointer.updateSituation(situation); });
+                $scope.instruments.forEach(i => { if (i.pointer != null) i.pointer.receiveSituation(situation); });
                 $scope.$apply(); // trigger any needed refreshing of data
             }
             else

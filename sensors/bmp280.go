@@ -3,6 +3,8 @@ package sensors
 
 import (
 	"errors"
+	"log"
+	"sync"
 	"time"
 
 	"github.com/kidoman/embd"
@@ -22,9 +24,77 @@ type BMP280 struct {
 	sensor  *bmp280.BMP280
 	data    *bmp280.BMPData
 	running bool
+
+	// The compensated temperature and pressure of the raw 0x80000 the chip's data
+	// registers hold after a power-on or brown-out reset: it then sits in sleep mode
+	// with its configuration lost and returns that value until it is set up again.
+	// The 2026-11-28 flights read it as 9389 ft / 24.61 C.
+	resetTemp, resetPress float64
+	mu                    sync.Mutex
+	lastRearm             time.Time
 }
 
 var errBMP = errors.New("BMP280 Error: BMP280 is not running")
+
+// ErrPressureSensorReset is returned while the sensor reads its power-on reset value
+// instead of a measurement. The driver sets the chip up again by itself.
+var ErrPressureSensorReset = errors.New("BMP280 Error: the sensor was reset and reads its power-on value 0x80000, setting it up again")
+
+// bmp280ResetRaw is the value of the 20-bit temperature and pressure data registers
+// after a reset, and while a measurement is skipped (datasheet section 4.3.6/4.3.7).
+const bmp280ResetRaw = 0x80000
+
+// bmp280RearmEvery limits how often a reset chip is set up again.
+const bmp280RearmEvery = time.Second
+
+// resetReading returns the compensated temperature and pressure of the reset raw
+// value for the chip's calibration words. It works on a copy, so the T_fine the
+// sensor's reader goroutine keeps is not touched.
+func resetReading(digT map[int]int32, digP map[int]int64) (temp, press float64) {
+	calc := bmp280.BMP280{DigT: digT, DigP: digP}
+	temp = calc.CalcCompensatedTemp(bmp280ResetRaw)
+	press = calc.CalcCompensatedPress(bmp280ResetRaw)
+	return
+}
+
+// isReset reports whether d is the reset reading: both values at once, as the
+// temperature alone (24.61 C here) is one a working sensor can read.
+func (bmp *BMP280) isReset(d *bmp280.BMPData) bool {
+	return d != nil && d.Temperature == bmp.resetTemp && d.Pressure == bmp.resetPress
+}
+
+// rearm writes the configuration back into a chip that lost it to a reset, at most
+// once every bmp280RearmEvery: config (standby, filter) first, while the chip is
+// still in sleep mode, then ctrl_meas with the oversampling and normal mode. A
+// BME280 also needs ctrl_hum, which SetOversampHum follows with the whole ctrl_meas.
+func (bmp *BMP280) rearm() {
+	bmp.mu.Lock()
+	defer bmp.mu.Unlock()
+	if time.Since(bmp.lastRearm) < bmp280RearmEvery {
+		return
+	}
+	bmp.lastRearm = time.Now()
+	s := bmp.sensor
+	steps := []func() error{
+		func() error { return s.SetStandbyTime(bmp280Standby) },
+		func() error { return s.SetFilterCoeff(bmp280FilterCoeff) },
+	}
+	if s.HasHumiditySensor() {
+		steps = append(steps, func() error { return s.SetOversampHum(bmp280.Oversamp1x) })
+	} else {
+		steps = append(steps,
+			func() error { return s.SetOversampTemp(bmp280TempRes) },
+			func() error { return s.SetOversampPress(bmp280PressRes) },
+			func() error { return s.SetPowerMode(bmp280PowerMode) })
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			log.Printf("BMP280 Warning: setting up the sensor again after a reset: %s", err)
+			return
+		}
+	}
+	log.Printf("BMP280 Info: the sensor was reset (power-on value read); set up again")
+}
 
 // NewBMP280 looks for a BMP280 connected on the I2C bus having one of the valid addresses and begins reading it.
 func NewBMP280(i2cbus *embd.I2CBus, freq time.Duration) (*BMP280, error) {
@@ -44,6 +114,7 @@ func NewBMP280(i2cbus *embd.I2CBus, freq time.Duration) (*BMP280, error) {
 	}
 
 	newbmp := BMP280{sensor: bmp, data: new(bmp280.BMPData)}
+	newbmp.resetTemp, newbmp.resetPress = resetReading(bmp.DigT, bmp.DigP)
 	go newbmp.run()
 
 	return &newbmp, nil
@@ -63,7 +134,11 @@ func (bmp *BMP280) Temperature() (float64, error) {
 	if !bmp.running {
 		return 0, errBMP
 	}
-	return bmp.data.Temperature, nil
+	d := bmp.data
+	if bmp.isReset(d) {
+		return 0, ErrPressureSensorReset
+	}
+	return d.Temperature, nil
 }
 
 // Pressure returns the current pressure in mbar measured by the BMP280
@@ -71,7 +146,12 @@ func (bmp *BMP280) Pressure() (float64, error) {
 	if !bmp.running {
 		return 0, errBMP
 	}
-	return bmp.data.Pressure, nil
+	d := bmp.data
+	if bmp.isReset(d) {
+		go bmp.rearm()
+		return 0, ErrPressureSensorReset
+	}
+	return d.Pressure, nil
 }
 
 // Close stops the measurements of the BMP280

@@ -359,7 +359,7 @@ func baro() (alt, vs float64, at time.Time) {
 // The barometric chain: pressure altitude is the ISA altitude of the pressure read
 // (to the foot), the vertical speed in ft/min follows a climb through a 5 s smoothing
 // (an EWMA per 0.1 s read, so 20 reads into a climb it shows 1-(5/5.1)^20 = 33 % of the
-// rate), a reading 5000 ft from the GPS altitude is rejected as a broken sensor - the
+// rate), a reading more than 3000 ft from the GPS altitude is rejected as a broken sensor - the
 // last altitude stands, its measurement time stops, and BaroBroken is raised - and the
 // 51st failed read in a row drops the sensor, for pollSensors to reconnect.
 // Covers: RB-HLR-ALT-010, RB-HLR-ALT-030, RB-HLR-ALT-040, RB-HLR-ALT-050
@@ -461,7 +461,7 @@ func TestPressureSenderAlertsTheLoss(t *testing.T) {
 
 // A pressure no barometer can read is a failed read: negative (a driver's sign or
 // overflow error), NaN, infinite, or outside 300..1100 hPa. The last good altitude stands
-// and its measurement time stops, as for a reading 5000 ft off the GPS. A NaN that got
+// and its measurement time stops, as for a reading more than 3000 ft off the GPS. A NaN that got
 // through would reach /situation, where encoding/json refuses it and every frame after
 // it goes out empty, freezing the whole display.
 // Covers: RB-HLR-ALT-035
@@ -542,5 +542,75 @@ func TestCalibrateAirspeedIsRefusedWhileMoving(t *testing.T) {
 	mySituation.GPSLastFixLocalTime = stratuxClock.Time.Add(-4 * time.Second)
 	if c := post(); c != 200 || !queued() {
 		t.Errorf("60 kt on a fix 4 s old: %d; want accepted, there is no ground track to refuse on", c)
+	}
+}
+
+// The plausibility gates of a pressure altitude on their own: above 70 000 ft, more than
+// 3000 ft from a valid GPS altitude, or a step since the last accepted altitude faster
+// than 30 000 ft/min plus 50 ft. The 2026-11-28 reset reading (9389 ft against 4457 ft
+// GPS and 4511 ft 0.1 s before) fails both of the last two.
+// Covers: RB-HLR-ALT-030, RB-HLR-ALT-032
+func TestBaroAltitudeImplausible(t *testing.T) {
+	tick := 100 * time.Millisecond
+	for _, c := range []struct {
+		name          string
+		alt           float64
+		gpsValid      bool
+		gps, prev     float64
+		since         time.Duration
+		wantRejection bool
+	}{
+		{"level cruise", 4511, true, 4457, 4511, tick, false},
+		{"first reading", 4511, true, 4457, 0, 0, false},
+		{"2026-11-28 reset reading", 9389, true, 4457, 4511, tick, true},
+		{"reset reading, no fix", 9389, false, 0, 4511, tick, true},
+		{"2900 ft from GPS: low QNH, cold day", 7400, true, 4500, 7400, tick, false},
+		{"3100 ft from GPS", 7600, true, 4500, 7600, tick, true},
+		{"above 70 000 ft", 70100, false, 0, 0, 0, true},
+		{"10 000 ft/min dive", 4500 - 10000.0/600, true, 4500, 4500, tick, false},
+		{"40 ft noise in one read", 4540, true, 4500, 4500, tick, false},
+		{"120 ft in one read", 4620, true, 4500, 4500, tick, true},
+		{"back 15 s later, 2000 ft lower", 2500, true, 2600, 4500, 15 * time.Second, false},
+	} {
+		why := baroAltitudeImplausible(c.alt, c.gpsValid, c.gps, c.prev, c.since)
+		if (why != "") != c.wantRejection {
+			t.Errorf("%s: rejection %q, want rejected %v", c.name, why, c.wantRejection)
+		}
+	}
+}
+
+// The 2026-11-28 reset, replayed: level at 4500 ft with the GPS agreeing, the barometer
+// jumps to 9389 ft and stays there. The jump is not used - the altitude and its time
+// stand, BaroBroken is raised - and the vertical speed shows no climb: it gave the AHRS
+// 49 919 ft/min, and 163 degrees of bank. When the barometer comes back the altitude is
+// taken back and the vertical speed restarts from it.
+// Covers: RB-HLR-ALT-032
+func TestPressureSenderRejectsAJump(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	mySituation.muGPS.Lock()
+	globalStatus.GPS_connected, mySituation.GPSFixQuality = true, 1
+	mySituation.GPSLastFixLocalTime, mySituation.GPSAltitudeMSL = stratuxClock.Time.Add(time.Hour), 4457
+	mySituation.muGPS.Unlock()
+	b := &fakeBaro{}
+	b.fly(4500, 0)
+	startBaro(b)
+	b.wait(t, 5)
+	alt0, _, at0 := baro()
+
+	b.fly(9389, 0)
+	b.wait(t, 5)
+	if alt, vs, at := baro(); alt != alt0 || at != at0 || math.Abs(vs) > 50 {
+		t.Errorf("jump to 9389 ft: altitude %.0f measured %v vertical speed %.0f; want %.0f, %v standing and no climb", alt, at, vs, alt0, at0)
+	}
+	if up, _ := raised("BaroBroken"); !up {
+		t.Error("BaroBroken not raised by the jump")
+	}
+
+	b.fly(4505, 0)
+	b.wait(t, 5)
+	if alt, vs, at := baro(); math.Abs(alt-4505) > 1 || at == at0 || math.Abs(vs) > 50 {
+		t.Errorf("barometer back at 4505 ft: altitude %.0f measured %v vertical speed %.0f; want 4505, current, no climb", alt, at, vs)
 	}
 }

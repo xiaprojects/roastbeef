@@ -2174,6 +2174,16 @@ func makeAHRSGDL90Report() {
 	sendMsg(prepareMessage(msg), NETWORK_AHRS_GDL90, 100 * time.Millisecond, 3)
 }
 
+// gpsAttitudeTime is the stratux clock of the last attitude gpsAttitudeSender worked
+// out from the GPS track, for AHRSStatus bit 5.
+var gpsAttitudeTime time.Time
+
+// gpsAttitudeSender works out a pseudo-attitude from the GPS track for an installation
+// that has no IMU (IMU_Sensor_Enabled off), for the EFB apps that want one. It does not
+// stand in for an IMU that is enabled but has failed or not been found: that attitude
+// is not available, and every display says so (RB-HLR-ATT-380). Before 2026-11-28 it
+// did, and the IMU lost in flight was replaced on the PFD by the GPS estimate with no
+// failure flag, while the stats kept reporting the IMU as read "now".
 func gpsAttitudeSender() {
 	timer := time.NewTicker(100 * time.Millisecond) // ~10Hz update.
 	for {
@@ -2186,7 +2196,7 @@ func gpsAttitudeSender() {
 			mySituation.muGPSPerformance.Unlock()
  		}
 
-		for !(globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected) && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) {
+		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) {
 			<-timer.C
 
 			if !isGPSValid() || !calcGPSAttitude() {
@@ -2199,6 +2209,7 @@ func gpsAttitudeSender() {
 					mySituation.AHRSRoll = myGPSPerfStats[index].gpsRoll
 					mySituation.AHRSGyroHeading = float64(mySituation.GPSTrueCourse)
 					mySituation.AHRSLastAttitudeTime = stratuxClock.Time
+					gpsAttitudeTime = stratuxClock.Time
 
 					makeAHRSGDL90Report()
 					makeAHRSSimReport()

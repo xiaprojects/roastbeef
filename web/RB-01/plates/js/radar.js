@@ -157,7 +157,13 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 
 	// get situation data and turn radar
 	function ownSituation(situation) {
-		$scope.gpsNoFix = !(situation.GPSFixQuality > 0);
+		// Nothing else here starts a digest: without one the NO GPS FIX cross set
+		// before the fix stayed up after it, until the page was changed (2026-11-28).
+		const noFix = !(situation.GPSFixQuality > 0);
+		if (noFix !== $scope.gpsNoFix) {
+			$scope.gpsNoFix = noFix;
+			$scope.$applyAsync();
+		}
 
 		// consider using angular.extend()
 		$scope.raw_data = situation;

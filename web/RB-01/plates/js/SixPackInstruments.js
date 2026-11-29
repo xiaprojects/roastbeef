@@ -988,8 +988,7 @@ function SixPackInstrument($rootScope, $scope, $state, $http, $interval, name) {
     // Service is already protecting the update
     const requireRefresh = true;
     if (requireRefresh == true) {
-      $scope.gpsNoFix = !(situation.GPSFixQuality > 0);
-      $scope.updateSituation(situation);
+      $scope.receiveSituation(situation);
       $scope.situation = situation;
       $scope.$apply(); // trigger any needed refreshing of data
     }
@@ -998,6 +997,15 @@ function SixPackInstrument($rootScope, $scope, $state, $http, $interval, name) {
 
 
   $scope.gpsNoFix = !(window.situation?.GPSFixQuality > 0);
+  // Every situation an instrument gets, routed or embedded: an embedded copy (sixpack,
+  // synthetic view, autopilot) drops the listener above and is fed by its parent, so the
+  // NO GPS FIX state must come with the data. It used to be set by the listener only, and
+  // the six-pack kept the cross of a boot without a fix until the page was changed
+  // (2026-11-28 flight).
+  $scope.receiveSituation = function (situation) {
+    $scope.gpsNoFix = !(situation.GPSFixQuality > 0);
+    $scope.updateSituation(situation);
+  };
   addEventListener("keypad", keypadEventListener);
   addEventListener("SituationUpdated", situationUpdateEventListener);
   $scope.$on("$destroy", function () {
@@ -1034,7 +1042,7 @@ function SixPackInstrumentSixpack($rootScope, $scope, $state, $http, $interval) 
   $scope.updateSituation = (situation) => {
     $scope.instruments.forEach(element => {
       if (element.pointer != null) {
-        element.pointer.updateSituation(situation);
+        element.pointer.receiveSituation(situation);
       }
     });
   };

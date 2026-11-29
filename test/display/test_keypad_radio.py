@@ -82,6 +82,11 @@ SIDEBAR_KNOB = """(() => {
 })()"""
 
 WALK = ["r0:mhz", "r0:khz", "r0:swap", "r0:vol", "r0:sql", "r1:mhz", "r1:khz", "r1:swap", "p0", "p1", "p2"]
+# A playback list longer than any panel: the rows below the fold have to be scrolled to.
+# The 2026-11-28 flight's build (5a683639) scrolled only to the sliders, and the pilot
+# could not see the recordings the knob was on.
+PANEL_PLAYBACK = 12
+PANEL_WALK = WALK[:8] + ["p%d" % n for n in range(PANEL_PLAYBACK)]
 
 
 def radios():
@@ -434,15 +439,16 @@ def check_slider_has_focus(d, res):
 
 
 def check_panels(res):
-    """Every stop the knob reaches is on the glass, at every panel."""
+    """Every stop the knob reaches is on the glass, at every panel, down a playback list
+    longer than the panel."""
     for width, height in PANELS:
-        d, size = open_display(width, height)
+        d, size = open_display(width, height, playback=PANEL_PLAYBACK)
         with d:
             boot(d, size)
             show_levels(d)
             home(d)
             out = []
-            for n, stop in enumerate(WALK):
+            for n, stop in enumerate(PANEL_WALK):
                 if n:
                     d.key(NEXT, settle=0.15)
                 b = d.page.eval(FOCUS_BOX)

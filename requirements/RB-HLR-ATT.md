@@ -576,3 +576,24 @@ perfect sensors (5.2°, 3.3° and none) plus a margin, not what any standard ask
 reviewed together with RB-SYS-ATT-030, and confirmed in flight against an independent
 attitude reference before the Kalman branch of `newAHRS()` is restored (RB-HLR-ATT-360).
 The vertical, not roll and pitch: those are undefined with the nose straight up.
+
+### RB-HLR-ATT-380 — A lost IMU leaves no attitude standing
+
+**While an IMU is enabled and no IMU is being read — before the first read and after the
+IMU has been given up on — the system shall publish the roll, pitch, headings, slip, rate
+of turn and load factor as not available and the body-frame magnetometer vector as not
+valid, and shall not substitute an attitude estimated from the GPS track; and it shall
+mark the body-frame magnetometer vector not valid after any failed IMU read.**
+
+- **Parent:** RB-SYS-ATT-040
+- **Source:** `main/sensors.go` `invalidateIMUOutputs()`, `sensorAttitudeSender()`;
+  `main/gps.go` `gpsAttitudeSender()`
+- **Verification:** test
+- **Derived:** no
+
+Found on the 2026-11-28 flight: the I2C bus hung 12 minutes after take-off and the IMU was
+given up on, but the attitude indicator kept a GPS-estimated attitude with no failure flag,
+the magnetic heading and G stayed frozen for 17 minutes, the stats log kept reporting the
+IMU as read "now", and `MagBody` stayed valid, so the EFIS fed by mag-can-bridge showed a
+frozen heading as a working compass. The GPS estimate is still produced for an
+installation with no IMU enabled, flagged by bit 5 of `AHRSStatus`.
