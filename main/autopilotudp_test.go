@@ -25,7 +25,7 @@ func TestAutopilotUdpParsesOnlyTheReceivedDatagram(t *testing.T) {
 		globalSettings, autopilot.waypointsDataMutex, autopilot.waypointsData, autopilot.status = settingsBefore, mutexBefore, dataBefore, statusBefore
 		netMutex, avoidLoopBackMutex, avoidLoopBackMap, clientConnections = netBefore, loopMutexBefore, loopMapBefore, connsBefore
 	})
-	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]string)
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
 	clientConnections = map[string]connection{}
 	autopilot.waypointsDataMutex = &sync.Mutex{}
 

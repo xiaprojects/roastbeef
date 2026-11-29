@@ -422,16 +422,14 @@ func bleRemoteWriteCommand(client bluetooth.Connection, offset int, value []byte
 
 	for _, approvedSentence := range passthruePrefixes {
 		if strings.HasPrefix(nmeaSentence, approvedSentence) {
-			avoidLoopBackMutex.Lock()
-			isLoopBack := avoidLoopBackMap[approvedSentence] == nmeaSentence 
-			avoidLoopBackMutex.Unlock()
-
-			if(isLoopBack == true) {
+			// A sentence RB itself sent in the last second is our own coming
+			// back: re-sending it would feed it to every output again, BLE
+			// included, and the peer would echo it forever (2026-11-29: 241
+			// sentences circulating at 7000 lines/s). sendNetFLARM below
+			// records what we forward, so its echo is dropped too.
+			if isNmeaLoopBack(nmeaSentence, time.Now()) {
 			} else {
 				log.Printf("BLE client %d: received %s", client, nmeaSentence)
-				avoidLoopBackMutex.Lock()
-				avoidLoopBackMap[approvedSentence] = nmeaSentence
-				avoidLoopBackMutex.Unlock()
 				// TODO: correctly dispatch the message
 				defer sendNetFLARM(nmeaSentence, time.Second, 0)
 
@@ -460,10 +458,45 @@ func bleRemoteWriteCommand(client bluetooth.Connection, offset int, value []byte
 	}
 }
 
-// TODO: Improve this
-// Avoid Loopback on BLE
-var avoidLoopBackMap map[string]string
+// Avoid loopback on BLE: every NMEA sentence RB sends, keyed by its text
+// without the line ending, with the time it was last sent. A sentence that
+// comes back from a BLE peer within avoidLoopBackWindow is our own echo.
+// Keeping only the last sentence per type, as before, let a peer that echoes
+// keep a growing ring of older sentences alive.
+var avoidLoopBackMap map[string]time.Time
 var avoidLoopBackMutex *sync.Mutex
+var avoidLoopBackLastPrune time.Time
+
+const avoidLoopBackWindow = time.Second
+
+func nmeaLoopBackKey(msg string) string {
+	return strings.TrimRight(msg, "\r\n")
+}
+
+// rememberNmeaSent records that msg was sent at now, and forgets entries
+// older than the window, at most once per window, so the map stays small.
+func rememberNmeaSent(msg string, now time.Time) {
+	avoidLoopBackMutex.Lock()
+	defer avoidLoopBackMutex.Unlock()
+	avoidLoopBackMap[nmeaLoopBackKey(msg)] = now
+	if now.Sub(avoidLoopBackLastPrune) >= avoidLoopBackWindow {
+		for k, sent := range avoidLoopBackMap {
+			if now.Sub(sent) >= avoidLoopBackWindow {
+				delete(avoidLoopBackMap, k)
+			}
+		}
+		avoidLoopBackLastPrune = now
+	}
+}
+
+// isNmeaLoopBack tells whether msg is a sentence RB sent less than the window
+// before now.
+func isNmeaLoopBack(msg string, now time.Time) bool {
+	avoidLoopBackMutex.Lock()
+	defer avoidLoopBackMutex.Unlock()
+	sent, ok := avoidLoopBackMap[nmeaLoopBackKey(msg)]
+	return ok && now.Sub(sent) < avoidLoopBackWindow
+}
 
 var bleAdapter = bluetooth.DefaultAdapter
 func initBluetooth() {
@@ -651,9 +684,7 @@ func sendNetFLARMFull(msg string, maxAge time.Duration, priority int32) {
 }
 
 func sendNetFLARMTo(msg string, msgType uint8, maxAge time.Duration, priority int32) {
-	avoidLoopBackMutex.Lock()
-	avoidLoopBackMap[msg[0:6]] = msg
-	avoidLoopBackMutex.Unlock()
+	rememberNmeaSent(msg, time.Now())
 	sendMsg([]byte(msg), msgType, maxAge, priority)
 }
 
@@ -830,7 +861,7 @@ func networkStatsCounter() {
 func initNetwork() {
 	networkGDL90Chan = make(chan []byte, 1024)
 	clientConnections = make(map[string]connection)
-	avoidLoopBackMap = make(map[string]string)
+	avoidLoopBackMap = make(map[string]time.Time)
 	avoidLoopBackMutex = &sync.Mutex{}
 
 	netMutex = &sync.Mutex{}

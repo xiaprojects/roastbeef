@@ -77,7 +77,7 @@ func captureFlarmOutput(t *testing.T) func() []string {
 		netMutex, clientConnections, avoidLoopBackMap, avoidLoopBackMutex = netMu, conns, loopMap, loopMu
 	})
 	netMutex = &sync.Mutex{}
-	avoidLoopBackMap = make(map[string]string)
+	avoidLoopBackMap = make(map[string]time.Time)
 	avoidLoopBackMutex = &sync.Mutex{}
 	conn := &captureConn{q: NewMessageQueue(1024)}
 	clientConnections = map[string]connection{"test": conn}

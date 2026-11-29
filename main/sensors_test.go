@@ -993,7 +993,7 @@ func TestAttitudeLoop(t *testing.T) {
 	if !inChild(t) {
 		return
 	}
-	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]string)
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
 	conn := &capConn{captureConn{q: NewMessageQueue(4096)}, NETWORK_AHRS_GDL90 | NETWORK_POSITION_FFSIM | NETWORK_FLARM_NMEA}
 	clientConnections = map[string]connection{"test": conn}
 
@@ -1177,7 +1177,7 @@ func TestAttitudeLoopWithNoMagnetometerRaisesNothing(t *testing.T) {
 	if !inChild(t) {
 		return
 	}
-	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]string)
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
 	clientConnections = map[string]connection{}
 	globalSettings = settings{IMU_Sensor_Enabled: true, AHRSEngine: "simple", IMUMapping: [2]int{-1, 0}}
 	mount := axisMount(-1, -2)
@@ -1208,7 +1208,7 @@ func TestAHRSLogStartsWithAGPSFix(t *testing.T) {
 	if u := du.NewDiskUsage("/").Usage(); u >= 0.95 {
 		t.Skipf("/ is %.0f%% full: the loop does not log over 95%%", 100*u)
 	}
-	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]string)
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
 	clientConnections = map[string]connection{}
 	logDirf = t.TempDir()
 

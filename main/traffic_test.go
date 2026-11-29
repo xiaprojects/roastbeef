@@ -792,7 +792,7 @@ func captureTrafficOutputs(t *testing.T) func() trafficCycle {
 	})
 	networkGDL90Chan = make(chan []byte, 1024)
 	netMutex = &sync.Mutex{}
-	avoidLoopBackMap = make(map[string]string)
+	avoidLoopBackMap = make(map[string]time.Time)
 	avoidLoopBackMutex = &sync.Mutex{}
 	radarUpdate = &uibroadcaster{sockets_mu: &sync.Mutex{}, messages: make(chan []byte, 1024)}
 	trafficUpdate = &uibroadcaster{sockets_mu: &sync.Mutex{}, messages: make(chan []byte, 1024)}
