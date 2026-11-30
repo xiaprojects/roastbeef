@@ -29,6 +29,9 @@ jobs:
       - name: Update submodule
         run: git submodule update --init --recursive
 
+      - name: Fetch rbvoice aircraft rules
+        run: ./scripts/fetch_rbvoice_rules.sh
+
       - name: make check
         run: ./docker_run.sh "cd data && make check"
 
@@ -49,6 +52,9 @@ jobs:
 
       - name: Update submodule
         run: git submodule update --init --recursive
+
+      - name: Fetch rbvoice aircraft rules
+        run: ./scripts/fetch_rbvoice_rules.sh
 
       - name: make ddpkg
         run: make ddpkg
