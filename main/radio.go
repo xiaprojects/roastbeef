@@ -448,6 +448,22 @@ func (radioInstance *RadioStratuxPlugin) radioSetRecord(index int, record bool) 
 	return true
 }
 
+// radioCommandNeeded tells whether a value is a change. For the SDR the stored value is not
+// enough: a stored 0 can also mean never set, with the daemon on its own default, and two
+// SDR entries share one receiver. So the value must also be the one last sent on the bridge.
+func (radioInstance *RadioStratuxPlugin) radioCommandNeeded(index int, key string, value float32, sameAsStored bool) bool {
+	if sameAsStored == false {
+		return true
+	}
+	if radioInstance.radioData[index].Driver != RADIO_DRIVER_SDR {
+		return false
+	}
+	addonsBridge.bridgeDataMutex.Lock()
+	defer addonsBridge.bridgeDataMutex.Unlock()
+	sent, isSent := addonsBridge.bridgeFloatData[key]
+	return isSent == false || sent != value
+}
+
 // radioSdrCommand writes one command to the float bridge, which is how rb-sdr-radio hears it.
 func (radioInstance *RadioStratuxPlugin) radioSdrCommand(index int, key string, value float32) bool {
 	if index >= len(radioInstance.radioData) || radioInstance.radioData[index].Driver != RADIO_DRIVER_SDR {

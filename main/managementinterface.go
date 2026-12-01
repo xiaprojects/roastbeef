@@ -1417,9 +1417,8 @@ func handleRadioPost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// What a body leaves out keeps its value. radio.js sends levels one at a time, and on
-	// the SDR 0 is a real one: volume releases ALSA, squelch is held open. A level the body
-	// does name always goes: a stored 0 can also mean never set, with the daemon on its own
-	// default, so comparing with the stored value would lose the pilot's 0.
+	// the SDR 0 is a real one: volume releases ALSA, squelch is held open. As with the
+	// frequencies, what the body does name goes only on a change, see radioCommandNeeded.
 	msg := radio.radioData[radioIndex]
 	msg.Record = nil
 	msg.VolumeLevel, msg.SquelchLevel = RADIO_LEVEL_ABSENT, RADIO_LEVEL_ABSENT
@@ -1484,15 +1483,22 @@ func handleRadioPost(w http.ResponseWriter, r *http.Request) {
 					alerts.pushEvent(Alert{Type: EVENT_TYPE_RADIO_COMMAND_NOT_OK, Title: fmt.Sprintf("Radio Freq. Set Standby fail"), Timestamp: time.Now()})
 				}
 			}
-		if(msg.VolumeLevel != RADIO_LEVEL_ABSENT && !radio.radioSetVolume(radioIndex, msg.VolumeLevel)){
+		if(msg.VolumeLevel != RADIO_LEVEL_ABSENT &&
+			radio.radioCommandNeeded(radioIndex, RADIO_SDR_KEY_VOLUME, float32(msg.VolumeLevel), msg.VolumeLevel == radio.radioData[radioIndex].VolumeLevel) &&
+			!radio.radioSetVolume(radioIndex, msg.VolumeLevel)){
 			log.Printf("handleRadioPost:error: %s\n", "command not accepted")
 			alerts.pushEvent(Alert{Type: EVENT_TYPE_RADIO_COMMAND_NOT_OK, Title: fmt.Sprintf("Radio Volume Set fail"), Timestamp: time.Now()})
 		}
-		if(msg.SquelchLevel != RADIO_LEVEL_ABSENT && !radio.radioSetSquelch(radioIndex, msg.SquelchLevel)){
+		if(msg.SquelchLevel != RADIO_LEVEL_ABSENT &&
+			radio.radioCommandNeeded(radioIndex, RADIO_SDR_KEY_SQUELCH, float32(msg.SquelchLevel), msg.SquelchLevel == radio.radioData[radioIndex].SquelchLevel) &&
+			!radio.radioSetSquelch(radioIndex, msg.SquelchLevel)){
 			log.Printf("handleRadioPost:error: %s\n", "command not accepted")
 			alerts.pushEvent(Alert{Type: EVENT_TYPE_RADIO_COMMAND_NOT_OK, Title: fmt.Sprintf("Radio Squelch Set fail"), Timestamp: time.Now()})
 		}
-		if(msg.Record != nil && !radio.radioSetRecord(radioIndex, *msg.Record)){
+		storedRecord := radio.radioData[radioIndex].Record
+		if(msg.Record != nil &&
+			radio.radioCommandNeeded(radioIndex, RADIO_SDR_KEY_RECORD, radioSdrFlag(*msg.Record), storedRecord != nil && *storedRecord == *msg.Record) &&
+			!radio.radioSetRecord(radioIndex, *msg.Record)){
 			log.Printf("handleRadioPost:error: %s\n", "command not accepted")
 			alerts.pushEvent(Alert{Type: EVENT_TYPE_RADIO_COMMAND_NOT_OK, Title: fmt.Sprintf("Radio Record Set fail"), Timestamp: time.Now()})
 		}

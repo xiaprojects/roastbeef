@@ -730,6 +730,36 @@ func TestRadioPostOfALevelOutOfRangeIsRefused(t *testing.T) {
 	}
 }
 
+// Only a change is a command. A client that posts back every field it read must not get a
+// refusal from a radio that has no such command.
+func TestRadioPostOfUnchangedLevelsOnTheOtherDriversSendsNothing(t *testing.T) {
+	for _, driver := range []string{RADIO_DRIVER_RS232, RADIO_DRIVER_RS232_NMEA, ""} {
+		this := sdrRadioState(t, driver)
+		off := false
+		this.VolumeLevel, this.SquelchLevel, this.Record = 35, 0, &off
+		postRadio(t, `{"VolumeLevel":35,"SquelchLevel":0,"Record":false}`)
+		if len(alerts.alertsData) != 0 {
+			t.Errorf("driver %q, unchanged: alerts %v", driver, alerts.alertsData)
+		}
+		postRadio(t, `{"VolumeLevel":40}`)
+		if len(alerts.alertsData) != 1 {
+			t.Errorf("driver %q, changed: %d alerts, want the refusal", driver, len(alerts.alertsData))
+		}
+	}
+}
+
+// One receiver for two entries: a level equal to this entry's stored one is still a change
+// when the receiver was last sent the other's.
+func TestRadioSdrLevelFollowsTheReceiverBetweenTwoEntries(t *testing.T) {
+	sdrRadioState(t, RADIO_DRIVER_SDR)
+	radio.radioData = append(radio.radioData, RadioStatus{Driver: RADIO_DRIVER_SDR, VolumeLevel: 40, FrequencyActive: "118.000", FrequencyStandby: "118.000"})
+	postRadio(t, `{"VolumeLevel":60}`)
+	postRadioTo(t, 1, `{"VolumeLevel":40}`)
+	if got, _ := bridgeKey(RADIO_SDR_KEY_VOLUME); got != 40 {
+		t.Errorf("sdrradiovolume = %v, want 40", got)
+	}
+}
+
 // A volume slider sends the volume. Read as "", the frequencies it left out would be a
 // refused command with an alert, and a blank standby.
 func TestRadioPostOfOneFieldLeavesTheOthers(t *testing.T) {
