@@ -52,7 +52,19 @@ const TOP_BAR_TRAFFIC_SECONDS = 60;
 // EMS frames come at least every ~2.3 s, the status and the autopilot every 1 s
 const TOP_BAR_STREAM_STALE_SECONDS = 5;
 // When the bar is too narrow the slots are dropped in this order; the others never are
-const TOP_BAR_DROP_ORDER = ["voice", "utc", "gmax", "uptime", "track", "stby", "traffic", "agl", "outsideTemperature", "oil", "ap"];
+const TOP_BAR_DROP_ORDER = [
+    "outsideTemperature",
+    "uptime",
+    "stby",
+    "voice",
+    "utc",
+    "gmax",
+    "track",
+    "traffic",
+    "agl",
+    "oil",
+    "ap"
+];
 // The slots (data-slot of plates/sidetop.html) the bar leaves out. WIND took the first place
 // from the speed on 2026-11-23; the speed slot is kept for the units with no airspeed sensor,
 // where the wind needs a heading to be estimated at all: take "speed" out of this list, or
