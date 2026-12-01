@@ -82,6 +82,9 @@ re-verify before acting.
   inventory, what works today, per-page proposal and highlight, priorities, costs and tests.
 - **[tech-debt/radio-active-status.md](tech-debt/radio-active-status.md)** — the radio plate's
   ACTIVE shows the command, not the radio, and a dead receiver stays on its plate as if alive.
+- **[tech-debt/krt2-remote-interface.md](tech-debt/krt2-remote-interface.md)** — KRT2: the
+  serial reader, the full command set, a KRT2 addon, VOL/SQ sync from the radio plate and
+  the VOX UI; also an `NMEA` radio bug that writes to the GPS port.
 - **[tech-debt/terrain-alerts.md](tech-debt/terrain-alerts.md)** — spoken terrain alerts:
   the requirements (TER-nnn), what step 1 in `main/terrain.go` builds and leaves out, and how
   it was checked against recorded flights and the real daemon.
@@ -106,6 +109,10 @@ re-verify before acting.
 - **[certification/scmp.md](certification/scmp.md)** — configuration management plan:
   how items are identified (version, build id, hashes), change control, archive, load
   control; pending actions listed.
+- **[certification/development-process.md](certification/development-process.md)** — how
+  every change is made, committed and released: issue first, one commit per step
+  (requirements, implementation, tests), the `make check` gate per commit, the local
+  suites, hardware check, release and OTA.
 - **[certification/provenance.md](certification/provenance.md)** — every prebuilt binary and
   vendored library with version, origin, licence and SHA-256; verified by `make check`.
 - **[certification/fha.md](certification/fha.md)** — preliminary functional hazard

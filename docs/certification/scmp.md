@@ -29,7 +29,11 @@ later certification artifact is measured.
 
 ## 2. Baselines and traceability (A-8 obj. 2)
 
+- The step-by-step procedure (issue, one commit per step, gate, hardware check, release)
+  is `development-process.md`.
 - Every change is a commit on a branch, merged to `master` through a pull request.
+  Until branch protection is enabled (action 4), changes are committed directly to
+  `master` following the same procedure.
 - Every commit message references the GitHub issue it implements or fixes (`#NNN`).
   Issues are the change requests; the problem-report form
   (`.github/ISSUE_TEMPLATE/problem-report.yml`) carries version found / fixed, affected
