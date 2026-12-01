@@ -33,10 +33,12 @@
 	- RS232 Serial Port receiver
 	- RS232 Configuration
 	- Set frequency on RS232 binary protocol
+	- Receive the KRT2 state on RS232 binary protocol (radio_krt2.go): frequencies, DUAL,
+	  VOL/SQ/VOX, SIT/PTT/INT/EXT, spacing, RX/TX and error reports
 	- Set frequency, dual watch, volume, squelch and recording on rb-sdr-radio
 
 	Roadmap:
-	- Get frequency on RS232 binary protocol
+	- Answer the KRT2 keep-alive, ACK/NAK per command (docs/tech-debt/krt2-remote-interface.md)
 	- Set frequency on NMEA binary protocol
 	- Add new Radio
 	- Receive current status
@@ -153,6 +155,15 @@ type RadioStatus struct {
 	Record *bool // SDR only. nil until the pilot chooses: the daemon's own default is on
 	sdrRestored bool
 	volumeOn int // SDR only. The last level above 0, for when VOL 0 has turned the radio off
+	// SERIAL (KRT2) only, as the radio reports them: nil is not known yet. The radio is
+	// the master, so they are cleared at start and never sent back to it. See radio_krt2.go
+	Vox        *int  `json:",omitempty"` // 1 intercom always open, 2 to 9, 10 intercom off
+	Intercom   *int  `json:",omitempty"` // INT 1 to 9
+	ExtAudio   *int  `json:",omitempty"` // EXT 0 to 9, 0 is off
+	Sidetone   *int  `json:",omitempty"` // SIT 1 to 9
+	Ptt        *int  `json:",omitempty"` // 0 pilot, 1 copilot, 2 both
+	Spacing833 *bool `json:",omitempty"` // true 8.33 kHz, false 25 kHz
+	Serial     *RadioSerialState `json:",omitempty"` // Live state, nil while the port is closed
 }
 
 type RadioStratuxPlugin struct {
@@ -160,6 +171,7 @@ type RadioStratuxPlugin struct {
 	radioData      []RadioStatus
 	radioDataMutex *sync.Mutex
 	requestToExit      bool
+	saveAfter          time.Time // A received setting waits for this to save stratux.conf
 }
 
 var radio = RadioStratuxPlugin{}
@@ -175,6 +187,9 @@ func (radioInstance *RadioStratuxPlugin) InitFunc() bool {
 	for comm := range radioInstance.radioData {
 		thisRadio := &radioInstance.radioData[comm]
 		thisRadio.serialPort = nil
+		thisRadio.Serial = nil
+		thisRadio.Vox, thisRadio.Intercom, thisRadio.ExtAudio, thisRadio.Sidetone, thisRadio.Ptt = nil, nil, nil, nil, nil
+		thisRadio.Spacing833 = nil
 		thisRadio.volumeOn = thisRadio.VolumeLevel
 		if thisRadio.FrequencyActive == "" {
 			thisRadio.FrequencyActive = "118.000"
@@ -202,14 +217,24 @@ func (radioInstance *RadioStratuxPlugin) radioThread() {
 					radioInstance.radioDataMutex.Unlock()
 				}
 				if thisRadio.Path != "" && (thisRadio.Driver == RADIO_DRIVER_RS232 || thisRadio.Driver == RADIO_DRIVER_RS232_NMEA) {
-					if thisRadio.serialPort == nil {
+					radioInstance.radioDataMutex.Lock()
+					isOpen := thisRadio.serialPort != nil
+					radioInstance.radioDataMutex.Unlock()
+					if isOpen == false {
 						// SERIAL Driver and Port is not yet opened, also Path is set
 						if _, err := os.Stat(thisRadio.Path); errors.Is(err, os.ErrNotExist) {
 							// Ops /dev/path is not exist
-						} else {
-							thisRadio.serialPort = openRadioSerial(thisRadio.Path, RADIO_DRIVER_RS232_BAUD)
-							if thisRadio.serialPort != nil {
-								defer thisRadio.serialPort.Close()
+						} else if port := openRadioSerial(thisRadio.Path, RADIO_DRIVER_RS232_BAUD); port != nil {
+							// The KRT2 reader owns the port from here: it closes it on a
+							// read error or an unplug, and clears serialPort to reopen
+							radioInstance.radioDataMutex.Lock()
+							thisRadio.serialPort = port
+							if thisRadio.Driver == RADIO_DRIVER_RS232 {
+								thisRadio.Serial = &RadioSerialState{Open: true}
+							}
+							radioInstance.radioDataMutex.Unlock()
+							if thisRadio.Driver == RADIO_DRIVER_RS232 {
+								go radioInstance.krt2ReaderThread(comm, port, thisRadio.Path)
 							}
 						}
 					} else {
@@ -222,7 +247,21 @@ func (radioInstance *RadioStratuxPlugin) radioThread() {
 				}
 			}
 		}
+		radioInstance.radioSaveIfDue(time.Now())
 		time.Sleep(1 * time.Second)
+	}
+}
+
+// radioSaveIfDue saves stratux.conf once the settings received from a radio have settled
+func (radioInstance *RadioStratuxPlugin) radioSaveIfDue(now time.Time) {
+	radioInstance.radioDataMutex.Lock()
+	due := radioInstance.saveAfter.IsZero() == false && now.After(radioInstance.saveAfter)
+	if due {
+		radioInstance.saveAfter = time.Time{}
+	}
+	radioInstance.radioDataMutex.Unlock()
+	if due {
+		saveSettings()
 	}
 }
 
@@ -572,7 +611,8 @@ func radioSdrChannelMHz(frequency string) (float32, bool) {
 func openRadioSerial(device string, baudrate int) *serial.Port {
 	log.Printf("Using %s for Radio RS232\n", device)
 
-	serialConfig := &serial.Config{Name: device, Baud: baudrate}
+	// The read time-out lets the KRT2 reader see a frame time-out, an unplug and the exit
+	serialConfig := &serial.Config{Name: device, Baud: baudrate, ReadTimeout: krt2ReadTimeout}
 	p, err := serial.OpenPort(serialConfig)
 	if err != nil {
 		log.Printf("Error opening serial port: %s\n", err.Error())

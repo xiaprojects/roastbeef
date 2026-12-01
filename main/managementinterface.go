@@ -1421,6 +1421,9 @@ func handleRadioPost(w http.ResponseWriter, r *http.Request) {
 	// frequencies, what the body does name goes only on a change, see radioCommandNeeded.
 	msg := radio.radioData[radioIndex]
 	msg.Record = nil
+	// The KRT2 fields are what the radio reports, never set from a POST. msg is a copy, so
+	// without this a body naming them would decode through the pointers into the stored radio
+	msg.Vox, msg.Intercom, msg.ExtAudio, msg.Sidetone, msg.Ptt, msg.Spacing833, msg.Serial = nil, nil, nil, nil, nil, nil, nil
 	msg.VolumeLevel, msg.SquelchLevel = RADIO_LEVEL_ABSENT, RADIO_LEVEL_ABSENT
 	err2 := decoder.Decode(&msg)
 	if err2 == io.EOF {

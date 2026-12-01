@@ -319,6 +319,9 @@ Stratux app, and a legacy update script (`US`) for system-level changes. Full fl
 
 ## Conventions
 
+- **Development process:** every change follows `docs/certification/development-process.md`
+  (issue first, one commit per step referencing `#N`, `make check` green at every commit).
+
 - Match the style of the file/area you are editing (project guidance in `docs/building.md`).
 - User-facing docs live in the GitHub **wiki**; **developer** docs that track the code live in
   `docs/` in this repo (so they're reviewed in PRs alongside code changes).
