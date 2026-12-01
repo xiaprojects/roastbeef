@@ -34,7 +34,7 @@
         "b": 0.16
     },
     "cameraClearanceMeters": 60,
-    "cameraLockedToAircraft": false,
+    "cameraLockedToAircraft": true,
     "haze": {
         "enabled": false,
         "color": {
