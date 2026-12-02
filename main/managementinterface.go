@@ -3221,6 +3221,9 @@ func managementInterface() {
 	http.HandleFunc("/updates/remote", handleUpdatesRemoteGetRequest)
 	http.HandleFunc("/updates/available", handleUpdatesAvailableGetRequest)
 	http.HandleFunc("/updates/install", handleUpdatesInstallPostRequest)
+	// RB-Cloud: rb-cloud.json and the connection check (cloud.go)
+	http.HandleFunc("/cloud/status", handleCloudStatusGet)
+	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	// Radio Platback Feature
 	http.HandleFunc("/playback", handlePlaybackGet)
 	// Resources Feature
