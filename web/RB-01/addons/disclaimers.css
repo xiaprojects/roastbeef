@@ -1,0 +1,75 @@
+/* Styles for the disclaimers addon (addons/disclaimers.html).
+
+   The same template is shown by the web portal (web/index.html links this
+   file), so every rule is scoped to .addonDisclaimers and uses only the
+   panel/table classes both front ends already have. */
+
+.addonDisclaimers {
+    padding: 8px 12px 48px 12px;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+.addonDisclaimers .addonDisclaimersWarning {
+    border: 2px solid #f0ad4e;
+    border-radius: 4px;
+    background: rgba(240, 173, 78, 0.15);
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    text-align: center;
+    font-size: 18px;
+}
+
+.addonDisclaimers .panel-heading {
+    font-weight: bold;
+}
+
+.addonDisclaimers ul,
+.addonDisclaimers ol {
+    padding-left: 20px;
+    margin-bottom: 8px;
+}
+
+.addonDisclaimers li {
+    margin-bottom: 6px;
+}
+
+.addonDisclaimers .addonDisclaimersSub {
+    font-weight: bold;
+    margin: 14px 0 4px 0;
+}
+
+.addonDisclaimers .addonDisclaimersTable {
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.addonDisclaimers .addonDisclaimersTable th,
+.addonDisclaimers .addonDisclaimersTable td {
+    vertical-align: top;
+    padding: 4px 6px;
+}
+
+/* Addresses are plain text, not links: on the kiosk display a link would
+   navigate away from the HMI. Let long ones wrap on narrow panels. */
+.addonDisclaimers .addonDisclaimersUrl {
+    font-family: monospace;
+    word-break: break-all;
+}
+
+/* The 480x480 panel is round: keep the text away from the edge of the
+   circle, where the corners of a square layout are cut off. */
+@media (max-width: 520px) and (min-aspect-ratio: 9/10) and (max-aspect-ratio: 10/9) {
+    .addonDisclaimers {
+        padding-left: 11%;
+        padding-right: 11%;
+        /* The circle is only as wide as the 78 % column below ~19 % from the top */
+        padding-top: 19%;
+        padding-bottom: 25%;
+        font-size: 15px;
+    }
+
+    .addonDisclaimers .addonDisclaimersTable {
+        font-size: 13px;
+    }
+}

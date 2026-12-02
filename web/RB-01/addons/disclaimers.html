@@ -1,0 +1,311 @@
+<div ui-content-for="title">Disclaimers</div>
+<!--
+    Disclaimers, regulatory notices, licences and attributions.
+
+    One file for both front ends: the RB-01 display loads it as the
+    "disclaimers" addon (#/addons/disclaimers, controller in
+    js/disclaimers.js), and the web portal routes #/disclaimers to the same
+    template (web/js/main.js, link in web/index.html). Keep it static: no
+    binding that needs the RB-01 controller, so it also renders in the
+    portal, which has none.
+
+    Sources for the licence and attribution lists: README.md (License),
+    LICENSE, LICENSE-STRATUX and docs/certification/provenance.md. When a
+    component is added to or removed from provenance.md, update the matching
+    table here.
+-->
+<div class="addonDisclaimers">
+
+    <div class="addonDisclaimersWarning">
+        <strong>Not certified. Not for primary navigation.</strong><br>
+        Supplementary situational awareness only. The pilot in command stays responsible for the
+        safe conduct of every flight.
+    </div>
+
+    <!-- 1. Use -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Conditions of use">1. Conditions of use</div>
+        <div class="panel-body">
+            <p>RB-Avionics devices (RB-01 and related products) and this software are aids to situational
+                awareness. They are not approved, certified or qualified avionics, and they must not be used
+                as a primary means of navigation, attitude reference, collision avoidance, terrain avoidance,
+                engine monitoring, flight control or any other function required by the aircraft's type
+                design, its flight manual or the applicable operating rules.</p>
+            <ul>
+                <li>Keep the aircraft's required instruments and equipment installed and serviceable. Cross-check
+                    every indication with them and with what you see outside.</li>
+                <li>Fly by visual references and official sources: the current AIP, NOTAMs, approved charts, air
+                    traffic services and official weather. If the device disagrees with them, they win.</li>
+                <li>The absence of an alert, a target or a warning does not mean the situation is safe.</li>
+                <li>Do not let the device distract you. Set it up on the ground, and do not interact with it when
+                    the workload is high.</li>
+                <li>The device can fail, freeze, reboot, lose power or show wrong data without warning. Plan every
+                    flight so that it can be completed safely without it.</li>
+            </ul>
+            <p>By using the device or the software you accept these conditions. If you do not accept them, do
+                not use them in flight.</p>
+        </div>
+    </div>
+
+    <!-- 2. Regulatory status -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Regulatory status">2. Regulatory status</div>
+        <div class="panel-body">
+            <ul>
+                <li><strong>No airworthiness approval.</strong> The device holds no EASA ETSO, FAA TSO, type
+                    certificate, supplemental type certificate or other airworthiness approval. It has not been
+                    developed or verified to DO-178C, DO-254 or DO-160.</li>
+                <li><strong>Installation.</strong> A permanent installation, a connection to aircraft systems
+                    (power, pitot-static, transponder, radios, autopilot, EFIS) or any change to the aircraft must
+                    follow the rules that apply to that aircraft: for an EASA aircraft, Part-21 and Part-ML (or the
+                    applicable standard changes and repairs, CS-STAN); for a national, experimental, amateur-built
+                    or ultralight aircraft, the rules of the state of registry. The owner and the person who
+                    certifies the work are responsible for it.</li>
+                <li><strong>Portable use.</strong> When the device is carried on board as portable equipment, the
+                    pilot in command decides whether it may be used and must ensure that it does not interfere with
+                    the aircraft's systems (EASA Air Operations, NCO.GEN.125 and equivalent national rules). It must
+                    be secured so that it cannot move, obstruct the controls or the view, or injure occupants.</li>
+                <li><strong>Operating rules.</strong> The device does not change the rules of the air (SERA or the
+                    national equivalent), airspace requirements or the equipment the aircraft must carry. Traffic
+                    information from this device is not ACAS/TCAS and does not satisfy any carriage requirement.</li>
+                <li><strong>Your responsibility.</strong> You are responsible for checking and complying with the
+                    laws and regulations of every country where you install, operate or fly with the device.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 3. Radio -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Radio">3. Radio reception and transmission</div>
+        <div class="panel-body">
+            <ul>
+                <li><strong>Receive only on aviation bands.</strong> The software-defined radio receivers decode
+                    1090 MHz (Mode S / ADS-B), 978 MHz (UAT, United States only), 868 MHz (OGN and similar
+                    protocols), 162 MHz (AIS) and, where fitted, VHF navigation and communication frequencies.
+                    The device does not transmit ADS-B, Mode S, UAT or FLARM, and it does not make your aircraft
+                    visible to other traffic.</li>
+                <li><strong>Lawful reception.</strong> In some countries listening to, recording, decoding or passing
+                    on radio transmissions, including air traffic and aircraft position data, is restricted by law
+                    (see also the ITU Radio Regulations, Article 17). You are responsible for using the receivers
+                    and the received data lawfully.</li>
+                <li><strong>VOR / LOC / GS from the SDR</strong> is not a certified navigation receiver and must not
+                    be used for navigation or for an approach.</li>
+                <li><strong>Transmitters.</strong> Wi-Fi and Bluetooth, and optional external modules (such as an
+                    OGN tracker on 868 MHz), must be used only on the bands, power levels and duty cycles allowed
+                    where you are (in Europe: Directive 2014/53/EU and ERC Recommendation 70-03). Switch them off
+                    where their use is not allowed.</li>
+                <li><strong>Remote control of a radio</strong> (for example a connected COM transceiver) does not
+                    replace the radio's own controls. Transmitting on aeronautical frequencies requires the
+                    appropriate radiotelephony licence and an aircraft station licence where applicable.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 4. Data -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Data limitations">4. Data and function limitations</div>
+        <div class="panel-body">
+            <ul>
+                <li><strong>Traffic</strong> shows only aircraft whose transmissions are received and decoded.
+                    Aircraft without a transponder, with a transponder that is off or out of range, or using a
+                    system the device does not decode are not shown. Positions can be late, wrong or duplicated;
+                    the distance to Mode C/S targets without position is an estimate.</li>
+                <li><strong>Attitude, heading and air data</strong> come from non-certified sensors. They can drift,
+                    tilt, freeze or fail, especially in accelerated or aerobatic flight, after a sensor fault or near
+                    magnetic disturbances. Magnetic declination uses WMM2025, valid 2025.0 to 2030.0.</li>
+                <li><strong>Synthetic vision, terrain and glide range</strong> come from a coarse elevation grid with
+                    limited coverage. Obstacles, power lines, buildings and recent terrain changes are not included.
+                    Outside the grid there is no terrain information. Glide range is an estimate based on the
+                    aircraft profile, wind and assumptions that may not hold.</li>
+                <li><strong>Airfields, frequencies, navaids and airspace</strong> are compiled from community and
+                    third-party data. They can be incomplete, out of date or wrong, and they are not an AIRAC
+                    database. Check the current AIP before use.</li>
+                <li><strong>Weather</strong> received over UAT (FIS-B, United States only) or from the internet can be
+                    old, incomplete or missing. It is not an official briefing.</li>
+                <li><strong>Engine monitoring, icing advisories, performance figures and spoken alerts and
+                    callouts</strong> are advisory. They depend on the sensors fitted, their calibration and the
+                    limits you configure, and they do not replace the aircraft's required engine instruments or the
+                    flight manual.</li>
+                <li><strong>Autopilot and guidance output</strong> to a connected autopilot or EFIS must be monitored
+                    at all times. The pilot must be able to disconnect it immediately and to fly the aircraft
+                    manually.</li>
+                <li><strong>Data you enter</strong> (aircraft profile, limits, checklists, settings) is your
+                    responsibility. Check it after every change and every software update.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 5. Privacy -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Privacy">5. Privacy and data on the device</div>
+        <div class="panel-body">
+            <ul>
+                <li>The device records flight data on its storage: position track, attitude, engine data, received
+                    traffic, settings, logs and, if enabled, camera and voice. It stays on the device until you
+                    download, export or delete it.</li>
+                <li>Received traffic data identifies other aircraft. Respect their privacy and the laws on personal
+                    data (in Europe, the GDPR) if you store, publish or share it.</li>
+                <li>When the device or the browser showing this page is connected to the internet, some features load
+                    map tiles and aeronautical data from third-party servers (for example openAIP and OpenStreetMap).
+                    Those servers receive your IP address and the map area requested, under their own privacy
+                    policies.</li>
+                <li>Protect the device's Wi-Fi network: anyone connected to it can see its data and change its
+                    settings.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 6. Warranty -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Warranty and liability">6. No warranty, limitation of liability</div>
+        <div class="panel-body">
+            <p>The software is provided "as is", without warranty of any kind, express or implied, including the
+                implied warranties of merchantability, fitness for a particular purpose and non-infringement, as
+                stated in the licences below. The whole risk as to the quality, accuracy and performance of the
+                software and its data is with you.</p>
+            <p>To the maximum extent permitted by applicable law, XIAPROJECTS SRL, the Stratux project and all
+                other authors and contributors are not liable for any damage, loss, injury, fine or claim arising
+                from the use of, or the inability to use, the device, the software or its data. Nothing in these
+                notices limits liability that cannot be limited by law, nor the statutory rights of consumers.</p>
+            <p>If you build, modify or install a device yourself, you are responsible for what it does.</p>
+        </div>
+    </div>
+
+    <!-- 7. Licences -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Software licences">7. Software licences</div>
+        <div class="panel-body">
+            <p><strong>RB-Avionics software</strong> &copy; 2023-2026 XIAPROJECTS SRL. Dual licensed:</p>
+            <ol>
+                <li><strong>GNU Affero General Public License v3.0</strong> (AGPL-3.0-only): the community edition,
+                    free for all builders and personal use. If you distribute this software or a modified version,
+                    or let others use a modified version over a network, you must offer them its complete source
+                    code under the same licence.</li>
+                <li><strong>Commercial licence</strong> from XIAPROJECTS SRL, for products and services that cannot
+                    meet the AGPL-3.0 terms.</li>
+            </ol>
+            <p><strong>Source code:</strong> the complete corresponding source code of this software is available
+                at <span class="addonDisclaimersUrl">https://github.com/xiaprojects/roastbeef</span>. Licence texts:
+                <span class="addonDisclaimersUrl">https://www.gnu.org/licenses/agpl-3.0.html</span>, and the files
+                LICENSE and LICENSE-STRATUX in the source.</p>
+            <p><strong>Stratux.</strong> RB-01 is a fork of Stratux
+                (<span class="addonDisclaimersUrl">https://github.com/stratux/stratux</span>). Code from Stratux and
+                its contributors remains under the BSD 3-Clause licence, &copy; the authors and contributors to the
+                Stratux project, and keeps its original copyright headers.</p>
+
+            <p class="addonDisclaimersSub">Programs and firmware shipped with the device</p>
+            <table class="table table-condensed addonDisclaimersTable">
+                <tr><th>Component</th><th>Origin</th><th>Licence</th></tr>
+                <tr><td>dump1090</td><td>FlightAware, via Stratux</td><td>GPL-2.0</td></tr>
+                <tr><td>dump978 (libdump978)</td><td>Oliver Jowett (mutability), via Stratux</td><td>GPL-2.0-or-later; fec/ LGPL</td></tr>
+                <tr><td>rtl-ais</td><td>dgiardini, via Stratux</td><td>GPL-2.0</td></tr>
+                <tr><td>librtlsdr</td><td>Osmocom rtl-sdr, Stratux build</td><td>GPL-2.0-or-later</td></tr>
+                <tr><td>ogn-rx-eu</td><td>Open Glider Network project</td><td>Freeware, binary only, no source</td></tr>
+                <tr><td>OGN tracker firmware</td><td>Pawel Jalocha, OGN project</td><td>OGN project terms</td></tr>
+                <tr><td>SoftRF firmware</td><td>Linar Yusupov (lyusupov)</td><td>GPL-3.0</td></tr>
+                <tr><td>Raspberry Pi OS, Linux kernel and Debian packages</td><td>Raspberry Pi Ltd, Debian, kernel.org</td><td>GPL-2.0 and others, per package</td></tr>
+                <tr><td>Chromium (display browser)</td><td>The Chromium Authors</td><td>BSD-3-Clause and others</td></tr>
+            </table>
+
+            <p class="addonDisclaimersSub">Go modules linked into the daemon</p>
+            <table class="table table-condensed addonDisclaimersTable">
+                <tr><th>Module</th><th>Licence</th></tr>
+                <tr><td>github.com/xiaprojects/goflying (fork of westphae/goflying)</td><td>MIT</td></tr>
+                <tr><td>github.com/xiaprojects/serial (fork of tarm/serial)</td><td>BSD-3-Clause</td></tr>
+                <tr><td>github.com/BertoldVdb/go-ais</td><td>MIT</td></tr>
+                <tr><td>github.com/MarinX/keylogger</td><td>MIT</td></tr>
+                <tr><td>github.com/adrianmo/go-nmea</td><td>MIT</td></tr>
+                <tr><td>github.com/dustin/go-humanize</td><td>MIT</td></tr>
+                <tr><td>github.com/godbus/dbus</td><td>BSD-2-Clause</td></tr>
+                <tr><td>github.com/golang/glog</td><td>Apache-2.0</td></tr>
+                <tr><td>github.com/gorilla/websocket</td><td>BSD-2-Clause</td></tr>
+                <tr><td>github.com/jpoirier/gortlsdr</td><td>BSD-3-Clause</td></tr>
+                <tr><td>github.com/kidoman/embd</td><td>MIT</td></tr>
+                <tr><td>github.com/mattn/go-sqlite3 (includes SQLite, public domain)</td><td>MIT</td></tr>
+                <tr><td>github.com/ricochet2200/go-disk-usage</td><td>Unlicense (public domain)</td></tr>
+                <tr><td>github.com/skelterjohn/go.matrix</td><td>BSD-2-Clause</td></tr>
+                <tr><td>golang.org/x/exp, golang.org/x/net, golang.org/x/sys, Go standard library</td><td>BSD-3-Clause</td></tr>
+                <tr><td>tinygo.org/x/bluetooth</td><td>BSD-3-Clause</td></tr>
+            </table>
+
+            <p class="addonDisclaimersSub">Web libraries</p>
+            <table class="table table-condensed addonDisclaimersTable">
+                <tr><th>Library</th><th>Licence</th></tr>
+                <tr><td>AngularJS 1.4.6, &copy; Google</td><td>MIT</td></tr>
+                <tr><td>AngularUI Router 0.2.15</td><td>MIT</td></tr>
+                <tr><td>Mobile Angular UI (includes FastClick), &copy; Maurizio Casimirri</td><td>MIT</td></tr>
+                <tr><td>Font Awesome 4.6.3, by Dave Gandy</td><td>Font: SIL OFL 1.1; CSS: MIT</td></tr>
+                <tr><td>OpenLayers 6.9.0</td><td>BSD-2-Clause</td></tr>
+                <tr><td>ol-mapbox-style</td><td>BSD-2-Clause</td></tr>
+                <tr><td>ol-layerswitcher, &copy; Matt Walker</td><td>MIT</td></tr>
+                <tr><td>three.js r136 and its examples (GLTFLoader, OrbitControls, FontLoader, TextGeometry)</td><td>MIT</td></tr>
+                <tr><td>Helvetiker typeface, &copy; MAGENTA Ltd 2004 (MgOpen)</td><td>MgOpen font licence</td></tr>
+                <tr><td>Chart.js 4.4.1</td><td>MIT</td></tr>
+                <tr><td>svg.js 2.7.1</td><td>MIT</td></tr>
+                <tr><td>flight-indicators, by Teocci</td><td>See the original project</td></tr>
+                <tr><td>GPXParser.js, by Luuka</td><td>MIT</td></tr>
+                <tr><td>NoSleep.js 0.5.0, by Rich Tibbett</td><td>MIT</td></tr>
+                <tr><td>add-to-homescreen, by Matteo Spinelli (cubiq)</td><td>MIT</td></tr>
+            </table>
+            <p>Each component remains the property of its authors and is used under its own licence, whose full
+                text ships with its source. The complete inventory with versions and checksums is in
+                docs/certification/provenance.md in the source code.</p>
+        </div>
+    </div>
+
+    <!-- 8. Data attributions -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Data attributions">8. Data and map attributions</div>
+        <div class="panel-body">
+            <table class="table table-condensed addonDisclaimersTable">
+                <tr><th>Data</th><th>Source and licence</th></tr>
+                <tr><td>Base map, osm.mbtiles</td><td>&copy; OpenStreetMap contributors, Open Database License (ODbL),
+                    <span class="addonDisclaimersUrl">https://www.openstreetmap.org/copyright</span></td></tr>
+                <tr><td>Airspace and aeronautical overlay, part of the navaid data</td><td>&copy; openAIP
+                    (<span class="addonDisclaimersUrl">https://www.openaip.net</span>), CC BY-NC 4.0</td></tr>
+                <tr><td>Airfields</td><td>OurAirports (<span class="addonDisclaimersUrl">https://ourairports.com</span>),
+                    public domain, with community corrections</td></tr>
+                <tr><td>Navaids (VOR, NDB, ILS)</td><td>openAIP (CC BY-NC 4.0); OurAirports (public domain);
+                    flightplandatabase.com, X-Plane derived data (GPL); FlightGear nav.dat cycle 2013.10,
+                    &copy; Robin A. Peel (GPL-2.0)</td></tr>
+                <tr><td>Magnetic declination</td><td>World Magnetic Model WMM2025, NOAA NCEI and British Geological
+                    Survey, public domain</td></tr>
+                <tr><td>Terrain elevation</td><td>Derived from NASA / USGS SRTM data, public domain</td></tr>
+                <tr><td>OGN devices database</td><td>Open Glider Network,
+                    <span class="addonDisclaimersUrl">https://ddb.glidernet.org</span></td></tr>
+                <tr><td>VFR charts, Europe (optional download)</td><td>&copy; open flightmaps association
+                    (<span class="addonDisclaimersUrl">https://www.openflightmaps.org</span>), under its user licence</td></tr>
+                <tr><td>VFR sectional charts, US (optional download)</td><td>FAA, public domain</td></tr>
+                <tr><td>Weather and traffic information over UAT</td><td>FAA FIS-B / TIS-B broadcast, United States
+                    only</td></tr>
+            </table>
+            <p>Data licensed for non-commercial use only (such as CC BY-NC) may not be used for commercial
+                purposes without the permission of its owner.</p>
+        </div>
+    </div>
+
+    <!-- 9. Trademarks -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Trademarks">9. Trademarks</div>
+        <div class="panel-body">
+            <p>FLARM is a registered trademark of FLARM Technology Ltd. Raspberry Pi is a trademark of Raspberry
+                Pi Ltd. ForeFlight, Garmin, Dynon, u-blox, Bluetooth, Wi-Fi and the other product and company
+                names mentioned in this software are trademarks or registered trademarks of their respective
+                owners. Their use only describes compatibility and does not imply affiliation with or endorsement
+                by them. The device is not a FLARM device; NMEA traffic output follows the publicly documented
+                FLARM data port format for compatibility with existing displays.</p>
+        </div>
+    </div>
+
+    <!-- 10. Contacts -->
+    <div class="panel panel-default">
+        <div class="panel-heading" data-keypad="tap" data-keypad-name="Contacts">10. Manufacturer and contacts</div>
+        <div class="panel-body">
+            <p>XIAPROJECTS SRL, Italy &middot; <span class="addonDisclaimersUrl">https://www.rbavionics.com</span></p>
+            <p>Report safety issues, bugs or wrong data at
+                <span class="addonDisclaimersUrl">https://github.com/xiaprojects/roastbeef/issues</span> or in the
+                Discord community (<span class="addonDisclaimersUrl">https://discord.gg/G4u6kjmrUG</span>).</p>
+        </div>
+    </div>
+
+</div>
