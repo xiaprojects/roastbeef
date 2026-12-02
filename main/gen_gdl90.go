@@ -1511,19 +1511,14 @@ func defaultSettings() {
 func readSettings() {
 	defaultSettings()
 
-	fd, err := os.Open(configLocation)
+	// Read the whole file: a fixed 10000-byte buffer truncated larger
+	// configs (e.g. many Switches) and failed with "unexpected end of JSON input".
+	buf, err := os.ReadFile(configLocation)
 	if err != nil {
 		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
 		return
 	}
-	defer fd.Close()
-	buf := make([]byte, 10000)
-	count, err := fd.Read(buf)
-	if err != nil {
-		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
-		return
-	}
-	err = json.Unmarshal(buf[0:count], &globalSettings)
+	err = json.Unmarshal(buf, &globalSettings)
 	if err != nil {
 		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
 		return
