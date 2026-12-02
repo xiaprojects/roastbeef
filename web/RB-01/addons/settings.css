@@ -170,3 +170,19 @@
     background-color: rgba(66, 139, 202, 0.35);
     font-weight: bold;
 }
+
+/* Cloud: read-only rows, values wrap (long file names, URLs, tokens) */
+.addonSettings .addonSettingsCloudRow .col-xs-7 {
+    padding-top: 6px;
+    word-break: break-word;
+}
+
+.addonSettings .addonSettingsCloudUrl {
+    word-break: break-all;
+}
+
+/* Cloud editor: a pasted JWT is one long word */
+.addonSettings .addonSettingsCloudToken {
+    word-break: break-all;
+    resize: vertical;
+}

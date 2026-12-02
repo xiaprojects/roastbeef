@@ -46,6 +46,7 @@ CONF_TYPES = {
     "OGNI2CTXEnabled": bool, "Camera_Enabled": bool, "Audio_Enabled": bool,
     "Autopilot_Enabled": bool, "AutopilotUdp_Enabled": bool, "AutopilotUdp_Port": int,
     "Keypad_Enabled": bool, "Radio_Enabled": bool, "EMS_Enabled": bool, "SwitchBoard_Enabled": bool,
+    "Terrain_Enabled": bool, "Terrain_Alerts_Enabled": bool, "Terrain_Alerts_MinSpeedKmh": int,
     "Switches": list,
 }
 
@@ -55,7 +56,16 @@ SWITCH_FIELDS = {"Name": str, "Type": int, "Uri": str}
 
 # The display's own audio flags, in localStorage (Display_Audio_*), as the
 # services and the Switchboard's display toggles read them.
-AUDIO_FLAGS = ["Display_Audio_Enabled", "Display_Audio_GLoad_Enabled", "Display_Audio_Alerts_Enabled"]
+AUDIO_FLAGS = ["Display_Audio_Enabled", "Display_Audio_GLoad_Enabled", "Display_Audio_Alerts_Enabled",
+               "Display_Audio_UnusualAttitude_Enabled", "Display_Audio_Agl_Enabled",
+               "Display_Audio_AircraftLimits_Enabled"]
+# The spoken callout flags are on until turned off: a key never written reads as on.
+AUDIO_DEFAULT_ON = {"Display_Audio_UnusualAttitude_Enabled", "Display_Audio_Agl_Enabled",
+                    "Display_Audio_AircraftLimits_Enabled"}
+
+
+def audio_flag_on(key, stored):
+    return stored != "false" if key in AUDIO_DEFAULT_ON else stored == "true"
 
 SECTIONS = ["aircraft", "ems", "autopilot", "ahrs", "receiver", "hardware", "switchboard", "audio",
             "navigation", "keypad"]
@@ -170,7 +180,7 @@ def load_test(d, res):
                          % json.dumps(VIEW + ".addonSettingsTabs button"))
     res.check(all(s.lower() in labels.lower() for s in ("Aircraft", "EMS", "Autopilot", "AHRS",
                                                         "Receiver", "Hardware", "Switchboard", "Audio",
-                                                        "Navigation", "Keypad")),
+                                                        "Navigation", "Keypad", "Cloud")),
               "every section has a tab", labels)
     loaded = [s for s in SECTIONS if d.page.eval(SCOPE + ".%s !== null" % s)]
     res.check(len(loaded) == len(SECTIONS), "every section loads its configuration",
@@ -453,7 +463,28 @@ def hardware_test(d, res):
     body = posts(d, since=before)[-1]
     res.check(body == {"MS4525DO_Enabled": not was},
               "the airspeed sensor switch posts MS4525DO_Enabled", json.dumps(body))
+    terrain_test(d, res)
     d.shot("settings_hardware")
+
+
+def terrain_test(d, res):
+    """The terrain function's stratux.conf keys (main/terrain.go), in Hardware."""
+    if not d.page.eval(SCOPE + ".hardware.Terrain_Enabled"):
+        toggle(d, "hardware.Terrain_Enabled")
+    res.check(d.page.eval("!!document.querySelector(%s)" % json.dumps(VIEW + "[ng-model='hardware.Terrain_Alerts_MinSpeedKmh']")),
+              "the terrain alert settings are shown while the function is on")
+    set_input(d, "hardware.Terrain_Alerts_MinSpeedKmh", "600")
+    disabled, why = blocked(d)
+    res.check(disabled and "Terrain" in why, "a minimum speed above 500 km/h blocks Save", why)
+    set_input(d, "hardware.Terrain_Alerts_MinSpeedKmh", "180")
+    was = d.page.eval(SCOPE + ".hardware.Terrain_Alerts_Enabled")
+    toggle(d, "hardware.Terrain_Alerts_Enabled")
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body.get("Terrain_Alerts_MinSpeedKmh") == 180 and body.get("Terrain_Alerts_Enabled") == (not was)
+              and isinstance(body.get("Terrain_Alerts_Enabled"), bool),
+              "the terrain settings post as the daemon reads them", json.dumps(body))
 
 
 def airspeed_test(d, res):
@@ -570,7 +601,8 @@ def audio_test(d, res):
     tab(d, "Audio")
     stored = audio_flags(d)
     shown = d.page.eval("[%s].map(k=>%s.audio[k])" % (",".join(json.dumps(k) for k in AUDIO_FLAGS), SCOPE))
-    res.check(shown == [v == "true" for v in stored], "the switches show what this display has stored",
+    res.check(shown == [audio_flag_on(k, v) for k, v in zip(AUDIO_FLAGS, stored)],
+              "the switches show what this display has stored, the callout flags on when never written",
               "%s vs %s" % (shown, stored))
     res.check(d.page.eval("document.querySelectorAll(%s).length"
                           % json.dumps(VIEW + "ui-switch[ng-model='audio[flag.key]']")) == len(AUDIO_FLAGS),
@@ -600,6 +632,104 @@ def audio_test(d, res):
     press(d, "Reload")
     res.check(d.page.eval(SCOPE + ".audio.Display_Audio_Alerts_Enabled") == (not want[2]),
               "a flag flipped elsewhere shows on Reload")
+
+
+# GET /cloud/status as main/cloud.go answers it, connected and refused.
+CLOUD_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJJLVRFU1QifQ.c2ln"
+CLOUD_OK = {
+    "configPath": "/boot/firmware/rb/rb-cloud.json", "configFound": True, "configError": "",
+    "configTime": 1764500000, "deviceId": "I-TEST", "baseUrl": "https://app.example/api",
+    "placeholders": [],
+    "token": {"masked": "eyJh…c2ln", "demo": False, "valid": True, "audience": ["I-TEST"],
+              "expires": 4102444800, "expired": False, "role": "device", "audienceMismatch": False},
+    "checked": True, "connected": True, "httpStatus": 200, "error": "", "latencyMs": 180,
+    "checkedAt": 1764676800, "flightsCount": 12, "lastFlight": "flightlog-20261129.sqlite",
+    "lastModified": "2026-11-29T18:02:11", "uploaderService": "active",
+}
+CLOUD_REFUSED = dict(CLOUD_OK, connected=False, httpStatus=401, flightsCount=0, lastFlight="",
+                     error="HTTP 401: Invalid or expired token: Token expired",
+                     token=dict(CLOUD_OK["token"], expired=True, expires=1700000000))
+
+
+def cloud_test(d, res):
+    """Cloud: rb-cloud.json and the connection, read-only, checked on every visit."""
+    calls = []
+    answer = {"body": CLOUD_OK}
+    d.srv.rest["/cloud/status"] = lambda: calls.append(1) or answer["body"]
+    res.check(not calls, "the cloud check is not run until its tab is opened")
+    before = len(d.srv.posted)
+    tab(d, "Cloud")
+    d.page.pump(0.6)
+    res.check(len(calls) == 1, "opening the tab checks the connection", "%d calls" % len(calls))
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("CONNECTED" in text and "NOT CONNECTED" not in text, "a working setup reads CONNECTED", text[:120])
+    res.check("I-TEST" in text and "https://app.example/api" in text and "12" in text,
+              "the device, server and flight count are shown")
+    res.check(CLOUD_TOKEN not in text and "eyJh…c2ln" in text, "only the masked token is shown")
+    buttons = d.page.eval("Array.from(document.querySelectorAll(%s)).map(b=>b.textContent.trim())"
+                          % json.dumps(VIEW + ".addonSettings button:not(.addonSettingsTabs button)"))
+    res.check("Save" not in buttons and "Check Now" in buttons and "Save and Check" in buttons,
+              "no file Save on a status page: a Check Now and the editor's own Save and Check", buttons)
+    d.shot("settings_cloud")
+
+    answer["body"] = CLOUD_REFUSED
+    press(d, "Check Now")
+    d.page.pump(0.6)
+    res.check(len(calls) == 2, "Check Now asks again", "%d calls" % len(calls))
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("NOT CONNECTED" in text and "Token expired" in text and "EXPIRED" in text,
+              "a refused token reads NOT CONNECTED with the server's reason", text[:160])
+    res.check(len(d.srv.posted) == before, "the cloud tab posts nothing until Save and Check")
+    cloud_editor_test(d, res, answer)
+
+
+def cloud_save_button(d):
+    return d.page.eval("(function(){var b=Array.from(document.querySelectorAll(%s))"
+                       ".find(b=>b.textContent.includes('Save and Check')); return b ? b.disabled : null;})()"
+                       % json.dumps(VIEW + ".addonSettings button"))
+
+
+def cloud_editor_test(d, res, answer):
+    """Cloud: the aircraft name and a pasted token, posted to /cloud/config."""
+    res.check(d.page.eval(SCOPE + ".cloudEdit.deviceId") == "I-TEST", "the aircraft name starts from rb-cloud.json")
+    res.check(cloud_save_button(d) is True, "nothing typed: Save and Check is off")
+    placeholder = d.page.eval("document.querySelector(%s).placeholder" % json.dumps(VIEW + "#cloudToken"))
+    res.check("keep the current token" in placeholder, "an empty token box keeps the current token", placeholder)
+
+    bodies = []
+    reply = {"payload": {"error": "this token is for I-RVDX, not I-NEW"}, "status": 400}
+    d.srv.post_rest["/cloud/config"] = lambda body: bodies.append(json.loads(body)) or (reply["payload"], reply["status"])
+    other = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJJLVJWRFgifQ.c2ln"
+    set_input(d, "cloudEdit.deviceId", "I-NEW")
+    set_input(d, "cloudEdit.token", "  " + other[:20] + "\n" + other[20:] + "\n")
+    res.check(cloud_save_button(d) is False, "a pasted token turns Save and Check on")
+    press(d, "Save and Check")
+    d.page.pump(0.6)
+    res.check(len(bodies) == 1 and bodies[0]["device_id"] == "I-NEW" and other in bodies[0]["authorization"].replace("\n", ""),
+              "the aircraft and the token are posted", bodies)
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("NOT SAVED" in text and "this token is for I-RVDX, not I-NEW" in text,
+              "a refused token reads NOT SAVED with the daemon's reason", text[-400:])
+    res.check(d.page.eval(SCOPE + ".cloudEdit.token").strip() != "", "a refused token stays in the box to fix")
+
+    good = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJJLU5FVyJ9.c2ln"
+    saved = dict(CLOUD_OK, deviceId="I-NEW", token=dict(CLOUD_OK["token"], audience=["I-NEW"], masked="eyJh…c2lm"))
+    reply.update(payload=saved, status=200)
+    set_input(d, "cloudEdit.token", good)
+    res.check(d.page.eval(SCOPE + ".cloudEdit.error") == "", "typing again clears the refusal")
+    press(d, "Save and Check")
+    d.page.pump(0.6)
+    res.check(len(bodies) == 2 and bodies[1] == {"device_id": "I-NEW", "authorization": good},
+              "the new token is posted", bodies[-1:])
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("SAVED" in text and "NOT SAVED" not in text and "eyJh…c2lm" in text and "CONNECTED" in text,
+              "the daemon's answer is shown at once: saved, the new token masked, connected", text[:200])
+    res.check(d.page.eval(SCOPE + ".cloudEdit.token") == "" and good not in text,
+              "the token box empties after the save, the token is not on the page")
+    res.check(cloud_save_button(d) is True, "saved: Save and Check is off again")
+    d.shot("settings_cloud_saved")
+    del d.srv.post_rest["/cloud/config"]
+    answer["body"] = CLOUD_OK
 
 
 def posted_bodies_test(d, res):
@@ -646,10 +776,13 @@ def main():
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
                              autopilot_test, ahrs_test, receiver_test, hardware_test,
-                             switchboard_test, audio_test):
+                             switchboard_test, audio_test, cloud_test):
             section_test(d, res)
         posted_bodies_test(d, res)
-        res.check(not d.js_errors(), "no JS errors in the whole run", d.js_errors()[:2])
+        # The browser logs the refusal cloud_editor_test asks for: one 400, no more
+        errors = [e for e in d.js_errors() if "status of 400" not in e]
+        refusals = len(d.js_errors()) - len(errors)
+        res.check(not errors and refusals <= 1, "no JS errors in the whole run", d.js_errors()[:2])
 
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0

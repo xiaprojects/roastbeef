@@ -196,6 +196,9 @@ class FakeStratux:
         self._thread = None
         self._port = port
         self.posted = []            # every POST body the UI sent, for assertions
+        # path -> fn(body bytes) returning (payload, status): a POST the
+        # test answers itself, a refusal included
+        self.post_rest = {}
         self.deleted = []           # every DELETE path the UI sent
         self.missing = []           # paths that 404'd, so tests can spot dead assets
         # Plain GET endpoints the plates poll on load. Without these the browser
@@ -313,6 +316,9 @@ class FakeStratux:
                 if outer.upstream:
                     return self._write_upstream(body)
                 outer.posted.append((self.path, body.decode("utf-8", "replace")))
+                if path in outer.post_rest:
+                    payload, status = outer.post_rest[path](body)
+                    return self._json(payload, status)
                 if path == "/autopilot":
                     try:
                         outer.route = json.loads(body or b"[]")

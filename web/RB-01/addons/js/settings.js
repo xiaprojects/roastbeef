@@ -62,7 +62,8 @@
  *   Receiver       ownship Mode S codes, watch list, PPM, dump1090 gain, the
  *                  bearingless target circle, the traffic source in the
  *                  callsign, and the serial outputs (one post per port).
- *   Hardware       the receivers, sensors and features the daemon runs.
+ *   Hardware       the receivers, sensors and features the daemon runs, and the
+ *                  terrain function (Terrain_*, main/terrain.go).
  *   Switchboard    Switches, the tiles of plates/switchboard.html: name, type
  *                  (Command run by the daemon, or Display toggle run by the
  *                  browser) and the command or toggle; posted as a whole list.
@@ -71,6 +72,16 @@
  *   Audio          this display's sound switches, localStorage flags
  *                  (Display_Audio_*), the same ones the Switchboard's display
  *                  toggles flip in flight (plates/js/switchboard.js).
+ *
+ * One section is a status with its own small editor, not a file:
+ *   Cloud          GET /cloud/status (main/cloud.go): what
+ *                  /boot/firmware/rb/rb-cloud.json holds (device id, server,
+ *                  the token's claims, never the token) and whether RB-Cloud
+ *                  answers with that device's flight list, as the uploader
+ *                  asks it. Checked again on every visit to the tab.
+ *                  POST /cloud/config writes the aircraft name and a pasted
+ *                  device token (empty keeps the current one); the daemon
+ *                  refuses a token that cannot work and answers the status.
  *
  * The speed gauge and every EMS widget share the same shape (label, unit,
  * min/max, scale sweep in degrees, coloured arcs), so one editor serves both;
@@ -88,6 +99,8 @@
  * curl "http://localhost/setSettings" -X POST -d '{"Autopilot_HomeWaypoint":{"Lat":41.95,"Lon":12.5,"Ele":0,"Cmt":"Home"}}'
  * curl "http://localhost/setSettings" -X POST -d '{"IMUMapping":[2,0]}'
  * curl "http://localhost/setSettings" -X POST -d '{"PPM":0,"WatchList":"LIRU LIRA"}'
+ * curl "http://localhost/cloud/status"
+ * curl "http://localhost/cloud/config" -X POST -d '{"device_id":"I-RVDX","authorization":"DEMO"}'
  *
 */
 
@@ -98,6 +111,8 @@ var URL_EMS_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/ems.json";
 var URL_NAVIGATION_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/navigation.json";
 var URL_KEYPAD_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/keypad.json";
 var URL_CALIBRATE_AIRSPEED = URL_HOST_PROTOCOL + URL_HOST_BASE + "/calibrateAirspeed";
+var URL_CLOUD_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/status";
+var URL_CLOUD_CONFIG = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/config";
 // URL_SETTINGS_GET / URL_SETTINGS_SET come from js/global.js
 
 // How /setSettings type-asserts each stratux.conf key (handleSettingsSetRequest
@@ -109,9 +124,10 @@ var SETTINGS_CONF_TYPES = {
         "GPS_Enabled", "UAT_Enabled", "ES_Enabled", "OGN_Enabled", "AIS_Enabled", "APRS_Enabled",
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "Ping_Enabled", "Pong_Enabled", "OGNI2CTXEnabled",
         "Camera_Enabled", "Audio_Enabled", "Autopilot_Enabled", "AutopilotUdp_Enabled",
-        "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled"
+        "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
+        "Terrain_Enabled", "Terrain_Alerts_Enabled"
     ],
-    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port"],
+    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh"],
     float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset"],
     string: ["OwnshipModeS", "WatchList", "GLimits"]
 };
@@ -119,6 +135,8 @@ var SETTINGS_CONF_TYPES = {
 // AirspeedScale bounds, as validAirspeedScale in main/airspeed.go
 var AIRSPEED_SCALE_MIN = 0.5;
 var AIRSPEED_SCALE_MAX = 1.5;
+// Terrain_Alerts_MinSpeedKmh bounds, as TERRAIN_SPEED_SETTING_MAX_KMH in main/terrain.go
+var TERRAIN_MIN_SPEED_MAX_KMH = 500;
 // POST /calibrateAirspeed averages 2 s of samples before it saves the offset
 var AIRSPEED_ZERO_WAIT_MS = 2600;
 
@@ -156,7 +174,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         { id: "switchboard", label: "Switchboard" },
         { id: "audio", label: "Audio" },
         { id: "navigation", label: "Navigation" },
-        { id: "keypad", label: "Keypad" }
+        { id: "keypad", label: "Keypad" },
+        { id: "cloud", label: "Cloud" }
     ];
     $scope.section = "aircraft";
     $scope.state = {};
@@ -721,7 +740,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "AirspeedScale", "AirspeedZeroOffset",
         "PWMDutyMin", "Ping_Enabled", "Pong_Enabled",
         "OGNI2CTXEnabled", "Camera_Enabled", "Audio_Enabled", "Autopilot_Enabled", "AutopilotUdp_Enabled",
-        "AutopilotUdp_Port", "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled"
+        "AutopilotUdp_Port", "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
+        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Terrain_Alerts_MinSpeedKmh"
     ], {
         // The zero offset is measured by the daemon (Zero Airspeed below), never typed
         skip: ["AirspeedZeroOffset"],
@@ -741,6 +761,10 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             }
             if (obj.AutopilotUdp_Port < 1 || obj.AutopilotUdp_Port > 65535) {
                 return "Autopilot UDP port: 1 to 65535.";
+            }
+            // The daemon refuses a speed outside 0..500 km/h (managementinterface.go)
+            if (obj.Terrain_Alerts_MinSpeedKmh < 0 || obj.Terrain_Alerts_MinSpeedKmh > TERRAIN_MIN_SPEED_MAX_KMH) {
+                return "Terrain minimum ground speed: 0 to " + TERRAIN_MIN_SPEED_MAX_KMH + " km/h (0 = 45 kt).";
             }
             return "";
         }
@@ -961,7 +985,15 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         { key: "Display_Audio_GLoad_Enabled", toggle: "AUDIO_STATUS_GMETER", label: "G-Load Tones",
             hint: "beeps with the G load on every page, needs the Beeper" },
         { key: "Display_Audio_Alerts_Enabled", toggle: "AUDIO_STATUS_ALARMS", label: "Alert Sounds",
-            hint: "the sound of each alert (alertsMapping.json)" }
+            hint: "the sound of each alert (alertsMapping.json)" },
+        // The spoken callouts (docs/tech-debt/spoken-callouts.md): on until turned
+        // off, a flag never written reads as on (defaultOn, as the Switchboard)
+        { key: "Display_Audio_UnusualAttitude_Enabled", toggle: "AUDIO_STATUS_UNUSUALATTITUDE", label: "Unusual Attitude",
+            hint: "bank angle callout", defaultOn: true },
+        { key: "Display_Audio_Agl_Enabled", toggle: "AUDIO_STATUS_AGL", label: "Altitude Callouts",
+            hint: "500 / 1000 ft, selected altitude, altitude deviation", defaultOn: true },
+        { key: "Display_Audio_AircraftLimits_Enabled", toggle: "AUDIO_STATUS_AIRCRAFTLIMITS", label: "Aircraft Limits",
+            hint: "VNO, VNE and low speed callouts", defaultOn: true }
     ];
     // The volume servicebuzzer.js gives the beeper at boot when it is on.
     const BEEPER_VOLUME = 75;
@@ -971,7 +1003,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         load: function () {
             var obj = {};
             $scope.audioFlags.forEach(function (flag) {
-                obj[flag.key] = localDisplayGetFlag(flag.key) == "true";
+                const value = localDisplayGetFlag(flag.key);
+                obj[flag.key] = flag.defaultOn === true ? value != "false" : value == "true";
             });
             return obj;
         },
@@ -1148,6 +1181,100 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         return item.Uri;
     };
 
+    // Cloud: read-only, the daemon re-reads rb-cloud.json and asks RB-Cloud on
+    // every GET, so a reload is the connection check.
+    const cloudSection = {
+        // lazy: not fetched with the others, the check can take 10 s of network
+        getUrl: URL_CLOUD_STATUS, name: "rb-cloud.json", readOnly: true, lazy: true,
+        normalize: function (db) {
+            db.placeholders = db.placeholders || [];
+            // The editor starts from the file's aircraft, not the template's
+            if ($scope.cloudEdit.deviceId === null) {
+                $scope.cloudEdit.deviceId = db.placeholders.indexOf("device_id") < 0 ? (db.deviceId || "") : "";
+            }
+            return db;
+        },
+        applyLive: function () { }
+    };
+
+    // The aircraft name and token editor. The token is write-only: the page
+    // never holds the current one, so an empty box keeps it.
+    $scope.cloudEdit = { deviceId: null, token: "", status: "", error: "" };
+
+    // The file has a token worth keeping: Save may leave the box empty.
+    $scope.cloudHasToken = function () {
+        const c = $scope.cloud;
+        return !!(c && c.token && c.placeholders.indexOf("authorization") < 0);
+    };
+
+    $scope.cloudEditChanged = function () {
+        const e = $scope.cloudEdit;
+        const c = $scope.cloud;
+        if (e.status == "saving") {
+            return false;
+        }
+        return e.token.trim() !== "" || (c !== null && (e.deviceId || "").trim() !== (c.deviceId || ""));
+    };
+
+    $scope.cloudEditTyped = function () {
+        if ($scope.cloudEdit.status != "saving") {
+            $scope.cloudEdit.status = "";
+            $scope.cloudEdit.error = "";
+        }
+    };
+
+    $scope.saveCloud = function () {
+        const e = $scope.cloudEdit;
+        e.status = "saving";
+        e.error = "";
+        $scope.state.cloud.checking = true;
+        const body = { device_id: (e.deviceId || "").trim(), authorization: e.token };
+        $http.post(URL_CLOUD_CONFIG, angular.toJson(body)).then(function (response) {
+            e.token = "";
+            e.deviceId = body.device_id;
+            e.status = "saved";
+            applyLoaded("cloud", angular.fromJson(response.data));
+        }, function (response) {
+            const data = response.data && typeof response.data === "object" ? response.data : {};
+            e.status = "error";
+            e.error = data.error || ("Save failed (HTTP " + response.status + ")");
+            $scope.state.cloud.checking = false;
+        });
+    };
+
+    $scope.cloudTime = function (unix) {
+        if (!unix) {
+            return "";
+        }
+        return new Date(unix * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    };
+
+    // Whole days until the token expires, negative once it has.
+    $scope.cloudTokenDays = function () {
+        const token = $scope.cloud ? $scope.cloud.token : null;
+        if (!token || !token.expires) {
+            return null;
+        }
+        return Math.floor((token.expires * 1000 - Date.now()) / 86400000);
+    };
+
+    // One word for the heading: CONNECTED, NOT CONNECTED, NOT CONFIGURED.
+    $scope.cloudVerdict = function () {
+        const c = $scope.cloud;
+        if (!c) {
+            return "";
+        }
+        if (c.connected) {
+            return "connected";
+        }
+        return c.checked ? "failed" : "unconfigured";
+    };
+
+    $scope.checkCloud = function () {
+        $scope.state.cloud.checking = true;
+        $scope.reload("cloud");
+    };
+
     const files = {
         aircraft: { getUrl: URL_AIRCRAFT_SETTINGS, postUrl: URL_AIRCRAFT_SETTINGS, name: "aircraft.json",
             normalize: normalizeAircraft, serialize: angular.toJson, applyLive: applyAircraftLive,
@@ -1175,7 +1302,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         navigation: { getUrl: URL_NAVIGATION_SETTINGS, postUrl: URL_NAVIGATION_SETTINGS, name: "navigation.json",
             normalize: normalizeNavigation, serialize: angular.toJson, applyLive: applyNavigationLive },
         keypad: { getUrl: URL_KEYPAD_SETTINGS, postUrl: URL_KEYPAD_SETTINGS, name: "keypad.json",
-            normalize: normalizeKeypad, serialize: angular.toJson, applyLive: applyKeypadLive }
+            normalize: normalizeKeypad, serialize: angular.toJson, applyLive: applyKeypadLive },
+        cloud: cloudSection
     };
 
     $scope.file = function () {
@@ -1184,6 +1312,11 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
 
     $scope.fileName = function () {
         return files[$scope.section].name;
+    };
+
+    // A status section has nothing to save.
+    $scope.fileReadOnly = function () {
+        return files[$scope.section].readOnly === true;
     };
 
     // What Save would post, for the preview.
@@ -1217,6 +1350,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         $scope.section = section;
         $scope.edit.showJson = false;
         refreshGauge();
+        if (section == "cloud") {
+            $scope.checkCloud();
+        }
     };
 
     // Why the current section cannot be saved as it stands, or "".
@@ -1326,12 +1462,14 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         state.saved = angular.copy($scope[section]);
         state.saveStatus = "";
         state.loadError = "";
+        state.checking = false;
         refreshGauge();
     }
 
     function loadFailed(section, message) {
         $scope[section] = null;
         $scope.state[section].loadError = message;
+        $scope.state[section].checking = false;
         refreshGauge();
     }
 
@@ -1380,6 +1518,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         Object.keys(files).forEach(function (section) {
             if (files[section].local) {
                 loadLocal(section);
+                return;
+            }
+            if (files[section].lazy) {
                 return;
             }
             const url = files[section].getUrl;

@@ -458,8 +458,64 @@
                 </div>
             </div>
         </div>
+        <!-- Cloud: GET /cloud/status (main/cloud.go); the editor is in the right column -->
+        <div class="panel-group col-sm-12" ng-if="section == 'cloud' && cloud">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    RB-Cloud Connection
+                    <span ng-if="state.cloud.checking" class="label label-info pull-right">CHECKING</span>
+                    <span ng-if="!state.cloud.checking && cloudVerdict() == 'connected'" class="label label-success pull-right">CONNECTED</span>
+                    <span ng-if="!state.cloud.checking && cloudVerdict() == 'failed'" class="label label-danger pull-right">NOT CONNECTED</span>
+                    <span ng-if="!state.cloud.checking && cloudVerdict() == 'unconfigured'" class="label label-warning pull-right">NOT CONFIGURED</span>
+                </div>
+                <div class="panel-body">
+                    <div class="addonSettingsRow addonSettingsCloudRow">
+                        <label class="control-label col-xs-5">Status</label>
+                        <div class="col-xs-7">
+                            <span ng-if="cloud.connected" class="text-success">Connected: the server accepts this device and its token</span>
+                            <span ng-if="cloud.checked && !cloud.connected" class="text-danger">{{cloud.error}}</span>
+                            <span ng-if="!cloud.checked" class="text-warning">Not checked: rb-cloud.json {{cloud.configError}}</span>
+                        </div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.checked">
+                        <label class="control-label col-xs-5">Server Answer</label>
+                        <div class="col-xs-7">
+                            <span ng-if="cloud.httpStatus">HTTP {{cloud.httpStatus}}</span>
+                            <span ng-if="!cloud.httpStatus">no answer</span>
+                            in {{cloud.latencyMs}} ms
+                        </div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.connected">
+                        <label class="control-label col-xs-5">Flight Logs<br /><small>on RB-Cloud</small></label>
+                        <div class="col-xs-7">{{cloud.flightsCount}}</div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.connected && cloud.lastFlight">
+                        <label class="control-label col-xs-5">Newest Log<br /><small>server time</small></label>
+                        <div class="col-xs-7">{{cloud.lastFlight}}<br /><small>{{cloud.lastModified.replace('T', ' ')}}</small></div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow">
+                        <label class="control-label col-xs-5">Uploader<br /><small>rb_cloud_sync service</small></label>
+                        <div class="col-xs-7">
+                            <span ng-class="cloud.uploaderService == 'active' ? 'text-success' : 'text-warning'">{{cloud.uploaderService}}</span>
+                        </div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.checkedAt">
+                        <label class="control-label col-xs-5">Checked</label>
+                        <div class="col-xs-7">{{cloudTime(cloud.checkedAt)}}</div>
+                    </div>
+                    <div class="form-group addonSettingsRow">
+                        <div class="col-xs-12">
+                            <button class="btn btn-primary btn-block" ng-click="checkCloud()"
+                                ng-disabled="state.cloud.checking">Check Now</button>
+                        </div>
+                    </div>
+                    <div class="addonSettingsHint">The uploader sends the flight logs every 5 minutes when the
+                        aircraft is on a network with Internet (a hangar Wi-Fi). Not connected in flight is normal.</div>
+                </div>
+            </div>
+        </div>
         <!-- Save / Reload of the current section's file -->
-        <div class="panel-group col-sm-12" ng-if="file()">
+        <div class="panel-group col-sm-12" ng-if="file() && !fileReadOnly()">
             <div class="panel panel-default">
                 <div class="panel-heading">
                     {{fileName()}}
@@ -777,6 +833,132 @@
                 </div>
             </div>
         </div>
+        <!-- Terrain: main/terrain.go, stratux.conf Terrain_*; the daemon applies them at once -->
+        <div class="panel-group col-sm-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">Terrain Alerts</div>
+                <div class="panel-body">
+                    <form name="TerrainForm" novalidate>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Terrain Function<br /><small>predicts the path against the terrain grid</small></label>
+                            <div class="col-xs-7"><ui-switch ng-model="hardware.Terrain_Enabled"></ui-switch></div>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="hardware.Terrain_Enabled">
+                            <label class="control-label col-xs-5">Spoken Alerts<br /><small>off: status only, no alert</small></label>
+                            <div class="col-xs-7"><ui-switch ng-model="hardware.Terrain_Alerts_Enabled"></ui-switch></div>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="hardware.Terrain_Enabled">
+                            <label class="control-label col-xs-5">Minimum Ground Speed<br /><small>km/h, 0 = 45 kt (83 km/h)</small></label>
+                            <input class="col-xs-7" type="number" step="1" min="0" max="500" ng-model="hardware.Terrain_Alerts_MinSpeedKmh" />
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">Below the minimum GPS ground speed the aircraft counts as on the ground:
+                        nothing is evaluated or announced. A headwind can take a slow cruise below a high value.
+                        Applied at once, no restart.</div>
+                </div>
+            </div>
+        </div>
     </div>
     <!-- End Right Col -->
+    <!-- Cloud: what rb-cloud.json holds; the token itself is never shown -->
+    <div class="col-sm-6" ng-if="section == 'cloud' && cloud">
+        <div class="panel-group col-sm-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    rb-cloud.json
+                    <span ng-if="!cloud.configFound" class="label label-danger pull-right">MISSING</span>
+                    <span ng-if="cloud.configFound && cloud.configError" class="label label-warning pull-right">INCOMPLETE</span>
+                    <span ng-if="cloud.configFound && !cloud.configError" class="label label-success pull-right">OK</span>
+                </div>
+                <div class="panel-body">
+                    <div class="addonSettingsRow addonSettingsCloudRow">
+                        <label class="control-label col-xs-5">File</label>
+                        <div class="col-xs-7">{{cloud.configPath}}<br />
+                            <small ng-if="cloud.configTime">changed {{cloudTime(cloud.configTime)}}</small>
+                            <small ng-if="cloud.configError" class="text-warning">{{cloud.configError}}</small></div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.configFound">
+                        <label class="control-label col-xs-5">Device ID</label>
+                        <div class="col-xs-7">{{cloud.deviceId || "&mdash;"}}</div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.configFound">
+                        <label class="control-label col-xs-5">Server</label>
+                        <div class="col-xs-7 addonSettingsCloudUrl">{{cloud.baseUrl || "&mdash;"}}</div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.configFound">
+                        <label class="control-label col-xs-5">Token</label>
+                        <div class="col-xs-7">
+                            <span ng-if="!cloud.token">&mdash;</span>
+                            <span ng-if="cloud.token">{{cloud.token.masked}}<br />
+                                <small ng-if="cloud.token.demo" class="text-warning">public DEMO login: reads the demo flights, cannot upload</small>
+                                <small ng-if="!cloud.token.demo && !cloud.token.valid" class="text-danger">not a valid token</small>
+                                <small ng-if="cloud.token.valid && cloud.token.type == 'web'" class="text-danger">a website login token: cannot upload</small>
+                                <small ng-if="cloud.token.valid && cloud.token.type != 'web'">device token<span ng-if="cloud.token.role && cloud.token.role != 'device'">, {{cloud.token.role}}</span></small>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.token.valid && cloud.token.audience.length">
+                        <label class="control-label col-xs-5">Grants<br /><small>device IDs</small></label>
+                        <div class="col-xs-7">{{cloud.token.audience.join(", ")}}<br />
+                            <small ng-if="cloud.token.audienceMismatch" class="text-danger">not this Device ID: the server will refuse it</small></div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="cloud.token.valid">
+                        <label class="control-label col-xs-5">Expires</label>
+                        <div class="col-xs-7">
+                            <span ng-if="!cloud.token.expires">never</span>
+                            <span ng-if="cloud.token.expires">{{cloudTime(cloud.token.expires)}}<br />
+                                <small ng-if="cloud.token.expired" class="text-danger">EXPIRED: ask RB-Avionics for a new token</small>
+                                <small ng-if="!cloud.token.expired && cloudTokenDays() !== null"
+                                    ng-class="cloudTokenDays() < 30 ? 'text-warning' : ''">in {{cloudTokenDays()}} days</small>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="addonSettingsHint">The expiry and device IDs are read from the token here; only the
+                        server can tell whether it is genuine.</div>
+                </div>
+            </div>
+        </div>
+        <!-- Cloud editor: POST /cloud/config writes the aircraft and the token into rb-cloud.json -->
+        <div class="panel-group col-sm-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    Aircraft and Token
+                    <span ng-if="cloudEdit.status == 'saving'" class="label label-info pull-right">SAVING</span>
+                    <span ng-if="cloudEdit.status == 'saved'" class="label label-success pull-right">SAVED</span>
+                    <span ng-if="cloudEdit.status == 'error'" class="label label-danger pull-right">NOT SAVED</span>
+                </div>
+                <div class="panel-body">
+                    <form name="CloudForm" novalidate ng-submit="saveCloud()">
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5" for="cloudDeviceId">Aircraft Name<br /><small>as on RB-Cloud, e.g. I-RVDX</small></label>
+                            <div class="col-xs-7">
+                                <input id="cloudDeviceId" class="form-control" type="text" maxlength="64"
+                                    autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                    placeholder="I-ABCD" ng-model="cloudEdit.deviceId" ng-change="cloudEditTyped()" />
+                            </div>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5" for="cloudToken">Device Token<br /><small>paste it whole</small></label>
+                            <div class="col-xs-7">
+                                <textarea id="cloudToken" class="form-control addonSettingsMono addonSettingsCloudToken" rows="4"
+                                    autocomplete="off" autocapitalize="off" spellcheck="false"
+                                    placeholder="{{cloudHasToken() ? 'Empty: keep the current token' : 'eyJhbGciOi…'}}"
+                                    ng-model="cloudEdit.token" ng-change="cloudEditTyped()"></textarea>
+                            </div>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <div class="col-xs-12">
+                                <button type="submit" class="btn btn-primary btn-block"
+                                    ng-disabled="!cloudEditChanged() || !(cloudEdit.deviceId || '').trim() || (!cloudHasToken() && !cloudEdit.token.trim())">Save and Check</button>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint text-danger" ng-if="cloudEdit.error">{{cloudEdit.error}}</div>
+                    <div class="addonSettingsHint">Paste the device token RB-Avionics gave you for this aircraft. It is
+                        written to rb-cloud.json and never shown again; the uploader uses it from its next round,
+                        no restart.</div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
