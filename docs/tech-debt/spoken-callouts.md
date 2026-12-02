@@ -10,7 +10,8 @@ the flight test.**
 
 ## Owner's decisions (2026-11-26)
 
-1. A new thread that runs at 2 Hz.
+1. A new thread that runs at 1 Hz (2 Hz in the first plan, relaxed by the owner on
+   2026-12-02; see "Why 1 Hz" below).
 2. The thread reads `mySituation`.
 3. It uses the simplest algorithm that can tell the current flight phase.
 4. The alerts it raises are notifications only.
@@ -37,7 +38,7 @@ tree.
 
 | Item | Where |
 | --- | --- |
-| The loop | `main/callouts.go`, `CalloutsStratuxPlugin`, built like `TerrainStratuxPlugin` and `IcingStratuxPlugin`: `InitFunc()` starts `ListenerFunc()`, a `time.NewTicker(500 * time.Millisecond)`, and `ShutdownFunc()` clears `enabled` |
+| The loop | `main/callouts.go`, `CalloutsStratuxPlugin`, built like `TerrainStratuxPlugin` and `IcingStratuxPlugin`: `InitFunc()` starts `ListenerFunc()`, a `time.NewTicker(1 * time.Second)`, and `ShutdownFunc()` clears `enabled` |
 | Start and stop | `main/gen_gdl90.go`: `callouts.InitFunc()` after `terrain.InitFunc()`, so it can read `Terrain_AglFt`. `callouts.ShutdownFunc()` goes next to `terrain.ShutdownFunc()` in `gracefulShutdown()` |
 | Pure logic | `calloutsEvaluate(in calloutInput, st *calloutState, cfg calloutConfig, now time.Time) []calloutEvent`, with no globals, so the tests can drive it |
 | Event types | `main/alerts.go`: `EVENT_TYPE_CALLOUT_*`, 30 to 37 (26 to 29 went to the core-function failure alerts of RB-HLR-ALR-150, 2026-11-27), with `EVENT_TYPE_COUNT` moved past the last one |
@@ -52,7 +53,18 @@ tree.
 | Tests | `main/callouts_test.go`, `alerts_test.go`, a display test for the flags |
 | Docs | this file, `docs/settings-reference.md`, `docs/http-api.md` (the status fields, `selected_altitude_ft`) |
 
-### One cycle (every 500 ms)
+### Why 1 Hz
+
+The owner asked on 2026-12-02 to relax the thread from 2 Hz to 1 Hz, the rate of
+`main/terrain.go`. The callouts are advisories on an experimental aircraft, not a TAWS
+function, and no FAA standard sets an evaluation rate for them. GPS fixes, the source of
+ground speed and AGL, arrive at about 1 Hz on RB-01, so a faster loop sees no new data for
+those callouts. What 1 Hz costs is time on the attitude and airspeed callouts: a callout
+confirmed over 2 cycles now takes 2 s instead of 1 s (3 s in the worst case, against 1.5 s),
+and VNE, confirmed in 1 cycle, up to 1 s. The cycle counts stay, so the debounce against
+AHRS and pitot noise is unchanged.
+
+### One cycle (every second)
 
 1. **Read** (`readSituation()`): take each mutex once, copy the fields, unlock.
    - `muAttitude`: `AHRSRoll`, plus `isAHRSValid()` (attitude under 1 s old and a GPS fix).
@@ -116,7 +128,7 @@ against the recorded flights.
 
 | Event type | Title (en-US) | Display flag | Condition (default) | Clears / re-arms when | Repeat | Phases where it can sound |
 | --- | --- | --- | --- | --- | --- | --- |
-| `EVENT_TYPE_CALLOUT_BANK` (30) | Bank angle | `AUDIO_STATUS_UNUSUALATTITUDE` | \|roll\| ≥ 45° for 2 cycles (1 s), AHRS valid | \|roll\| < 40° | 10 s while it holds | TAKEOFF, ENROUTE, APPROACH |
+| `EVENT_TYPE_CALLOUT_BANK` (30) | Bank angle | `AUDIO_STATUS_UNUSUALATTITUDE` | \|roll\| ≥ 45° for 2 cycles (2 s), AHRS valid | \|roll\| < 40° | 10 s while it holds | TAKEOFF, ENROUTE, APPROACH |
 | `EVENT_TYPE_CALLOUT_VNO` (31) | Speed, caution range | `AUDIO_STATUS_AIRCRAFTLIMITS` | speed ≥ `vnoKt` for 2 cycles | speed < `vnoKt` − 3 kt | once until it clears | all airborne |
 | `EVENT_TYPE_CALLOUT_VNE` (32) | Overspeed | `AUDIO_STATUS_AIRCRAFTLIMITS` | speed ≥ `vneKt` for 1 cycle | speed < `vneKt` − 3 kt | 5 s while it holds | all airborne |
 | `EVENT_TYPE_CALLOUT_LOW_SPEED` (33) | Low speed | `AUDIO_STATUS_AIRCRAFTLIMITS` | speed ≤ `lowSpeedKt` for 2 cycles | speed > `lowSpeedKt` + 3 kt | 5 s while it holds | TAKEOFF (above 100 ft AGL), ENROUTE, APPROACH (above 100 ft AGL) |
@@ -237,6 +249,11 @@ differ:
   adds tiles of type 5 ("Display toggle") with these names, as for `AUDIO_STATUS_GMETER`.
   `$scope.audioFlags` in the settings page gets the three rows, so the flags can also be set
   there.
+  **Built 2026-12-02, ahead of the daemon side:** the shared table is
+  `SWITCHBOARD_DISPLAY_TOGGLES` in `switchboard.js`, the settings page has the three rows
+  (`defaultOn`), and the image's `stratux.json` has the tiles `AUD BNK`, `AUD AGL` and
+  `AUD LIM`. Nothing reads the flags yet: `raiseAlert()` and the `Group` field come with
+  `main/callouts.go`.
 
 **Who plays the sound.** The display, not the daemon. A per-browser flag can only silence
 what that browser plays, so `pushEvent()` does not start `aplay` for a mapping row that has
@@ -294,7 +311,7 @@ changes, so an edit from the HMI takes effect without a restart.
 
 | Id | The system shall | Verification |
 | --- | --- | --- |
-| CAL-010 | Evaluate the callouts every 500 ms in the daemon, with no display connected | Test |
+| CAL-010 | Evaluate the callouts every second in the daemon, with no display connected | Test |
 | CAL-020 | Classify the phase as UNKNOWN, GROUND, TAKEOFF, ENROUTE or APPROACH with the transitions and filters above, and publish it in `Callouts_Phase` | Test, replay |
 | CAL-030 | Keep every callout quiet in GROUND and UNKNOWN | Test |
 | CAL-040 | Raise each callout as a one-shot event of its own type, `Active` false, kept in the alert list and the flight log | Test |

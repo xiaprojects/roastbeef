@@ -51,52 +51,37 @@ const URL_SWITCHES_GET = URL_SETTINGS_GET;
 const URL_SWITCH_SET = URL_HOST_PROTOCOL + URL_HOST_BASE + "/switches";
 
 
-function switchBoardHelperGet(switchId) {
-  switch (switchId) {
-    case "AUDIO_STATUS":
-      if (localDisplayGetFlag("Display_Audio_Enabled") == "true") {
-        return SW_STATUS_FINISH_0;
-      } else {
-        return SW_STATUS_UNKNOWN;
-      }
-      break;
-    case "AUDIO_STATUS_GMETER":
-      if (localDisplayGetFlag("Display_Audio_GLoad_Enabled") == "true") {
-        return SW_STATUS_FINISH_0;
-      } else {
-        return SW_STATUS_UNKNOWN;
-      }
-      break;
-    case "AUDIO_STATUS_ALARMS":
-      if (localDisplayGetFlag("Display_Audio_Alerts_Enabled") == "true") {
-        return SW_STATUS_FINISH_0;
-      } else {
-        return SW_STATUS_UNKNOWN;
-      }
-      break;
+// The Display toggles (switch Type 5): each names one localStorage flag of this
+// display. The callout flags (docs/tech-debt/spoken-callouts.md) are on until
+// the pilot turns them off, so a key never written reads as on; the older
+// flags keep reading a missing key as off.
+const SWITCHBOARD_DISPLAY_TOGGLES = {
+  "AUDIO_STATUS": { key: "Display_Audio_Enabled", defaultOn: false },
+  "AUDIO_STATUS_GMETER": { key: "Display_Audio_GLoad_Enabled", defaultOn: false },
+  "AUDIO_STATUS_ALARMS": { key: "Display_Audio_Alerts_Enabled", defaultOn: false },
+  "AUDIO_STATUS_UNUSUALATTITUDE": { key: "Display_Audio_UnusualAttitude_Enabled", defaultOn: true },
+  "AUDIO_STATUS_AGL": { key: "Display_Audio_Agl_Enabled", defaultOn: true },
+  "AUDIO_STATUS_AIRCRAFTLIMITS": { key: "Display_Audio_AircraftLimits_Enabled", defaultOn: true }
+};
 
-
-  }
-  return SW_STATUS_FINISH_2;
+// Is the flag `key` on in this display, `defaultOn` when it was never written.
+function displayFlagIsOn(key, defaultOn) {
+  const value = localDisplayGetFlag(key);
+  return defaultOn ? value != "false" : value == "true";
 }
 
-function switchBoardHelperToggle(switchId){
-  switch (switchId) {
-    case "AUDIO_STATUS":
-      var prevValue = localDisplayGetFlag("Display_Audio_Enabled") == "true";
-      var newValue = !prevValue;
-      window.localStorage.setItem("Display_Audio_Enabled", newValue);
-      break;
-    case "AUDIO_STATUS_GMETER":
-      var prevValue = localDisplayGetFlag("Display_Audio_GLoad_Enabled") == "true";
-      var newValue = !prevValue;
-      window.localStorage.setItem("Display_Audio_GLoad_Enabled", newValue);
-      break;
-    case "AUDIO_STATUS_ALARMS":
-      var prevValue = localDisplayGetFlag("Display_Audio_Alerts_Enabled") == "true";
-      var newValue = !prevValue;
-      window.localStorage.setItem("Display_Audio_Alerts_Enabled", newValue);
-      break;
+function switchBoardHelperGet(switchId) {
+  const toggle = SWITCHBOARD_DISPLAY_TOGGLES[switchId];
+  if (toggle === undefined) {
+    return SW_STATUS_FINISH_2;
+  }
+  return displayFlagIsOn(toggle.key, toggle.defaultOn) ? SW_STATUS_FINISH_0 : SW_STATUS_UNKNOWN;
+}
+
+function switchBoardHelperToggle(switchId) {
+  const toggle = SWITCHBOARD_DISPLAY_TOGGLES[switchId];
+  if (toggle !== undefined) {
+    window.localStorage.setItem(toggle.key, !displayFlagIsOn(toggle.key, toggle.defaultOn));
   }
   return switchBoardHelperGet(switchId);
 }

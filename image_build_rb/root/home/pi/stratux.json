@@ -373,6 +373,33 @@
       "UriStatus": "",
       "EpochStart": 0,
       "EpochFinish": 0
+    },
+    {
+      "Name": "AUD BNK",
+      "Type": 5,
+      "Status": 0,
+      "Uri": "AUDIO_STATUS_UNUSUALATTITUDE",
+      "UriStatus": "",
+      "EpochStart": 0,
+      "EpochFinish": 0
+    },
+    {
+      "Name": "AUD AGL",
+      "Type": 5,
+      "Status": 0,
+      "Uri": "AUDIO_STATUS_AGL",
+      "UriStatus": "",
+      "EpochStart": 0,
+      "EpochFinish": 0
+    },
+    {
+      "Name": "AUD LIM",
+      "Type": 5,
+      "Status": 0,
+      "Uri": "AUDIO_STATUS_AIRCRAFTLIMITS",
+      "UriStatus": "",
+      "EpochStart": 0,
+      "EpochFinish": 0
     }
   ],
   "MagCalibration": {
