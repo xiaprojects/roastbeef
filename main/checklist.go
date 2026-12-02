@@ -77,7 +77,7 @@ func (checklistInstance *CheckStratuxPlugin)InitFunc() bool {
 	checklistInstance.checklistData = make([]interface{}, 0)
 	// Load Specified Aircraft Checklist
 	// TODO: delay this and put into a map
-	checklistByAircraft := "/boot/firmware/checklist/default.json"
+	checklistByAircraft := "/boot/firmware/rb/checklist.json"
 	log.Println("Checklist loading: ", checklistByAircraft)
 	byteValue, _ := os.ReadFile(checklistByAircraft)
 	err := json.Unmarshal(byteValue, &checklist.checklistData)
