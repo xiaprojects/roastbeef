@@ -60,6 +60,8 @@ hardware integration). User-facing how-tos live in the
   - [hardware/sensors.md](hardware/sensors.md) — barometric and IMU/AHRS sensors.
   - [hardware/ogn-ais-receivers.md](hardware/ogn-ais-receivers.md) — OGN trackers (RX/TX),
     AIS, and external ADS-B receivers (Ping/Pong/UATRadio).
+  - [hardware/power-budget.md](hardware/power-budget.md) — measured current of an RB-01 +
+    RB-06 installation and the per-device budget, for sizing supplies and fuses.
 
 ## Tech debt
 

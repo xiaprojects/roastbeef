@@ -15,6 +15,7 @@ a new device."
 | OGN trackers (RX/TX), AIS, and external ADS-B receivers (Ping/Pong/UATRadio) | [ogn-ais-receivers.md](ogn-ais-receivers.md) |
 | Cooling | **Raspberry Pi 5 Active Cooler (fan and aluminium heatsink) is mandatory** on RB-01; the Pi firmware drives its fan. The Stratux PWM fan controller (`fancontrol_main/`, `stratux_fancontrol.service`, BCM pin 18) is **not used** and is disabled by the install scripts (2026-11-24). Temperature: `CPUTemp` in `/getStatus`, `cpu_temp_c` / `cpu_fan` from rb-sysmon |
 | Booting from an NVMe SSD instead of the SD card | [nvme-boot.md](nvme-boot.md) |
+| Power budget (measured current at 12 V, per-device draw at 5 V) | [power-budget.md](power-budget.md) |
 
 ## How devices are recognized
 
