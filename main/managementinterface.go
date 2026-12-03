@@ -3224,6 +3224,11 @@ func managementInterface() {
 	// RB-Cloud: rb-cloud.json and the connection check (cloud.go)
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
+	// Storage: free space per device, clean recordings and flight logs (storage.go)
+	http.HandleFunc("/storage/status", handleStorageStatusGet)
+	http.HandleFunc("/storage/clean/playback", handleStorageCleanPlayback)
+	http.HandleFunc("/storage/clean/flightlogs", handleStorageCleanFlightLogs)
+
 	// Radio Platback Feature
 	http.HandleFunc("/playback", handlePlaybackGet)
 	// Resources Feature

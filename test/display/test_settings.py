@@ -180,7 +180,7 @@ def load_test(d, res):
                          % json.dumps(VIEW + ".addonSettingsTabs button"))
     res.check(all(s.lower() in labels.lower() for s in ("Aircraft", "EMS", "Autopilot", "AHRS",
                                                         "Receiver", "Hardware", "Switchboard", "Audio",
-                                                        "Navigation", "Keypad", "Cloud")),
+                                                        "Navigation", "Keypad", "Cloud", "Storage")),
               "every section has a tab", labels)
     loaded = [s for s in SECTIONS if d.page.eval(SCOPE + ".%s !== null" % s)]
     res.check(len(loaded) == len(SECTIONS), "every section loads its configuration",
@@ -732,6 +732,81 @@ def cloud_editor_test(d, res, answer):
     answer["body"] = CLOUD_OK
 
 
+# GET /storage/status as main/storage.go answers it: SD card, logs in RAM, a USB stick.
+GB = 1024 ** 3
+STORAGE_STATUS = {
+    "devices": [
+        {"device": "/dev/mmcblk0p2", "mount": "/", "fsType": "ext4", "kind": "sd",
+         "totalBytes": 29 * GB, "freeBytes": 21 * GB, "usedBytes": 7 * GB, "holds": []},
+        {"device": "tmpfs", "mount": "/var/log", "fsType": "tmpfs", "kind": "ram",
+         "totalBytes": GB, "freeBytes": GB // 20, "usedBytes": GB - GB // 20,
+         "holds": ["flightlogs", "logs", "recordings"]},
+        {"device": "/dev/sda1", "mount": "/media/usb", "fsType": "vfat", "kind": "usb",
+         "totalBytes": 64 * GB, "freeBytes": 60 * GB, "usedBytes": 4 * GB, "holds": []},
+    ],
+    "recordings": {"paths": ["/var/log/playback"], "files": 3, "bytes": 12 * 1024 * 1024},
+    "flightLogs": {"paths": ["/var/log"], "files": 8, "bytes": 300 * 1024 * 1024,
+                   "inUse": "flightlog-20261203101500.0042.sqlite"},
+}
+
+
+def storage_text(d):
+    return d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+
+
+def storage_test(d, res):
+    """Storage: free space per device, and the two delete buttons, each needing a second tap."""
+    calls = []
+    status = json.loads(json.dumps(STORAGE_STATUS))
+    d.srv.rest["/storage/status"] = lambda: calls.append(1) or status
+    res.check(not calls, "the storage status is not read until its tab is opened")
+    tab(d, "Storage")
+    d.page.pump(0.6)
+    res.check(len(calls) == 1, "opening the tab reads the storage status", "%d calls" % len(calls))
+    text = storage_text(d)
+    res.check(all(m in text for m in ("/dev/mmcblk0p2", "/var/log", "/media/usb", "SD card", "RAM", "USB")),
+              "one block per device, with its kind", text[:200])
+    res.check("21.0 GB free" in text and "of 29.0 GB" in text, "free and total are shown per device", text[:300])
+    res.check(d.page.eval("document.querySelectorAll(%s).length"
+                          % json.dumps(VIEW + ".addonSettingsStorageBar .progress-bar-danger")) == 1,
+              "a device 95% full has a red bar")
+    res.check("3 · 12.0 MB" in text and "8 · 300 MB" in text, "files and size of recordings and flight logs", text[-800:])
+    res.check("flightlog-20261203101500.0042.sqlite" in text, "the flight log being written is named as kept")
+    d.shot("settings_storage")
+
+    for folder, path, label, deleted, files in (
+            ("recordings", "/storage/clean/playback", "Delete recordings", 3, 3),
+            ("flightLogs", "/storage/clean/flightlogs", "Delete flight logs", 8, 8)):
+        raw_before = len([p for p, _ in d.srv.posted if p.split("?")[0] == path])
+        press(d, label)
+        raw_after = len([p for p, _ in d.srv.posted if p.split("?")[0] == path])
+        res.check(raw_after == raw_before, "the first tap on %s deletes nothing" % label)
+        res.check("Tap again: delete %d files" % files in storage_text(d), "the first tap asks for a second one")
+        press(d, "Cancel")
+        res.check("Tap again" not in storage_text(d), "Cancel disarms the button")
+
+        after = json.loads(json.dumps(STORAGE_STATUS))
+        after[folder] = dict(after[folder], files=0, bytes=0)
+        d.srv.post_rest[path] = lambda body, a=after, n=deleted: (
+            {"deleted": n, "freedBytes": 5 * 1024 * 1024, "skipped": ["x"] if n == 8 else [], "errors": [], "status": a}, 200)
+        press(d, label)
+        press(d, "Tap again")
+        d.page.pump(0.6)
+        raw_after = len([p for p, _ in d.srv.posted if p.split("?")[0] == path])
+        res.check(raw_after == raw_before + 1, "the second tap posts %s once" % path, "%d posts" % (raw_after - raw_before))
+        text = storage_text(d)
+        res.check("Deleted %d files, freed 5.0 MB" % deleted in text and "DELETED" in text,
+                  "the result is reported", text[-600:])
+        res.check(d.page.eval(SCOPE + ".storage.%s.files" % folder) == 0, "the folder shows empty at once")
+        res.check(d.page.eval("(function(){var b=Array.from(document.querySelectorAll(%s)).find(b=>b.textContent.includes(%s));"
+                              "return b ? b.disabled : null;})()" % (json.dumps(VIEW + ".addonSettings button"), json.dumps(label))) is True,
+                  "an empty folder has nothing to delete")
+        del d.srv.post_rest[path]
+        status = after
+    res.check("kept the log being written" in storage_text(d), "the kept flight log is mentioned")
+    d.shot("settings_storage_cleaned")
+
+
 def posted_bodies_test(d, res):
     """Every body this screen posted must be something the daemon can read."""
     bad_key, bad_type = [], []
@@ -776,7 +851,7 @@ def main():
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
                              autopilot_test, ahrs_test, receiver_test, hardware_test,
-                             switchboard_test, audio_test, cloud_test):
+                             switchboard_test, audio_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)
         # The browser logs the refusal cloud_editor_test asks for: one 400, no more

@@ -82,6 +82,13 @@
  *                  POST /cloud/config writes the aircraft name and a pasted
  *                  device token (empty keeps the current one); the daemon
  *                  refuses a token that cannot work and answers the status.
+ *   Storage        GET /storage/status (main/storage.go): size and free space
+ *                  of each storage device, and what the radio recordings
+ *                  (/var/log/playback/*.wav) and the flight logs
+ *                  (/var/log/*.sqlite) take. Two buttons delete them, each
+ *                  after a second tap: POST /storage/clean/playback and
+ *                  POST /storage/clean/flightlogs (the log being written is
+ *                  kept). Read again on every visit to the tab.
  *
  * The speed gauge and every EMS widget share the same shape (label, unit,
  * min/max, scale sweep in degrees, coloured arcs), so one editor serves both;
@@ -101,6 +108,9 @@
  * curl "http://localhost/setSettings" -X POST -d '{"PPM":0,"WatchList":"LIRU LIRA"}'
  * curl "http://localhost/cloud/status"
  * curl "http://localhost/cloud/config" -X POST -d '{"device_id":"I-RVDX","authorization":"DEMO"}'
+ * curl "http://localhost/storage/status"
+ * curl "http://localhost/storage/clean/playback" -X POST
+ * curl "http://localhost/storage/clean/flightlogs" -X POST
  *
 */
 
@@ -113,6 +123,13 @@ var URL_KEYPAD_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/keypad.
 var URL_CALIBRATE_AIRSPEED = URL_HOST_PROTOCOL + URL_HOST_BASE + "/calibrateAirspeed";
 var URL_CLOUD_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/status";
 var URL_CLOUD_CONFIG = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/config";
+var URL_STORAGE_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/storage/status";
+var URL_STORAGE_CLEAN = {
+    recordings: URL_HOST_PROTOCOL + URL_HOST_BASE + "/storage/clean/playback",
+    flightLogs: URL_HOST_PROTOCOL + URL_HOST_BASE + "/storage/clean/flightlogs"
+};
+// A first tap on a delete button arms it for this long
+var STORAGE_CONFIRM_MS = 5000;
 // URL_SETTINGS_GET / URL_SETTINGS_SET come from js/global.js
 
 // How /setSettings type-asserts each stratux.conf key (handleSettingsSetRequest
@@ -175,7 +192,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         { id: "audio", label: "Audio" },
         { id: "navigation", label: "Navigation" },
         { id: "keypad", label: "Keypad" },
-        { id: "cloud", label: "Cloud" }
+        { id: "cloud", label: "Cloud" },
+        { id: "storage", label: "Storage" }
     ];
     $scope.section = "aircraft";
     $scope.state = {};
@@ -1275,6 +1293,105 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         $scope.reload("cloud");
     };
 
+    // Storage: read-only, the daemon reads the mounts and folders on every GET.
+    const storageSection = {
+        getUrl: URL_STORAGE_STATUS, name: "Storage", readOnly: true, lazy: true,
+        normalize: function (db) {
+            db.devices = db.devices || [];
+            db.devices.forEach(function (d) {
+                d.holds = d.holds || [];
+            });
+            return db;
+        },
+        applyLive: function () { }
+    };
+
+    // The folders the Storage tab can empty, keys of /storage/status
+    $scope.storageFolders = [
+        { id: "recordings", title: "Radio Recordings", what: "recordings",
+            hint: "The WAV files the radio records into /var/log/playback, played back from the Radio plate." },
+        { id: "flightLogs", title: "Flight Logs", what: "flight logs",
+            hint: "The flight logs in /var/log: the logbook, replays and the last known position before a GPS fix. " +
+                "Logs not yet uploaded to RB-Cloud are lost. The log being written is kept." }
+    ];
+
+    // Per folder (recordings, flightLogs): "" | "armed" | "deleting" | "done" | "error"
+    $scope.storageClean = {
+        recordings: { status: "", message: "" },
+        flightLogs: { status: "", message: "" }
+    };
+    var storageDisarm = {};
+
+    $scope.formatBytes = function (bytes) {
+        if (bytes === undefined || bytes === null) {
+            return "";
+        }
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        var v = bytes;
+        var i = 0;
+        while (v >= 1024 && i < units.length - 1) {
+            v /= 1024;
+            i++;
+        }
+        return (i == 0 || v >= 100 ? v.toFixed(0) : v.toFixed(1)) + " " + units[i];
+    };
+
+    $scope.storageUsedPercent = function (d) {
+        return d.totalBytes > 0 ? Math.min(100, Math.round(100 * d.usedBytes / d.totalBytes)) : 0;
+    };
+
+    $scope.storageKindLabel = {
+        sd: "SD card", usb: "USB", nvme: "NVMe", disk: "Disk", ram: "RAM", other: ""
+    };
+
+    $scope.storageHoldsLabel = function (d) {
+        const names = { logs: "logs", recordings: "radio recordings", flightlogs: "flight logs" };
+        return d.holds.map(function (h) { return names[h] || h; }).join(", ");
+    };
+
+    $scope.checkStorage = function () {
+        $scope.state.storage.checking = true;
+        $scope.reload("storage");
+    };
+
+    // First tap arms the button, the second within STORAGE_CONFIRM_MS deletes.
+    $scope.cleanStorage = function (folder) {
+        const c = $scope.storageClean[folder];
+        if (c.status == "deleting") {
+            return;
+        }
+        if (c.status != "armed") {
+            c.status = "armed";
+            c.message = "";
+            $timeout.cancel(storageDisarm[folder]);
+            storageDisarm[folder] = $timeout(function () {
+                if (c.status == "armed") {
+                    c.status = "";
+                }
+            }, STORAGE_CONFIRM_MS);
+            return;
+        }
+        $timeout.cancel(storageDisarm[folder]);
+        c.status = "deleting";
+        $http.post(URL_STORAGE_CLEAN[folder], "").then(function (response) {
+            const res = angular.fromJson(response.data);
+            c.status = res.errors && res.errors.length ? "error" : "done";
+            c.message = "Deleted " + res.deleted + " file" + (res.deleted == 1 ? "" : "s") +
+                ", freed " + $scope.formatBytes(res.freedBytes) +
+                (res.skipped && res.skipped.length ? "; kept the log being written" : "") +
+                (res.errors && res.errors.length ? "; " + res.errors.length + " could not be deleted: " + res.errors[0] : "");
+            applyLoaded("storage", res.status);
+        }, function (response) {
+            c.status = "error";
+            c.message = "Delete failed (HTTP " + response.status + ")";
+        });
+    };
+
+    $scope.cancelCleanStorage = function (folder) {
+        $timeout.cancel(storageDisarm[folder]);
+        $scope.storageClean[folder].status = "";
+    };
+
     const files = {
         aircraft: { getUrl: URL_AIRCRAFT_SETTINGS, postUrl: URL_AIRCRAFT_SETTINGS, name: "aircraft.json",
             normalize: normalizeAircraft, serialize: angular.toJson, applyLive: applyAircraftLive,
@@ -1303,7 +1420,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             normalize: normalizeNavigation, serialize: angular.toJson, applyLive: applyNavigationLive },
         keypad: { getUrl: URL_KEYPAD_SETTINGS, postUrl: URL_KEYPAD_SETTINGS, name: "keypad.json",
             normalize: normalizeKeypad, serialize: angular.toJson, applyLive: applyKeypadLive },
-        cloud: cloudSection
+        cloud: cloudSection,
+        storage: storageSection
     };
 
     $scope.file = function () {
@@ -1352,6 +1470,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         refreshGauge();
         if (section == "cloud") {
             $scope.checkCloud();
+        }
+        if (section == "storage") {
+            $scope.checkStorage();
         }
     };
 

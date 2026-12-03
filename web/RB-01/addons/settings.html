@@ -514,6 +514,43 @@
                 </div>
             </div>
         </div>
+        <!-- Storage: GET /storage/status (main/storage.go), one row per device; the clean buttons are in the right column -->
+        <div class="panel-group col-sm-12" ng-if="section == 'storage' && storage">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    Storage Devices
+                    <span ng-if="state.storage.checking" class="label label-info pull-right">READING</span>
+                </div>
+                <div class="panel-body">
+                    <div class="addonSettingsStorageDevice" ng-repeat="d in storage.devices">
+                        <div class="addonSettingsStorageName">
+                            <strong>{{d.mount}}</strong>
+                            <span class="label label-default">{{storageKindLabel[d.kind] || d.fsType}}</span>
+                            <small>{{d.device}}<span ng-if="d.fsType != d.device"> &middot; {{d.fsType}}</span></small>
+                        </div>
+                        <div class="progress addonSettingsStorageBar">
+                            <div class="progress-bar" role="progressbar"
+                                ng-class="storageUsedPercent(d) >= 90 ? 'progress-bar-danger' : (storageUsedPercent(d) >= 75 ? 'progress-bar-warning' : 'progress-bar-success')"
+                                ng-style="{width: storageUsedPercent(d) + '%'}"></div>
+                        </div>
+                        <div class="addonSettingsStorageNumbers">
+                            <span><strong>{{formatBytes(d.freeBytes)}}</strong> free</span>
+                            <span>of {{formatBytes(d.totalBytes)}} ({{storageUsedPercent(d)}}% used)</span>
+                        </div>
+                        <div class="addonSettingsStorageHolds" ng-if="d.holds.length"><small>holds the {{storageHoldsLabel(d)}}</small></div>
+                    </div>
+                    <div ng-if="!storage.devices.length" class="text-warning">No storage device found.</div>
+                    <div class="form-group addonSettingsRow">
+                        <div class="col-xs-12">
+                            <button class="btn btn-primary btn-block" ng-click="checkStorage()"
+                                ng-disabled="state.storage.checking">Refresh</button>
+                        </div>
+                    </div>
+                    <div class="addonSettingsHint">Free is what can still be written. With logs kept in RAM
+                        (Persistent logging off) /var/log is lost at every power off and fills the memory.</div>
+                </div>
+            </div>
+        </div>
         <!-- Save / Reload of the current section's file -->
         <div class="panel-group col-sm-12" ng-if="file() && !fileReadOnly()">
             <div class="panel panel-default">
@@ -957,6 +994,50 @@
                     <div class="addonSettingsHint">Paste the device token RB-Avionics gave you for this aircraft. It is
                         written to rb-cloud.json and never shown again; the uploader uses it from its next round,
                         no restart.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Storage: the two folders the page can empty -->
+    <div class="col-sm-6" ng-if="section == 'storage' && storage">
+        <div class="panel-group col-sm-12" ng-repeat="f in storageFolders">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    {{f.title}}
+                    <span ng-if="storageClean[f.id].status == 'deleting'" class="label label-info pull-right">DELETING</span>
+                    <span ng-if="storageClean[f.id].status == 'done'" class="label label-success pull-right">DELETED</span>
+                    <span ng-if="storageClean[f.id].status == 'error'" class="label label-danger pull-right">ERROR</span>
+                </div>
+                <div class="panel-body">
+                    <div class="addonSettingsRow addonSettingsCloudRow">
+                        <label class="control-label col-xs-5">Folder</label>
+                        <div class="col-xs-7">{{storage[f.id].paths.join(", ") || "&mdash;"}}</div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow">
+                        <label class="control-label col-xs-5">Files</label>
+                        <div class="col-xs-7">{{storage[f.id].files}} &middot; {{formatBytes(storage[f.id].bytes)}}</div>
+                    </div>
+                    <div class="addonSettingsRow addonSettingsCloudRow" ng-if="storage[f.id].inUse">
+                        <label class="control-label col-xs-5">Recording now<br /><small>kept</small></label>
+                        <div class="col-xs-7">{{storage[f.id].inUse}}</div>
+                    </div>
+                    <div class="form-group addonSettingsRow" ng-if="storageClean[f.id].status != 'armed'">
+                        <div class="col-xs-12">
+                            <button class="btn btn-danger btn-block" ng-click="cleanStorage(f.id)"
+                                ng-disabled="storageClean[f.id].status == 'deleting' || !storage[f.id].files">Delete {{f.what}}</button>
+                        </div>
+                    </div>
+                    <div class="form-group addonSettingsRow" ng-if="storageClean[f.id].status == 'armed'">
+                        <div class="col-xs-8">
+                            <button class="btn btn-danger btn-block" ng-click="cleanStorage(f.id)">Tap again: delete {{storage[f.id].files}} files</button>
+                        </div>
+                        <div class="col-xs-4">
+                            <button class="btn btn-default btn-block" ng-click="cancelCleanStorage(f.id)">Cancel</button>
+                        </div>
+                    </div>
+                    <div class="addonSettingsHint" ng-if="storageClean[f.id].message"
+                        ng-class="storageClean[f.id].status == 'error' ? 'text-danger' : 'text-success'">{{storageClean[f.id].message}}</div>
+                    <div class="addonSettingsHint">{{f.hint}}</div>
                 </div>
             </div>
         </div>
