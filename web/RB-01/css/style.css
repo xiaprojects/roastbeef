@@ -51,9 +51,17 @@ body {
 */
 
 
+/* iOS 26 Safari draws the page under its floating toolbar: whatever lies
+   below the 100% high body shows the canvas, which was white */
+html {
+  background-color: #000000;
+}
+
 html,
 body {
   height: 100%;
+  /* The visible screen, following the iOS toolbars; same as 100% on the kiosk */
+  height: 100dvh;
   margin: 0;
   padding: 0;
   -webkit-text-size-adjust: 100%;
