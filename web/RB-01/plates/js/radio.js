@@ -874,16 +874,11 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
         }
         // Performance improvements
         const MAX_PLAYBACK_ITEMS = 20;
-        var shortList = [];
-        for(var reverseIndex =  list.length - 1; reverseIndex>=0; reverseIndex--){
-            if(list[reverseIndex].Name.startsWith("vrin") || list[reverseIndex].Name.startsWith("radio")){
-                shortList.push(list[reverseIndex]);
-                if(shortList.length>=MAX_PLAYBACK_ITEMS){
-                    break;
-                }
-            }
-        }
-        list = shortList;
+        // Both prefixes together, newest first by date and time, then cut:
+        // the daemon list is in name order, so walking it would take every vrin before any radio
+        list = list.filter(p => p.Name.startsWith("vrin") || p.Name.startsWith("radio"));
+        list.sort((a, b) => new Date(b.ModTime) - new Date(a.ModTime));
+        list = list.slice(0, MAX_PLAYBACK_ITEMS);
 
         list.sort((a, b) => new Date(a.ModTime) - new Date(b.ModTime));
         $scope.playbackCacheCount = list.length;
