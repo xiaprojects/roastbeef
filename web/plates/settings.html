@@ -272,6 +272,7 @@
                                     <option value="2" ng-selected="serial.Capability.toFixed(0)==2">AHRS_FFSIM</option>
                                     <option value="4" ng-selected="serial.Capability.toFixed(0)==4">AHRS_GDL90</option>
                                     <option value="8" ng-selected="serial.Capability.toFixed(0)==8">FALARM NMEA (DEFAULT)</option>
+                                    <option value="64" ng-selected="serial.Capability.toFixed(0)==64">FLARM NMEA 9600 (no $RPYL, $RBEMS, $RBATT, $RBAIR)</option>
                                     <option value="16" ng-selected="serial.Capability.toFixed(0)==16">FFSIM</option>
                                     <!--
                                     <option value="32" ng-selected="serial.Capability.toFixed(0)==32">RADIO KTX2</option>
@@ -435,6 +436,12 @@
                         <label class="control-label col-xs-5">Baro Sensor</label>
                         <div class="col-xs-7">
                             <ui-switch ng-model='BMP_Sensor_Enabled' settings-change></ui-switch>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="control-label col-xs-5">Airspeed Sensor (MS4525DO)</label>
+                        <div class="col-xs-7">
+                            <ui-switch ng-model='MS4525DO_Enabled' settings-change></ui-switch>
                         </div>
                     </div>
                     <div class="form-group" ng-show="IMU_Sensor_Enabled">

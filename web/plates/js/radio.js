@@ -143,7 +143,10 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
         if (increase >= 1000 || increase <= -1000) {
             mhzFinal = parseInt(mhz) + increase / 1000;
         }
-        var khzFinal = (""+(parseInt(khz) + increase % 1000) % 1000).padEnd(3,"0");
+        // The digits are a fraction on the way in (118.7 is 700) and a number on the way
+        // out (30 is 118.030). The kHz wrap inside the MHz, in both directions.
+        var khzValue = parseInt((""+khz).padEnd(3,"0")) + increase % 1000;
+        var khzFinal = String((khzValue + 1000) % 1000).padStart(3,"0");
         $scope.radioList[radio.index].standby = mhzFinal + "." + khzFinal;
         $scope.radioList[radio.index].standbyLabel = $scope.radioFindFrequency($scope.radioList[radio.index].standby);
 

@@ -553,6 +553,20 @@ function KeypadService($scope,$state, settings) {
             "knobDeg": 0,
             "title": "GPS"
         },
+        "#/gnss": {
+            "SwipeRight": "#/",
+            "ArrowRight": "#/",
+            "ArrowDown": "#/",
+            "3": "#/",
+            "to": "#/",
+            "from": "#/",
+            "SwipeLeft": "#/",
+            "ArrowLeft": "#/",
+            "ArrowUp": "#/",
+            "1": "#/",
+            "knobDeg": 0,
+            "title": "GNSS"
+        },
 
         "#/logs": {
             "ArrowRight": "#/",

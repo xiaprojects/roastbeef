@@ -78,6 +78,8 @@ type SituationData struct {
 	GPSSatellitesSeen           uint16  // satellites seen (signal received)
 	GPSHorizontalAccuracy       float32 // 95% confidence for horizontal position, meters.
 	GPSNACp                     uint8   // NACp categories are defined in AC 20-165A
+	GPSHDOP                     float32 // horizontal dilution of precision from G?GSA, 0 = none yet
+	GPSPDOP                     float32 // position dilution of precision from G?GSA, 0 = none yet
 	GPSAltitudeMSL              float32 // Feet MSL
 	GPSVerticalAccuracy         float32 // 95% confidence for vertical position, meters
 	GPSVerticalSpeed            float32 // GPS vertical velocity, feet per second
@@ -1539,6 +1541,15 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		tmpSituation.GPSSatellitesSeen = mySituation.GPSSatellitesSeen
 		mySituation.muSatellite.Unlock()
 		// END OF PROTECTED BLOCK
+
+		// fields 15/16: PDOP/HDOP, kept for the GNSS page whether or not GST gives the accuracy.
+		// An empty field keeps the last value.
+		if pdop, err := strconv.ParseFloat(x[15], 32); err == nil {
+			tmpSituation.GPSPDOP = float32(pdop)
+		}
+		if hdop, err := strconv.ParseFloat(x[16], 32); err == nil {
+			tmpSituation.GPSHDOP = float32(hdop)
+		}
 
 		// Prefer accuracy from G?GST. Only if not received, estimate from hdop/vdop
 		if stratuxClock.Since(tmpSituation.GPSLastAccuracyTime) > 10 * time.Second {

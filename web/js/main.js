@@ -152,6 +152,12 @@ app.config(function ($stateProvider, $urlRouterProvider) {
 			controller: 'GPSCtrl',
 			reloadOnSearch: false
 		})
+		.state('gnss', {
+			url: '/gnss',
+			templateUrl: 'plates/gnss.html',
+			controller: 'GNSSCtrl',
+			reloadOnSearch: false
+		})
 		.state('logs', {
 			url: '/logs',
 			templateUrl: 'plates/logs.html',
@@ -246,6 +252,13 @@ app.config(function ($stateProvider, $urlRouterProvider) {
 			url: '/developer',
 			templateUrl: 'plates/developer.html',
 			controller: 'DeveloperCtrl',
+			reloadOnSearch: false
+		})
+		// Shared with the RB-01 display, where it is the "disclaimers" addon. Static
+		// text, so no controller here; the style comes from the addon's CSS (index.html).
+		.state('disclaimers', {
+			url: '/disclaimers',
+			templateUrl: 'RB-01/addons/disclaimers.html',
 			reloadOnSearch: false
 		});
 	$urlRouterProvider.otherwise('/');

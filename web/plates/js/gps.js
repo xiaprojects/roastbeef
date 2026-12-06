@@ -183,7 +183,7 @@ function GPSCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.gps_height_above_ellipsoid = situation.GPSHeightAboveEllipsoid.toFixed(1);
         $scope.gps_track = situation.GPSTrueCourse.toFixed(1);
         $scope.gps_speed = situation.GPSGroundSpeed.toFixed(1);
-        $scope.gps_vert_speed = situation.GPSVerticalSpeed.toFixed(1);
+        $scope.gps_vert_speed = (situation.GPSVerticalSpeed * 60).toFixed(0); // ft/s, the page shows ft/min
         if ($scope.gps_lat == 0 && $scope.gps_lon == 0) {
             $scope.gps_lat = "--";
             $scope.gps_lon = "--";

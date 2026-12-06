@@ -67,6 +67,7 @@
 	<link rel="stylesheet" href="css/ol.css" />
 	<link rel="stylesheet" href="css/ol-layerswitcher.css" />
 	<link rel="stylesheet" href="css/map.css" />
+	<link rel="stylesheet" href="css/gnss.css" />
 	<link rel="stylesheet" href="css/alerts.css" />
 	<link rel="stylesheet" href="css/timers.css" />
 	<link rel="stylesheet" href="css/checklist.css" />
@@ -75,6 +76,7 @@
 	<link rel="stylesheet" href="css/radio.css" />
 	<link rel="stylesheet" href="css/flight-indicators.css" />
 	<link rel="stylesheet" href="css/roastbeaf.css" />
+	<link rel="stylesheet" href="RB-01/addons/disclaimers.css" />
 	<script src="maui/js/angular.min.js"></script>
 	<script src="maui/js/angular-ui-router.min.js"></script>
 	<script src="maui/js/mobile-angular-ui.min.js"></script>
@@ -95,6 +97,7 @@
 	<script src="plates/js/map.js"></script>
 	<script src="plates/js/camera.js"></script>
 	<script src="plates/js/gps.js"></script>
+	<script src="plates/js/gnss.js"></script>
 	<script src="plates/js/alerts.js"></script>
 	<script src="plates/js/ems.js"></script>
 	<script src="js/servicealerts.js"></script>
@@ -149,6 +152,7 @@
 					</div>
 					<a class="list-group-item" href="#/traffic"><i class="fa fa-plane"></i>    Traffic  <i class="fa fa-chevron-right pull-right"></i></a>
 					<a class="list-group-item" href="#/gps"><i class="fa fa-globe"></i>        GPS/AHRS <i class="fa fa-chevron-right pull-right"></i></a>
+					<a class="list-group-item" href="#/gnss"><i class="fa fa-crosshairs"></i>    GNSS     <i class="fa fa-chevron-right pull-right"></i></a>
 					<div ng-show="SynthView_Enabled">
 						<a class="list-group-item" href="#/synthview"><i class="fa fa-location-arrow"></i>    SynthView <i class="fa fa-chevron-right pull-right"></i></a>
 					</div>	
@@ -177,6 +181,7 @@
 					<div ng-show="DeveloperMode">
 					<a class="list-group-item" href="#/developer"><i class="fa fa-tasks"></i>    Developer <i class="fa fa-chevron-right pull-right"></i></a>
 					</div>
+					<a class="list-group-item" href="#/disclaimers"><i class="fa fa-balance-scale"></i>    Disclaimers <i class="fa fa-chevron-right pull-right"></i></a>
 				</div>
 			</div>
 		</div>

@@ -206,6 +206,40 @@ func TestNACpFromTheGSTAccuracy(t *testing.T) {
 	}
 }
 
+// GSA's PDOP and HDOP (fields 15 and 16) reach the situation for the GNSS page on every
+// GSA with a fix, also when a recent GST gives the accuracy and the HDOP estimate is not
+// used. An empty field keeps the last value.
+// Covers: RB-HLR-SIT-150
+func TestGSADilutionOfPrecision(t *testing.T) {
+	withGPSState(t)
+	sats, mu := Satellites, mySituation.muSatellite
+	t.Cleanup(func() { Satellites, mySituation.muSatellite = sats, mu })
+	Satellites = make(map[string]SatelliteInfo)
+	mySituation.muSatellite = &sync.Mutex{}
+
+	if !nmea("GPGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1") {
+		t.Fatal("GSA not used")
+	}
+	if s := mySituation; !near(s.GPSPDOP, 2.5, 1e-6) || !near(s.GPSHDOP, 1.3, 1e-6) || !near(s.GPSHorizontalAccuracy, 6.5, 1e-5) {
+		t.Errorf("GSA 2.5/1.3/2.1 with no GST: PDOP %.2f HDOP %.2f accuracy %.2f m; want 2.5, 1.3, 6.5", s.GPSPDOP, s.GPSHDOP, s.GPSHorizontalAccuracy)
+	}
+
+	if !nmea("GPGST,104200.00,1.2,,,,2.0,1.5,3.0") {
+		t.Fatal("GST not used")
+	}
+	if !nmea("GPGSA,A,3,04,05,,09,12,,,24,,,,,1.8,0.9,1.5") {
+		t.Fatal("GSA after GST not used")
+	}
+	if s := mySituation; !near(s.GPSPDOP, 1.8, 1e-6) || !near(s.GPSHDOP, 0.9, 1e-6) || !near(s.GPSHorizontalAccuracy, 5, 1e-5) {
+		t.Errorf("GSA 1.8/0.9 after GST: PDOP %.2f HDOP %.2f accuracy %.2f m; want 1.8, 0.9, GST's 5", s.GPSPDOP, s.GPSHDOP, s.GPSHorizontalAccuracy)
+	}
+
+	nmea("GPGSA,A,3,04,05,,09,12,,,24,,,,,,,")
+	if s := mySituation; !near(s.GPSPDOP, 1.8, 1e-6) || !near(s.GPSHDOP, 0.9, 1e-6) {
+		t.Errorf("GSA with empty DOPs: PDOP %.2f HDOP %.2f; want the last 1.8, 0.9", s.GPSPDOP, s.GPSHDOP)
+	}
+}
+
 // RMC and GGA are mandatory; VTG is not parsed. It has no time stamp, so it cannot be
 // tied to a fix, and a second GPSLastGroundTrackTime stamp per fix reaches the AHRS as
 // a new sample with no change in velocity: on 2026-11-20 the Simple engine then showed

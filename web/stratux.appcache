@@ -18,6 +18,7 @@ CACHE MANIFEST
 /plates/js/map.js
 /plates/js/logs.js
 /plates/js/gps.js
+/plates/js/gnss.js
 /plates/js/radio.js
 /plates/js/developer.js
 /plates/js/cockpit.js
@@ -42,6 +43,7 @@ CACHE MANIFEST
 /plates/charts.html
 /plates/status-help.html
 /plates/gps.html
+/plates/gnss.html
 /plates/developer.html
 /plates/autopilot.html
 /plates/autopilot-help.html
@@ -76,6 +78,7 @@ CACHE MANIFEST
 /plates/cockpit.html
 /plates/timers-help.html
 /plates/gps-help.html
+/plates/gnss-help.html
 /index.html
 /resources/db.airfields.json
 /resources/alertsMapping.json
@@ -85,6 +88,7 @@ CACHE MANIFEST
 /css/checklist.css
 /css/alerts.css
 /css/ol.css
+/css/gnss.css
 /css/ahrs.css
 /css/radar.css
 /css/main.css
