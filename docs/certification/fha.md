@@ -145,6 +145,7 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-SIT-050 | Below 3 kt the track is held at its last value | **Candidate new failure condition, bounded.** On the ground the "track" is the direction of the last movement, not the aircraft's. Harmless where the track is not drawn as a heading below 5 kt (the heading plate), and labelled TRK on the attitude plate, where it is kept by the owner's decision (RB-SYS-HDG-030). |
 | RB-HLR-SIT-110 | VTG sentences are not used | Reduces FHA-ATT-2: VTG's duplicate velocity stamp made the Simple AHRS show 0.75 of the bank in steady turns on 2026-11-20. No new condition. |
 | RB-HLR-SIT-120 | The GPS vertical speed is the slope of 2 s of GGA altitudes | No new condition; it feeds the vertical speed indication on a unit with no barometer (FHA-VSI-1, Minor) and the AHRS's vertical velocity there. |
+| RB-HLR-SIT-150 | The PDOP and HDOP of each GSA with a fix are reported | No new condition: they are shown only on the web UI's GNSS diagnostic page and feed no function. An old value is kept on an empty field and after the fix is lost, next to the fix quality that says so. |
 
 ## 5. Items to resolve in the review
 

@@ -189,6 +189,22 @@ twice the altitude standard deviation.**
 
 2 DRMS is a 95–98 % radius, the confidence NACp is defined at.
 
+### RB-HLR-SIT-150 — Dilution of precision from GSA
+
+**The system shall report the PDOP and HDOP of each GSA sentence with a 2D or 3D fix,
+whether or not a recent GST gives the accuracy, and shall keep the last value when a field
+is empty.**
+
+- **Parent:** none
+- **Source:** `main/gps.go` `processNMEALine()` (GSA branch)
+- **Verification:** test
+- **Derived:** yes
+
+Derived, for display: the GNSS page of the web UI shows them to judge the satellite
+geometry, which matters with the RB-01's receiver, which has no Galileo. They feed nothing else:
+the accuracy still comes from GST, or from the HDOP when GST is missing (RB-HLR-SIT-100).
+Ported from the VirusPilot/stratux fork (rush0815, 2026-06-11).
+
 ## Derived quantities
 
 ### RB-HLR-SIT-110 — VTG is not used
