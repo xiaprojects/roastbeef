@@ -20,7 +20,11 @@ What the interface says (../rb-vor/docs/RB-VOR-IF-v2.3.md):
 The course pointer. hsiUpdate (plates/js/hsi.js) turns the rose by -track and the
 pointer group by -center, so with `center` = track - course the arrow's screen angle is
 course - track, and it reads `course` on the rose: what the HSI plate and the LOC mode of
-this plate do. The test measures where the arrow head is on the screen against the centre
+this plate do. The rose turns with GPSTrueCourse, so it is a true rose and the course on it
+is the magnetic radial plus the station's variation: Perugia (109.40) is 3.7 E, more than
+TOLERANCE, so a plate that forgets the variation fails. Until 2026-12 the plate passed
+radial + 180 * vorto as `center` and the arrow read track - radial (mirrored, turning with
+the track): rb-vor flight check of 2026-12-06, FOL/RIM/CHI within 0.2-1.4 deg of the GPS. The test measures where the arrow head is on the screen against the centre
 of the rose, so it does not depend on how the plate gets there.
 
 "Drawn" is the arrow head with a box and no hidden ancestor up to #vorHSI, so hiding the
@@ -38,6 +42,7 @@ PANELS = [(480, 480), (800, 480), (1024, 600), (1280, 800), (1920, 1080)]
 ROUND_RADIUS = 240
 STALE_S = 3.0             # RB-VOR-IF v2.3 4.2, the recommended timeout
 TOLERANCE = 3.0           # degrees, for the pointer's measured angle
+PERUGIA_MAGVAR = 3.7      # degrees east, the shipped list's entry for 109.40
 
 ROOT = "[ui-view] .addonVorSquare"
 STATUS = "[ui-view] .addonVorLabelTopRight"     # also the button that opens the list
@@ -258,10 +263,11 @@ def check_pointer(d, res, label, width, height):
                 word = d.page.eval("document.querySelector('%s .label').innerText.trim()" % TOFROM)
                 course = radial if word == "FROM" else (radial + 180) % 360
                 ptr = d.page.eval(POINTER)
-                want = (course - trk) % 360
+                true_course = (course + PERUGIA_MAGVAR) % 360
+                want = (true_course - trk) % 360
                 res.check(ptr and ptr["drawn"] and off_by(ptr["angle"], want) <= TOLERANCE,
-                          "%-9s track %03d, radial %03d %s: the pointer reads %03d on the rose"
-                          % (label, trk, radial, word, course),
+                          "%-9s track %03d, radial %03d %s: the pointer reads %05.1f true on the rose"
+                          % (label, trk, radial, word, true_course),
                           "at %.0f on the screen, want %.0f" % (ptr["angle"], want) if ptr else ptr)
                 before = word
                 press(d, TOFROM)

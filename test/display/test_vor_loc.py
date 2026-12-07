@@ -29,6 +29,18 @@ from plates import Display, Result
 
 PANELS = [(480, 480), (800, 480), (1024, 600), (1280, 800), (1920, 1080)]
 ROUND_RADIUS = 240
+TOLERANCE = 3.0            # degrees, for the course pointer's measured angle
+LOC_MAGVAR = 10.0          # degrees east, set on the fixture to pin the true course
+
+# The arrow head of the course pointer: its screen angle, clockwise from up
+POINTER = """(() => {
+    const root = document.querySelector('#vorHSI');
+    const arrow = root.querySelector('.hsi-arrow');
+    const s = root.getBoundingClientRect(), r = arrow.getBoundingClientRect();
+    const dx = (r.left + r.width / 2) - (s.left + s.width / 2);
+    const dy = (r.top + r.height / 2) - (s.top + s.height / 2);
+    return (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
+})()"""
 
 ROOT = "[ui-view] .addonVorSquare"
 STATUS = "[ui-view] .addonVorLabelTopRight"
@@ -260,6 +272,20 @@ def check_states(d, res, label, width, height):
               "%-9s front course 090, track 000, locdev +50: the bar 1.5 dots north" % label, bar)
     shows = d.page.eval(SHOWS)
     res.check(shows[1:2] == [FIXTURE["name"]], "%-9s the label names the station" % label, shows)
+
+    # The list's front course is magnetic and the rose is the GPS true track: with the
+    # fixture at 10 E the pointer reads 100 on the rose at track 000
+    angle = d.page.eval(POINTER)
+    res.check(abs((angle - 90 + 180) % 360 - 180) <= TOLERANCE,
+              "%-9s front course 090, no variation: the pointer reads 090" % label,
+              "%.1f" % angle)
+    d.page.eval("(() => { const s = %s; s.vorList[0].magvar = %s; })()" % (SCOPE, LOC_MAGVAR))
+    frame(d, **loc(5, dev=0, khz=110300))
+    angle = d.page.eval(POINTER)
+    res.check(abs((angle - 90 - LOC_MAGVAR + 180) % 360 - 180) <= TOLERANCE,
+              "%-9s front course 090 magnetic, 10 E: the pointer reads 100 true" % label,
+              "%.1f" % angle)
+    d.page.eval("(() => { const s = %s; delete s.vorList[0].magvar; })()" % SCOPE)
 
     # Mode change: a VOR clears the LOC display, and back
     frame(d, **vor(status=5))

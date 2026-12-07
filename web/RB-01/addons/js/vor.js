@@ -55,7 +55,11 @@
  *
  * hsiUpdate(HSI, outer, center, vertical, radial, glideSlope) (plates/js/hsi.js) as the
  * HSI plate uses it: `center` is track - course, so the course pointer is
- * drawn at (course - track) clockwise; `vertical` moves the bar by -vertical*12.5 in
+ * drawn at (course - track) clockwise and reads `course` on the rose. The rose turns with
+ * GPSTrueCourse, so it is a TRUE rose: the course is made true before it is drawn. vorradial
+ * is the radial FROM the station, degrees MAGNETIC (RB-VOR-IF 3.1), and the list's LOC
+ * course is magnetic too, so both get the station's magvar (east positive) added; TO is the
+ * radial + 180 (vorto == 0: the field is named backwards, 1 is FROM); `vertical` moves the bar by -vertical*12.5 in
  * the pointer's frame, with dots 25 apart, so `vertical` is in half-dots, clamped at
  * +/-6 = the third dot, and POSITIVE MOVES THE BAR LEFT of the pointer: the HSI plate
  * feeds dist*tan(track - bearing), positive when the course is to the left. A
@@ -125,6 +129,7 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         locfreqactive: 0,
         locname: "",
         loccourse: null,
+        locmagvar: 0,
         locKnown: false,
         // RB-VOR-IF v2.4 glide-slope fields; absent (0) from a receiver without gs.enabled
         gsstatus: 0,
@@ -317,6 +322,30 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         return null;
     };
 
+    // The station's magnetic variation, degrees east positive; 0 when the list has none
+    $scope.magvarOf = function(entry) {
+        var mv = entry ? parseFloat(entry.magvar) : NaN;
+        return isFinite(mv) ? mv : 0;
+    };
+
+    // The VOR on a frequency: a localizer can share it (109.30 Alghero TACAN and Treviso
+    // ILS 07), so a non-localizer entry is preferred
+    $scope.vorStationByFreq = function(freq) {
+        if (freq > 100000) {
+            freq = freq / 1000;
+        }
+        var found = null;
+        for (var i = 0; i < $scope.vorList.length; i++) {
+            if ($scope.vorList[i].freq == freq) {
+                if (!$scope.isLocalizer($scope.vorList[i])) {
+                    return $scope.vorList[i];
+                }
+                found = found || $scope.vorList[i];
+            }
+        }
+        return found;
+    };
+
     // A localizer channel by the channel plan: 108.10-111.95 MHz, odd 100 kHz digit
     $scope.isLocChannel = function(mhz) {
         var khz = Math.round(mhz * 1000);
@@ -372,8 +401,10 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         return isFinite(x) ? x : 0;
     }
 
-    // One drawing path. VOR mode calls hsiUpdate exactly as this plate always has;
-    // LOC mode follows its contract as the HSI plate uses it.
+    // One drawing path: both modes follow hsiUpdate's contract as the HSI plate uses it,
+    // center = track - course with the course TRUE (the rose is the GPS true track).
+    // Until 2026-12 the VOR mode passed radial + 180 * vorto as `center`: the arrow read
+    // track - radial, mirrored and turning with the track.
     $scope.renderHSI = function() {
         // gsdev: % of full scale, + = below the path = fly up = marker above centre. The
         // hsiUpdate clamps glideSlope to +-15 (full deflection), so 100 % maps to 15.
@@ -386,15 +417,20 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
             var course = $scope.items.loccourse;
             hsiUpdate($scope.HSI,
                 $scope.items.GPSTrueCourse,
-                course === null ? 0 : $scope.items.GPSTrueCourse - course,
+                course === null ? 0 : $scope.items.GPSTrueCourse - (course + $scope.items.locmagvar),
                 $scope.locUsable() ? $scope.items.locdev * 6 / 100 : 0,
                 $scope.items.overrideHSI,
                 $scope.items.slope
             );
         } else {
+            var station = $scope.vorStationByFreq($scope.items.vorfreqactive);
+            // vorto is named backwards: 1 shows FROM, 0 (the default) shows TO (addons/vor.html).
+            // FROM flies the radial itself, TO its reciprocal.
+            var vorCourse = $scope.items.vorradial + $scope.magvarOf(station)
+                            + ($scope.items.vorto == 1 ? 0 : 180);
             hsiUpdate($scope.HSI,
                 $scope.items.GPSTrueCourse,
-                $scope.items.vorradial + $scope.items.vorto * 180,
+                $scope.items.GPSTrueCourse - vorCourse,
                 $scope.items.vertical,
                 $scope.items.overrideHSI,
                 $scope.items.slope
@@ -539,6 +575,7 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.items.loccourse = (station && $scope.isLocalizer(station)
                                   && isFinite(parseFloat(station.course)))
                                  ? parseFloat(station.course) : null;
+        $scope.items.locmagvar = $scope.magvarOf(station);
 
 
         // In the same digest as the labels: the bar and the status word beside it change
