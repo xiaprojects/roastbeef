@@ -144,9 +144,9 @@ var SETTINGS_CONF_TYPES = {
         "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
         "Terrain_Enabled", "Terrain_Alerts_Enabled"
     ],
-    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh"],
+    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh", "AttitudeSerialInBaud"],
     float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset"],
-    string: ["OwnshipModeS", "WatchList", "GLimits"]
+    string: ["OwnshipModeS", "WatchList", "GLimits", "AttitudeSerialInDevice"]
 };
 
 // AirspeedScale bounds, as validAirspeedScale in main/airspeed.go
@@ -655,17 +655,65 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     // Two numbers separated by a space, as the web UI's gLimitsInput validates.
     const RE_GLIMITS = /^([-+]?[0-9]*\.?[0-9]+( [-+]?[0-9]*\.?[0-9]+)*|)$/;
 
-    const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset"], {
+    // The attitude source priority (AttitudeSourcePriority, main/attitudesource.go): the
+    // form edits three slots, the post sends the list without the empty ones.
+    // AttitudeSerialInBaud bounds, as handleSettingsSetRequest
+    const ATTITUDE_SERIAL_BAUD_MIN = 1200;
+    const ATTITUDE_SERIAL_BAUD_MAX = 4000000;
+    $scope.attitudeSources = [
+        { value: "", label: "None" },
+        { value: "INTERNAL", label: "Internal IMU" },
+        { value: "NETWORK", label: "Network (EFIS)" },
+        { value: "RB-SERIAL", label: "RB-02 serial" }
+    ];
+    $scope.attitudeSlots = [0, 1, 2];
+
+    function attitudeSlots(list) {
+        const slots = ["", "", ""];
+        (Array.isArray(list) ? list : []).forEach(function (name) {
+            const free = slots.indexOf("");
+            if (free >= 0 && slots.indexOf(name) < 0 &&
+                $scope.attitudeSources.some(function (s) { return s.value == name; })) {
+                slots[free] = name;
+            }
+        });
+        return slots.indexOf("") == 0 ? ["INTERNAL", "", ""] : slots; // the daemon's default
+    }
+
+    const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
+        "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud"], {
         normalize: function (obj) {
             var forward = Array.isArray(obj.IMUMapping) ? parseInt(obj.IMUMapping[0]) : 0;
             if (isNaN(forward) || forward == 0 || forward < -3 || forward > 3) {
                 forward = -1; // what the daemon assumes when unset
             }
             obj.IMUMapping = [forward, 0];
+            obj.AttitudeSourcePriority = attitudeSlots(obj.AttitudeSourcePriority);
+            if (!(obj.AttitudeSerialInBaud > 0)) {
+                obj.AttitudeSerialInBaud = 115200; // what the daemon assumes when unset
+            }
+        },
+        serialize: function (body, obj) {
+            if (body.AttitudeSourcePriority !== undefined) {
+                body.AttitudeSourcePriority = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
+            }
         },
         validate: function (obj) {
             if (!RE_GLIMITS.test(obj.GLimits)) {
                 return "G limits: numbers separated by a space, e.g. -1.76 4.4";
+            }
+            const named = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
+            if (named.length == 0) {
+                return "Attitude sources: choose at least one.";
+            }
+            if (named.some(function (name, i) { return named.indexOf(name) != i; })) {
+                return "Attitude sources: a source can only be listed once.";
+            }
+            if (named.indexOf("RB-SERIAL") >= 0 && obj.AttitudeSerialInDevice.trim() == "") {
+                return "Attitude sources: RB-02 serial needs its device, e.g. /dev/ttyACM2.";
+            }
+            if (obj.AttitudeSerialInBaud < ATTITUDE_SERIAL_BAUD_MIN || obj.AttitudeSerialInBaud > ATTITUDE_SERIAL_BAUD_MAX) {
+                return "RB-02 baud: " + ATTITUDE_SERIAL_BAUD_MIN + " to " + ATTITUDE_SERIAL_BAUD_MAX + ".";
             }
             return "";
         }
@@ -675,6 +723,11 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     $scope.dump1090Gains = [0.9, 1.4, 2.7, 3.7, 7.7, 8.7, 12.5, 14.4, 15.7, 16.6, 19.7, 20.7, 22.9, 25.4,
         28.0, 29.7, 32.8, 33.8, 36.4, 37.2, 38.6, 40.2, 42.1, 43.4, 43.9, 44.5, 48.0, 49.6];
     $scope.serialBauds = [1200, 4800, 9600, 19200, 38400, 57200, 115200];
+    // What a serial output port parses from what it receives (InputProtocol).
+    $scope.serialInputProtocols = [
+        { value: 0, label: "Input: none" },
+        { value: 1, label: "Input: $RBATT (RB-02 attitude)" }
+    ];
     $scope.serialCapabilities = [
         { value: 0, label: "Disabled" },
         { value: 1, label: "GDL90" },
@@ -703,7 +756,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                     obj.SerialOutputs.push({
                         DeviceString: out.DeviceString || dev,
                         Baud: Number(out.Baud) || 38400,
-                        Capability: Number(out.Capability) || 0
+                        Capability: Number(out.Capability) || 0,
+                        DumpFile: out.DumpFile || "",
+                        InputProtocol: Number(out.InputProtocol) || 0
                     });
                 });
             }
@@ -735,7 +790,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                     posts.push(angular.toJson({ SerialOutput: {
                         DeviceString: out.DeviceString,
                         Baud: Number(out.Baud),
-                        Capability: Number(out.Capability)
+                        Capability: Number(out.Capability),
+                        DumpFile: out.DumpFile.trim(),
+                        InputProtocol: Number(out.InputProtocol)
                     } }));
                 }
             });
@@ -747,6 +804,14 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             }
             if (!RE_WATCHLIST.test(obj.WatchList)) {
                 return "Watch list: 4 character identifiers separated by spaces.";
+            }
+            // The daemon refuses a relative path (dump off), so ask for a full one here.
+            const badDump = obj.SerialOutputs.find(function (out) {
+                const path = out.DumpFile.trim();
+                return path !== "" && path.charAt(0) !== "/";
+            });
+            if (badDump !== undefined) {
+                return badDump.DeviceString + " dump file: a full path starting with /, or empty for off.";
             }
             return "";
         }

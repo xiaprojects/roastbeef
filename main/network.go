@@ -11,12 +11,16 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"io/ioutil"
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -194,8 +198,8 @@ func serialOutWatcher() {
 					netMutex.Lock()
 
 					needsConnect := true
-					// Disabled Serial Interface
-					if config.Capability == 0 {
+					// Disabled Serial Interface; still opened when its input is wanted
+					if config.Capability == 0 && !serialInputNeeded(config) {
 						needsConnect = false
 					}
 					if activeConn, ok := clientConnections[serialDev]; ok {
@@ -209,6 +213,10 @@ func serialOutWatcher() {
 
 					if needsConnect {
 						cfg := &serial.Config{Name: config.DeviceString, Baud: config.Baud}
+						reading := serialInputNeeded(config)
+						if reading {
+							cfg.ReadTimeout = serialInputReadTimeout // reads only; writes are unaffected
+						}
 						p, err := serial.OpenPort(cfg)
 						if err != nil {
 							log.Printf("serialout port (%s) err: %s\n", config.DeviceString, err.Error())
@@ -219,12 +227,163 @@ func serialOutWatcher() {
 							tmp.serialPort = p
 							clientConnections[serialDev] = &tmp
 							go connectionWriter(&tmp)
+							if reading {
+								go serialInputReader(&tmp)
+							}
 						}
 					}
 					netMutex.Unlock()
 				}
 			}
 		}
+	}
+}
+
+// Input protocols a serial output port can parse (serialConnection.InputProtocol).
+const (
+	SERIAL_INPUT_NONE  = 0
+	SERIAL_INPUT_RBATT = 1 // $RBATT from an RB-02: feeds the RB-SERIAL attitude source (attitudesource.go)
+)
+
+// serialInputReadTimeout bounds each read on a port that is read, so the reader
+// notices a closed or unplugged port: a read with no timeout holds the fd open
+// until the next byte arrives.
+const serialInputReadTimeout = 2500 * time.Millisecond
+
+// serialInputMaxLine is the longest line kept while waiting for its end; longer is dropped.
+const serialInputMaxLine = 1024
+
+// validSerialDumpFile returns the cleaned path, or "" (off) for an empty or relative one.
+func validSerialDumpFile(path string) string {
+	if path == "" || !filepath.IsAbs(path) {
+		return ""
+	}
+	return filepath.Clean(path)
+}
+
+// validSerialInputProtocol returns p if it is a known input protocol, else SERIAL_INPUT_NONE.
+func validSerialInputProtocol(p int) int {
+	if p == SERIAL_INPUT_RBATT {
+		return p
+	}
+	return SERIAL_INPUT_NONE
+}
+
+// serialInputNeeded: a serial output port is read only for a dump file or an input protocol.
+func serialInputNeeded(c serialConnection) bool {
+	return validSerialDumpFile(c.DumpFile) != "" || validSerialInputProtocol(c.InputProtocol) != SERIAL_INPUT_NONE
+}
+
+// serialInputConsume takes one read: appends it to dump (if any) as received, and passes
+// each complete line, without its line end, to onLine (if any). pending is the unfinished
+// line of the previous reads; the new one is returned.
+func serialInputConsume(data, pending []byte, dump io.Writer, onLine func(string)) ([]byte, error) {
+	var err error
+	if dump != nil {
+		_, err = dump.Write(data)
+	}
+	if onLine == nil {
+		return nil, err
+	}
+	pending = append(pending, data...)
+	for {
+		i := bytes.IndexByte(pending, '\n')
+		if i < 0 {
+			break
+		}
+		onLine(strings.TrimRight(string(pending[:i]), "\r"))
+		pending = pending[i+1:]
+	}
+	if len(pending) > serialInputMaxLine {
+		pending = pending[:0]
+	}
+	return append([]byte(nil), pending...), err
+}
+
+// serialInputLoop reads r until it fails with anything but io.EOF, handing each read to
+// consume. The serial port returns io.EOF when a read times out with no data; gone() is
+// asked then, so a closed or unplugged port (whose reads return EOF at once) ends it.
+func serialInputLoop(r io.Reader, gone func() bool, consume func([]byte)) error {
+	buf := make([]byte, 1024)
+	for {
+		start := time.Now()
+		n, err := r.Read(buf)
+		if n > 0 {
+			consume(buf[:n])
+		}
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, io.EOF) {
+			return err
+		}
+		if gone() {
+			return nil
+		}
+		// EOF well before the read timeout: hung-up tty; don't spin on it.
+		if time.Since(start) < serialInputReadTimeout/2 {
+			time.Sleep(100 * time.Millisecond)
+		}
+	}
+}
+
+// serialInputReader reads what a serial output port receives, until the port is closed:
+// appended to DumpFile if set, parsed as InputProtocol if set. One per open port that
+// serialInputNeeded; serialOutWatcher starts it.
+func serialInputReader(conn *serialConnection) {
+	port := conn.serialPort
+	if port == nil {
+		return
+	}
+	var dump *os.File
+	if path := validSerialDumpFile(conn.DumpFile); path != "" {
+		err := os.MkdirAll(filepath.Dir(path), 0755)
+		if err == nil {
+			dump, err = os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0644)
+		}
+		if err != nil {
+			log.Printf("serialout %s: cannot open dump file %s: %s\n", conn.DeviceString, path, err.Error())
+			dump = nil
+		} else {
+			defer dump.Close()
+			log.Printf("serialout %s: dumping received data to %s\n", conn.DeviceString, path)
+		}
+	}
+	var onLine func(string)
+	if validSerialInputProtocol(conn.InputProtocol) == SERIAL_INPUT_RBATT {
+		onLine = func(line string) { handleAttitudeSerialLine(line, stratuxClock.Time) }
+		log.Printf("serialout %s: parsing $RBATT as the RB-SERIAL attitude source\n", conn.DeviceString)
+	}
+	if dump == nil && onLine == nil {
+		return
+	}
+	var dumpWriter io.Writer
+	if dump != nil {
+		dumpWriter = dump
+	}
+
+	var pending []byte
+	var total int64
+	dumpFailed := false
+	err := serialInputLoop(port, func() bool {
+		if conn.Queue != nil && conn.Queue.Closed { // set by conn.Close()
+			return true
+		}
+		_, statErr := os.Stat(conn.DeviceString)
+		return os.IsNotExist(statErr)
+	}, func(data []byte) {
+		total += int64(len(data))
+		var werr error
+		pending, werr = serialInputConsume(data, pending, dumpWriter, onLine)
+		if werr != nil && !dumpFailed {
+			dumpFailed = true // logged once; the parsing goes on
+			log.Printf("serialout %s: writing dump file: %s\n", conn.DeviceString, werr.Error())
+		}
+	})
+	if err != nil && !errors.Is(err, os.ErrClosed) {
+		log.Printf("serialout %s: input reader stopped after %d bytes: %s\n", conn.DeviceString, total, err.Error())
+	} else {
+		log.Printf("serialout %s: input reader stopped after %d bytes\n", conn.DeviceString, total)
 	}
 }
 

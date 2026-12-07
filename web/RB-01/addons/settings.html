@@ -185,6 +185,32 @@
                         G meter and its buzzer.</div>
                 </div>
             </div>
+            <div class="panel panel-default">
+                <div class="panel-heading">Attitude Source</div>
+                <div class="panel-body">
+                    <form name="AttitudeSourceForm" novalidate>
+                        <div class="form-group addonSettingsRow" ng-repeat="slot in attitudeSlots">
+                            <label class="control-label col-xs-5">{{slot == 0 ? '1st' : (slot == 1 ? '2nd' : '3rd')}} Source</label>
+                            <select class="col-xs-7 custom-select" ng-model="ahrs.AttitudeSourcePriority[slot]"
+                                ng-options="s.value as s.label for s in attitudeSources"></select>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0">
+                            <label class="control-label col-xs-5">RB-02 Device<br /><small>serial port of the RB-02</small></label>
+                            <input class="col-xs-7" type="text" ng-model="ahrs.AttitudeSerialInDevice" placeholder="/dev/ttyACM2" />
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0">
+                            <label class="control-label col-xs-5">RB-02 Baud<br /><small>115200 default</small></label>
+                            <input class="col-xs-7" type="number" step="1" min="1200" max="4000000" ng-model="ahrs.AttitudeSerialInBaud" />
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">The attitude comes from the first source of the list that
+                        works, and moves to the next one at once when it fails, with an alert. It goes back up
+                        the list only after 10 s of continuous health. Network is the EFIS attitude posted by
+                        mag-can-bridge: its horizon moves once a second, it cannot be seen to freeze, and it
+                        gives no slip or G. RB-02 serial reads its $RBATT: no heading. Do not set the device to
+                        the port of an RB-09, RB-01 would read its own attitude back.</div>
+                </div>
+            </div>
         </div>
         <!-- Autopilot: the Bring-Me-Home waypoint, a stratux.conf setting -->
         <div class="panel-group col-sm-12" ng-if="section == 'autopilot' && autopilot">
@@ -815,10 +841,18 @@
                                 <select class="col-xs-6 col-xs-offset-1 custom-select" ng-model="serial.Capability"
                                     ng-options="c.value as c.label for c in serialCapabilities"></select>
                             </div>
+                            <div class="form-group addonSettingsRow">
+                                <label class="control-label col-xs-5">Dump received<br /><small>file path, empty = off</small></label>
+                                <input class="col-xs-7" type="text" ng-model="serial.DumpFile" placeholder="/var/log/serialout0.log" />
+                            </div>
+                            <div class="form-group addonSettingsRow">
+                                <select class="col-xs-12 custom-select" ng-model="serial.InputProtocol"
+                                    ng-options="p.value as p.label for p in serialInputProtocols"></select>
+                            </div>
                         </div>
                     </form>
                     <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length == 0">No serial output ports on this Stratux.</div>
-                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new speed and protocol on save.</div>
+                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new settings on save. A dump file gets every byte the port receives, appended. $RBATT input feeds the RB-02 serial attitude source (list it in AHRS attitude sources); do not also set this port as the RB-02 device there.</div>
                 </div>
             </div>
         </div>

@@ -51,7 +51,7 @@ RB-09 firmware parses (rb-esp main/RB/RB09_Slave.c), mapped as RB-Sim's rb09
 profile does (docs/integration/slave-nmea-display-format.md). Both sentences go
 out together every globalSettings.SlaveNMEADisplay_SleepMs, 0 sends neither:
 
-$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*hh
+$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*hh
 
 - -12.34, 5.67 = AHRSRoll, AHRSPitch in degrees, + right wing down, + nose up
 - -271.50 = yaw, minus AHRSGyroHeading: the display's heading card shows -yaw
@@ -62,6 +62,9 @@ $RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*hh
   meter reads AHRSGLoad
 - 0.00, 0.00, 0.00 = gyro: the display reads none
 - GPS acceleration, magnetometer, compass and filter beta stay empty
+- 3.04 = turn rate in deg/s, minus AHRSTurnRate: the rate of change of the yaw
+  field, so negative turning right, as the RB-02 sends it. Empty while the turn
+  rate is unknown; the display then differentiates the yaw itself
 
 $RBAIR,26.8154,29.92124,,500,185.2,,*hh
 
@@ -134,18 +137,19 @@ func (slaveInstance *SlaveNMEADisplayStratuxPlugin) ShutdownFunc() bool {
 	return true
 }
 
-// makeRBATTString is the $RBATT of the current attitude. Nothing without the
-// IMU (the GPS-derived attitude never goes out), while the attitude is not
+// makeRBATTString is the $RBATT of the current attitude. Nothing without an
+// attitude source (the GPS-derived attitude never goes out), while the attitude is not
 // current, or while a field without an unavailable encoding holds the Invalid
 // sentinel: only the yaw has one.
 func (slaveInstance *SlaveNMEADisplayStratuxPlugin) makeRBATTString() (string, bool) {
-	if !(globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected) {
+	mySituation.muAttitude.Lock()
+	if activeAttitudeSource == ATT_SRC_NONE { // no source, the GPS-derived attitude never goes out
+		mySituation.muAttitude.Unlock()
 		return "", false
 	}
-	mySituation.muAttitude.Lock()
 	current := isAHRSValid()
 	roll, pitch, yaw := mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSGyroHeading
-	slip, g := mySituation.AHRSSlipSkid, mySituation.AHRSGLoad
+	slip, g, turn := mySituation.AHRSSlipSkid, mySituation.AHRSGLoad, mySituation.AHRSTurnRate
 	mySituation.muAttitude.Unlock()
 	if !current || isAHRSInvalidValue(roll) || isAHRSInvalidValue(pitch) || isAHRSInvalidValue(slip) || isAHRSInvalidValue(g) {
 		return "", false
@@ -156,10 +160,17 @@ func (slaveInstance *SlaveNMEADisplayStratuxPlugin) makeRBATTString() (string, b
 	// AHRSSlipSkid is + ball left, and the display draws the ball at -y
 	ball := math.Max(-20, math.Min(20, slip)) * math.Pi / 180
 	g = math.Max(-9.99, math.Min(9.99, g))
-	msg := fmt.Sprintf("$RBATT,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,,,,,,,,",
+	// Field 18 is the rate of change of the yaw field, and yaw is minus the heading:
+	// AHRSTurnRate is + turning right, the field is - turning right. Empty when unknown
+	// or past the field's +-2048 deg/s, so the display differentiates the yaw instead.
+	rate := ""
+	if !isAHRSInvalidValue(turn) && math.Abs(turn) <= rbattTurnRateLimit {
+		rate = fmt.Sprintf("%.2f", -turn)
+	}
+	msg := fmt.Sprintf("$RBATT,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,,,,,,,,,%s",
 		roll, pitch, yaw,
 		g*math.Cos(ball), g*math.Sin(ball), 0.0,
-		0.0, 0.0, 0.0)
+		0.0, 0.0, 0.0, rate)
 	return appendNmeaChecksum(msg) + "\r\n", true
 }
 

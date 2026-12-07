@@ -76,6 +76,7 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `plates.py` | `Display` (boot, navigate, `fly`, `replay`, `settle`, `shot`) and pixel diffing |
 | `test_plates.py` | Every plate loads, binds live data, and logs no errors |
 | `test_instruments.py` | Instruments track their data source and settle when it is constant |
+| `test_turnslip.py` | Turn coordinator: standard rate (3 °/s) on the "2 MIN." mark (18.8°, measured from `TurnSlip.png`), linear, pegged at twice standard rate, wings level on an Invalid rate, redraws on the turn rate alone, pivot on the dial's centre |
 | `test_controls.py` | Presses every `ng-click` control on every screen: reachable by touch, and does not throw |
 | `test_keypad.py` | Drives the hardware knob on every screen, walks the configured navigation order, and checks the real keys change nothing on the pages with nothing to operate (sixpack, speed, attitude, turnslip, variometer, ems, emsegt) |
 | `test_keypad_service.py` | The keypad service through real key presses (Chromium and the `/keypad` socket): PREV, TAP, NEXT reach the plate on every route at each shape, in the navigation list or not; unmapped keys do nothing; swipe and direct keys still change page; typing in a field is not a keypad key; a mapped arrow does not scroll; a `keypad.json` missing a list does not throw. `docs/tech-debt/keypad-page-navigation.md` phase 0a |

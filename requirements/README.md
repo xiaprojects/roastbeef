@@ -12,7 +12,7 @@ mechanical half of it.
 |---|---|---|---|
 | [`RB-SYS.md`](RB-SYS.md) | System level, all core functions | system | — |
 | [`RB-HLR-ALR.md`](RB-HLR-ALR.md) | Alerts: raise, classify, annunciate, retain | software | `main/alerts_test.go` |
-| [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate | software | `main/sensors_test.go` |
+| [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate | software | `main/sensors_test.go`, `main/attitudesource_test.go` |
 | [`RB-HLR-ALT.md`](RB-HLR-ALT.md) | Altimetry: pressure altitude, altimeter setting (pilot and AUTO), vertical speed | software | `main/airdata_test.go`, `main/gps_test.go`, `common/equations_test.go`, `test/display/test_keypad_altimeter.py`, `test/display/test_variometer.py`, `test/display/test_baro.py` |
 | [`RB-HLR-SPD.md`](RB-HLR-SPD.md) | Speed: pitot airspeed, zeroing, sensor loss, IAS/GS presentation | software | `main/airdata_test.go`, `common/equations_test.go`, `sensors/ms4525do_test.go`, `test/display/test_speed_source.py` |
 | [`RB-HLR-HDG.md`](RB-HLR-HDG.md) | Heading: GPS track, gyro and magnetic sources, the heading plate, the attitude plate's heading | software | `main/sensors_test.go`, `test/display/test_heading.py`, `test/display/test_baro.py` |

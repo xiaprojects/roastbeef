@@ -364,3 +364,19 @@ func TestEMSDataLostIsQuietWithNoAlarm(t *testing.T) {
 		t.Errorf("with every rule green: %v", got)
 	}
 }
+
+// The $RBEMS field order is what an RB-04 parses (rb-esp RB04_NMEA_Parser.c): the
+// battery voltage goes last, with one decimal, so an RB-04 that reads nine fields still
+// finds every field where it expects it (#139).
+func TestRBEMSFieldOrder(t *testing.T) {
+	e := EMSStratuxPlugin{emsData: map[string]float32{
+		"enginerpm": 2450, "manifoldpressure": 28, "oiltemperature": 85, "oilpressure": 62,
+		"coolanttemperature": 90, "outsidetemperature": -15, "fuelpressure": 3,
+		"fuel1": 45, "fuel2": 44, "batteryvoltage": 12.64,
+	}}
+	got := e.makeRBEMSString()
+	want := appendNmeaChecksum("$RBEMS,2450,28,85,62,90,-15,3,45,44,12.6") + "\r\n"
+	if got != want {
+		t.Errorf("makeRBEMSString() = %q, want %q", got, want)
+	}
+}

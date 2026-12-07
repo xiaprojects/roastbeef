@@ -1,0 +1,608 @@
+/*
+	attitudesource_test.go: the attitude source priority (main/attitudesource.go,
+	docs/tech-debt/attitude-source-priority.md): the pure selection, the $RBATT parser,
+	the three writers, the gate on the internal sensor loop, the settings.
+
+	Tests that touch the daemon's globals run in a child process (inChild).
+*/
+
+package main
+
+import (
+	"math"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/xiaprojects/goflying/ahrs"
+)
+
+// withAttitudeSource makes src the active attitude source for the test, with the lock
+// that guards it in place.
+func withAttitudeSource(t *testing.T, src string) {
+	t.Helper()
+	if mySituation.muAttitude == nil {
+		mySituation.muAttitude = &sync.Mutex{}
+	}
+	saved := activeAttitudeSource
+	t.Cleanup(func() { activeAttitudeSource = saved })
+	activeAttitudeSource = src
+}
+
+// attitudeChildState is the daemon state the writers and the manager need, for a test
+// running in a child process.
+func attitudeChildState(priority ...string) {
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
+	clientConnections = map[string]connection{}
+	addonsBridge.bridgeDataMutex = &sync.Mutex{}
+	addonsBridge.bridgeFloatData = make(map[string]float32)
+	globalSettings = settings{AttitudeSourcePriority: priority, IMU_Sensor_Enabled: true, AHRSEngine: "simple", IMUMapping: [2]int{-1, 0}}
+	activeAttitudeSource, internalAttitudeTime, attitudeSerialTime = ATT_SRC_NONE, time.Time{}, time.Time{}
+	invalidateAttitudeLocked()
+}
+
+func postBridge(kv map[string]float32) {
+	addonsBridge.bridgeDataMutex.Lock()
+	for k, v := range kv {
+		addonsBridge.bridgeFloatData[k] = v
+	}
+	addonsBridge.bridgeDataMutex.Unlock()
+}
+
+// The source is the first healthy one in the list, and with INTERNAL alone, the default,
+// it is INTERNAL while it is healthy and none while it is not. A source that fails is left
+// at once; going back up the list needs 10 s of continuous health, so a flapping source
+// cannot move the horizon several times a second. Nothing healthy gives none. Names that
+// are not sources are ignored, and an empty or all-unknown list is the default.
+// Covers: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-410, RB-HLR-ATT-420
+func TestSelectAttitudeSource(t *testing.T) {
+	const I, N, R = ATT_SRC_INTERNAL, ATT_SRC_NETWORK, ATT_SRC_RBSERIAL
+	t0 := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	h := func(names ...string) map[string]bool {
+		m := map[string]bool{}
+		for _, n := range names {
+			m[n] = true
+		}
+		return m
+	}
+	since := func(ago time.Duration, names ...string) map[string]time.Time {
+		m := map[string]time.Time{}
+		for _, n := range names {
+			m[n] = t0.Add(-ago)
+		}
+		return m
+	}
+
+	// The default list.
+	for _, list := range [][]string{nil, {}, {I}, {"GPS"}, {"", "x"}} {
+		if got := selectAttitudeSource(list, h(I), ATT_SRC_NONE, nil, t0); got != I {
+			t.Errorf("list %q, INTERNAL healthy: %q; want INTERNAL", list, got)
+		}
+		if got := selectAttitudeSource(list, h(N, R), I, nil, t0); got != ATT_SRC_NONE {
+			t.Errorf("list %q, only unlisted sources healthy: %q; want none", list, got)
+		}
+	}
+
+	// Every ordering, all healthy from the start: the first of the list.
+	perms := [][]string{{I, N, R}, {I, R, N}, {N, I, R}, {N, R, I}, {R, I, N}, {R, N, I}}
+	for _, p := range perms {
+		if got := selectAttitudeSource(p, h(I, N, R), ATT_SRC_NONE, nil, t0); got != p[0] {
+			t.Errorf("order %v, all healthy: %q; want %q", p, got, p[0])
+		}
+		// The first one fails: the second at once, the third when both are gone.
+		if got := selectAttitudeSource(p, h(p[1], p[2]), p[0], nil, t0); got != p[1] {
+			t.Errorf("order %v, first lost: %q; want %q", p, got, p[1])
+		}
+		if got := selectAttitudeSource(p, h(p[2]), p[1], nil, t0); got != p[2] {
+			t.Errorf("order %v, first two lost: %q; want %q", p, got, p[2])
+		}
+		if got := selectAttitudeSource(p, h(), p[2], nil, t0); got != ATT_SRC_NONE {
+			t.Errorf("order %v, none healthy: %q; want none", p, got)
+		}
+		// A source not in the list is never used, healthy or not.
+		if got := selectAttitudeSource(p[:2], h(p[2]), ATT_SRC_NONE, nil, t0); got != ATT_SRC_NONE {
+			t.Errorf("list %v with %s healthy: %q; want none", p[:2], p[2], got)
+		}
+	}
+
+	// Going back up: the higher source waits for 10 s of continuous health.
+	list := []string{I, R, N}
+	for _, c := range []struct {
+		ago  time.Duration
+		want string
+	}{{0, R}, {9900 * time.Millisecond, R}, {10 * time.Second, I}, {time.Minute, I}} {
+		if got := selectAttitudeSource(list, h(I, R, N), R, since(c.ago, I, R, N), t0); got != c.want {
+			t.Errorf("INTERNAL healthy for %v while RB-SERIAL is in use: %q; want %q", c.ago, got, c.want)
+		}
+	}
+	// On NETWORK, a higher source that has held 10 s takes over, one that has not does not,
+	// and when both have, the first of the list.
+	hold := since(11*time.Second, R)
+	hold[I] = t0.Add(-3 * time.Second)
+	if got := selectAttitudeSource(list, h(I, R, N), N, hold, t0); got != R {
+		t.Errorf("RB-SERIAL held 11 s, INTERNAL 3 s, on NETWORK: %q; want RB-SERIAL", got)
+	}
+	if got := selectAttitudeSource(list, h(I, R, N), N, since(11*time.Second, I, R), t0); got != I {
+		t.Errorf("both held 11 s, on NETWORK: %q; want INTERNAL", got)
+	}
+	// A source that is not healthy is not taken, however long its record.
+	if got := selectAttitudeSource(list, h(R, N), R, since(time.Minute, I), t0); got != R {
+		t.Errorf("INTERNAL unhealthy with an old record: %q; want RB-SERIAL kept", got)
+	}
+	// A flapping INTERNAL: each break forgets the record (the manager deletes it), so
+	// the answer stays on the backup however often it comes back.
+	cur := R
+	for i := 0; i < 50; i++ {
+		now := t0.Add(time.Duration(i) * 200 * time.Millisecond)
+		got := selectAttitudeSource(list, h(I, R), cur, map[string]time.Time{I: now.Add(-100 * time.Millisecond)}, now)
+		if got != R {
+			t.Fatalf("flapping INTERNAL at %v: %q; want RB-SERIAL", now.Sub(t0), got)
+		}
+	}
+	// The source in use is no longer listed (the settings changed): the first healthy one.
+	if got := selectAttitudeSource([]string{N}, h(R, N), R, nil, t0); got != N {
+		t.Errorf("RB-SERIAL in use, removed from the list: %q; want NETWORK", got)
+	}
+}
+
+// $RBATT: the owner's two lines (the first from the RB-02 lying level, roll 0.39, pitch
+// -11.69; the bench line of 2026-12-07, nose up, pitch +8.19) parse as sent, and the
+// round trip of the sentence RB-01 itself makes gives back roll, pitch, slip and G. A bad
+// checksum, a short sentence, a field out of range or not a number reject the whole sentence;
+// a log line glued in front of a sentence does not hide it.
+// Covers: RB-HLR-ATT-430
+func TestParseRBATT(t *testing.T) {
+	parse := func(line string) (rbattSample, bool) {
+		body, ok := validateNMEAChecksum(line)
+		if !ok {
+			return rbattSample{}, false
+		}
+		return parseRBATT(strings.Split(body, ","))
+	}
+	for _, c := range []struct {
+		line                         string
+		roll, pitch, yaw, ax, ay, az float64
+	}{
+		{"$RBATT,0.39,-11.69,-127.96,1.01,-0.01,-0.21,0.01,0.04,-0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*78", 0.39, -11.69, -127.96, 1.01, -0.01, -0.21},
+		{"$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*62", 1.35, 8.19, 119.03, 1.02, -0.02, 0.15},
+	} {
+		s, ok := parse(c.line)
+		if !ok || s != (rbattSample{roll: c.roll, pitch: c.pitch, yaw: c.yaw, ax: c.ax, ay: c.ay, az: c.az}) {
+			t.Errorf("%s: %+v, %v", c.line, s, ok)
+		}
+	}
+
+	// RB-01's own sentence, the test vectors of docs/integration/slave-nmea-display-format.md.
+	slaveNMEADisplayState(t)
+	for _, want := range []string{
+		"$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*57",
+		"$RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*4C",
+		"$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*62", // before field 18
+	} {
+		s, ok := parse(want)
+		if !ok {
+			t.Fatalf("RB-01's own %s did not parse", want)
+		}
+		slip := math.Atan2(s.ay, s.ax) * 180 / math.Pi
+		if s.roll != -12.34 || s.pitch != 5.67 || math.Abs(slip-1.2) > 0.01 || math.Abs(s.ax-1.234) > 0.001 {
+			t.Errorf("%s: roll %v pitch %v slip %.3f G %v; want -12.34, 5.67, 1.2, 1.234", want, s.roll, s.pitch, slip, s.ax)
+		}
+	}
+	slaveNMEADisplayAttitude()
+	made, ok := slaveNMEADisplay.makeRBATTString()
+	if s, parsed := parse(strings.TrimSpace(made)); !ok || !parsed || s.roll != -12.34 || s.pitch != 5.67 ||
+		!s.hasTurnRate || s.turnRate != 3.04 {
+		t.Errorf("round trip of makeRBATTString %q: %+v, %v", made, s, parsed)
+	}
+
+	// Field 18, the turn rate: the rb-esp example (-3.00, a right turn) is present; a
+	// 17-field sentence, an empty, non-numeric, NaN or out-of-range field 18 parse with
+	// the turn rate absent; fields after the 18th are ignored.
+	cs := func(body string) string { return appendNmeaChecksum("$" + body) }
+	const head = "RBATT,-12.50,3.25,87.10,0.98,-0.21,0.05,0.10,-1.20,4.80,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.04"
+	for _, c := range []struct {
+		what, line string
+		present    bool
+		rate       float64
+	}{
+		{"rb-esp example", "$" + head + ",-3.00*53", true, -3},
+		{"17 fields", cs(head), false, 0},
+		{"empty", cs(head + ","), false, 0},
+		{"not a number", cs(head + ",x"), false, 0},
+		{"NaN", cs(head + ",NaN"), false, 0},
+		{"out of range", cs(head + ",2048.01"), false, 0},
+		{"the limit", cs(head + ",-2048"), true, -2048},
+		{"a 19th field", cs(head + ",1.5,42,future"), true, 1.5},
+	} {
+		s, ok := parse(c.line)
+		if !ok || s.roll != -12.5 || s.az != 0.05 || s.hasTurnRate != c.present || s.turnRate != c.rate {
+			t.Errorf("%s: %q gives %+v, %v; want turn rate %v present %v", c.what, c.line, s, ok, c.rate, c.present)
+		}
+	}
+
+	// Rejected.
+	for _, c := range []struct{ what, line string }{
+		{"bad checksum", "$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*63"},
+		{"no checksum", "$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14"},
+		{"too short", cs("RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14")},
+		{"roll out of range", cs("RBATT,180.5,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14")},
+		{"pitch out of range", cs("RBATT,1,-90.1,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14")},
+		{"ax out of range", cs("RBATT,1,2,3,16.1,0,0,0,0,0")},
+		{"ay out of range", cs("RBATT,1,2,3,1,-17,0,0,0,0")},
+		{"az out of range", cs("RBATT,1,2,3,1,0,99,0,0,0")},
+		{"a field empty", cs("RBATT,1,,3,1,0,0,0,0,0")},
+		{"not a number", cs("RBATT,1,2,3,1,x,0,0,0,0")},
+		{"NaN", cs("RBATT,NaN,2,3,1,0,0,0,0,0")},
+		{"another sentence", cs("RBAIR,1,2,3,1,0,0,0,0,0")},
+	} {
+		if s, ok := parse(c.line); ok {
+			t.Errorf("%s: %q accepted as %+v", c.what, c.line, s)
+		}
+	}
+	// The limits themselves are in.
+	if _, ok := parse(cs("RBATT,-180,90,0,16,-16,16,0,0,0")); !ok {
+		t.Error("roll -180, pitch 90, 16 g rejected")
+	}
+}
+
+// The reader takes what a read gives it: several sentences in a line, and ESP log text
+// glued in front of one. Anything without a valid checksum is dropped silently. Only
+// while RB-SERIAL is the source do the sentences write the attitude: roll and pitch as
+// sent (pitch + nose up), G = ax, slip = atan2(ay, ax), heading Invalid, turn rate
+// minus field 18 (the yaw grows turning left), Invalid from a 17-field sentence;
+// otherwise they only prove the source alive.
+// Covers: RB-HLR-ATT-390, RB-HLR-ATT-430
+func TestAttitudeSerialLine(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	attitudeChildState(ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL)
+	t0 := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	stratuxClock = &monotonic{Time: t0}
+	bench := "$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*62"
+	first := "$RBATT,0.39,-11.69,-127.96,1.01,-0.01,-0.21,0.01,0.04,-0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*78"
+
+	handleAttitudeSerialLine(bench, t0)
+	if !attitudeSerialTime.Equal(t0) || mySituation.AHRSPitch == 8.19 {
+		t.Errorf("not the source: stamped %v, pitch %v; want it stamped and the attitude untouched", attitudeSerialTime, mySituation.AHRSPitch)
+	}
+
+	activeAttitudeSource = ATT_SRC_RBSERIAL
+	t1 := t0.Add(time.Second)
+	handleAttitudeSerialLine("I (1234) rb02: tick"+bench+"\n garbage*00"+first[:40], t1) // a log line in front, a truncated one behind
+	mySituation.muAttitude.Lock()
+	roll, pitch, hdg, turn, g, slip, last := mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSGyroHeading,
+		mySituation.AHRSTurnRate, mySituation.AHRSGLoad, mySituation.AHRSSlipSkid, mySituation.AHRSLastAttitudeTime
+	mySituation.muAttitude.Unlock()
+	if roll != 1.35 || pitch != 8.19 || g != 1.02 || math.Abs(slip-math.Atan2(-0.02, 1.02)*180/math.Pi) > 1e-9 {
+		t.Errorf("bench line: roll %v pitch %v G %v slip %v; want 1.35, +8.19, 1.02, -1.12", roll, pitch, g, slip)
+	}
+	if hdg != ahrs.Invalid || turn != ahrs.Invalid {
+		t.Errorf("heading %v, turn rate %v; want Invalid, the RB-02 yaw is not a reference", hdg, turn)
+	}
+	if !last.Equal(t1) {
+		t.Errorf("attitude time %v; want %v", last, t1)
+	}
+
+	// Two sentences in one read: the last wins.
+	handleAttitudeSerialLine(bench+first, t1)
+	if mySituation.AHRSPitch != -11.69 {
+		t.Errorf("two sentences in a line: pitch %v; want the second, -11.69", mySituation.AHRSPitch)
+	}
+	// A rejected sentence changes nothing, and does not count as alive.
+	stamp := attitudeSerialTime
+	handleAttitudeSerialLine("$RBATT,181,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14*00", t1.Add(time.Second))
+	handleAttitudeSerialLine(strings.Replace(bench, "8.19", "9.19", 1), t1.Add(time.Second))
+	if mySituation.AHRSPitch != -11.69 || !attitudeSerialTime.Equal(stamp) {
+		t.Errorf("bad sentences: pitch %v, stamp %v; want the last good ones", mySituation.AHRSPitch, attitudeSerialTime)
+	}
+
+	// 18 fields: the RB-02's -3.00 (yaw falling, a right turn) is AHRSTurnRate +3; an
+	// 17-field sentence after it puts the turn rate back to Invalid, not 0 nor the last one.
+	handleAttitudeSerialLine("$RBATT,-12.50,3.25,87.10,0.98,-0.21,0.05,0.10,-1.20,4.80,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.04,-3.00*53", t1)
+	if mySituation.AHRSTurnRate != 3 || mySituation.AHRSRoll != -12.5 || mySituation.AHRSGyroHeading != ahrs.Invalid {
+		t.Errorf("18 fields: turn rate %v, roll %v, heading %v; want +3, -12.5, Invalid",
+			mySituation.AHRSTurnRate, mySituation.AHRSRoll, mySituation.AHRSGyroHeading)
+	}
+	handleAttitudeSerialLine(bench, t1)
+	if mySituation.AHRSTurnRate != ahrs.Invalid {
+		t.Errorf("17 fields after 18: turn rate %v; want Invalid", mySituation.AHRSTurnRate)
+	}
+}
+
+// The writers and the manager, through a whole sequence with the list INTERNAL,
+// RB-SERIAL, NETWORK on a daemon with no IMU of its own at first. The source is the
+// first healthy one; AHRSSource and the log say which; a backup in use raises
+// attitude-source, an attitude alert, and the first of the list coming back clears it,
+// after 10 s of continuous health. NETWORK takes roll, pitch, heading and turn rate from
+// the bridge (an absent heading is Invalid; slip and load factor are Invalid, see
+// docs/tech-debt/attitude-source-priority.md); no source leaves nothing standing. The
+// load-factor extremes carry across every change.
+// Covers: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-410, RB-HLR-ATT-420, RB-HLR-ATT-440, RB-HLR-ATT-450, RB-HLR-ATT-460
+func TestAttitudeSourceManager(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	attitudeChildState(ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL, ATT_SRC_NETWORK)
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	stratuxClock = &monotonic{Time: now}
+	since := map[string]time.Time{}
+	step := func(d time.Duration) {
+		now = now.Add(d)
+		stratuxClock.Time = now
+		attitudeSourceStep(since, now)
+	}
+	state := func() (src, published string, roll, pitch, hdg, turn, slip, g, gmin, gmax float64) {
+		mySituation.muAttitude.Lock()
+		defer mySituation.muAttitude.Unlock()
+		return activeAttitudeSource, mySituation.AHRSSource, mySituation.AHRSRoll, mySituation.AHRSPitch,
+			mySituation.AHRSGyroHeading, mySituation.AHRSTurnRate, mySituation.AHRSSlipSkid, mySituation.AHRSGLoad,
+			mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax
+	}
+	bench := func(ax string) string {
+		return appendNmeaChecksum("$RBATT,1.35,8.19,119.03," + ax + ",-0.02,0.15,0.06,0.14,-0.14,0,0,0,0,0,0,0,0.96")
+	}
+	imuAlive := func() { // what sensorAttitudeSender stamps on each valid sample
+		mySituation.muAttitude.Lock()
+		internalAttitudeTime = now
+		mySituation.muAttitude.Unlock()
+	}
+
+	// Nothing healthy: no source, nothing standing, and no alert.
+	step(100 * time.Millisecond)
+	if src, pub, roll, _, _, _, _, g, _, _ := state(); src != ATT_SRC_NONE || pub != "" || !isAHRSInvalidValue(g) && g != 0 || roll != ahrs.Invalid && roll != 0 {
+		t.Errorf("nothing healthy: source %q, AHRSSource %q, roll %v, G %v", src, pub, roll, g)
+	}
+
+	// RB-SERIAL: healthy from its first sentence, picked up on the next tick.
+	handleAttitudeSerialLine(bench("1.02"), now)
+	step(100 * time.Millisecond)
+	handleAttitudeSerialLine(bench("1.02"), now)
+	src, pub, roll, pitch, hdg, turn, slip, g, gmin, gmax := state()
+	if src != ATT_SRC_RBSERIAL || pub != ATT_SRC_RBSERIAL || roll != 1.35 || pitch != 8.19 || g != 1.02 || gmin != 1.02 || gmax != 1.02 {
+		t.Errorf("RB-SERIAL: source %q/%q roll %v pitch %v G %v (%v..%v)", src, pub, roll, pitch, g, gmin, gmax)
+	}
+	if hdg != ahrs.Invalid || turn != ahrs.Invalid || math.Abs(slip+1.12) > 0.01 {
+		t.Errorf("RB-SERIAL: heading %v turn %v slip %v; want Invalid, Invalid, -1.12", hdg, turn, slip)
+	}
+	if up, pushed := raised("attitude-source"); !up || !alerted(pushed, EVENT_TYPE_SYSTEM_DANGER_ATTITUDE) {
+		t.Errorf("a backup in use: attitude-source raised %v, alerts %v; want an attitude alert", up, pushed)
+	}
+	handleAttitudeSerialLine(bench("1.6"), now) // a pull-up: the extremes move
+	if _, _, _, _, _, _, _, _, gmin, gmax := state(); gmin != 1.02 || gmax != 1.6 {
+		t.Errorf("G extremes %v..%v; want 1.02..1.6", gmin, gmax)
+	}
+
+	// INTERNAL comes up: 10 s of health before the horizon goes back to it. RB-SERIAL
+	// keeps sending at 10 Hz meanwhile.
+	for i := 0; i < 100; i++ {
+		imuAlive()
+		globalStatus.IMUConnected = true
+		step(100 * time.Millisecond)
+		handleAttitudeSerialLine(bench("1.02"), now)
+		if src, _, _, _, _, _, _, _, _, _ := state(); src != ATT_SRC_RBSERIAL {
+			t.Fatalf("INTERNAL healthy for %v: source %q; want RB-SERIAL until 10 s", time.Duration(i+1)*100*time.Millisecond, src)
+		}
+	}
+	imuAlive()
+	step(100 * time.Millisecond)
+	if src, pub, _, _, _, _, _, _, gmin, gmax := state(); src != ATT_SRC_INTERNAL || pub != ATT_SRC_INTERNAL || gmin != 1.02 || gmax != 1.6 {
+		t.Errorf("INTERNAL healthy for 10 s: source %q/%q, G extremes %v..%v; want INTERNAL, extremes kept", src, pub, gmin, gmax)
+	}
+	if up, _ := raised("attitude-source"); up {
+		t.Error("attitude-source still raised with the first source back")
+	}
+	// The RB-SERIAL sentences no longer write.
+	handleAttitudeSerialLine(appendNmeaChecksum("$RBATT,-40,8.19,119.03,1.02,-0.02,0.15,0,0,0,0,0,0,0,0,0,0,0.96"), now)
+	if _, _, roll, _, _, _, _, _, _, _ := state(); roll == -40 {
+		t.Error("RB-SERIAL wrote the attitude while INTERNAL is the source")
+	}
+
+	// INTERNAL stops (no sample for a second): at once to RB-SERIAL, which is still alive.
+	for i := 0; i < 11; i++ {
+		step(100 * time.Millisecond)
+		handleAttitudeSerialLine(bench("1.02"), now)
+	}
+	if src, _, _, _, _, _, _, _, _, _ := state(); src != ATT_SRC_RBSERIAL {
+		t.Errorf("INTERNAL silent for 1.1 s: source %q; want RB-SERIAL", src)
+	}
+	if up, _ := raised("attitude-source"); !up {
+		t.Error("attitude-source not raised on the fail-over")
+	}
+
+	// RB-SERIAL stops too; the bridge holds an attitude: NETWORK.
+	postBridge(map[string]float32{"roll_deg": 33.5, "pitch_deg": -12.25, "heading_deg": 271.5, "turn_rate_dps": -3.25})
+	for i := 0; i < 12; i++ {
+		step(100 * time.Millisecond)
+	}
+	src, pub, roll, pitch, hdg, turn, slip, g, gmin, gmax = state()
+	if src != ATT_SRC_NETWORK || pub != ATT_SRC_NETWORK || roll != 33.5 || pitch != -12.25 || hdg != 271.5 || turn != -3.25 {
+		t.Errorf("NETWORK: source %q/%q roll %v pitch %v heading %v turn %v; want the bridge's", src, pub, roll, pitch, hdg, turn)
+	}
+	if slip != ahrs.Invalid || g != ahrs.Invalid || gmin != 1.02 || gmax != 1.6 {
+		t.Errorf("NETWORK: slip %v G %v extremes %v..%v; want Invalid, Invalid, 1.02..1.6 kept", slip, g, gmin, gmax)
+	}
+	mySituation.muAttitude.Lock()
+	stamped := mySituation.AHRSLastAttitudeTime
+	mySituation.muAttitude.Unlock()
+	if !stamped.Equal(now) {
+		t.Errorf("attitude time %v; want %v", stamped, now)
+	}
+	if up, _ := raised("attitude-source"); !up {
+		t.Error("attitude-source not raised on NETWORK")
+	}
+
+	// No heading in the bridge: the heading is Invalid, the rest stands.
+	addonsBridge.bridgeDataMutex.Lock()
+	delete(addonsBridge.bridgeFloatData, "heading_deg")
+	addonsBridge.bridgeDataMutex.Unlock()
+	step(100 * time.Millisecond)
+	if _, _, roll, _, hdg, _, _, _, _, _ := state(); hdg != ahrs.Invalid || roll != 33.5 {
+		t.Errorf("no heading_deg: heading %v roll %v; want Invalid, 33.5", hdg, roll)
+	}
+	// A roll the aircraft cannot have is no attitude.
+	postBridge(map[string]float32{"roll_deg": 181})
+	step(100 * time.Millisecond)
+	if src, pub, roll, pitch, _, _, _, _, _, _ := state(); src != ATT_SRC_NONE || pub != "" || roll != ahrs.Invalid || pitch != ahrs.Invalid {
+		t.Errorf("roll 181: source %q/%q roll %v pitch %v; want none, everything Invalid", src, pub, roll, pitch)
+	}
+	if up, _ := raised("attitude-source"); up {
+		t.Error("attitude-source raised with no source at all; the failed source's own alert speaks")
+	}
+}
+
+// With a backup in use the internal sensor loop writes none of the attitude fields, and
+// an IMU given up on does not blank them; with INTERNAL in use it does both, as before.
+// The loop is sensorAttitudeSender on a fake IMU, the backup NETWORK (first in the list).
+//
+// A child process (inChild), about 6 s.
+// Covers: RB-HLR-ATT-390, RB-HLR-ATT-380
+func TestInternalWriterYieldsToTheActiveSource(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	attitudeChildState(ATT_SRC_NETWORK, ATT_SRC_INTERNAL)
+	postBridge(map[string]float32{"roll_deg": 33.5, "pitch_deg": -12.25})
+	mount := axisMount(-1, -2)
+	globalSettings.SensorQuaternion = levelCage(t, mount)
+	globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
+	globalSettings.D = [3]float64{2, -1.5, 1}
+	globalSettings.C = accelCorrect([3]float64{0, 0, 1})
+	imu := &loopIMU{f: fakeIMU{g: globalSettings.D, a: [3]float64{0, 0, 1}, m: [3]float64{20, -15, 40}}}
+	myIMUReader = imu
+	globalStatus.IMUConnected = true
+	go attitudeSourceManager()
+	go sensorAttitudeSender()
+
+	imu.wait(t, 25)
+	mySituation.muAttitude.Lock()
+	src, roll, pitch := activeAttitudeSource, mySituation.AHRSRoll, mySituation.AHRSPitch
+	magHdg := mySituation.AHRSMagHeading
+	mySituation.muAttitude.Unlock()
+	if src != ATT_SRC_NETWORK || roll != 33.5 || pitch != -12.25 {
+		t.Errorf("IMU level, NETWORK first: source %q roll %v pitch %v; want NETWORK's 33.5, -12.25 and not the IMU's 0", src, roll, pitch)
+	}
+	if isAHRSInvalidValue(magHdg) {
+		t.Error("the magnetic heading is the internal sensor's and stays valid with a backup in use")
+	}
+
+	imu.mu.Lock()
+	imu.f.err = errTest("i2c: no answer")
+	imu.mu.Unlock()
+	for deadline := time.Now().Add(8 * time.Second); globalStatus.IMUConnected; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("IMU still connected after 8 s of failed reads")
+		}
+	}
+	time.Sleep(300 * time.Millisecond) // a manager tick or two
+	mySituation.muAttitude.Lock()
+	src, roll, pitch, magHdg = activeAttitudeSource, mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSMagHeading
+	mySituation.muAttitude.Unlock()
+	if src != ATT_SRC_NETWORK || roll != 33.5 || pitch != -12.25 {
+		t.Errorf("IMU given up: source %q roll %v pitch %v; want NETWORK's attitude not blanked", src, roll, pitch)
+	}
+	if !isAHRSInvalidValue(magHdg) {
+		t.Errorf("IMU given up: magnetic heading %v; want Invalid, it is the IMU's", magHdg)
+	}
+	MagnetometerDataMutex.Lock()
+	if mySituation.MagBody.Valid {
+		t.Error("IMU given up: MagBody still valid")
+	}
+	MagnetometerDataMutex.Unlock()
+}
+
+type errTest string
+
+func (e errTest) Error() string { return string(e) }
+
+// The outputs that asked whether the IMU is connected now ask whether there is an
+// attitude source: with a backup in use, and no IMU, the slave display gets its $RBATT
+// and the Levil $RPYL goes out; with none, neither.
+// Covers: RB-HLR-ATT-390
+func TestOutputsFollowTheAttitudeSource(t *testing.T) {
+	slaveNMEADisplayState(t)
+	send := captureFlarmOutput(t)
+	slaveNMEADisplayAttitude()
+	globalSettings.IMU_Sensor_Enabled, globalStatus.IMUConnected = false, false
+	for _, src := range []string{ATT_SRC_NETWORK, ATT_SRC_RBSERIAL} {
+		activeAttitudeSource = src
+		if _, ok := slaveNMEADisplay.makeRBATTString(); !ok {
+			t.Errorf("%s in use, no IMU: no $RBATT", src)
+		}
+		send()
+		if makeAHRSLevilReport(); len(send()) != 1 {
+			t.Errorf("%s in use, no IMU: no $RPYL", src)
+		}
+	}
+	activeAttitudeSource = ATT_SRC_NONE
+	globalSettings.IMU_Sensor_Enabled, globalStatus.IMUConnected = true, true
+	if s, ok := slaveNMEADisplay.makeRBATTString(); ok {
+		t.Errorf("no source, IMU connected: %q; want nothing", s)
+	}
+	if makeAHRSLevilReport(); len(send()) != 0 {
+		t.Error("no source, IMU connected: $RPYL sent")
+	}
+}
+
+// The settings: the default list is INTERNAL alone; names that are not sources and
+// repeated ones are dropped, the order kept; an empty or all-unknown list reads as the
+// default, in a stratux.conf and through POST /setSettings; a list that is not names is
+// refused and the last one kept. The device and the baud (default 115200) are kept and
+// saved.
+// Covers: RB-HLR-ATT-390
+func TestAttitudeSourceSettings(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	for _, c := range []struct{ in, want []string }{
+		{nil, []string{"INTERNAL"}},
+		{[]string{}, []string{"INTERNAL"}},
+		{[]string{"GPS", ""}, []string{"INTERNAL"}},
+		{[]string{"NETWORK", "INTERNAL", "RB-SERIAL"}, []string{"NETWORK", "INTERNAL", "RB-SERIAL"}},
+		{[]string{"RB-SERIAL", "RB-SERIAL", "x", "network", "RB-SERIAL"}, []string{"RB-SERIAL", "NETWORK"}},
+	} {
+		if got := normalizeAttitudePriority(c.in); strings.Join(got, ",") != strings.Join(c.want, ",") {
+			t.Errorf("normalize(%q) = %q; want %q", c.in, got, c.want)
+		}
+	}
+	readSettings() // no stratux.conf yet: the defaults
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "INTERNAL" ||
+		globalSettings.AttitudeSerialInDevice != "" || globalSettings.AttitudeSerialInBaud != 115200 {
+		t.Errorf("defaults: %q, device %q, baud %d; want INTERNAL, none, 115200", got,
+			globalSettings.AttitudeSerialInDevice, globalSettings.AttitudeSerialInBaud)
+	}
+	post := func(body string) {
+		t.Helper()
+		handleSettingsSetRequest(httptest.NewRecorder(), httptest.NewRequest("POST", "/setSettings", strings.NewReader(body)))
+	}
+	post(`{"AttitudeSourcePriority": ["RB-SERIAL", "INTERNAL", "RB-SERIAL", "BOGUS", "NETWORK"], "AttitudeSerialInDevice": " /dev/ttyACM2 ", "AttitudeSerialInBaud": 9600}`)
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "RB-SERIAL,INTERNAL,NETWORK" ||
+		globalSettings.AttitudeSerialInDevice != "/dev/ttyACM2" || globalSettings.AttitudeSerialInBaud != 9600 {
+		t.Errorf("after the POST: %q, %q, %d", got, globalSettings.AttitudeSerialInDevice, globalSettings.AttitudeSerialInBaud)
+	}
+	post(`{"AttitudeSourcePriority": "NETWORK", "AttitudeSerialInDevice": 5, "AttitudeSerialInBaud": 12}`)
+	post(`{"AttitudeSourcePriority": [1, 2]}`)
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "RB-SERIAL,INTERNAL,NETWORK" ||
+		globalSettings.AttitudeSerialInDevice != "/dev/ttyACM2" || globalSettings.AttitudeSerialInBaud != 9600 {
+		t.Errorf("after refused values: %q, %q, %d; want the last good ones", got, globalSettings.AttitudeSerialInDevice, globalSettings.AttitudeSerialInBaud)
+	}
+	post(`{"AttitudeSourcePriority": []}`)
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "INTERNAL" {
+		t.Errorf("an empty list: %q; want INTERNAL", got)
+	}
+	post(`{"AttitudeSourcePriority": ["NETWORK"]}`)
+	globalSettings.AttitudeSourcePriority = nil
+	readSettings()
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "NETWORK" || globalSettings.AttitudeSerialInDevice != "/dev/ttyACM2" {
+		t.Errorf("stratux.conf after /setSettings: %q, %q; want NETWORK, /dev/ttyACM2 saved", got, globalSettings.AttitudeSerialInDevice)
+	}
+	// A hand-edited stratux.conf.
+	globalSettings.AttitudeSourcePriority = []string{"NETWORK", "NETWORK", "x"}
+	saveSettings()
+	readSettings()
+	if got := strings.Join(globalSettings.AttitudeSourcePriority, ","); got != "NETWORK" {
+		t.Errorf("a stratux.conf with a duplicate and an unknown name: %q; want NETWORK", got)
+	}
+}

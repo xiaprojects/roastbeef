@@ -20,6 +20,13 @@ UDP and TCP `:2000`, the `/dev/serialout_nmea*` serial ports and BLE. On the RB 
 display on USB is `/dev/ttyACM1`, which `rc.local` links to `/dev/serialout_nmea0`. Other
 NMEA consumers ignore the two sentences.
 
+**Loopback with the attitude source.** RB-01 can read an RB-02's `$RBATT` as an attitude
+source (`AttitudeSourcePriority` `RB-SERIAL`, device `AttitudeSerialInDevice`,
+`docs/settings-reference.md`). The RB-02 build ignores the loopback of its own sentences, so
+an RB-02 on a port that is also an RB-01 output is fine. The loopback happens when an
+**RB-09** is on the line: RB-01 would read its own `$RBATT` back as `RB-SERIAL`. Do not set
+`AttitudeSerialInDevice` to the port of an RB-09.
+
 The Slave NMEA Display plugin (`slaveNMEADisplay`, started by `InitFunc()` and stopped by
 `ShutdownFunc()` from `main/gen_gdl90.go`) runs one loop. It sends `$RBATT` and `$RBAIR`
 together, each only if it has data (§2, §3), then sleeps for **`SlaveNMEADisplay_SleepMs`**
@@ -50,7 +57,7 @@ briefly between sentences, and the horizon moves once a second. An RB-02 master 
 ## 2. `$RBATT` — attitude
 
 ```
-$RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,,,,,*hh<CR><LF>
+$RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,,,,,,<turn rate>*hh<CR><LF>
 ```
 
 | # | Field | From | Unit, sign | Format |
@@ -63,15 +70,22 @@ $RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,,,,,*hh<CR><LF>
 | 6 | accel z | 0 | g | `%.3f` |
 | 7–9 | gyro x y z | 0 | deg/s: RB-09 reads none | `%.2f` |
 | 10–17 | GPS acceleration, magnetometer, compass, filter beta | — | optional, RB-09 uses none | empty |
+| 18 | turn rate | −`AHRSTurnRate` | deg/s, the rate of change of the yaw field: **negative turning right**. RB-09 draws its turn needle from it, and differentiates the yaw when it is absent. Empty while the turn rate is unknown or beyond ±2048 | `%.2f` |
+
+Field 18 was added on 2026-12-07 (rb-esp, the RB-02 sends `AttitudeYawDegreePerSecond`
+there). Parsers accept 17 or 18 fields: a missing, empty or out-of-range field 18 means
+"no turn rate", not 0, and fields after the 18th are ignored.
 
 G is `AHRSGLoad` clamped to ±9.99, and slip is `AHRSSlipSkid` clamped to ±20°. |accel| is
 therefore the load factor, which the display's G-meter shows. The fields are read together
 under `mySituation.muAttitude`.
 
-**Not sent** without the IMU (`IMU_Sensor_Enabled && IMUConnected`: the GPS-derived attitude
-never goes out), while the attitude is not current (`isAHRSValid()`: more than 1 s old or no
+**Not sent** without an attitude source (`AHRSSource` empty: the internal IMU, or a backup
+listed in `AttitudeSourcePriority`; the GPS-derived attitude never goes out), while the attitude is not current (`isAHRSValid()`: more than 1 s old or no
 GPS fix, RB-HLR-ATT-200/210), or while roll, pitch, slip or load factor holds the Invalid
 sentinel (RB-HLR-ATT-230).
+With the `NETWORK` source in use slip and load factor are Invalid (the EFIS accelerations are
+not mapped), so no `$RBATT` goes out then.
 
 **The heading sentinel.** The Simple AHRS has no heading below taxi speed (static mode), while
 its roll and pitch are good. The yaw field then carries `3276.70` unchanged, as the
@@ -121,10 +135,12 @@ From `main/slavenmeadisplay_test.go`. Roll −12.34°, pitch 5.67°, heading 271
 (ball left), 1.234 g; 3000 ft pressure altitude, QNH 1013.25 hPa, +500 ft/min, 100 kt:
 
 ```
-$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*62
-$RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*79
+$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*57
+$RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*4C
+$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,*4E
 $RBAIR,26.8154,29.92124,,500,185.2,,*48
 $RBAIR,26.8154,29.97292,,500,185.2,,*43
 ```
 
-The second line has the heading unknown, and the last has QNH 1015 hPa.
+Turn rate −3.04 °/s (a left turn, so +3.04 in field 18). The second line has the heading
+unknown, the third the turn rate unknown, and the last has QNH 1015 hPa.

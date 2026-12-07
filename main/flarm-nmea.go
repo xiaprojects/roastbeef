@@ -429,7 +429,7 @@ func makePGRMZString() string {
 }
 
 func makeAHRSLevilReport() {
-	if !globalStatus.IMUConnected || !isAHRSValid() {
+	if attitudeSourceNow() == ATT_SRC_NONE || !isAHRSValid() {
 		return
 	}
 	// Values if invalid

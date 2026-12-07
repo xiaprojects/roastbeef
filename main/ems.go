@@ -144,8 +144,11 @@ func (emsInstance *EMSStratuxPlugin) InitFunc() bool {
 	return true
 }
 
+// makeRBEMSString is the $RBEMS sentence an RB-04 reads (rb-esp RB04_NMEA_Parser.c),
+// fields in this order. The battery voltage is the last field, volts with one decimal,
+// added with #139: an RB-04 from before it reads the first nine and ignores the rest.
 func (emsInstance *EMSStratuxPlugin) makeRBEMSString() string {
-	msg := fmt.Sprintf("$RBEMS,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f",
+	msg := fmt.Sprintf("$RBEMS,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.1f",
 		emsInstance.emsData["enginerpm"],
 		emsInstance.emsData["manifoldpressure"],
 		emsInstance.emsData["oiltemperature"],
@@ -154,7 +157,8 @@ func (emsInstance *EMSStratuxPlugin) makeRBEMSString() string {
 		emsInstance.emsData["outsidetemperature"],
 		emsInstance.emsData["fuelpressure"],
 		emsInstance.emsData["fuel1"],
-		emsInstance.emsData["fuel2"])
+		emsInstance.emsData["fuel2"],
+		emsInstance.emsData["batteryvoltage"])
 	msg = appendNmeaChecksum(msg)
 	msg += "\r\n"
 	return msg

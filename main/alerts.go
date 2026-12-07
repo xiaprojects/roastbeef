@@ -221,7 +221,7 @@ func (alertsInstance *AlertsStratuxPlugin) pushEventByIdent(ident string, event 
 	} else if (ident=="sdrconfig" ||
 	ident=="ping-missing"){
 		event.Type = EVENT_TYPE_SYSTEM_DANGER_SDR
-	} else if ident == "imu-read" {
+	} else if ident == "imu-read" || ident == "attitude-source" || ident == "attitude-serial-feed" {
 		event.Type = EVENT_TYPE_SYSTEM_DANGER_ATTITUDE
 	} else if ident == "airspeed-sensor-read" {
 		event.Type = EVENT_TYPE_SYSTEM_DANGER_AIRSPEED

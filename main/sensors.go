@@ -484,9 +484,17 @@ func invalidateAttitudeLocked() {
 // IMU died in flight and the attitude, heading and G kept their last values for 17
 // minutes, MagBody included, so the EFIS fed by mag-can-bridge showed a frozen heading
 // as valid.
+//
+// With another attitude source in use (main/attitudesource.go) the attitude fields are
+// that source's and stay as they are: only the magnetic heading, the internal sensor's own,
+// goes. Without that, the IMU dropping out would blank a backup already in use.
 func invalidateIMUOutputs() {
 	mySituation.muAttitude.Lock()
-	invalidateAttitudeLocked()
+	if internalOwnsAttitudeLocked() {
+		invalidateAttitudeLocked()
+	} else {
+		mySituation.AHRSMagHeading = ahrs.Invalid
+	}
 	mySituation.muAttitude.Unlock()
 	MagnetometerDataMutex.Lock()
 	mySituation.MagBody.Valid = false
@@ -807,20 +815,28 @@ func sensorAttitudeSender() {
 			mySituation.AHRSGyroX = m.B1
 			mySituation.AHRSGyroY = m.B2
 			mySituation.AHRSGyroZ = m.B3
+			// Only the active attitude source writes the attitude fields
+			// (main/attitudesource.go): this loop when INTERNAL is it. The
+			// magnetometer heading and MagBody stay this sensor's whatever the source.
+			internalActive := attitudeSourceIs(ATT_SRC_INTERNAL)
+			internalOwns := internalOwnsAttitudeLocked()
 			if s.Valid() {
 				roll, pitch, heading = s.RollPitchHeading()
-				mySituation.AHRSRoll = roll / ahrs.Deg
-				mySituation.AHRSPitch = pitch / ahrs.Deg
-				mySituation.AHRSGyroHeading = heading
-				if !isAHRSInvalidValue(heading) {
-					mySituation.AHRSGyroHeading /= ahrs.Deg
+				internalAttitudeTime = t
+				if internalActive {
+					mySituation.AHRSRoll = roll / ahrs.Deg
+					mySituation.AHRSPitch = pitch / ahrs.Deg
+					mySituation.AHRSGyroHeading = heading
+					if !isAHRSInvalidValue(heading) {
+						mySituation.AHRSGyroHeading /= ahrs.Deg
+					}
 				}
 				// Hold the previous heading when the sample is unusable, rather
 				// than feeding a rejected vector into the smoother.
 				if m.MValid {
 					MagnetometerDataMutex.Lock()
-					mySituation.AHRSMagHeading = HeadingFromMag(mySituation.AHRSPitch,
-						mySituation.AHRSRoll,
+					mySituation.AHRSMagHeading = HeadingFromMag(pitch/ahrs.Deg,
+						roll/ahrs.Deg,
 						magRaw[0],
 						magRaw[1],
 						magRaw[2],
@@ -836,19 +852,20 @@ func sensorAttitudeSender() {
 					// mag-sensor-read is up: the held heading is no longer one.
 					mySituation.AHRSMagHeading = ahrs.Invalid
 				}
-				mySituation.AHRSSlipSkid = s.SlipSkid()
-				mySituation.AHRSTurnRate = s.RateOfTurn()
-				mySituation.AHRSGLoad = s.GLoad()
-				if mySituation.AHRSGLoad < mySituation.AHRSGLoadMin || mySituation.AHRSGLoadMin == 0 {
-					mySituation.AHRSGLoadMin = mySituation.AHRSGLoad
-				}
-				if mySituation.AHRSGLoad > mySituation.AHRSGLoadMax {
-					mySituation.AHRSGLoadMax = mySituation.AHRSGLoad
-				}
+				if internalActive {
+					mySituation.AHRSSlipSkid = s.SlipSkid()
+					mySituation.AHRSTurnRate = s.RateOfTurn()
+					mySituation.AHRSGLoad = s.GLoad()
+					updateGLoadExtremesLocked(mySituation.AHRSGLoad)
 
-				mySituation.AHRSLastAttitudeTime = t
+					mySituation.AHRSLastAttitudeTime = t
+				}
 			} else {
-				invalidateAttitudeLocked()
+				if internalOwnsAttitudeLocked() {
+					invalidateAttitudeLocked()
+				} else {
+					mySituation.AHRSMagHeading = ahrs.Invalid
+				}
 				// The Simple AHRS is invalid only when its arithmetic broke and
 				// it needs restarting; the Kalman filter is invalid while it is
 				// still converging and has to be left running.
@@ -858,9 +875,13 @@ func sensorAttitudeSender() {
 			}
 			mySituation.muAttitude.Unlock()
 
-			makeAHRSGDL90Report() // Send whether or not valid - the function will invalidate the values as appropriate
-			makeAHRSSimReport()
-			makeAHRSLevilReport()
+			// Send whether or not valid - the function will invalidate the values as
+			// appropriate. Not while a backup is the source: it sends its own.
+			if internalOwns {
+				makeAHRSGDL90Report()
+				makeAHRSSimReport()
+				makeAHRSLevilReport()
+			}
 
 			// Send to AHRS debugging server.
 			if ahrswebListener != nil {

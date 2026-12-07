@@ -355,6 +355,7 @@ func TestLevilAHRSReportCarriesAChecksum(t *testing.T) {
 	send := captureFlarmOutput(t)
 	ownshipAt(43, 12, 3000)
 	globalStatus.IMUConnected = true
+	withAttitudeSource(t, ATT_SRC_INTERNAL)
 	mySituation.AHRSLastAttitudeTime = stratuxClock.Time
 	mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSGyroHeading = -12.34, 5.67, 271.5
 	mySituation.AHRSSlipSkid, mySituation.AHRSTurnRate, mySituation.AHRSGLoad = 1.2, -3.04, 1.234

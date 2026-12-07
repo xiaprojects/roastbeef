@@ -2192,6 +2192,38 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 							}
 							globalStatus.IMUConnected = false // Force a restart of the IMU reader
 						}
+					case "AttitudeSourcePriority":
+						// Ordered list of INTERNAL, NETWORK, RB-SERIAL. Unknown names and
+						// duplicates are dropped, an empty list reads as ["INTERNAL"].
+						list, ok := val.([]interface{})
+						names := make([]string, 0, len(list))
+						for _, v := range list {
+							if name, isString := v.(string); isString {
+								names = append(names, name)
+							} else {
+								ok = false
+							}
+						}
+						if !ok {
+							log.Printf("handleSettingsSetRequest:AttitudeSourcePriority: expected a list of names, got %v\n", val)
+							continue
+						}
+						globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(names)
+					case "AttitudeSerialInDevice":
+						// The RB-02 serial device. Not checked against the serial outputs:
+						// an RB-02 on an RB-01 output is fine, an RB-09 on it is not (see
+						// docs/settings-reference.md).
+						if name, ok := val.(string); ok {
+							globalSettings.AttitudeSerialInDevice = strings.TrimSpace(name)
+						} else {
+							log.Printf("handleSettingsSetRequest:AttitudeSerialInDevice: expected a string, got %v\n", val)
+						}
+					case "AttitudeSerialInBaud":
+						if f, ok := val.(float64); ok && f >= 1200 && f <= 4000000 {
+							globalSettings.AttitudeSerialInBaud = int(f)
+						} else {
+							log.Printf("handleSettingsSetRequest:AttitudeSerialInBaud: %v refused, not 1200 to 4000000\n", val)
+						}
 					case "SensorQuaternion":
 						var q [4]float64
 						if settingsFloatArray(val, q[:]) {
@@ -2280,6 +2312,14 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 								serialOut := globalSettings.SerialOutputs[dev]
 								serialOut.Baud = int(modelItem["Baud"].(float64))
 								serialOut.Capability = uint8(modelItem["Capability"].(float64))
+								// Optional; absent keeps the path. Relative paths are refused (off).
+								if dumpFile, ok := modelItem["DumpFile"].(string); ok {
+									serialOut.DumpFile = validSerialDumpFile(strings.TrimSpace(dumpFile))
+								}
+								// Optional; absent keeps it. Unknown protocols read as 0 (none).
+								if proto, ok := modelItem["InputProtocol"].(float64); ok {
+									serialOut.InputProtocol = validSerialInputProtocol(int(proto))
+								}
 								globalSettings.SerialOutputs[dev]=serialOut
 								closeSerial(dev)
 						}

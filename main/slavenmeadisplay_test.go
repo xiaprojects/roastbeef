@@ -28,6 +28,8 @@ func slaveNMEADisplayState(t *testing.T) {
 	t.Cleanup(func() { addonsBridge.bridgeDataMutex, addonsBridge.bridgeFloatData = mu, data })
 	addonsBridge.bridgeDataMutex = &sync.Mutex{}
 	mySituation.muAttitude, mySituation.muBaro = &sync.Mutex{}, &sync.Mutex{}
+	saved := activeAttitudeSource
+	t.Cleanup(func() { activeAttitudeSource = saved })
 }
 
 // slaveNMEADisplayAttitude gives ownship a current IMU attitude: roll -12.34,
@@ -35,6 +37,7 @@ func slaveNMEADisplayState(t *testing.T) {
 func slaveNMEADisplayAttitude() {
 	attitudeAt(-12.34, 5.67, 271.5)
 	globalSettings.IMU_Sensor_Enabled, globalStatus.IMUConnected = true, true
+	activeAttitudeSource = ATT_SRC_INTERNAL
 }
 
 // slaveNMEADisplayAir gives ownship current air data: 3000 ft pressure altitude
@@ -74,19 +77,32 @@ func TestSlaveNMEADisplayAttitude(t *testing.T) {
 	}
 
 	slaveNMEADisplayAttitude()
-	check("current attitude", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*62")
+	check("current attitude", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*57")
 
 	slaveNMEADisplayAttitude()
 	mySituation.AHRSSlipSkid = -1.2
-	check("ball right", "$RBATT,-12.34,5.67,-271.50,1.234,-0.026,0.000,0.00,0.00,0.00,,,,,,,,*4F")
+	check("ball right", "$RBATT,-12.34,5.67,-271.50,1.234,-0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*7A")
 
 	slaveNMEADisplayAttitude()
 	mySituation.AHRSSlipSkid, mySituation.AHRSGLoad = 30, 12
-	check("ball and load factor past full scale", "$RBATT,-12.34,5.67,-271.50,9.388,3.417,0.000,0.00,0.00,0.00,,,,,,,,*69")
+	check("ball and load factor past full scale", "$RBATT,-12.34,5.67,-271.50,9.388,3.417,0.000,0.00,0.00,0.00,,,,,,,,,3.04*5C")
 
 	slaveNMEADisplayAttitude()
 	mySituation.AHRSGyroHeading = ahrs.Invalid
-	check("heading Invalid", "$RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,*79")
+	check("heading Invalid", "$RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*4C")
+
+	// Field 18 is the rate of the yaw, minus AHRSTurnRate: attitudeAt's -3.04 (turning
+	// left) goes out as +3.04; a right turn goes out negative. Unknown, or past the
+	// field's 2048 deg/s, it is empty and the rest of the sentence still goes out.
+	slaveNMEADisplayAttitude()
+	mySituation.AHRSTurnRate = 3
+	check("turning right", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,-3.00*7E")
+	slaveNMEADisplayAttitude()
+	mySituation.AHRSTurnRate = ahrs.Invalid
+	check("turn rate Invalid", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,*4E")
+	slaveNMEADisplayAttitude()
+	mySituation.AHRSTurnRate = 2048.5
+	check("turn rate out of range", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,*4E")
 
 	for _, f := range []struct {
 		name  string
@@ -108,11 +124,13 @@ func TestSlaveNMEADisplayAttitude(t *testing.T) {
 
 	slaveNMEADisplayAttitude()
 	globalStatus.IMUConnected = false
-	check("IMU disconnected", "")
+	activeAttitudeSource = ATT_SRC_NONE // what the attitude source manager makes of it
+	check("IMU disconnected, no source", "")
 
 	slaveNMEADisplayAttitude()
 	globalSettings.IMU_Sensor_Enabled = false
-	check("IMU disabled: the attitude is GPS-derived", "")
+	activeAttitudeSource = ATT_SRC_NONE
+	check("IMU disabled, no source: the attitude is GPS-derived", "")
 }
 
 // $RBAIR carries the static pressure behind the pressure altitude and the QNH the

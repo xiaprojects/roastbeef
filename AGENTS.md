@@ -80,6 +80,11 @@ Notes:
   attitude function: cage over all 24 board mountings, a simulated coordinated turn with an
   exact IMU, the GDL90/ForeFlight/X-Plane attitude outputs, and `sensorAttitudeSender`
   itself on a fake IMU), `airdata_test.go` (the pitot and baro senders on scripted sensors)
+  and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
+  pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
+  `docs/tech-debt/attitude-source-priority.md`),
+  `serialinput_test.go` (what a serial output port receives: `DumpFile` and `InputProtocol` 1
+  `$RBATT`, the line splitter and read loop, and end to end on a real pseudo-terminal)
   and `gps_test.go` (the NMEA parser: textbook sentences, all hemispheres, malformed input,
   NACp, VTG ignored since RMC + GGA are mandatory), `lastposition_test.go` (the startup position: clean and power-cut logs read with
   nothing written, log order, the Hobbs fallback), `slavenmeadisplay_test.go` (the Slave

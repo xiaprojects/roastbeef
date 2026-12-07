@@ -1272,6 +1272,10 @@ type settings struct {
 	GpsManualTargetBaud  int            // default: 115200
 	FlarmSerialInDevice  string         // dedicated FLARM traffic serial-in device, e.g. /dev/flarmin or /dev/ttyUSB1; empty = disabled
 	FlarmSerialInBaud    int            // baud for FlarmSerialInDevice; default: 38400
+	// Attitude source priority (main/attitudesource.go): ordered list of INTERNAL, NETWORK, RB-SERIAL
+	AttitudeSourcePriority []string     // default: ["INTERNAL"]
+	AttitudeSerialInDevice string       // RB-02 serial device ($RBATT in), e.g. /dev/ttyACM2; empty = no reader
+	AttitudeSerialInBaud   int          // baud for AttitudeSerialInDevice; default: 115200
 	// Plugins
 	BleParser_Enabled    bool // Receiving via BLE the Radio and Autopilot
 	Autopilot_Enabled    bool // Autopilot with HSI
@@ -1344,6 +1348,8 @@ type status struct {
 	FLARM_In_connected                         bool // dedicated FLARM traffic serial-in device connected
 	FLARM_In_receiving                         bool   // a valid $PFLAU/$PFLAA arrived from the FLARM serial-in device in the last 10 s
 	FLARM_In_targets                           uint16 // aircraft the FLARM reports receiving ($PFLAU <RX>, serial-in or GPS port; 0 after 10 s without it)
+	AttitudeSerialIn_connected                 bool   // RB-02 attitude serial-in device (AttitudeSerialInDevice) open
+	AttitudeSerialIn_receiving                 bool   // a valid $RBATT arrived from it in the last second
 	GPS_solution                               string
 	GPS_detected_type                          uint
 	GPS_NetworkRemoteIp                        string // for NMEA via TCP from OGN tracker: display remote IP to configure the OGN tracker
@@ -1506,6 +1512,9 @@ func defaultSettings() {
 	globalSettings.GpsManualChip = "ublox"
 	globalSettings.FlarmSerialInDevice = "" // off unless user sets it in stratux.conf
 	globalSettings.FlarmSerialInBaud = 38400
+	globalSettings.AttitudeSourcePriority = []string{ATT_SRC_INTERNAL}
+	globalSettings.AttitudeSerialInDevice = ""
+	globalSettings.AttitudeSerialInBaud = 115200
 }
 
 func readSettings() {
@@ -1523,6 +1532,7 @@ func readSettings() {
 		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
 		return
 	}
+	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
 	log.Printf("read in settings.\n")
 }
 
@@ -2019,6 +2029,10 @@ func main() {
 
 		// Start the AHRS sensor monitoring.
 		initI2CSensors()
+
+		// Choose the attitude source from AttitudeSourcePriority, and read the RB-02.
+		go attitudeSourceManager()
+		go attitudeSerialManager()
 	}
 
 	// Start the GPS external sensor monitoring.

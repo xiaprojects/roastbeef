@@ -1026,6 +1026,7 @@ func TestAttitudeLoop(t *testing.T) {
 			}
 		}
 	}()
+	go attitudeSourceManager() // INTERNAL becomes the source: only the source writes the attitude
 	go sensorAttitudeSender()
 
 	imu.wait(t, 5)
@@ -1188,6 +1189,7 @@ func TestAttitudeLoopWithNoMagnetometerRaisesNothing(t *testing.T) {
 	imu := &loopIMU{f: fakeIMU{g: globalSettings.D, a: [3]float64{0, 0, 1}}}
 	myIMUReader = imu
 	globalStatus.IMUConnected = true
+	go attitudeSourceManager() // INTERNAL becomes the source: only the source writes the attitude
 	go sensorAttitudeSender()
 
 	imu.wait(t, 45)
@@ -1245,6 +1247,7 @@ func TestAHRSLogStartsWithAGPSFix(t *testing.T) {
 		return files, all[0], all[1:]
 	}
 
+	go attitudeSourceManager() // INTERNAL becomes the source: only the source writes the attitude
 	go sensorAttitudeSender()
 	imu.wait(t, 20)
 	if files, _, _ := rows(); len(files) != 0 {

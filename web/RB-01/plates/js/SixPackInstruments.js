@@ -643,6 +643,23 @@ function SixPackInstrumentAltimeter($rootScope, $scope, $state, $http, $interval
     $scope.updateSituation(window.situation);
   }   
 }
+// Turn coordinator wing: standard rate (3 deg/s, 360 deg in 2 minutes) puts the
+// wing on the "2 MIN." mark of TurnSlip.png, as on the real instrument. The mark
+// was measured from the artwork's pixels (2026-12-07): about the airplane's pivot,
+// the dial's own centre (TurnSlip.css), the level marks sit at 0 deg and the
+// centroids of the 2 MIN marks at 18.7 and 18.8 deg. Linear, pegged at twice
+// standard rate; AHRSTurnRate is + turning right, and a positive CSS rotation is
+// clockwise, right wing down. An unknown or Invalid turn rate leaves the wings
+// level. RB-02 follows the same rule with its own artwork (19 deg).
+const TURNSLIP_MARK_DEGREES = 18.8;
+const TURNSLIP_STANDARD_RATE = 3;  // deg/s
+function turnslipWingDegrees(rate) {
+  if(typeof rate !== "number" || !isFinite(rate) || !globalAHRSValueIsValid(rate)) {
+    return 0;
+  }
+  const peg = 2 * TURNSLIP_MARK_DEGREES;
+  return Math.max(-peg, Math.min(peg, rate * TURNSLIP_MARK_DEGREES / TURNSLIP_STANDARD_RATE));
+}
 function SixPackInstrumentTurnslip($rootScope, $scope, $state, $http, $interval) {
   SixPackInstrument($rootScope, $scope, $state, $http, $interval, "turnslip");
 
@@ -654,11 +671,12 @@ function SixPackInstrumentTurnslip($rootScope, $scope, $state, $http, $interval)
   };
 
   $scope.updateSituation = (situation) => {
-    if($scope.AHRSSlipSkid == situation.AHRSSlipSkid){
+    if($scope.AHRSSlipSkid == situation.AHRSSlipSkid && $scope.AHRSTurnRate == situation.AHRSTurnRate){
       return;
     }
     $scope.AHRSSlipSkid = situation.AHRSSlipSkid;
-    $scope.TurnSlip.turnDegree = situation.AHRSTurnRate + "deg";
+    $scope.AHRSTurnRate = situation.AHRSTurnRate;
+    $scope.TurnSlip.turnDegree = turnslipWingDegrees(situation.AHRSTurnRate) + "deg";
     var skid = -(situation.AHRSSlipSkid);
     if (skid > 30) {
       skid = 30;

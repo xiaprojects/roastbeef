@@ -11,7 +11,7 @@ Stratux exposes a set of HTTP JSON endpoints and WebSocket streams accessible on
 #### `GET /getStatus`
 Returns the current Stratux system status as JSON, including software version, connected devices, message counts, GPS status, CPU temperature, and error list.
 
-Example fields: `Version`, `GPS_connected`, `GPS_satellites_locked`, `UAT_messages_last_minute`, `ES_messages_last_minute`, `CPUTemp`, `Errors`, `FLARM_In_connected` (FLARM serial-in port open), `FLARM_In_receiving` (valid `$PFLAU`/`$PFLAA` in the last 10 s), `FLARM_In_targets` (aircraft the FLARM reports receiving, `$PFLAU` RX from the FLARM serial-in or GPS port; 0 after 10 s without one)
+Example fields: `Version`, `GPS_connected`, `GPS_satellites_locked`, `UAT_messages_last_minute`, `ES_messages_last_minute`, `CPUTemp`, `Errors`, `FLARM_In_connected` (FLARM serial-in port open), `AttitudeSerialIn_connected` / `AttitudeSerialIn_receiving` (RB-02 `$RBATT` serial-in port open / valid sentence in the last second), `FLARM_In_receiving` (valid `$PFLAU`/`$PFLAA` in the last 10 s), `FLARM_In_targets` (aircraft the FLARM reports receiving, `$PFLAU` RX from the FLARM serial-in or GPS port; 0 after 10 s without one)
 
 Also carries the GPS Hobbs meter (`main/hobbsmeter.go`): `HobbsTimeMinutes` (the whole flight log, flight in progress included) and `HobbsFlightMinutes` (the flight in progress, 0 on the ground). Both are live; the RB-01 Aircraft plate adds `HobbsTimeMinutes` to the `propellerTime` / `engineTime` base values of `settings/aircraft.json`, and its Propeller and Engine tiles open the Logbook plate (`#/logbook`), which lists `GET /settings/hobbsmeter.json` and reads it again whenever `HobbsTimeMinutes` changes.
 
@@ -57,6 +57,19 @@ Example:
 ```json
 { "UAT_Enabled": true, "ES_Enabled": true, "PPM": -5 }
 ```
+
+One serial output port is changed per request with a `SerialOutput` object, for a device already in `SerialOutputs`; the port is reopened with the new values:
+
+```json
+{ "SerialOutput": { "DeviceString": "/dev/serialout_nmea0", "Baud": 38400, "Capability": 8, "DumpFile": "/var/log/serialout_nmea0.log", "InputProtocol": 1 } }
+```
+
+`DumpFile` and `InputProtocol` are optional (absent keeps the current value). They are about what the port **receives**, read by one reader per port in `main/network.go` (`serialInputReader`), which runs only when one of them is set:
+
+- `DumpFile`: with an absolute path, every byte received is appended to that file, raw, with no timestamps or framing; the file and its folder are created if missing. Empty or a relative path = off. Under `/var/log` the file can be downloaded from `/logs/`.
+- `InputProtocol`: `0` none, `1` `$RBATT` from an RB-02, which feeds the `RB-SERIAL` attitude source like `AttitudeSerialInDevice` does (list `RB-SERIAL` in `AttitudeSourcePriority`). Unknown values read as `0`.
+
+A port with either set is opened even when its `Capability` is 0. A serial output port and `AttitudeSerialInDevice` are separate inputs: do not configure the same device in both (the second opener gets errors or half the data). `AttitudeSerialInDevice` has no dump.
 
 #### `POST /setRegion`
 Sets the region. Accepts JSON: `{"Region": "US"}` or `{"Region": "EU"}`. This applies the region change at runtime (UAT band selection, OGN behavior); note that it does **not** itself write `stratux.conf` — persistence is handled by the region-change path, not an explicit settings save in the handler.

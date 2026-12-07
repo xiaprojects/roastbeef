@@ -68,11 +68,13 @@ is worth having.
 ### RB-HLR-ATT-030 — GPS-derived attitude only without an IMU
 
 **The system shall derive the attitude from GPS track and speed changes only while the
-IMU is not enabled or not connected.**
+IMU is not enabled or not connected, and no external attitude source (`NETWORK`,
+`RB-SERIAL`) is listed in `AttitudeSourcePriority`.**
 
 - **Parent:** none
 - **Source:** `main/gps.go` `gpsAttitudeSender()`, whose inner loop runs only while
-  `!(IMU_Sensor_Enabled && IMUConnected)`
+  `!IMU_Sensor_Enabled` and neither `NETWORK` nor `RB-SERIAL` is in the priority list
+  (`attitudeSourceListed()`)
 - **Verification:** analysis
 - **Derived:** yes
 
@@ -581,13 +583,15 @@ The vertical, not roll and pitch: those are undefined with the nose straight up.
 
 **While an IMU is enabled and no IMU is being read — before the first read and after the
 IMU has been given up on — the system shall publish the roll, pitch, headings, slip, rate
-of turn and load factor as not available and the body-frame magnetometer vector as not
-valid, and shall not substitute an attitude estimated from the GPS track; and it shall
-mark the body-frame magnetometer vector not valid after any failed IMU read.**
+of turn and load factor as not available, unless another source listed in
+`AttitudeSourcePriority` is healthy (RB-HLR-ATT-390), and the body-frame magnetometer
+vector as not valid, and shall not substitute an attitude estimated from the GPS track;
+and it shall mark the body-frame magnetometer vector not valid after any failed IMU
+read.**
 
 - **Parent:** RB-SYS-ATT-040
 - **Source:** `main/sensors.go` `invalidateIMUOutputs()`, `sensorAttitudeSender()`;
-  `main/gps.go` `gpsAttitudeSender()`
+  `main/attitudesource.go` `attitudeSourceStep()`; `main/gps.go` `gpsAttitudeSender()`
 - **Verification:** test
 - **Derived:** no
 
@@ -597,3 +601,137 @@ the magnetic heading and G stayed frozen for 17 minutes, the stats log kept repo
 IMU as read "now", and `MagBody` stayed valid, so the EFIS fed by mag-can-bridge showed a
 frozen heading as a working compass. The GPS estimate is still produced for an
 installation with no IMU enabled, flagged by bit 5 of `AHRSStatus`.
+
+## Attitude source priority
+
+The attitude can come from the internal IMU (`INTERNAL`), from the EFIS ADAHRS through
+the CAN wrapper and `POST /bridge/float` (`NETWORK`), or from an RB-02 on a USB serial
+port (`RB-SERIAL`), in the order of the setting `AttitudeSourcePriority`, default
+`["INTERNAL"]`. Only the source in use writes `mySituation.AHRS*`; every consumer reads
+them as before. Design and the owner's decisions of 2026-12-07:
+[`../docs/tech-debt/attitude-source-priority.md`](../docs/tech-debt/attitude-source-priority.md).
+
+### RB-HLR-ATT-390 — The attitude is the first healthy source of the list
+
+**The system shall publish the attitude of the first source in `AttitudeSourcePriority`
+that is healthy, and of no other; a source not in the list shall never be used; an empty,
+missing or all-unknown list shall read as `INTERNAL` alone.**
+
+- **Parent:** RB-SYS-ATT-040
+- **Source:** `main/attitudesource.go` `selectAttitudeSource()`, `attitudeSourceStep()`,
+  `normalizeAttitudePriority()`; `sensorAttitudeSender()` writes only while `INTERNAL` is
+  the source
+- **Verification:** test
+- **Derived:** no
+
+The backup sources exist because the internal IMU failed in flight on 2026-11-28
+and 2026-12-06 (RB-HLR-ATT-380). Healthy means: `INTERNAL` the IMU enabled, connected, not
+calibrating and its engine valid less than 1 s ago; `NETWORK` see RB-HLR-ATT-440;
+`RB-SERIAL` a valid `$RBATT` less than 1 s ago.
+
+### RB-HLR-ATT-400 — A failed source is left within one manager tick
+
+**The system shall move the attitude to the next healthy source of the list within 100 ms
+of the source in use ceasing to be healthy.**
+
+- **Parent:** RB-SYS-ATT-040
+- **Source:** `main/attitudesource.go` `attitudeSourceManager()`, a 10 Hz loop
+- **Verification:** test
+- **Derived:** no
+
+100 ms is the tick of the manager. The source is declared unhealthy 1 s after its
+last valid sample (RB-HLR-ATT-390), so the whole fail-over takes about 1.1 s; the attitude is
+marked not current (RB-HLR-ATT-240) for that time, so the pilot is never shown a stale one.
+
+### RB-HLR-ATT-410 — Return up the list needs 10 s of continuous health
+
+**The system shall go back to a source higher in the list than the one in use only after
+that source has been healthy, without a break, for 10 s.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `selectAttitudeSource()`, `attitudeReturnHold`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (owner, 2026-12-07): a flapping IMU must not move the horizon several times a
+second.
+
+### RB-HLR-ATT-420 — No healthy source leaves no attitude standing
+
+**While no listed source is healthy the system shall publish the roll, pitch, headings,
+slip, rate of turn and load factor as not available.**
+
+- **Parent:** RB-SYS-ATT-040
+- **Source:** `main/attitudesource.go` `attitudeSourceStep()`, `invalidateAttitudeLocked()`
+- **Verification:** test
+- **Derived:** no
+
+### RB-HLR-ATT-430 — `$RBATT` is parsed and range-checked
+
+**The system shall accept an RB-SERIAL attitude only from a `$RBATT` sentence with a valid
+checksum, at least 9 data fields, a number in each of roll, pitch, yaw and the three
+accelerations, |roll| <= 180 deg, |pitch| <= 90 deg and each acceleration within 16 g, and
+shall reject the whole sentence when any of those fails. Field 18, the turn rate, is
+optional: missing, empty, not a number or beyond ±2048 deg/s, it is absent and the rest of
+the sentence still counts. Fields after the 18th are ignored.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `parseRBATT()`, `handleAttitudeSerialLine()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the limits are the RB-09 ranges (rb-esp `RB09_RBATT_RANGE`). Roll and pitch are
+taken with no change of sign (+ right wing down, + nose up, checked on the bench on
+2026-12-07), the load factor from `ax` and the slip from `atan2(ay, ax)`. The heading of an
+RB-02 is published as not available: its yaw has no reference
+(`../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`). The turn rate is minus field 18
+(the rate of the yaw, which grows turning left; `AHRSTurnRate` is + turning right), and not
+available when field 18 is absent (older senders, 17 fields).
+
+### RB-HLR-ATT-440 — NETWORK health is presence and range only
+
+**The system shall count the `NETWORK` source healthy while `roll_deg` and `pitch_deg` are
+both present in the bridge with |roll| <= 180 deg and |pitch| <= 90 deg, and shall publish
+its roll, pitch, and its heading and turn rate when present and in range.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `networkAttitudeNow()`, `writeNetworkAttitude()`
+- **Verification:** test
+- **Derived:** yes
+
+**Known limitation, not an oversight.** There is no freshness check: mag-can-bridge posts
+at 1 Hz, only the keys whose value changed plus a full resend every 60 s, and
+`main/bridge.go` keeps no receive time, so a frozen EFIS or a dead bridge cannot be told
+from a steady attitude, and the horizon on `NETWORK` moves about once a second. Tracked in
+`../mag-can-bridge/docs/tech-debt/bridge-float-freshness.md`. `ahrs_flags` and
+`ahrs_quality_pct` are not used. The slip and the load factor of `NETWORK` are published as
+not available: the accelerations of the bridge did not fit RB's own on the recorded flights
+(docs/tech-debt/attitude-source-priority.md section 4).
+
+### RB-HLR-ATT-450 — The source in use is published and a backup is announced
+
+**The system shall publish the source in use in `AHRSSource` (`INTERNAL`, `NETWORK`,
+`RB-SERIAL` or empty), and shall raise the alert `attitude-source` while the source in use
+is not the first of the list and not none, and clear it when the first is back or none is
+left.**
+
+- **Parent:** RB-SYS-ATT-040
+- **Source:** `main/attitudesource.go` `attitudeSourceStep()`; `main/alerts.go`
+  `pushEventByIdent()` types it as an attitude alert
+- **Verification:** test
+- **Derived:** no
+
+### RB-HLR-ATT-460 — Load-factor extremes are kept across a change of source
+
+**The system shall not reset the recorded load-factor minimum and maximum when the source
+of the attitude changes.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `updateGLoadExtremesLocked()`, shared by the three
+  writers
+- **Verification:** test
+- **Derived:** yes
+
+Derived (owner, 2026-12-07): the extremes are the aircraft's, not the source's. They are
+still blanked with the rest of the attitude while no source is healthy (RB-HLR-ATT-420), as
+they are when the IMU is given up on today.

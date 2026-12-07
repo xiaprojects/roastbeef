@@ -19,7 +19,9 @@
     width: 76%;
     height: 76%;
     position: absolute;
-    top: 12%;
+    /* 4.27 % (20.5 px of the 480 px artwork) below centre: the pivot is then the
+       dial's own centre, so level wings sit on TurnSlip.png's level marks */
+    top: 16.27%;
     left: 12%;
 }
 

@@ -79,6 +79,7 @@ func TestRPYLNotOnFlarmNMEA9600(t *testing.T) {
 	sent := captureByCapability(t, NETWORK_FLARM_NMEA, NETWORK_FLARM_NMEA_9600)
 	attitudeAt(-12.34, 5.67, 271.5)
 	globalStatus.IMUConnected = true
+	withAttitudeSource(t, ATT_SRC_INTERNAL)
 
 	makeAHRSLevilReport()
 

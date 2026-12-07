@@ -118,6 +118,9 @@ type SituationData struct {
 	AHRSGLoadMin         float64
 	AHRSGLoadMax         float64
 	AHRSLastAttitudeTime time.Time
+	// AHRSSource is the attitude source in use: INTERNAL, NETWORK, RB-SERIAL, or "" for
+	// none (main/attitudesource.go).
+	AHRSSource           string
 	AHRSStatus           uint8
 	AHRSTemperature      float64
 	// Raw IMU sample: accelerometer in g, gyro in deg/s, chip frame, gyro
@@ -2207,7 +2210,10 @@ func gpsAttitudeSender() {
 			mySituation.muGPSPerformance.Unlock()
  		}
 
-		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) {
+		// Not while the settings list an external attitude source (NETWORK, RB-SERIAL): two
+		// writers would fight over the same fields (RB-HLR-ATT-030).
+		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) &&
+			!attitudeSourceListed(ATT_SRC_NETWORK) && !attitudeSourceListed(ATT_SRC_RBSERIAL) {
 			<-timer.C
 
 			if !isGPSValid() || !calcGPSAttitude() {

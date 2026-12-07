@@ -38,6 +38,7 @@ ADDON = {"name": "settings", "js": "addons/js/settings.js", "hash": "/addons/set
 CONF_TYPES = {
     "Autopilot_HomeWaypoint": dict,
     "IMUMapping": list, "GLimits": str, "AltitudeOffset": int,
+    "AttitudeSourcePriority": list, "AttitudeSerialInDevice": str, "AttitudeSerialInBaud": int,
     "OwnshipModeS": str, "WatchList": str, "PPM": int, "Dump1090Gain": float,
     "EstimateBearinglessDist": bool, "DisplayTrafficSource": bool, "SerialOutput": dict,
     "GPS_Enabled": bool, "UAT_Enabled": bool, "ES_Enabled": bool, "OGN_Enabled": bool,
@@ -90,6 +91,13 @@ def set_input(d, model, value):
     d.page.eval("(function(){var i=document.querySelector(%s); i.value=%s;"
                 " i.dispatchEvent(new Event('input',{bubbles:true}));})()"
                 % (json.dumps(VIEW + "[ng-model='%s']" % model), json.dumps(str(value))))
+    d.page.pump(0.3)
+
+
+def set_input_nth(d, model, value, nth=0):
+    d.page.eval("(function(){var i=document.querySelectorAll(%s)[%d]; i.value=%s;"
+                " i.dispatchEvent(new Event('input',{bubbles:true}));})()"
+                % (json.dumps(VIEW + "[ng-model='%s']" % model), nth, json.dumps(str(value))))
     d.page.pump(0.3)
 
 
@@ -378,6 +386,24 @@ def ahrs_test(d, res):
     save(d)
     body = posts(d, since=before)[-1]
     res.check(body.get("IMUMapping") == [2, 0], "changing the forward axis posts it", json.dumps(body))
+
+    # The attitude source priority: three slots, posted as the list without the empty ones.
+    res.check(d.page.eval(SCOPE + ".ahrs.AttitudeSourcePriority.join()") == "INTERNAL,,",
+              "the default priority is the internal IMU alone")
+    select_text(d, "ahrs.AttitudeSourcePriority[slot]", "Internal IMU", nth=1)
+    disabled, why = blocked(d)
+    res.check(disabled and "once" in why, "a source listed twice blocks Save", why)
+    select_text(d, "ahrs.AttitudeSourcePriority[slot]", "RB-02 serial", nth=1)
+    disabled, why = blocked(d)
+    res.check(disabled and "device" in why, "RB-02 serial without a device blocks Save", why)
+    set_input(d, "ahrs.AttitudeSerialInDevice", "/dev/ttyACM2")
+    select_text(d, "ahrs.AttitudeSourcePriority[slot]", "Network (EFIS)", nth=2)
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body.get("AttitudeSourcePriority") == ["INTERNAL", "RB-SERIAL", "NETWORK"]
+              and body.get("AttitudeSerialInDevice") == "/dev/ttyACM2" and "IMUMapping" not in body,
+              "the priority list and the device are posted", json.dumps(body))
     d.shot("settings_ahrs")
 
 
@@ -400,6 +426,11 @@ def receiver_test(d, res):
     if ports:
         select_text(d, "serial.Baud", "115200 baud", nth=0)
         select_text(d, "serial.Capability", "GDL90", nth=ports - 1)
+        set_input_nth(d, "serial.DumpFile", "serialout.log", nth=0)
+        disabled, why = blocked(d)
+        res.check(disabled and "dump file" in why, "a relative dump file path blocks Save", why)
+        set_input_nth(d, "serial.DumpFile", " /var/log/serialout0.log ", nth=0)
+        select_text(d, "serial.InputProtocol", "Input: $RBATT (RB-02 attitude)", nth=0)
 
     before = count(d)
     save(d)
@@ -409,8 +440,15 @@ def receiver_test(d, res):
     res.check(len(serial) == (2 if ports > 1 else ports),
               "each changed port is posted on its own, as the daemon takes them",
               "%d posts" % len(serial))
-    res.check(all(sorted(s.keys()) == ["Baud", "Capability", "DeviceString"] for s in serial),
+    res.check(all(sorted(s.keys()) == ["Baud", "Capability", "DeviceString", "DumpFile", "InputProtocol"] for s in serial),
               "a port is posted with the fields the daemon reads")
+    if ports:
+        dumps = [s["DumpFile"] for s in serial]
+        res.check(dumps[0] == "/var/log/serialout0.log" and all(p == "" for p in dumps[1:]),
+                  "the dump file is posted trimmed, and empty (off) where not set", json.dumps(dumps))
+        protos = [s["InputProtocol"] for s in serial]
+        res.check(protos[0] == 1 and all(p == 0 for p in protos[1:]),
+                  "the input protocol is posted as a number, 0 (none) where not set", json.dumps(protos))
     known_ports = list(d.srv.settings.get("SerialOutputs", {}))
     res.check(all(s["DeviceString"] in known_ports for s in serial),
               "only ports the daemon reported are posted (an unknown one panics it)")
