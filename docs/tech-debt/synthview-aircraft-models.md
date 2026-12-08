@@ -201,6 +201,16 @@ Risks:
   part and position; where the canopy is fused with the fuselage, it is cut by a plane.
 - Steps 5 and 7 need the owner's eye: R9 is a judgement, not a number.
 
+### Addendum 2026-12-08: an original RV-7-like model
+
+`rb_rv7.glb` is built by `build.py rv7` from the airframe of the website's aircraft section
+(`www.rbavionics.com/js/rb-aircraft.js`, same owner), so unlike `lowpoly_rv7.glb` it carries no
+third-party licence question (Q12). 1,464 triangles, 69 KB, passes `check.py`; span 7.68 m,
+length 6.33 m, 11.7 deg nose-up on its wheels. The own aircraft in `synthview.json` now uses it
+at `scale` 40 (the drawn span of the Corsair at 20). `paintColor` and `trimColor` on an item set
+the base colour of `paint` and `trim` only, which settles the "tint only paint" item below for
+items that use them; `color` keeps its old behaviour.
+
 ### Out of scope
 
 - Choosing a model from the real aircraft type of a traffic target (F11). It needs a type

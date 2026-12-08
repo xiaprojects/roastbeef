@@ -1746,6 +1746,19 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                             }
                         });
                     }
+                    // Covering colours: models of tools/synthview-models name their
+                    // materials paint, trim, glass and dark. paintColor and trimColor
+                    // (optional, 0xRRGGBB) replace the base colour of paint and trim
+                    // only; glass, tyres and propeller keep theirs.
+                    const covering = { paint: item.paintColor, trim: item.trimColor };
+                    if (covering.paint != null || covering.trim != null) {
+                        gltf.scene.traverse((object) => {
+                            const material = object.isMesh ? object.material : null;
+                            if (material && material.isMeshStandardMaterial && covering[material.name] != null) {
+                                material.color.set(covering[material.name]);
+                            }
+                        });
+                    }
                 },
                 (xhr) => {
                     //console.log(`Loading model: ${(xhr.loaded / xhr.total) * 100}% loaded`);

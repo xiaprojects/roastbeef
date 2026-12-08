@@ -6,7 +6,7 @@ Scripts that produce the low-poly preset in `web/settings/glb/lowpoly_*.glb`, sp
 | File | Role |
 |---|---|
 | `common.py` | Materials (`paint`, `trim`, `glass`, `dark`), primitives (loft, wing, prism, wheel, blade), glass cutting by planes, export with `asset.extras` and byte normals |
-| `build.py` | Models with no source: helicopter, 737, P92, PA-28 |
+| `build.py` | Models with no source: helicopter, 737, P92, PA-28, and `rv7` (`rb_rv7.glb`, the RV-7-like airframe of the website's `js/rb-aircraft.js`, all original) |
 | `reduce.py` | Models reduced from detailed sources: RV-4, RV-7, C172 |
 | `check.py` | Checks the exported files (format, axes, size, budgets); plain Python + numpy, no Blender |
 | `render.py` | Review renders (Workbench) |
@@ -36,3 +36,11 @@ helicopter. Level flight attitude: `reduce.py` pitches the RV-4 and RV-7 sources
 11.3° and 11.4°, the angle of their tailplane chord, to take them out of the three-point
 attitude. Normals are stored as normalised bytes (`KHR_mesh_quantization`), which keeps the
 flat-shaded files under 100 KB.
+
+## Covering colour
+
+The four material names are fixed, so the view can colour the covering without touching glass,
+tyres or propeller. An item in `web/settings/synthview.json` may carry `paintColor` and
+`trimColor` (decimal `0xRRGGBB`): they replace the base colour of `paint` and `trim`
+(`generateItemGLB` in `web/RB-01/plates/js/synthview.js`). The older `color` field still adds an
+emissive tint to every material; leave it `null` when using the covering colours.

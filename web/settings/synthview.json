@@ -132,8 +132,10 @@
             "directionModel": 0,
             "template": "me",
             "name": "ME",
-            "color": 986895,
-            "scale": 20,
+            "color": null,
+            "paintColor": 14277081,
+            "trimColor": 2051226,
+            "scale": 40,
             "x": 0,
             "y": 0
         }

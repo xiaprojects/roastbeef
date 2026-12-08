@@ -27,7 +27,7 @@ GLB_DIR = os.path.normpath(os.path.join(HERE, "..", "..", "web", "settings", "gl
 # the models are level (R8), so they are measured after pitching them back
 # nose-up by GROUND_PITCH (the angle reduce.py took out of the sources),
 # fin top to wheel bottom, without the propeller.
-GROUND_PITCH = {"lowpoly_rv4": 11.3, "lowpoly_rv7": 11.4}
+GROUND_PITCH = {"lowpoly_rv4": 11.3, "lowpoly_rv7": 11.4, "rb_rv7": 11.7}
 REFERENCE = {
     "lowpoly_helicopter": (10.1, 9.1, 3.3, 2500),
     # 12.5 m is on the ground; with the gear up the model is about 0.9 m
@@ -35,6 +35,9 @@ REFERENCE = {
     "lowpoly_b737": (35.8, 39.5, 11.6, 2500),
     "lowpoly_rv4": (7.01, 6.2, 1.6, 1500),
     "lowpoly_rv7": (7.62, 6.2, 1.8, 1500),
+    # Original RV-7-like airframe from the website (build.py rv7); level in
+    # the file, 11.7 deg nose-up on its wheels (tailwheel to main wheels).
+    "rb_rv7": (7.62, 6.2, 1.8, 1500),
     "lowpoly_p92": (9.3, 6.4, 2.5, 1500),
     "lowpoly_pa28": (10.67, 7.3, 2.2, 1500),
     "lowpoly_c172": (11.0, 8.3, 2.7, 1500),
