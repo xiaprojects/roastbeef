@@ -2321,6 +2321,7 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 									serialOut.InputProtocol = validSerialInputProtocol(int(proto))
 								}
 								globalSettings.SerialOutputs[dev]=serialOut
+								refreshAttitudeSerialOutputs()
 								closeSerial(dev)
 						}
 					// TODO: This method is obsolete and can be removed

@@ -1349,7 +1349,7 @@ type status struct {
 	FLARM_In_receiving                         bool   // a valid $PFLAU/$PFLAA arrived from the FLARM serial-in device in the last 10 s
 	FLARM_In_targets                           uint16 // aircraft the FLARM reports receiving ($PFLAU <RX>, serial-in or GPS port; 0 after 10 s without it)
 	AttitudeSerialIn_connected                 bool   // RB-02 attitude serial-in device (AttitudeSerialInDevice) open
-	AttitudeSerialIn_receiving                 bool   // a valid $RBATT arrived from it in the last second
+	AttitudeSerialIn_receiving                 bool   // a valid $RBATT arrived in the last second, from the device or a $RBATT serial output port
 	GPS_solution                               string
 	GPS_detected_type                          uint
 	GPS_NetworkRemoteIp                        string // for NMEA via TCP from OGN tracker: display remote IP to configure the OGN tracker
@@ -1519,6 +1519,7 @@ func defaultSettings() {
 
 func readSettings() {
 	defaultSettings()
+	defer refreshAttitudeSerialOutputs()
 
 	// Read the whole file: a fixed 10000-byte buffer truncated larger
 	// configs (e.g. many Switches) and failed with "unexpected end of JSON input".

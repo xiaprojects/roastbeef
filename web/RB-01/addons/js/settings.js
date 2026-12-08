@@ -680,6 +680,21 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         return slots.indexOf("") == 0 ? ["INTERNAL", "", ""] : slots; // the daemon's default
     }
 
+    // The serial output ports set to parse $RBATT (InputProtocol 1): the other input of
+    // RB-02 serial, in place of the RB-02 device (attitudeSerialInputs,
+    // main/attitudesource.go). Taken from the Receiver section as saved, i.e. as the daemon
+    // has them, not from unsaved edits there.
+    function rbattSerialOutputs() {
+        const saved = $scope.state.receiver ? $scope.state.receiver.saved : null;
+        if (!saved || !Array.isArray(saved.SerialOutputs)) {
+            return [];
+        }
+        return saved.SerialOutputs.filter(function (out) {
+            return Number(out.InputProtocol) == 1;
+        }).map(function (out) { return out.DeviceString; });
+    }
+    $scope.rbattSerialOutputs = rbattSerialOutputs;
+
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
         "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud"], {
         normalize: function (obj) {
@@ -709,8 +724,14 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             if (named.some(function (name, i) { return named.indexOf(name) != i; })) {
                 return "Attitude sources: a source can only be listed once.";
             }
-            if (named.indexOf("RB-SERIAL") >= 0 && obj.AttitudeSerialInDevice.trim() == "") {
-                return "Attitude sources: RB-02 serial needs its device, e.g. /dev/ttyACM2.";
+            const device = obj.AttitudeSerialInDevice.trim();
+            const ports = rbattSerialOutputs();
+            if (named.indexOf("RB-SERIAL") >= 0 && device == "" && ports.length == 0) {
+                return "Attitude sources: RB-02 serial needs an input: its device, e.g. /dev/ttyACM2, " +
+                    "or a serial output set to Input: $RBATT (Receiver).";
+            }
+            if (device != "" && ports.indexOf(device) >= 0) {
+                return "RB-02 device: " + device + " is already read as the $RBATT input of a serial output; leave the device empty.";
             }
             if (obj.AttitudeSerialInBaud < ATTITUDE_SERIAL_BAUD_MIN || obj.AttitudeSerialInBaud > ATTITUDE_SERIAL_BAUD_MAX) {
                 return "RB-02 baud: " + ATTITUDE_SERIAL_BAUD_MIN + " to " + ATTITUDE_SERIAL_BAUD_MAX + ".";

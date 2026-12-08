@@ -232,8 +232,9 @@ exactly as it is. Change only the write:
   - `AHRSLastAttitudeTime = now`, then the three `makeAHRS*Report()` calls, at most once
     per received sentence.
 - Status: `globalStatus.AttitudeSerialIn_connected` / `_receiving`, like the FLARM-in
-  pair, and an alert `attitude-serial-feed` when the device is configured but has given
-  no valid `$RBATT` for 3 s (copy `flarmFeedCheck`). The alert is raised only if
+  pair, and an alert `attitude-serial-feed` when RB-SERIAL has an input (the device, or a
+  serial output port with `InputProtocol` 1, `attitudeSerialInputs()`) but none has given
+  a valid `$RBATT` for 3 s (copy `flarmFeedCheck`). The alert is raised only if
   `RB-SERIAL` is in the priority list.
 
 ## 5. Gates that assume the internal IMU

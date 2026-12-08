@@ -466,6 +466,23 @@ def receiver_test(d, res):
               posts(d, since=before))
     d.shot("settings_receiver")
 
+    if ports:
+        # A serial output saved as Input: $RBATT is an input of RB-02 serial on its own:
+        # the AHRS section then saves with no device, and refuses the same port as device.
+        port = serial[0]["DeviceString"]
+        tab(d, "AHRS")
+        set_input(d, "ahrs.AttitudeSerialInDevice", port)
+        disabled, why = blocked(d)
+        res.check(disabled and "already" in why, "the $RBATT port as RB-02 device too blocks Save", why)
+        set_input(d, "ahrs.AttitudeSerialInDevice", "")
+        disabled, why = blocked(d)
+        res.check(not disabled, "RB-02 serial fed by a $RBATT serial output saves with no device", why)
+        before = count(d)
+        save(d)
+        body = posts(d, since=before)[-1]
+        res.check(body.get("AttitudeSerialInDevice") == "" and "RB-SERIAL" in body.get("AttitudeSourcePriority", ["RB-SERIAL"]),
+                  "the empty device is posted, RB-02 serial kept", json.dumps(body))
+
 
 def hardware_test(d, res):
     """The receivers, sensors and features the daemon runs."""

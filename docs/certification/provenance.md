@@ -128,6 +128,7 @@ baseline, like the rest of the synthetic view.
 | `lowpoly_rv4.glb` | Van's RV-4 | Derived by `reduce.py` from `RV4.glb` (see below) | Not recorded: inherits the unknown licence of its source |
 | `lowpoly_rv7.glb` | Van's RV-7 (tailwheel) | Derived by `reduce.py` from `RV7_CARB.glb` (see below) | Not recorded: inherits the unknown licence of its source |
 | `lowpoly_c172.glb` | Cessna 172 | Derived by `reduce.py` from `C172.glb` (see below) | Not recorded: inherits the unknown licence of its source |
+| `rb_rv7.glb` | Two-seat low-wing homebuilt, RV-7-like, tailwheel | Original, built by `build.py rv7` from the airframe of the website's `js/rb-aircraft.js` (www.rbavionics.com, same owner); no logo or registration | Repository licence |
 
 Sources of the three derived models: `C172.glb`, `RV4.glb` and `RV7_CARB.glb`, which the owner
 downloaded free from the internet. The source URL, the author and the licence were not recorded.

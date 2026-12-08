@@ -606,3 +606,71 @@ func TestAttitudeSourceSettings(t *testing.T) {
 		t.Errorf("a stratux.conf with a duplicate and an unknown name: %q; want NETWORK", got)
 	}
 }
+
+// RB-SERIAL fed through a serial output port (InputProtocol 1, $RBATT) with no
+// AttitudeSerialInDevice: the port is an input of RB-SERIAL, so the feed alert watches it
+// and names it, a valid $RBATT clears it, and setting the port back to no input protocol
+// (POST SerialOutput) leaves RB-SERIAL with no input and lowers the alert. The device and
+// the port are both named when both are set, the same path once.
+// Covers: RB-HLR-ALR-150
+func TestAttitudeSerialFeedFromASerialOutput(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	attitudeChildState(ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL)
+	withAlerts(t)
+	withSystemErrors(t)
+	start := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+	stratuxClock = &monotonic{Time: start}
+	alert := func() (string, bool) {
+		systemErrsMutex.Lock()
+		defer systemErrsMutex.Unlock()
+		msg, ok := systemErrs["attitude-serial-feed"]
+		return msg, ok
+	}
+	globalSettings.SerialOutputs = map[string]serialConnection{
+		"/dev/serialout_nmea0": {DeviceString: "/dev/serialout_nmea0", Baud: 115200, InputProtocol: SERIAL_INPUT_RBATT},
+		"/dev/serialout_nmea1": {DeviceString: "/dev/serialout_nmea1", Baud: 38400},
+	}
+	refreshAttitudeSerialOutputs()
+	if got := strings.Join(attitudeSerialInputs(), ","); got != "/dev/serialout_nmea0" {
+		t.Fatalf("inputs %q; want the $RBATT port only", got)
+	}
+
+	attitudeSerialFeedCheck(start, start.Add(attitudeSerialFeedTimeout+time.Second))
+	msg, up := alert()
+	if !up || !strings.Contains(msg, "/dev/serialout_nmea0") {
+		t.Fatalf("silent $RBATT port: alert %v %q; want raised, naming the port", up, msg)
+	}
+
+	now := start.Add(attitudeSerialFeedTimeout + 2*time.Second)
+	handleAttitudeSerialLine(appendNmeaChecksum("$RBATT,1.35,8.19,119.03,0.98,-0.02,0.15,0.06,0.14,-0.14,0,0,0,0,0,0,0,0.96"), now)
+	attitudeSerialFeedCheck(start, now.Add(time.Second))
+	if _, up := alert(); up {
+		t.Error("a valid $RBATT from the port 1 s ago: alert still raised")
+	}
+
+	globalSettings.AttitudeSerialInDevice = "/dev/serialout_nmea0"
+	if got := strings.Join(attitudeSerialInputs(), ","); got != "/dev/serialout_nmea0" {
+		t.Errorf("device = the port: inputs %q; want it once", got)
+	}
+	globalSettings.AttitudeSerialInDevice = "/dev/ttyACM2"
+	if got := strings.Join(attitudeSerialInputs(), ","); got != "/dev/ttyACM2,/dev/serialout_nmea0" {
+		t.Errorf("device and port: inputs %q; want the device, then the port", got)
+	}
+	globalSettings.AttitudeSerialInDevice = ""
+
+	attitudeSerialFeedCheck(start, now.Add(time.Minute))
+	if _, up := alert(); !up {
+		t.Fatal("silent again: alert not raised")
+	}
+	handleSettingsSetRequest(httptest.NewRecorder(), httptest.NewRequest("POST", "/setSettings",
+		strings.NewReader(`{"SerialOutput": {"DeviceString": "/dev/serialout_nmea0", "Baud": 115200, "Capability": 0, "InputProtocol": 0}}`)))
+	if got := attitudeSerialInputs(); len(got) != 0 {
+		t.Errorf("port set to no input protocol: inputs %q; want none", got)
+	}
+	attitudeSerialFeedCheck(start, now.Add(2*time.Minute))
+	if _, up := alert(); up {
+		t.Error("RB-SERIAL with no input: alert still raised")
+	}
+}

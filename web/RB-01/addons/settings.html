@@ -195,19 +195,22 @@
                                 ng-options="s.value as s.label for s in attitudeSources"></select>
                         </div>
                         <div class="form-group addonSettingsRow" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0">
-                            <label class="control-label col-xs-5">RB-02 Device<br /><small>serial port of the RB-02</small></label>
+                            <label class="control-label col-xs-5">RB-02 Device<br /><small>serial port of the RB-02; empty when a serial output reads $RBATT</small></label>
                             <input class="col-xs-7" type="text" ng-model="ahrs.AttitudeSerialInDevice" placeholder="/dev/ttyACM2" />
                         </div>
                         <div class="form-group addonSettingsRow" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0">
                             <label class="control-label col-xs-5">RB-02 Baud<br /><small>115200 default</small></label>
                             <input class="col-xs-7" type="number" step="1" min="1200" max="4000000" ng-model="ahrs.AttitudeSerialInBaud" />
                         </div>
+                        <div class="addonSettingsHint" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0 && rbattSerialOutputs().length > 0">
+                            Also read as $RBATT input (Receiver, serial outputs): {{rbattSerialOutputs().join(', ')}}.</div>
                     </form>
                     <div class="addonSettingsHint">The attitude comes from the first source of the list that
                         works, and moves to the next one at once when it fails, with an alert. It goes back up
                         the list only after 10 s of continuous health. Network is the EFIS attitude posted by
                         mag-can-bridge: its horizon moves once a second, it cannot be seen to freeze, and it
-                        gives no slip or G. RB-02 serial reads its $RBATT: no heading. Do not set the device to
+                        gives no slip or G. RB-02 serial reads its $RBATT: no heading. Its input is the RB-02 device,
+                        or a serial output set to Input: $RBATT in Receiver (then leave the device empty). Do not set the device to
                         the port of an RB-09, RB-01 would read its own attitude back.</div>
                 </div>
             </div>

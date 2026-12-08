@@ -25,8 +25,10 @@ import (
 	"bufio"
 	"log"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/xiaprojects/goflying/ahrs"
@@ -394,6 +396,49 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 	}
 }
 
+// attitudeSerialOutputs is the serial output ports set to parse $RBATT (InputProtocol
+// SERIAL_INPUT_RBATT, network.go), sorted: the other way to feed RB-SERIAL, without
+// AttitudeSerialInDevice. globalSettings.SerialOutputs is written by the settings handler
+// and the port scanner with no lock, so the manager reads this copy, which whoever writes
+// an InputProtocol refreshes (refreshAttitudeSerialOutputs).
+var (
+	attitudeSerialOutputsMu sync.Mutex
+	attitudeSerialOutputs   []string
+)
+
+// refreshAttitudeSerialOutputs copies the $RBATT ports out of globalSettings.SerialOutputs.
+// Call it from the goroutine that has just written the map.
+func refreshAttitudeSerialOutputs() {
+	var ports []string
+	for dev, out := range globalSettings.SerialOutputs {
+		if validSerialInputProtocol(out.InputProtocol) == SERIAL_INPUT_RBATT {
+			ports = append(ports, dev)
+		}
+	}
+	sort.Strings(ports)
+	attitudeSerialOutputsMu.Lock()
+	attitudeSerialOutputs = ports
+	attitudeSerialOutputsMu.Unlock()
+}
+
+// attitudeSerialInputs is every configured input of RB-SERIAL: AttitudeSerialInDevice if
+// set, then the $RBATT serial output ports, each once. Empty means RB-SERIAL has no input.
+func attitudeSerialInputs() []string {
+	var inputs []string
+	device := globalSettings.AttitudeSerialInDevice
+	if device != "" {
+		inputs = append(inputs, device)
+	}
+	attitudeSerialOutputsMu.Lock()
+	defer attitudeSerialOutputsMu.Unlock()
+	for _, port := range attitudeSerialOutputs {
+		if port != device {
+			inputs = append(inputs, port)
+		}
+	}
+	return inputs
+}
+
 var attitudeSerialPort *serial.Port
 
 // attitudeSerialDevice is what attitudeSerialPort was opened on.
@@ -435,12 +480,14 @@ func attitudeSerialReader(port *serial.Port) {
 	}
 }
 
-// attitudeSerialFeedCheck raises attitude-serial-feed when the device is configured, RB-SERIAL
-// is in the priority list and no valid $RBATT has come for attitudeSerialFeedTimeout -
-// counted from watchFrom, the manager's start, when none has come at all - and clears it
-// when one has (RB-HLR-ALR-150, RB-HLR-ALR-160).
+// attitudeSerialFeedCheck raises attitude-serial-feed when RB-SERIAL has an input (the
+// device or a $RBATT serial output port, attitudeSerialInputs), is in the priority list
+// and no valid $RBATT has come for attitudeSerialFeedTimeout - counted from watchFrom, the
+// manager's start, when none has come at all - and clears it when one has (RB-HLR-ALR-150,
+// RB-HLR-ALR-160).
 func attitudeSerialFeedCheck(watchFrom, now time.Time) {
-	if globalSettings.AttitudeSerialInDevice == "" || !attitudeSourceListed(ATT_SRC_RBSERIAL) {
+	inputs := attitudeSerialInputs()
+	if len(inputs) == 0 || !attitudeSourceListed(ATT_SRC_RBSERIAL) {
 		removeSingleSystemError("attitude-serial-feed")
 		return
 	}
@@ -452,7 +499,7 @@ func attitudeSerialFeedCheck(watchFrom, now time.Time) {
 	}
 	if now.Sub(last) > attitudeSerialFeedTimeout {
 		addSingleSystemErrorf("attitude-serial-feed", "AHRS Error: no $RBATT from %s for %.0f s, RB-02 attitude lost",
-			globalSettings.AttitudeSerialInDevice, attitudeSerialFeedTimeout.Seconds())
+			strings.Join(inputs, ", "), attitudeSerialFeedTimeout.Seconds())
 	} else {
 		removeSingleSystemError("attitude-serial-feed")
 	}
@@ -471,7 +518,7 @@ func attitudeSerialManager() {
 		mySituation.muAttitude.Lock()
 		last := attitudeSerialTime
 		mySituation.muAttitude.Unlock()
-		globalStatus.AttitudeSerialIn_receiving = globalStatus.AttitudeSerialIn_connected &&
+		globalStatus.AttitudeSerialIn_receiving = len(attitudeSerialInputs()) > 0 &&
 			!last.IsZero() && now.Sub(last) < attitudeSerialTimeout
 		attitudeSerialFeedCheck(watchFrom, now)
 		if globalStatus.AttitudeSerialIn_connected && attitudeSerialPort != nil &&
