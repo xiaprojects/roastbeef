@@ -989,6 +989,7 @@ func updateStatus() {
 	// Update Uptime value
 	globalStatus.Uptime = int64(stratuxClock.Milliseconds)
 	globalStatus.UptimeClock = stratuxClock.Time
+	publishSensorHealth() // main/sensors.go: the sensors addon
 
 	usage := du.NewDiskUsage("/")
 	globalStatus.DiskBytesFree = usage.Free()
@@ -1004,12 +1005,25 @@ func updateStatus() {
 	globalStatus.AHRS_LogFiles_Size = ahrsLogSize
 }
 
+// WeatherMessage is one text report on the /weather websocket. The first five
+// fields are the FIS-B shape Stratux has always sent (Type, Location, Time as
+// DDHHMMZ, Data = the rest of the report). The others are optional additions:
+// Source names where the report came from ("UAT", or the internet provider of
+// main/wx.go), and an internet provider also gives the station's position,
+// elevation (m), name and the observation time (Unix s), which UAT does not.
+// Clients that only know the FIS-B fields ignore them.
 type WeatherMessage struct {
 	Type              string
 	Location          string
 	Time              string
 	Data              string
 	LocaltimeReceived time.Time
+	Source            string
+	Lat               *float64 `json:",omitempty"`
+	Lon               *float64 `json:",omitempty"`
+	Elev              *float64 `json:",omitempty"`
+	Name              string   `json:",omitempty"`
+	ObsTime           int64    `json:",omitempty"`
 }
 
 // Send update to connected websockets.
@@ -1038,6 +1052,7 @@ func registerADSBTextMessageReceived(msg string, uatMsg *uatparse.UATMsg) {
 	wm.Time = x[2]
 	wm.Data = strings.Join(x[3:], " ")
 	wm.LocaltimeReceived = stratuxClock.Time
+	wm.Source = "UAT"
 
 	// Send to weatherUpdate channel for any connected clients.
 	weatherUpdate.SendJSON(wm)
@@ -1399,6 +1414,25 @@ type status struct {
 	OGNPrevRandomAddr                          string    // when OGN is in random stealth mode, it's ID changes randomly - keep the previous one so we can filter properly
 	Pong_Heartbeats                            int64     // Pong heartbeat counter
 	AutopilotUDPReceivingMessages              uint32
+	// Sensor health for the RB-01 sensors addon (web/RB-01/addons/js/sensors.js), which
+	// decides every state from these and the rest of /status, /situation and /getSettings.
+	// Set by publishSensorHealth (main/sensors.go) once a second, the chips on detection,
+	// the dongles by sdrWatcher. Ages in ms, -1 = never.
+	IMU_Chip                                   string          // the IMU found and its I2C address, "" while none
+	IMU_AgeMs                                  int64           // since the last good IMU read
+	Mag_Chip                                   string          // the magnetometer read with the IMU, "" = none fitted
+	Mag_AgeMs                                  int64           // since the last sample magGate accepted
+	Mag_Fault                                  string          // why magGate refused the last sample, "" if accepted
+	Baro_Chip                                  string          // the barometer found, "" while none
+	ES_Dongle                                  string          // the SDR sdrWatcher assigned to the band, "SDR" plus its USB serial; "" = none
+	UAT_Dongle                                 string
+	OGN_Dongle                                 string
+	AIS_Dongle                                 string
+	EMS_AgeMs                                  int64           // since the last POST /setEMS frame
+	EMS_OAT_Received                           bool            // an EMS sender has posted outsidetemperature since start
+	Attitude_Active                            string          // the attitude source in use, "" for none (main/attitudesource.go)
+	Attitude_Healthy                           map[string]bool // INTERNAL, NETWORK, RB-SERIAL: working, listed in AttitudeSourcePriority or not
+	Attitude_InternalAgeMs                     int64           // since the internal AHRS engine's last valid attitude
 }
 
 var globalSettings settings

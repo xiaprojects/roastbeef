@@ -1,0 +1,24 @@
+<div ui-content-for="title">Sensors</div>
+<!-- The enabled sensors, attitude sources and receivers, decided by js/sensors.js from /status, /situation and /getSettings,
+     under a header per group: is each one found and delivering? -->
+<div class="addonSensorsView">
+    <div class="addonSensorsList">
+        <div ng-repeat="g in groups track by g.name" class="addonSensorsSection">
+            <div class="addonSensorsGroup">{{g.name}}</div>
+            <div ng-repeat="s in g.lines track by s.Id" class="addonSensorsRow addonSensorsState-{{s.State}}">
+                <div class="addonSensorsDot"></div>
+                <div class="addonSensorsMain">
+                    <div class="addonSensorsName">{{s.Name}}<span class="addonSensorsChip" ng-if="s.Chip"> · {{s.Chip}}</span></div>
+                    <div class="addonSensorsDetail">{{s.Reason || s.Reading}}<span ng-if="s.Age"> · {{s.Age}}</span></div>
+                </div>
+                <div class="addonSensorsText">{{s.Text}}</div>
+            </div>
+        </div>
+        <div ng-if="loaded && groups.length == 0" class="addonSensorsEmpty">No sensor is enabled</div>
+    </div>
+    <div class="addonSensorsFooter">
+        <div ng-if="error" class="addonSensorsError">{{error}}</div>
+        <div ng-if="!error && summary">{{summary}}</div>
+        <div ng-if="disabled.length" class="addonSensorsDisabled">Off: {{disabled.join(", ")}}</div>
+    </div>
+</div>
