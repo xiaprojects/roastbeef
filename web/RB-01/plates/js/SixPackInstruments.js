@@ -240,8 +240,16 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
   $scope.ticks = {
     "speed":[],
     "altimeter":[],
-    "heading":[]
+    "heading":[],
+    "pitch":[]
   };
+  // Pitch ladder rungs every 5 degrees, the tens long and numbered, none on the
+  // horizon itself; placed by attitude.html at 1cqh a degree (RB-HLR-ATT-550)
+  for(var rungDeg = 90; rungDeg >= -90; rungDeg -= 5){
+    if(rungDeg != 0) {
+      $scope.ticks.pitch.push({"deg": rungDeg, "major": rungDeg % 10 == 0, "label": String(Math.abs(rungDeg))});
+    }
+  }
 
 
   for(var tickIndex = 40;tickIndex>=0;tickIndex--){
@@ -502,7 +510,88 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
     $scope.Wind.arrowDegree = windArrow.toFixed(1) + "deg";
   }
 
-  if($scope.$parent.hasOwnProperty("$parent") 
+  // Flight path marker. It rides a frame that moves and rolls exactly as the
+  // horizon does (top at the pitch, turned by the roll about the horizon's
+  // centre), so a level flight path sits on the horizon line at any bank. On
+  // this plate one degree of pitch is 1 % of the plate's height, which the frame
+  // (container-type: size) gives as 1cqh, used both ways so the marker is
+  // conformal with the horizon. Damped over about a second; it stops at
+  // FPM_LIMIT_* degrees and turns grey there, as it does on a PFD when it would
+  // leave the attitude area.
+  const FPM_TAU = 1000;             // ms
+  const FPM_LIMIT_DRIFT = 20;       // degrees either side of the centre
+  const FPM_LIMIT_VERTICAL = 25;    // degrees above or below the aircraft symbol
+  // noDrift: no heading or no variation, so the marker shows the flight path
+  // angle only, centred across, without its wings and with a dashed ring
+  // (RB-HLR-ATT-540)
+  $scope.FPM = { "valid": false, "x": 0, "y": 0, "limited": false, "noDrift": false };
+  const fpmDrift = createLowPass(FPM_TAU);
+  const fpmGamma = createLowPass(FPM_TAU);
+
+  function updateFlightPathMarker(situation) {
+    const angles = fpmAngles(situation);
+    const speedOk = fpmGroundSpeedGate(situation.GPSGroundSpeed, $scope.FPM.valid);
+    if(angles.valid != true || speedOk == false || $scope.Attitude.fail != "") {
+      $scope.FPM.valid = false;
+      fpmDrift.reset();
+      fpmGamma.reset();
+      return;
+    }
+    const now = Date.now();
+    if(angles.driftValid != true) {
+      // Not damped towards the centre: no drift is known, so none is drawn
+      fpmDrift.reset();
+    }
+    const drift = angles.driftValid == true ? fpmDrift(angles.drift, now) : 0;
+    const gamma = fpmGamma(angles.gamma, now);
+    const pitch = situation.AHRSPitch;
+    // y is up from the horizon; the aircraft symbol is `pitch` above it
+    const x = Math.max(-FPM_LIMIT_DRIFT, Math.min(FPM_LIMIT_DRIFT, drift));
+    const y = Math.max(pitch - FPM_LIMIT_VERTICAL, Math.min(pitch + FPM_LIMIT_VERTICAL, gamma));
+    $scope.FPM.valid = true;
+    $scope.FPM.x = x.toFixed(2);
+    $scope.FPM.y = y.toFixed(2);
+    $scope.FPM.limited = x != drift || y != gamma;
+    $scope.FPM.noDrift = angles.driftValid != true;
+  }
+
+  // Trend vectors on the speed and altitude tapes: where each will be in six
+  // seconds, on the tape scales next to trendVector() below, so the tip of a
+  // vector points at the predicted value on its own tape.
+  $scope.SpeedTrend = trendVector(NaN, 0, 0);
+  $scope.AltitudeTrend = trendVector(NaN, 0, 0);
+  const speedRate = createRateFilter();
+  var speedTrendSource = "";
+
+  function updateSpeedTrend(situation) {
+    // A ground speed without a fix is failed (RB-HLR-SPD-230), and so is its
+    // trend; a change of source is a step, not an acceleration: start again
+    const source = situation.SpeedSource ?? "GS";
+    const speed = pilotDisplayedSpeedFromKT(situation.SpeedKt);
+    const failed = !isFinite(speed) || (source == "GS" && !(situation.GPSFixQuality > 0));
+    if(failed || source != speedTrendSource) {
+      speedRate.reset();
+      speedTrendSource = source;
+    }
+    if(failed) {
+      $scope.SpeedTrend = trendVector(NaN, 0, 0);
+      return;
+    }
+    const rate = speedRate(speed, Date.now());
+    $scope.SpeedTrend = trendVector(rate === undefined ? NaN : rate * TREND_SECONDS,
+                                    SPEED_TAPE_CQMIN_PER_UNIT, SPEED_TREND_BLANK);
+  }
+
+  function updateAltitudeTrend(situation) {
+    // Only while the tape itself is current (RB-HLR-ALT-070): with the barometer
+    // current globalVerticalSpeedFpm is the barometric rate the daemon smooths,
+    // the same as the VSI strip beside it
+    const vs = $scope.Altimeter.valid ? globalVerticalSpeedFpm(situation) : undefined;
+    $scope.AltitudeTrend = trendVector(vs === undefined ? NaN : vs * TREND_SECONDS / 60,
+                                       ALTITUDE_TAPE_CQMIN_PER_FT, ALTITUDE_TREND_BLANK);
+  }
+
+  if($scope.$parent.hasOwnProperty("$parent")
     && $scope.$parent.$parent.hasOwnProperty("instruments")) {
     $scope.Attitude.standalone = false;
     // Transparent marks-only mode over the synthetic view (host entry: overlay: true)
@@ -548,6 +637,14 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
     updateTurnRate(situation);
     updateCourseBug();
     updateWind(situation);
+    // Only the full attitude plate draws these: the six-pack ball is too small,
+    // and over the synthetic view the pitch scale is the camera's, not 1 %/deg
+    // (the synthetic view draws its own marker in the scene)
+    if($scope.Attitude.standalone == true) {
+      updateFlightPathMarker(situation);
+      updateSpeedTrend(situation);
+      updateAltitudeTrend(situation);
+    }
   };
   if(window.situation !== undefined) {
     $scope.updateSituation(window.situation);
@@ -734,6 +831,127 @@ function createWindFilter(tau = 5000 /* ms */) {
 function headingReadout(degrees) {
   const d = Math.round(((degrees % 360) + 360) % 360) % 360;
   return ("00" + (d == 0 ? 360 : d)).slice(-3);
+}
+
+// Flight path marker (FPM): where the aircraft is going, not where it points.
+// Vertically the flight path angle, atan(vertical speed / ground speed), from
+// the GPS alone so the two speeds share one clock; laterally the drift angle,
+// the GPS track less the true heading (magnetometer heading + variation).
+// Shared by the attitude plate and the synthetic view.
+const FPM_MIN_GROUND_SPEED_KT = 30;  // below this: taxi and the GPS angles are noise
+const FPM_GROUND_SPEED_HYSTERESIS_KT = 5;
+
+// Whether the ground speed is high enough for a flight path, with a band so
+// the marker does not blink around the limit. `shown` is the state on screen.
+function fpmGroundSpeedGate(groundSpeedKt, shown) {
+  if(!isFinite(groundSpeedKt)) {
+    return false;
+  }
+  const limit = shown === true ? FPM_MIN_GROUND_SPEED_KT
+                               : FPM_MIN_GROUND_SPEED_KT + FPM_GROUND_SPEED_HYSTERESIS_KT;
+  return groundSpeedKt >= limit;
+}
+
+// The two angles of the flight path in degrees, or valid: false. `drift` is
+// positive when the track is right of the nose; `gamma` positive climbing.
+// No fix, no track or vertical speed: not valid. No heading (an invalid
+// AHRSMagHeading means "heading not available") or no variation: the flight
+// path angle alone, driftValid false and drift 0. The ground speed gate is the
+// caller's, it needs the state on screen.
+function fpmAngles(situation) {
+  if(!(situation.GPSFixQuality > 0) || !isFinite(situation.GPSTrueCourse)
+     || !isFinite(situation.GPSVerticalSpeed) || !(situation.GPSGroundSpeed > 0)) {
+    return { "valid": false };
+  }
+  // GPSVerticalSpeed is ft/s, the ground speed kt: 1 kt is 1.68781 ft/s
+  const gamma = toDegrees(Math.atan2(situation.GPSVerticalSpeed, situation.GPSGroundSpeed * 1.68781));
+  if(!globalAHRSValueIsValid(situation.AHRSMagHeading) || situation.MagneticVariationValid !== true) {
+    return { "valid": true, "driftValid": false, "drift": 0, "gamma": gamma };
+  }
+  const trueHeading = situation.AHRSMagHeading + situation.MagneticVariation;
+  const drift = ((((situation.GPSTrueCourse - trueHeading + 180) % 360) + 360) % 360) - 180;
+  return { "valid": true, "driftValid": true, "drift": drift, "gamma": gamma };
+}
+
+// First order low-pass on the irregular clock of the situation frames (100 ms
+// to 1 s apart). tau in ms; a gap longer than `gap` ms or reset() starts again
+// from the next value, so a stale state is never blended into a fresh one.
+function createLowPass(tau, gap = 3000) {
+  var state = { "value": 0, "time": 0 };
+  const filter = function (value, now) {
+    if(state.time == 0 || now - state.time > gap || now < state.time) {
+      state.value = value;
+    } else {
+      state.value += (1 - Math.exp(-(now - state.time) / tau)) * (value - state.value);
+    }
+    state.time = now;
+    return state.value;
+  };
+  filter.reset = function () { state.time = 0; };
+  return filter;
+}
+
+// Rate of change per second of a noisy value: the value is smoothed first,
+// its derivative then smoothed again, so a GPS speed that steps once a second
+// inside 10 Hz frames gives a steady rate, not a spike a second. Undefined
+// until two samples have been seen; a gap or reset() starts again.
+function createRateFilter(tauValue = 1000, tauRate = 1500, gap = 3000) {
+  var state = { "value": 0, "rate": 0, "time": 0, "ready": false };
+  const filter = function (value, now) {
+    if(state.time == 0 || now - state.time > gap || now < state.time) {
+      state.value = value;
+      state.rate = 0;
+      state.ready = false;
+      state.time = now;
+      return undefined;
+    }
+    if(now == state.time) {
+      return state.ready ? state.rate : undefined;
+    }
+    const dt = now - state.time;
+    const previous = state.value;
+    state.value += (1 - Math.exp(-dt / tauValue)) * (value - state.value);
+    const raw = (state.value - previous) / (dt / 1000);
+    state.rate = state.ready ? state.rate + (1 - Math.exp(-dt / tauRate)) * (raw - state.rate) : raw;
+    state.ready = true;
+    state.time = now;
+    return state.rate;
+  };
+  filter.reset = function () { state.time = 0; state.ready = false; };
+  return filter;
+}
+
+// A trend vector on a tape: a bar from the pointer line (50 % of the plate's
+// height) to where the value will be in TREND_SECONDS at the present rate,
+// up for a rise. `change` is the predicted change in tape units,
+// `cqminPerUnit` the tape scale; the bar stops at TREND_MAX_CQMIN with an
+// arrowhead, like the turn rate vector. Shorter than `blank` units it is not
+// shown, so a steady value leaves a bare tape.
+const TREND_SECONDS = 6;
+const TREND_MAX_CQMIN = 30;
+// The tape scales: the speed tape moves 0.6cqmin per unit and the altitude tape
+// 0.3cqmin per foot (their translateY in attitude.html). The synthetic view has
+// no tapes but draws its vectors at the same length, so a trend reads the same
+// on both pages (synthview.js updateTrendVectors).
+const SPEED_TAPE_CQMIN_PER_UNIT = 0.6;
+const ALTITUDE_TAPE_CQMIN_PER_FT = 0.3;
+const SPEED_TREND_BLANK = 2;      // pilot units in six seconds
+// The altitude vector is the vertical speed over six seconds, blanked where the
+// attitude plate's VSI digits are (VSI_DIGITS_FROM, 100 fpm): 10 ft in six seconds
+const ALTITUDE_TREND_BLANK = 100 * TREND_SECONDS / 60;
+function trendVector(change, cqminPerUnit, blank) {
+  if(!isFinite(change) || Math.abs(change) < blank) {
+    return { "valid": false, "top": "50%", "height": "0cqmin", "pegged": false, "up": true };
+  }
+  const length = Math.min(TREND_MAX_CQMIN, Math.abs(change) * cqminPerUnit);
+  const up = change > 0;
+  return {
+    "valid": true,
+    "top": up ? "calc(50% - " + length.toFixed(2) + "cqmin)" : "50%",
+    "height": length.toFixed(2) + "cqmin",
+    "pegged": Math.abs(change) * cqminPerUnit > TREND_MAX_CQMIN,
+    "up": up
+  };
 }
 
 // The directional gyro plate. A magnetic compass card turned by the selected

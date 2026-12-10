@@ -505,6 +505,9 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
     }
     $scope.directToAirfield = function(point) {
         point.Status = WAYPOINT_STATUS_TARGET
+        // db.airfields.json stores Ele in metres; a route waypoint's Ele is feet
+        // (Waypoint.Ele in main/autopilot.go). 0 stays 0, "no altitude".
+        var target = Object.assign({}, point, { Ele: Math.round((Number(point.Ele) || 0) * 3.28084) });
         $scope.gpxImportData({
             "routes": [{
                 "points": [  {
@@ -513,7 +516,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
                     "Ele": $scope.situation.BaroPressureAltitude,
                     "Status": WAYPOINT_STATUS_PAST,
                     "Cmt": "Current Position"
-                 },  point],
+                 },  target],
                 "index": 0,
                 "Cmt": point.Cmt,
                 "name": point.Cmt,
@@ -820,7 +823,8 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
             if (status.length > 0) {
                 $scope.airfields = [];
                 status.forEach(element => {
-                    element.Cmt = (element.gps_code==""?"":element.gps_code + " - ") + (element.local_code==""?"":element.local_code+" - ") + element.name
+                    // db.airfields.json leaves local_code out when it has none: skip missing and empty codes
+                    element.Cmt = [element.gps_code, element.local_code].filter(c => c).map(c => c + " - ").join("") + element.name
                     element.className ="keypadSelectedNo";
                     $scope.airfields.push(element);
                 });

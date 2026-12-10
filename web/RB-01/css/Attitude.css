@@ -2,6 +2,12 @@
   margin: 0 auto;
   max-height: 100cqh;
   overflow: hidden;
+  /* Darker than the old deepskyblue/chocolate, as PFDs draw them: white marks
+     read 5.7:1 on this sky and 7:1 on this ground, against 2.1:1 and 3.6:1, and
+     the yellow symbol 3.9:1 and 4.8:1 (the old orange one was 1.1:1 on ground) */
+  --attitude-sky: #1c64c8;
+  --attitude-ground: #7c4f26;
+  --attitude-symbol: #ffd200;
 }
 
 .attitude-doughnut { 
@@ -45,29 +51,123 @@
 }
 
 
-.attitude-roll {
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    background-image: url("AttitudeRoll.png");
+/* The roll scale and the fixed symbols are inline SVG on a 480 box, drawn like
+   the old background-size: contain images (square, centred, at the box's
+   shorter side) but sharp at every panel size. */
+.attitude-roll,
+.attitude-center {
     position: absolute;
-    display: inline-block;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+/* Everything that turns or slides with the attitude gets its own compositor
+   layer: a new roll or pitch then only moves the layer, where before each
+   update repainted and rasterised the plate (about 40 ms of raster at 1024x600
+   in headless Chromium, 1.2 ms with the layers). */
+.attitude-rollpitch,
+.attitude-roll,
+.attitude-ladder,
+.attitude-fpm-frame {
+    will-change: transform;
+}
+
+/* Wide dark line under a white one: a keyline that holds on any background */
+.attitude-mark-keyline {
+    fill: none;
+    stroke: #000000;
+    stroke-opacity: 0.55;
+    stroke-width: 7;
+    stroke-linecap: round;
+}
+
+.attitude-mark-line {
+    fill: none;
+    stroke: #ffffff;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+}
+
+.attitude-mark-fill,
+.attitude-pointer {
+    fill: #ffffff;
+    stroke: #000000;
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke;
+}
+
+/* Own aircraft in yellow on black, the convention on digital attitude displays */
+.attitude-symbol {
+    fill: var(--attitude-symbol);
+    stroke: #000000;
+    stroke-width: 3;
+    paint-order: stroke;
+}
+
+.attitude-ladder-window {
+    position: absolute;
+    left: 0%;
+    top: 0%;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    pointer-events: none;
+}
+
+/* Does not turn: a circle round the aircraft symbol, 28 degrees of pitch in
+   radius, inside the roll scale and clear of the tapes */
+.attitude-ladder-clip {
+    position: absolute;
+    inset: 0;
+    clip-path: circle(28cqh at 50% 50%);
+}
+
+/* The horizon's box: .attitude-rollpitch is rotated about its own centre, which
+   is where the horizon line is */
+.attitude-ladder {
+    position: absolute;
+    left: 0%;
+    top: 0%;
     width: 100%;
     height: 100%;
 }
 
-.attitude-rollpitch-numbers {
-    transform-origin: 50% 10%;
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    background-image: url("AttitudePitch.png");
+.attitude-ladder-rung {
     position: absolute;
-    display: inline-block;
-    width: 100%;
-    height: 100%;
-    left: 0%;
-    top: 40%;
+    left: 50%;
+    width: 10cqh;
+    height: 0.8cqh;
+    transform: translate(-50%, -50%);
+    background-color: #ffffff;
+    filter: drop-shadow(0 0 0.3cqh #000000);
+}
+
+.attitude-ladder-rung-major {
+    width: 24cqh;
+}
+
+.attitude-ladder-label {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 5cqh;
+    font-weight: bolder;
+    line-height: 1;
+    color: #ffffff;
+}
+
+.attitude-ladder-label-left {
+    right: calc(100% + 1.5cqh);
+}
+
+.attitude-ladder-label-right {
+    left: calc(100% + 1.5cqh);
 }
 
 
@@ -83,7 +183,7 @@
 
 .attitude-rollpitch-sky {
     position: absolute;
-    background-color: deepskyblue;
+    background-color: var(--attitude-sky);
     width: 140%;
     height: 90%;
     left: -20%;
@@ -93,24 +193,27 @@
 
 .attitude-rollpitch-terrain {
     position: absolute;
-    background-color: chocolate;
+    background-color: var(--attitude-ground);
     width: 140%;
     height: 90%;
     left: -20%;
     top: 50%;
 }
 
-
-
-.attitude-center {
-    background-repeat: no-repeat;
-    background-position: center;
-    background-size: contain;
-    background-image: url("AttitudeCenter.png");
+/* White horizon line, centred on the horizon; the terrain box keeps its top
+   exactly on it. The overlay draws its own as a border. */
+.attitude-rollpitch-terrain::before {
+    content: "";
     position: absolute;
-    display: inline-block;
-    width: 100%;
-    height: 100%;
+    left: 0;
+    right: 0;
+    top: -0.25cqmin;
+    height: 0.5cqmin;
+    background-color: #ffffff;
+}
+
+.attitude-overlay .attitude-rollpitch-terrain::before {
+    display: none;
 }
 
 
@@ -421,19 +524,20 @@
     color: #00e000;
 }
 
-/* Slip/skid bar, hung under the roll pointer. The pointer is painted into
-   AttitudeCenter.png - 52 of the artwork's 480 px wide, base 53 px down - and
-   that artwork is drawn square at the ball's height, so the bar is the same
-   width as the pointer base and sits just under it in the same units. Its
-   colour is the pointer's own, the way a PFD pairs the two. */
+/* Slip/skid bar, hung under the roll pointer. The pointer is in the
+   .attitude-center SVG - 52 of its 480 box wide, base 74 down - and that box is
+   drawn square at the ball's height, so the bar is the same width as the
+   pointer base and sits just under it (77 down) in the same units. White on a
+   black keyline like the pointer, the way a PFD pairs the two. */
 .attitude-slipskid {
     position: absolute;
     left: 50%;
-    top: 11.5%;
+    top: 16%;
     width: 10.8cqmin;
     margin-left: -5.4cqmin;
     height: 3.2cqmin;
-    background-color: #ff4a24;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 0.3cqmin #000000;
     transition: transform 0.4s ease-out;
 }
 
@@ -655,17 +759,16 @@
     border-top: 3px solid white;
 }
 
-.attitude-overlay .attitude-rollpitch-numbers,
+.attitude-overlay .attitude-ladder-window,
 .attitude-overlay .attitude-doughnut,
 .attitude-overlay .attitude-doughnut-inside,
 .attitude-overlay .attitude-fail {
     display: none;
 }
 
-/* The sky pointer is painted into the centre artwork, in its top 15 %: keep that
-   and clip away the aircraft symbol below it */
-.attitude-overlay .attitude-center {
-    clip-path: inset(0 0 85% 0);
+/* Keep the roll pointer of the centre SVG, drop the aircraft symbol */
+.attitude-overlay .attitude-symbol {
+    display: none;
 }
 
 /* Heading tape without the panel behind it, and the lubber triangle that
@@ -689,4 +792,122 @@
    is mid-screen only on a square. Move the bar by the extra half width. */
 .attitude-overlay .attitude-bottom-bar {
     left: calc(50cqw - 50cqmin);
+}
+
+/* Flight path marker. The frame copies .attitude-rollpitch's box (moved down by
+   the pitch, rotated about its centre by the roll) and is a size container, so 1cqh
+   inside it is one degree of pitch: the marker's offsets come in cqh from
+   SixPackInstruments.js. Green like a PFD's FPM, grey when held at the edge. */
+.attitude-fpm-frame {
+    position: absolute;
+    left: 0%;
+    top: 0%;
+    width: 100%;
+    height: 100%;
+    container-type: size;
+    pointer-events: none;
+}
+
+.attitude-fpm {
+    --fpm-color: #00ff00;
+    position: absolute;
+    width: 0;
+    height: 0;
+    filter: drop-shadow(0 0 0.4cqmin #000000);
+    transition: left 0.2s linear, top 0.2s linear;
+}
+
+.attitude-fpm-limited {
+    --fpm-color: #a0a0a0;
+}
+
+/* No heading: the flight path angle alone. The wings, which would claim a
+   lateral position, go, and the ring is dashed (RB-HLR-ATT-540) */
+.attitude-fpm-nodrift .attitude-fpm-wing {
+    display: none;
+}
+
+.attitude-fpm-nodrift .attitude-fpm-ring {
+    border-style: dashed;
+}
+
+.attitude-fpm-ring {
+    position: absolute;
+    box-sizing: border-box;
+    left: -2cqmin;
+    top: -2cqmin;
+    width: 4cqmin;
+    height: 4cqmin;
+    border: 0.7cqmin solid var(--fpm-color);
+    border-radius: 50%;
+}
+
+.attitude-fpm-wing {
+    position: absolute;
+    top: -0.35cqmin;
+    width: 3cqmin;
+    height: 0.7cqmin;
+    background-color: var(--fpm-color);
+}
+
+.attitude-fpm-wing-left {
+    left: -5cqmin;
+}
+
+.attitude-fpm-wing-right {
+    left: 2cqmin;
+}
+
+.attitude-fpm-tail {
+    position: absolute;
+    left: -0.35cqmin;
+    top: -4cqmin;
+    width: 0.7cqmin;
+    height: 2cqmin;
+    background-color: var(--fpm-color);
+}
+
+/* Trend vectors: magenta, as the turn rate vector. top and height come from
+   SixPackInstruments.js trendVector(), measured from the pointer line at 50 %. */
+.attitude-trend {
+    position: absolute;
+    width: 1.2cqmin;
+    background-color: #ff00ff;
+    filter: drop-shadow(0 0 0.4cqmin #000000);
+    transition: top 0.3s ease-out, height 0.3s ease-out;
+    pointer-events: none;
+}
+
+/* Inner edge of the speed tape: left: 6% plus the 8cqmin of its sliders */
+.attitude-speed-trend {
+    left: calc(6% + 8cqmin);
+}
+
+/* On the altitude tape, between the VSI strip (right: 10cqmin to 14.5cqmin, its
+   bar on the inboard side) and the tape's digits, which end about 10.6cqmin from
+   the edge. Thinner than the VSI bar so the two magenta marks read apart: the
+   VSI bar is the rate, this one points at an altitude on the tape. Not on the
+   tape's outer edge: a round 480 panel cuts that off 11cqmin from the middle. */
+.attitude-altitude-trend {
+    right: 10.3cqmin;
+    width: 0.8cqmin;
+}
+
+/* Pegged: an arrowhead at the tip, the value is past the end of the vector */
+.attitude-trend-pegged::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    margin-left: -1.2cqmin;
+    top: -1.6cqmin;
+    border-left: 1.2cqmin solid transparent;
+    border-right: 1.2cqmin solid transparent;
+    border-bottom: 1.6cqmin solid #ff00ff;
+}
+
+.attitude-trend-pegged.attitude-trend-down::after {
+    top: auto;
+    bottom: -1.6cqmin;
+    border-bottom: none;
+    border-top: 1.6cqmin solid #ff00ff;
 }

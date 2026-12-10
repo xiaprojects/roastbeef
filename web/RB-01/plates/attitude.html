@@ -1,14 +1,68 @@
 <div ui-content-for="title">Attitude</div>
         <div class="attitude" ng-class="{'attitude-overlay': Attitude.overlay}">
-            <div class="attitude-rollpitch" id="attitude-rollpitch"  style="top:{{Attitude.pitchTop}};transformOrigin:{{Attitude.pitchOrigin}};transform: rotate({{Attitude.rollDegree}});"  >
+            <!-- Pitch is a translateY, not a top: the box is the plate's height, so
+                 it moves the same 1 % a degree, but costs no layout. With roll in the
+                 same transform the compositor moves the layer and nothing repaints. -->
+            <div class="attitude-rollpitch" id="attitude-rollpitch"  style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});"  >
                 <div class="attitude-rollpitch-sky"></div>
                 <div class="attitude-rollpitch-terrain"></div>
             </div>
             <div class="attitude-doughnut"></div>
             <div class="attitude-doughnut-inside"></div>
-            <div class="attitude-rollpitch-numbers" style="top:{{Attitude.pitchTop}};" ></div>
-            <div class="attitude-roll" style="transform: rotate({{Attitude.rollDegree}});" ></div>
-            <div class="attitude-center" ></div>
+            <!-- Pitch ladder: on the horizon's scale (1 % of the plate's height, 1cqh
+                 in the window, a degree) and turned with it, so the rung for the present
+                 pitch sits on the aircraft symbol. The frame is the horizon's box (moved
+                 down by the pitch, rotated about its centre); the clip, which does not turn,
+                 keeps it to a circle round the symbol. RB-HLR-ATT-550. -->
+            <div class="attitude-ladder-window">
+              <div class="attitude-ladder-clip">
+                <div class="attitude-ladder" style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});">
+                  <div ng-repeat="rung in ::ticks.pitch" class="attitude-ladder-rung" ng-class="::{'attitude-ladder-rung-major': rung.major}"
+                       data-deg="{{::rung.deg}}" style="top: calc(50% - {{::rung.deg}}cqh);">
+                    <span class="attitude-ladder-label attitude-ladder-label-left" ng-if="::rung.major">{{::rung.label}}</span>
+                    <span class="attitude-ladder-label attitude-ladder-label-right" ng-if="::rung.major">{{::rung.label}}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Roll scale, turning with the horizon: an arc from 60 left to 60 right,
+                 short ticks at 10 and 20, long at 30 and 60, small triangles at 45 and
+                 the zero index on top. Drawn on a 480 box centred on the aircraft
+                 symbol; white on a dark keyline so it reads over sky, ground and the
+                 3D scene. Was AttitudeRoll.png. -->
+            <svg class="attitude-roll" style="transform: rotate({{Attitude.rollDegree}});" viewBox="0 0 480 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <path class="attitude-mark-keyline" d="M70.3 142.0A196 196 0 0 1 409.7 142.0M206.0,47.0L203.2,31.2M274.0,47.0L276.8,31.2M173.0,55.8L167.5,40.8M307.0,55.8L312.5,40.8M142.0,70.3L127.0,44.3M338.0,70.3L353.0,44.3M70.3,142.0L44.3,127.0M409.7,142.0L435.7,127.0"/>
+              <path class="attitude-mark-line" d="M70.3 142.0A196 196 0 0 1 409.7 142.0M206.0,47.0L203.2,31.2M274.0,47.0L276.8,31.2M173.0,55.8L167.5,40.8M307.0,55.8L312.5,40.8M142.0,70.3L127.0,44.3M338.0,70.3L353.0,44.3M70.3,142.0L44.3,127.0M409.7,142.0L435.7,127.0"/>
+              <polygon class="attitude-mark-fill" points="101.4,101.4 86.3,96.9 96.9,86.3"/>
+              <polygon class="attitude-mark-fill" points="378.6,101.4 383.1,86.3 393.7,96.9"/>
+              <polygon class="attitude-mark-fill" points="240,44 225,18 255,18"/>
+            </svg>
+            <!-- Fixed: the roll pointer, tip to tip with the zero index when wings
+                 are level, 52 wide at y 74 with the slip/skid bar hung under it; and
+                 the aircraft symbol, yellow wing bars and centre square on a black
+                 outline. Same 480 box. Was AttitudeCenter.png. -->
+            <svg class="attitude-center" viewBox="0 0 480 480" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <polygon class="attitude-pointer" points="240,48 214,74 266,74"/>
+              <g class="attitude-symbol">
+                <polygon points="98,235 198,235 198,264 186,264 186,245 98,245"/>
+                <polygon points="382,235 282,235 282,264 294,264 294,245 382,245"/>
+                <rect x="234" y="234" width="12" height="12"/>
+              </g>
+            </svg>
+            <!-- Flight path marker: where the aircraft is going. The frame moves
+                 and rolls as the horizon does, so inside it the marker sits FPM.y
+                 degrees above the horizon (the flight path angle) and FPM.x right of
+                 the centre (the drift), at 1cqh a degree like the pitch. Grey when it
+                 is held at the edge; without a heading it is centred across, has no
+                 wings and a dashed ring. Full plate only, see SixPackInstruments.js. -->
+            <div class="attitude-fpm-frame" ng-if="Attitude.standalone==true && FPM.valid==true" style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});">
+              <div class="attitude-fpm" ng-class="{'attitude-fpm-limited': FPM.limited==true, 'attitude-fpm-nodrift': FPM.noDrift==true}" style="left: calc(50% + {{FPM.x}}cqh);top: calc(50% - {{FPM.y}}cqh);">
+                <div class="attitude-fpm-ring"></div>
+                <div class="attitude-fpm-wing attitude-fpm-wing-left"></div>
+                <div class="attitude-fpm-wing attitude-fpm-wing-right"></div>
+                <div class="attitude-fpm-tail"></div>
+              </div>
+            </div>
             <!-- Attitude failure. A PFD removes the sky and ground presentation
                  and draws a red X over the attitude area; while the AHRS is
                  still aligning it says so instead of crying failure. -->
@@ -83,6 +137,16 @@
                 <div class="attitude-left-bar-ias" style="background-color: {{tick.color}};"></div>
               </div>
             </div>
+            <!-- Trend vectors: from the pointer line to the value six seconds
+                 ahead on each tape, an arrowhead when it runs off the end. The
+                 speed one on the inner edge of the speed tape, the altitude one
+                 inboard of the VSI strip, which holds the altitude tape's edge. -->
+            <div class="attitude-trend attitude-speed-trend" ng-if="Attitude.standalone==true && SpeedTrend.valid==true"
+                 ng-class="{'attitude-trend-pegged': SpeedTrend.pegged==true, 'attitude-trend-down': SpeedTrend.up==false}"
+                 style="top: {{SpeedTrend.top}};height: {{SpeedTrend.height}};"></div>
+            <div class="attitude-trend attitude-altitude-trend" ng-if="Attitude.standalone==true && AltitudeTrend.valid==true"
+                 ng-class="{'attitude-trend-pegged': AltitudeTrend.pegged==true, 'attitude-trend-down': AltitudeTrend.up==false}"
+                 style="top: {{AltitudeTrend.top}};height: {{AltitudeTrend.height}};"></div>
             <div class="attitude-speed" ng-if="Attitude.standalone==true" ng-class="{'attitude-fail-text': gpsNoFix && Speed.sourceName == 'GS'}">
               {{Speed.speed}}
               <div class="attitude-speed-source">{{Speed.unit}}<br/>{{Speed.sourceName}}</div>

@@ -12,11 +12,18 @@
   <div class="attitude-fail-x attitude-fail-x-back"></div>
   <div class="attitude-fail-label">NO GPS FIX</div>
 </div>
+<!-- Each readout carries its trend vector on its inner edge (SynthView.css) -->
 <div ng-show="remote.reset==false" class="SynthView-side-left" ng-class="{'attitude-fail-text': gpsNoFix}">{{pilotGPSGroundSpeed}}
   <div style="font-size: 4cqmin;margin-top: -15%;">{{pilotGPSGroundSpeedUnit}}</div>
+  <div class="attitude-trend SynthView-trend" ng-if="SpeedTrend.valid==true"
+       ng-class="{'attitude-trend-pegged': SpeedTrend.pegged==true, 'attitude-trend-down': SpeedTrend.up==false}"
+       style="top: {{SpeedTrend.top}};height: {{SpeedTrend.height}};"></div>
 </div>
 <div ng-show="remote.reset==false" class="SynthView-side-right" ng-class="{'attitude-fail-text': gpsNoFix}">{{pilotGPSAltitudeMSL}}
   <div style="font-size: 4cqmin;margin-top: -15%;">{{pilotGPSAltitudeMSLUnit}}</div>
+  <div class="attitude-trend SynthView-trend" ng-if="AltitudeTrend.valid==true"
+       ng-class="{'attitude-trend-pegged': AltitudeTrend.pegged==true, 'attitude-trend-down': AltitudeTrend.up==false}"
+       style="top: {{AltitudeTrend.top}};height: {{AltitudeTrend.height}};"></div>
 </div>
 
 <!-- Unusual attitude: the same recovery chevrons as the attitude plate,

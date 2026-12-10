@@ -1,0 +1,25 @@
+/* Airfields plate (plates/airfields.html) */
+
+/* The round panel (square viewport, RB-01 480x480): the top corners of the heading sit outside
+   the circle. Centre the title and drop the GLIDE and sort toggles under it, where the circle
+   is wide enough for both and they still take a press. The table narrows, so the arrival
+   column is not cut by the edge. */
+@media (min-aspect-ratio: 10/11) and (max-aspect-ratio: 11/10) {
+    .airfields-heading {
+        text-align: center;
+        padding-top: 9cqmin;
+    }
+    .airfields-heading .airfields-title {
+        display: block;
+        margin-bottom: 4px;
+    }
+    .airfields-table {
+        width: 90% !important;
+        margin: 0 auto !important;
+    }
+    .airfields-heading .label {
+        float: none !important;
+        display: inline-block;
+        margin: 0 3px !important;
+    }
+}

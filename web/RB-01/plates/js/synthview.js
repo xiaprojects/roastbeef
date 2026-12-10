@@ -53,6 +53,9 @@ const TUBE_COLOR_NO_VERTICAL = 0x8a8a8a;
 const TUBE_RADIUS = 5;
 // Predicted path when synthview.json "projection" leaves it out
 const PROJECTION_SECONDS = 60;
+// Flight path marker sprite, in the units of a sprite without size attenuation:
+// about a tenth of the view's height, the ring itself about 3 %
+const FPM_SPRITE_SCALE = 0.15;
 // Haze, sun and cast shadows when synthview.json leaves them out
 // (docs/tech-debt/synthview-terrain-rendering.md sections 11-12)
 const SYNTHVIEW_HAZE = { enabled: true, color: { r: 0.79, g: 0.86, b: 0.9 }, start: 0.2, end: 0.77 };
@@ -283,6 +286,32 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.pilotGPSAltitudeMSL = 0;
     $scope.pilotGPSAltitudeMSLUnit = "Meters";
 
+    // Trend vectors beside the two readouts: where each will be in six seconds,
+    // as on the attitude plate's tapes and at the same length per unit
+    // (trendVector, SixPackInstruments.js). There are no tapes here, so the tip
+    // points at no label; the length is what reads. Both readouts are GPS, so
+    // both vectors go with the fix. Speed: the rate of the ground speed shown
+    // beside it. Altitude: the vertical speed the VSI shows (barometric while
+    // current, else GPS), smoother than differencing the GPS altitude.
+    $scope.SpeedTrend = trendVector(NaN, 0, 0);
+    $scope.AltitudeTrend = trendVector(NaN, 0, 0);
+    const groundSpeedRate = createRateFilter();
+    function updateTrendVectors(situation) {
+        const speed = pilotDisplayedSpeedFromKT(situation.GPSGroundSpeed);
+        if (!(situation.GPSFixQuality > 0) || !isFinite(speed)) {
+            groundSpeedRate.reset();
+            $scope.SpeedTrend = trendVector(NaN, 0, 0);
+            $scope.AltitudeTrend = trendVector(NaN, 0, 0);
+            return;
+        }
+        const rate = groundSpeedRate(speed, Date.now());
+        $scope.SpeedTrend = trendVector(rate === undefined ? NaN : rate * TREND_SECONDS,
+                                        SPEED_TAPE_CQMIN_PER_UNIT, SPEED_TREND_BLANK);
+        const vs = globalVerticalSpeedFpm(situation);
+        $scope.AltitudeTrend = trendVector(vs === undefined ? NaN : vs * TREND_SECONDS / 60,
+                                           ALTITUDE_TAPE_CQMIN_PER_FT, ALTITUDE_TREND_BLANK);
+    }
+
     // ************
     function situationUpdateEventListener(event) {
         if (($scope === undefined) || ($scope === null) || $state.current.controller != 'SynthViewCtrl') {
@@ -304,6 +333,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.pilotGPSAltitudeMSL = parseInt(pilotDisplayedAltitudeFromMeters($scope.situation.GPSAltitudeMSL/3.28084));
             $scope.gpsNoFix = !(situation.GPSFixQuality > 0);
             $scope.Attitude.chevrons = globalPitchChevrons(situation.AHRSPitch, $scope.Attitude.chevrons);
+            updateTrendVectors(situation);
             loadSituationInSynthView(situation);
             loadSituationInAHRS(situation);
             $scope.$apply(); // trigger any needed refreshing of data
@@ -851,6 +881,70 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             // Add controls for navigation
             this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
 
+            // Flight path marker, placed by updateFlightPathMarker
+            this.fpm = null;
+            this.buildFlightPathMarker();
+        }
+
+        // Flight path marker: the attitude plate's green ring with wings and tail,
+        // drawn in the scene at the tip of the aircraft's own predicted path, where
+        // it will be in projection.seconds at its GPS ground speed, track and
+        // vertical speed. In the scene it is where the aircraft is going over the
+        // terrain whatever the camera: the scene is drawn with the same height scale
+        // (sceneY), so a marker against a ridge means the path meets the ridge. A
+        // sprite of fixed screen size, drawn over the terrain (no depth test) so a
+        // hill in front never hides the one cue that says it is in the way.
+        buildFlightPathMarker() {
+            const canvas = document.createElement("canvas");
+            canvas.width = 128;
+            canvas.height = 128;
+            const g = canvas.getContext("2d");
+            const strokes = (ctx) => {
+                ctx.beginPath();
+                ctx.arc(64, 64, 18, 0, Math.PI * 2);
+                ctx.moveTo(10, 64); ctx.lineTo(46, 64);    // left wing
+                ctx.moveTo(82, 64); ctx.lineTo(118, 64);   // right wing
+                ctx.moveTo(64, 46); ctx.lineTo(64, 24);    // tail
+                ctx.stroke();
+            };
+            g.lineCap = "round";
+            g.strokeStyle = "#000000";
+            g.lineWidth = 12;
+            strokes(g);
+            g.strokeStyle = "#00ff00";
+            g.lineWidth = 7;
+            strokes(g);
+            const material = new THREE.SpriteMaterial({
+                map: new THREE.CanvasTexture(canvas),
+                depthTest: false,
+                depthWrite: false,
+                sizeAttenuation: false,
+                transparent: true
+            });
+            const sprite = new THREE.Sprite(material);
+            sprite.name = "flightPathMarker";
+            sprite.renderOrder = 1000;
+            sprite.scale.set(FPM_SPRITE_SCALE, FPM_SPRITE_SCALE, 1);
+            sprite.visible = false;
+            this.fpm = sprite;
+            this.scene.add(sprite);
+        }
+
+        // synthview.json "flightPathMarker": { "enabled": false } turns it off; on
+        // when the key is absent. Hidden without a fix and below the attitude
+        // plate's ground speed gate (fpmGroundSpeedGate, SixPackInstruments.js).
+        // No heading is needed: in the scene the path is drawn on the track itself.
+        updateFlightPathMarker(item, situation, setup) {
+            if (this.fpm == null) return;
+            const enabled = !(setup.flightPathMarker != null && setup.flightPathMarker.enabled === false);
+            const shown = enabled && situation != null && situation.GPSFixQuality > 0
+                && fpmGroundSpeedGate(item.groundSpeedKt, this.fpm.visible);
+            this.fpm.visible = shown;
+            if (!shown) return;
+            const projection = this.projectionSetup(setup.projection);
+            const d = predictedPathOffset(item.groundSpeedKt, item.direction || 0, item.verticalFpm || 0,
+                projection.seconds, setup.unitsPerMeter || 0);
+            this.fpm.position.set(item.x + d[0], this.sceneY(item.elevation + d[1]), item.y + d[2]);
         }
 
 
@@ -2128,6 +2222,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             item.reference.scene.position.z = item.y;
             item.reference.scene.position.y = rendering.sceneY(item.elevation);
             rendering.updateTubes(item, resources.setup);
+            rendering.updateFlightPathMarker(item, $scope.situation, resources.setup);
 
 
             if (remote.reset == false) {

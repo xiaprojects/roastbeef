@@ -317,6 +317,11 @@ app.controller('MainCtrl', function ($scope, $http, $state, $timeout) {
 		}
 	}
 	if (true) {
+		if (($scope.weatherService === undefined) || ($scope.weatherService === null)) {
+			$scope.weatherService = new WeatherService($scope, $http, $state);
+		}
+	}
+	if (true) {
 		if (($scope.voiceService === undefined) || ($scope.voiceService === null)) {
 			$scope.voiceService = new VoiceService($scope, $http, $state);
 		}

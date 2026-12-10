@@ -33,7 +33,12 @@
     the time to set up the glide, wind changing with height, a windmilling or
     stopped propeller changing the ratio. docs/glide-range.md.
 
-    Pure: no Angular, no DOM, no OpenLayers. The map (plates/js/map.js) draws it.
+    glideToPoint and glideFieldsInReach judge airfields the same way, along
+    the track to each one: the airfields plate lists the reachable ones, best
+    first, for a one-tap direct-to.
+
+    Pure: no Angular, no DOM, no OpenLayers. The map (plates/js/map.js) draws
+    the area, the airfields plate (plates/js/airfields.js) lists the fields.
 */
 
 var GLIDE_RADIALS = 120;            // tracks, every 3 degrees
@@ -170,4 +175,118 @@ function glideReach(grid, lat, lon, altitudeFt, params, wind) {
     if (!any)
         return null;
     return { points: points, reachM: reachM, limit: limit, tasKt: tas };
+}
+
+// Gliding straight from (lat, lon) at altitudeFt MSL to (destLat, destLon), a
+// field at destElevM metres (null or 0 = unknown: the terrain under it).
+// The same march as one radial of glideReach, along the track to the field and
+// stopping at it, so a field is reachable exactly when that track's radial
+// gets there: the glide path stays clearanceAglFt above the terrain all the
+// way, the field included.
+// Returns null when there is nothing to judge (no grid, already below the
+// clearance), else
+//   {reachable, limit: null | "terrain" | "wind" | "edge",
+//    distM, trackDeg (true), arrivalAglFt (above the field, still air or wind),
+//    fieldElevM}
+function glideToPoint(grid, lat, lon, altitudeFt, params, wind, destLat, destLon, destElevM) {
+    if (!grid || !grid.terrainData || !grid.terrainData.length || !isFinite(lat)
+        || !isFinite(lon) || !isFinite(altitudeFt) || !isFinite(destLat) || !isFinite(destLon))
+        return null;
+    var clearance = params.clearanceAglFt * GLIDE_FT;
+    var h0 = altitudeFt * GLIDE_FT;
+    var here = glideTerrainAt(grid, lat, lon);
+    if (here === null || h0 < Math.max(here, 0) + clearance)
+        return null;
+
+    var mPerLat = GLIDE_EARTH_M * Math.PI / 180;
+    var mPerLon = mPerLat * Math.cos(lat * Math.PI / 180);
+    var north = (destLat - lat) * mPerLat;
+    var east = (destLon - lon) * mPerLon;
+    var dist = Math.sqrt(north * north + east * east);
+    var track = (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+
+    var under = glideTerrainAt(grid, destLat, destLon);
+    var fieldElev = (isFinite(destElevM) && destElevM > 0) ? destElevM : under;
+    var out = { reachable: false, limit: null, distM: dist, trackDeg: track,
+                arrivalAglFt: null, fieldElevM: fieldElev };
+    if (under === null || fieldElev === null) {
+        out.limit = "edge";
+        return out;
+    }
+
+    var tas = glideTrueAirspeed(params.speedKt, altitudeFt);
+    var windFrom = 0, windKt = 0;
+    if (wind && isFinite(wind.from) && isFinite(wind.speed) && wind.speed > 0) {
+        windFrom = wind.from;
+        windKt = wind.speed;
+    }
+    var gs = glideGroundSpeed(track, tas, windFrom, windKt);
+    if (!(gs > 0)) {
+        out.limit = "wind";
+        return out;
+    }
+    var sink = tas / (params.glideRatio * gs);
+    out.arrivalAglFt = (h0 - dist * sink - Math.max(fieldElev, 0)) / GLIDE_FT;
+
+    var step = Math.max(50, 0.5 * Math.min(grid.moltipliers.lat,
+        grid.moltipliers.lon * Math.cos(lat * Math.PI / 180)) * Math.PI / 180 * GLIDE_EARTH_M);
+    var dn = north / (dist || 1) / mPerLat;
+    var de = east / (dist || 1) / mPerLon;
+    for (var k = 1; k * step < dist && k <= GLIDE_MAX_STEPS; k++) {
+        var dk = k * step;
+        var elev = glideTerrainAt(grid, lat + dk * dn, lon + dk * de);
+        if (elev === null) {
+            out.limit = "edge";
+            return out;
+        }
+        if (h0 - dk * sink - Math.max(elev, 0) - clearance < 0) {
+            out.limit = "terrain";
+            return out;
+        }
+    }
+    if (dist >= GLIDE_MAX_STEPS * step) {
+        out.limit = "edge";
+        return out;
+    }
+    // At the field: its terrain cell and its listed elevation, whichever is higher
+    if (h0 - dist * sink - Math.max(under, fieldElev, 0) - clearance < 0) {
+        out.limit = "terrain";
+        return out;
+    }
+    out.reachable = true;
+    return out;
+}
+
+// The fields of `fields` ({Lat, Lon, Ele metres, ...}, db.airfields.json) that
+// a best-glide descent reaches, best first: the highest arrival above the field.
+// Returns {status, fields}:
+//   status "ok"      fields: [{field, distM, trackDeg, arrivalAglFt}], may be empty
+//          "nogrid"  no terrain window (yet)
+//          "low"     no position, off the terrain window, or already below the
+//                    clearance over the ground here
+function glideFieldsInReach(grid, lat, lon, altitudeFt, params, wind, fields) {
+    if (!grid || !grid.terrainData || !grid.terrainData.length)
+        return { status: "nogrid", fields: [] };
+    var here = glideTerrainAt(grid, lat, lon);
+    if (!isFinite(lat) || !isFinite(lon) || !isFinite(altitudeFt) || here === null
+        || altitudeFt * GLIDE_FT < Math.max(here, 0) + params.clearanceAglFt * GLIDE_FT)
+        return { status: "low", fields: [] };
+    var out = [];
+    // No field farther than the still-air reach pushed by the whole wind
+    var tas = glideTrueAirspeed(params.speedKt, altitudeFt);
+    var windKt = (wind && isFinite(wind.speed) && wind.speed > 0) ? wind.speed : 0;
+    var maxM = altitudeFt * GLIDE_FT * params.glideRatio * (tas + windKt) / tas;
+    var mPerLat = GLIDE_EARTH_M * Math.PI / 180;
+    var mPerLon = mPerLat * Math.cos(lat * Math.PI / 180);
+    for (var i = 0; i < (fields || []).length; i++) {
+        var f = fields[i];
+        var n = (f.Lat - lat) * mPerLat, e = (f.Lon - lon) * mPerLon;
+        if (!(n * n + e * e <= maxM * maxM))
+            continue;
+        var g = glideToPoint(grid, lat, lon, altitudeFt, params, wind, f.Lat, f.Lon, Number(f.Ele));
+        if (g !== null && g.reachable)
+            out.push({ field: f, distM: g.distM, trackDeg: g.trackDeg, arrivalAglFt: g.arrivalAglFt });
+    }
+    out.sort(function (a, b) { return b.arrivalAglFt - a.arrivalAglFt; });
+    return { status: "ok", fields: out };
 }

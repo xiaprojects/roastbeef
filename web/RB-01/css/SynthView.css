@@ -27,6 +27,21 @@
     text-shadow: 1px 1px #1c1c1c;
 }
 
+/* Trend vectors (css/Attitude.css .attitude-trend draws them): each is a child
+   of its readout, so it hangs from the readout's middle, which stands for the
+   pointer line, and sits just inboard of the digits whatever their count. */
+.SynthView-trend {
+    width: 1cqmin;
+}
+
+.SynthView-side-left .SynthView-trend {
+    left: calc(100% + 0.5cqmin);
+}
+
+.SynthView-side-right .SynthView-trend {
+    right: calc(100% + 0.5cqmin);
+}
+
 /* Unusual-attitude recovery chevrons (css/Attitude.css draws them) over the
    synthetic view: a full-screen frame to position them in, and insets that
    clear the roll scale above and the heading tape below. The HSI gives way to
