@@ -5,6 +5,13 @@ callouts wired to events"). The engine limit alerts in that rank are already don
 (`main/ems.go` rules, `main/icing.go`). This plan covers the callouts about the aircraft
 itself: bank, speed limits, altitude above ground, selected altitude and low speed.
 
+**2026-12-09: partly superseded by [voice-alerts.md](voice-alerts.md)** — recorded Piper
+voices per alert row instead of the one chime; bank, speed and selected altitude as rbvoice
+rules (`ALTSEL`) with their probes in `main/ems.go`, not a separate `main/callouts.go`;
+spoken once on entering; the 30–37 type reservation released. Still standing here: the
+owner's decisions below, the selected altitude bug on the tape, and the 500/1000 ft AGL
+callouts (not yet built as rules).
+
 **Status: plan, 2026-11-26. Nothing built yet. On by default; the owner reports back after
 the flight test.**
 

@@ -140,7 +140,7 @@ var SETTINGS_CONF_TYPES = {
         "EstimateBearinglessDist", "DisplayTrafficSource",
         "GPS_Enabled", "UAT_Enabled", "ES_Enabled", "OGN_Enabled", "AIS_Enabled", "APRS_Enabled",
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "Ping_Enabled", "Pong_Enabled", "OGNI2CTXEnabled",
-        "Camera_Enabled", "Audio_Enabled", "Autopilot_Enabled", "AutopilotUdp_Enabled",
+        "Camera_Enabled", "Audio_Enabled", "Alerts_Tts", "Autopilot_Enabled", "AutopilotUdp_Enabled",
         "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
         "Terrain_Enabled", "Terrain_Alerts_Enabled"
     ],
@@ -843,7 +843,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         "GPS_Enabled", "UAT_Enabled", "ES_Enabled", "OGN_Enabled", "AIS_Enabled", "APRS_Enabled",
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "AirspeedScale", "AirspeedZeroOffset",
         "PWMDutyMin", "Ping_Enabled", "Pong_Enabled",
-        "OGNI2CTXEnabled", "Camera_Enabled", "Audio_Enabled", "Autopilot_Enabled", "AutopilotUdp_Enabled",
+        "OGNI2CTXEnabled", "Camera_Enabled", "Audio_Enabled", "Alerts_Tts", "Autopilot_Enabled", "AutopilotUdp_Enabled",
         "AutopilotUdp_Port", "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
         "Terrain_Enabled", "Terrain_Alerts_Enabled", "Terrain_Alerts_MinSpeedKmh"
     ], {

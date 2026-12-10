@@ -39,9 +39,11 @@ import (
 func withAlerts(t *testing.T) {
 	savedAlerts, savedUpdate, savedLangs := alerts, alertUpdate, EventLanguages
 	savedAudio, savedDir, savedWWW := globalSettings.Audio_Enabled, globalSettings.Audio_SoundsDir, STRATUX_WWW_DIR
+	savedTts := globalSettings.Alerts_Tts
 	t.Cleanup(func() {
 		alerts, alertUpdate, EventLanguages = savedAlerts, savedUpdate, savedLangs
 		globalSettings.Audio_Enabled, globalSettings.Audio_SoundsDir, STRATUX_WWW_DIR = savedAudio, savedDir, savedWWW
+		globalSettings.Alerts_Tts = savedTts
 	})
 	alerts = AlertsStratuxPlugin{
 		alertsDataMutex: &sync.Mutex{},
@@ -51,6 +53,7 @@ func withAlerts(t *testing.T) {
 	// the daemon sent to the display is still there to be read.
 	alertUpdate = &uibroadcaster{sockets_mu: &sync.Mutex{}, messages: make(chan []byte, 8)}
 	globalSettings.Audio_Enabled = false
+	globalSettings.Alerts_Tts = true // the shipped default
 }
 
 // queued is the alerts the function has queued, in the order it queued them.
@@ -671,4 +674,82 @@ func sorted[V any](m map[int]V) []int {
 	}
 	sort.Ints(keys)
 	return keys
+}
+
+// ttsMapping is a two-row en-US mapping for the Tts tests: type 1 has a Text, type 0 none
+func ttsMapping() {
+	EventLanguages = map[string][]EventHolder{ALERT_DEFAULT_LANGUAGE: {
+		{Id: "EVENT_TYPE_NONE", Text: ""},
+		{Id: "EVENT_TYPE_LOW_FUEL", Text: "Low fuel"},
+	}}
+}
+
+// The text a voice client speaks for a new alert: the mapping Text by default, the
+// producer's text if it set one ("" included), and always "" with Alerts_Tts off.
+func TestTheTextToSpeakForANewAlert(t *testing.T) {
+	cases := []struct {
+		name  string
+		tts   bool
+		event Alert
+		want  string
+	}{
+		{"default is the mapping Text", true, Alert{Type: 1}, "Low fuel"},
+		{"a type with an empty Text is silent", true, Alert{Type: 0}, ""},
+		{"the producer's text is kept", true, Alert{Type: 1}.withTts("Fuel below 10 litres"), "Fuel below 10 litres"},
+		{"the producer's empty text stays empty", true, Alert{Type: 1}.withTts(""), ""},
+		{"switch off blanks the default", false, Alert{Type: 1}, ""},
+		{"switch off blanks the producer's text", false, Alert{Type: 1}.withTts("Fuel below 10 litres"), ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			withAlerts(t)
+			ttsMapping()
+			globalSettings.Alerts_Tts = c.tts
+			c.event.Title = "title"
+			c.event.Timestamp = time.Now()
+			if alerts.pushEvent(c.event) == -1 {
+				t.Fatal("not raised")
+			}
+			if got := queued(); len(got) != 1 || got[0].Tts != c.want {
+				t.Errorf("queued %+v, want Tts %q", got, c.want)
+			}
+			if got := sent(t); len(got) != 1 || got[0].Tts != c.want {
+				t.Errorf("/alerts was sent %+v, want Tts %q", got, c.want)
+			}
+		})
+	}
+}
+
+// Without a mapping row for the type the default text is "", and an update leaves Tts alone.
+func TestTheTextToSpeakWithoutAMappingAndOnUpdate(t *testing.T) {
+	withAlerts(t)
+	EventLanguages = nil
+	id := alerts.pushEvent(Alert{Type: EVENT_TYPE_TIMER, Timestamp: time.Now(), Active: true})
+	if got := queued(); len(got) != 1 || got[0].Tts != "" {
+		t.Fatalf("queued %+v, want Tts \"\"", got)
+	}
+	ttsMapping()
+	alerts.alertsData[0] = Alert{Id: id, Type: 1, Timestamp: time.Now(), Active: true, Tts: "Low fuel"}
+	alerts.pushEvent(Alert{Id: id, Active: false}.withTts("changed"))
+	if got := queued(); got[0].Tts != "Low fuel" {
+		t.Errorf("an update changed Tts to %q", got[0].Tts)
+	}
+}
+
+// The JSON of an alert always has the Tts key, "" included, and never the internal flag.
+func TestTheAlertJSONAlwaysHasTts(t *testing.T) {
+	for _, a := range []Alert{{}, Alert{Tts: "Low fuel"}.withTts("Low fuel")} {
+		raw, err := json.Marshal(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys map[string]interface{}
+		json.Unmarshal(raw, &keys)
+		if v, ok := keys["Tts"]; !ok || v != a.Tts {
+			t.Errorf("%s: Tts key missing or wrong", raw)
+		}
+		if strings.Contains(string(raw), "ttsSet") {
+			t.Errorf("%s leaks the internal flag", raw)
+		}
+	}
 }

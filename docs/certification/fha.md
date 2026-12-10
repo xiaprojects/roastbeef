@@ -151,6 +151,8 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-ATT-530 | The synthetic view draws the marker at the tip of the 60 s predicted path, over the terrain | No new condition: the same GPS path the predicted-path tube already draws, with a symbol at its end. In the scene's height scale (verticalExaggeration) the marker's angle to the camera is exaggerated with the terrain, so it is read against the terrain, not as an angle. |
 | RB-HLR-SPD-240 | A 6 s speed trend vector on the attitude plate's speed tape | No new condition: a misleading trend is a workload issue under FHA-SPD-2/3/4, labelled with the speed it is the trend of (RB-HLR-SPD-210). |
 | RB-HLR-ALT-210 | A 6 s altitude trend vector on the attitude plate's altitude tape, from the VSI rate | Covered by FHA-VSI-1 (Minor): the same rate as the VSI strip, drawn against the tape. |
+| RB-HLR-SPD-260 | The same 6 s speed trend beside the synthetic view's ground speed readout | No new condition: as RB-HLR-SPD-240, the trend of the GPS ground speed shown beside it, gone without a fix. |
+| RB-HLR-ALT-230 | The same 6 s altitude trend beside the synthetic view's GPS altitude readout | Covered by FHA-VSI-1 (Minor): the VSI rate, gone without a fix. |
 
 ## 5. Items to resolve in the review
 

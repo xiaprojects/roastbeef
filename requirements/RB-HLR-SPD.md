@@ -275,3 +275,20 @@ speed and the GPS has no fix.**
 - **Derived:** no
 
 The same condition marks the speed box failed (RB-HLR-SPD-230).
+
+### RB-HLR-SPD-260 — Speed trend on the synthetic view
+
+**The system shall draw beside the synthetic view's ground speed readout a bar from the
+readout's middle of the length RB-HLR-SPD-240 gives for the ground speed's predicted change
+in six seconds, with the same blanking and the same 30cqmin limit and arrowhead, and shall
+not draw it while the GPS has no fix.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/synthview.js` `updateTrendVectors()`; `synthview.html`
+  `.SynthView-trend`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the cue of RB-HLR-SPD-240 on the synthetic view, which has no speed tape. The rate
+is that of the ground speed the readout shows, as the synthetic view shows no airspeed. It
+keeps the tape's 0.6cqmin per unit so that a trend is as long on both pages.

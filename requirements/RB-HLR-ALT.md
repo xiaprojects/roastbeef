@@ -392,3 +392,21 @@ blank. The tape is 0.3cqmin a foot, so the vector pegs at 100 ft, 1000 ft/min.
 
 The tape it points along holds its last value then (RB-HLR-ALT-070); a GPS rate would
 point at altitudes on a stopped tape.
+
+### RB-HLR-ALT-230 — Altitude trend on the synthetic view
+
+**The system shall draw beside the synthetic view's altitude readout a bar from the
+readout's middle of the length RB-HLR-ALT-210 gives for the altitude change in six seconds
+at the vertical speed of RB-HLR-ALT-200, with the same blanking and the same 30cqmin limit
+and arrowhead, and shall not draw it while the GPS has no fix.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/synthview.js` `updateTrendVectors()`; `synthview.html`
+  `.SynthView-trend`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the cue of RB-HLR-ALT-210 on the synthetic view, which has no altitude tape. The
+readout beside it is the GPS altitude, so the fix gates the vector. Without a current
+barometer the vertical speed is the GPS one (RB-HLR-ALT-200), and that agrees with the
+readout, so unlike RB-HLR-ALT-220 the vector stays.

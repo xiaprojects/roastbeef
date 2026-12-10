@@ -56,7 +56,7 @@ func TestARaisedAlertIsWrittenToTheFlightLog(t *testing.T) {
 	withAlerts(t)
 	ch := withFlightLog(t, true)
 	raised := time.Date(2026, time.November, 21, 11, 50, 12, 340000000, time.UTC)
-	id := alerts.pushEvent(Alert{Type: EVENT_TYPE_EMS_RULE_YELLOW, Title: "CHTMAX yellow 210", Timestamp: raised, Active: true})
+	id := alerts.pushEvent(Alert{Type: EVENT_TYPE_EMS_RULE_YELLOW, Title: "CHTMAX yellow 210", Timestamp: raised, Active: true}.withTts("CHTMAX yellow 210"))
 
 	rows := alertRows(t, ch)
 	if len(rows) != 1 {
@@ -64,7 +64,7 @@ func TestARaisedAlertIsWrittenToTheFlightLog(t *testing.T) {
 	}
 	r := rows[0]
 	if r.Event != ALERT_LOG_RAISE || r.AlertId != id || r.Type != EVENT_TYPE_EMS_RULE_YELLOW ||
-		r.Title != "CHTMAX yellow 210" || !r.Active || !r.Timestamp.Equal(raised) || !r.TimestampEnd.Equal(raised) {
+		r.Title != "CHTMAX yellow 210" || r.Tts != r.Title || !r.Active || !r.Timestamp.Equal(raised) || !r.TimestampEnd.Equal(raised) {
 		t.Errorf("row %+v does not match the raised alert %d", r, id)
 	}
 	if r.Clock.IsZero() {

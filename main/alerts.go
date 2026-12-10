@@ -97,6 +97,38 @@ type Alert struct {
 	Active bool
 	// Time in the condition, TimestampEnd-Timestamp also counts the gaps of a condition that came back
 	ActiveSeconds float64
+	// Text a voice client (rbvoice) speaks for the alert, "" for silent. Always in the JSON.
+	// Set by pushEvent() on a new alert from Alerts_Tts, the producer's text and the mapping
+	Tts string
+	// The producer set Tts, "" included: see alertTts(). Not in the JSON
+	ttsSet bool
+}
+
+// withTts is the alert with its text to speak set by the producer: "" keeps it silent
+func (a Alert) withTts(tts string) Alert {
+	a.Tts = tts
+	a.ttsSet = true
+	return a
+}
+
+/*
+alertTts().
+
+	The text to speak for a new alert: "" with Alerts_Tts off, whatever the producer set;
+	else the producer's text if it set one, "" included; else the en-US mapping row Text
+	of the alert's type, "" if the mapping has no row
+*/
+func alertTts(event Alert) string {
+	if !globalSettings.Alerts_Tts {
+		return ""
+	}
+	if event.ttsSet {
+		return event.Tts
+	}
+	if rows := EventLanguages[ALERT_DEFAULT_LANGUAGE]; event.Type >= 0 && event.Type < len(rows) {
+		return rows[event.Type].Text
+	}
+	return ""
 }
 
 // Kinds of row in the flight log's alerts table, see logAlertEvent()
@@ -114,6 +146,7 @@ type AlertDataLogger struct {
 	AlertId       int
 	Type          int
 	Title         string
+	Tts           string // what a voice client was given to speak, "" for silent
 	Active        bool
 	Timestamp     time.Time
 	TimestampEnd  time.Time
@@ -134,6 +167,7 @@ func logAlertEvent(event string, a Alert) {
 		AlertId:       a.Id,
 		Type:          a.Type,
 		Title:         a.Title,
+		Tts:           a.Tts,
 		Active:        a.Active,
 		Timestamp:     a.Timestamp,
 		TimestampEnd:  a.TimestampEnd,
@@ -270,6 +304,7 @@ func (alertsInstance *AlertsStratuxPlugin) pushEvent(event Alert) int {
 		log.Printf("AlertsStratuxPlugin::pushEvent() undefined event type %d discarded", event.Type)
 		return -1
 	}
+	event.Tts = alertTts(event)
 	// Queue the Alert
 	alertsInstance.alertsDataMutex.Lock()
 	event.Id = alertsInstance.newEventId(event.Timestamp)

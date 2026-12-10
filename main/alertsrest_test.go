@@ -127,6 +127,55 @@ func TestAlertPostCutsALongTitle(t *testing.T) {
 	}
 }
 
+// Tts on POST /alert: absent takes the mapping Text, "" stays silent, text passes
+// through and is cut like Title, the switch off blanks all three, an update ignores it.
+func TestAlertPostTts(t *testing.T) {
+	long := strings.Repeat("è", ALERT_TITLE_MAX_LEN+10)
+	cases := []struct {
+		name string
+		tts  bool
+		body string
+		want string
+	}{
+		{"absent takes the mapping Text", true, `{"Type": 1, "Title": "x"}`, "Low fuel"},
+		{"null takes the mapping Text", true, `{"Type": 1, "Title": "x", "Tts": null}`, "Low fuel"},
+		{"posted text passes through", true, `{"Type": 1, "Title": "x", "Tts": "Fuel below 10 litres"}`, "Fuel below 10 litres"},
+		{"posted empty stays empty", true, `{"Type": 1, "Title": "x", "Tts": ""}`, ""},
+		{"long text is cut", true, `{"Type": 1, "Title": "x", "Tts": "` + long + `"}`, strings.Repeat("è", ALERT_TITLE_MAX_LEN)},
+		{"switch off blanks the default", false, `{"Type": 1, "Title": "x"}`, ""},
+		{"switch off blanks posted text", false, `{"Type": 1, "Title": "x", "Tts": "Fuel below 10 litres"}`, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			withAlerts(t)
+			ttsMapping()
+			globalSettings.Alerts_Tts = c.tts
+			if code, answer := postAlert(t, "POST", c.body); code != http.StatusOK {
+				t.Fatalf("%d %v", code, answer)
+			}
+			if got := queued(); len(got) != 1 || got[0].Tts != c.want {
+				t.Errorf("queued %+v, want Tts %q", got, c.want)
+			}
+			if got := sent(t); len(got) != 1 || got[0].Tts != c.want {
+				t.Errorf("/alerts was sent %+v, want Tts %q", got, c.want)
+			}
+		})
+	}
+
+	t.Run("an update ignores Tts", func(t *testing.T) {
+		withAlerts(t)
+		ttsMapping()
+		_, answer := postAlert(t, "POST", `{"Type": 1, "Title": "x", "Active": true}`)
+		id := strconv.Itoa(int(answer["Id"].(float64)))
+		if code, _ := postAlert(t, "POST", `{"Id": `+id+`, "Active": false, "Tts": "changed"}`); code != http.StatusOK {
+			t.Fatalf("%d", code)
+		}
+		if got := queued(); len(got) != 1 || got[0].Tts != "Low fuel" {
+			t.Errorf("queued %+v, want Tts still \"Low fuel\"", got)
+		}
+	})
+}
+
 // The function raises nothing for a type outside the mapping, whichever path it came
 // from: the new handler, the legacy /alert/<n>, or a caller inside the daemon. The
 // legacy path used to panic on -1. Without a mapping the constants are the bound.

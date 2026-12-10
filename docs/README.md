@@ -38,6 +38,12 @@ hardware integration). User-facing how-tos live in the
   the `bestGlide` parameters in `aircraft.json`, the `glideRange` curtain style in
   `synthview.json`, how the reachable area is computed over terrain and wind, and what is not
   modelled.
+- **[flight-path-marker.md](flight-path-marker.md)** — the flight path marker on the RB-01
+  attitude plate and synthetic view, the speed and altitude trend vectors, and the pitch
+  ladder: sources, scale, limits, gates, the `flightPathMarker` setting in `synthview.json`.
+- **[attitude-rendering.md](attitude-rendering.md)** — how the RB-01 attitude is drawn:
+  vector roll scale and symbols, compositor layers, measured frame cost, contrast, and the
+  open sky/ground pointer choice.
 - **[performance/README.md](performance/README.md)** — the RB-01 aircraft performance KPIs
   (cruise, attitude, climb, engine, fuel, density, icing): the engine, `performance.json`,
   training from flight logs, and how closed-source algorithms plug in.
@@ -90,9 +96,26 @@ re-verify before acting.
 - **[tech-debt/terrain-alerts.md](tech-debt/terrain-alerts.md)** — spoken terrain alerts:
   the requirements (TER-nnn), what step 1 in `main/terrain.go` builds and leaves out, and how
   it was checked against recorded flights and the real daemon.
+- **[tech-debt/voice-alerts.md](tech-debt/voice-alerts.md)** — voice callouts and engine
+  limit alerts on the existing alert system, owner's decisions of 2026-12-09: Piper voices
+  per alert row, every callout an rbvoice rule (BANK, OVERSPEED, LOWSPEED, ALTSEL) with its
+  probes in `main/ems.go`, spoken once on entering a colour, not in the EMS table.
+- **[tech-debt/daemon-alert-speaker.md](tech-debt/daemon-alert-speaker.md)** — the Pi's own
+  alert speaker (`Audio_Enabled`): always English, ignores the display flags, no queue; left
+  as it is.
+- **[tech-debt/glide-landable-fields.md](tech-debt/glide-landable-fields.md)** — landable
+  fields for glide help: what `db.airfields.json` holds (measured), the gaps, candidate
+  sources and licences, how data would get in, filters, and the recommended order.
+- **[tech-debt/airfield-database-sources.md](tech-debt/airfield-database-sources.md)** —
+  online sources to keep the airfield database up to date (OurAirports, openAIP, open
+  flightmaps, OSM, ENAC, EAD), their licences, today's file against OurAirports (measured), and
+  how updates would reach the aircraft.
 - **[tech-debt/icing-alerts.md](tech-debt/icing-alerts.md)** — icing advisories: the owner's
   decisions, what `main/icing.go` builds (dew point, carb-icing chart %, airframe icing %),
   what the sensors cannot detect, and the open steps (replay, spoken warnings, pitot icing).
+- **[tech-debt/metar-taf.md](tech-debt/metar-taf.md)** — METAR and TAF plan: the weather
+  addon (nearby, search, decode), the narrow `/wx/*` proxy to aviationweather.gov, the OAT
+  ground check against the nearest METAR, and the `wx_*` float bridge keys the page posts to SQLite; built 2026-12-09 (decoder and OAT check in the addon JavaScript), not yet on the bench.
 - **[tech-debt/glideslope-reception.md](tech-debt/glideslope-reception.md)** — the glideslope
   is announced and not built: what exists (localizer, GPS slope marks on the HSI) and what the
   plate needs once `rb-vor` delivers it.

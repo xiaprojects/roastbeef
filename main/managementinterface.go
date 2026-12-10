@@ -235,6 +235,10 @@ Alerts REST - POST /alert
 	  {"Type": 15, "Title": "CHT red 225", "Active": true}  raises a new alert
 	  {"Id": 10152233, "Active": false}                     updates the alert with that Id
 
+	Tts, optional on a new alert, is the text a voice client speaks: absent, the mapping
+	Text of the type; "" keeps this alert silent; text is cut at ALERT_TITLE_MAX_LEN runes.
+	With Alerts_Tts off every alert has Tts "". An update ignores it
+
 	A body with an Id is an update, Id 0 included, as in pushEvent(). The answer is
 	{"Id": n}: keep it to update the alert. A new alert goes out on /alerts, with its
 	sound and balloon, and every change on /alerts/ws.
@@ -246,10 +250,19 @@ type AlertRequest struct {
 	Type   *int
 	Title  string
 	Active bool
+	Tts    *string
 }
 
 // An external service has no business filling the list with essays
 const ALERT_TITLE_MAX_LEN = 128
+
+// cutRunes is s cut at max runes
+func cutRunes(s string, max int) string {
+	if runes := []rune(s); len(runes) > max {
+		return string(runes[:max])
+	}
+	return s
+}
 
 func handleAlertPost(w http.ResponseWriter, r *http.Request) {
 	setNoCache(w)
@@ -276,11 +289,11 @@ func handleAlertPost(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, `{"Error":"Type is not a defined event type"}`, http.StatusBadRequest)
 			return
 		}
-		title := request.Title
-		if runes := []rune(title); len(runes) > ALERT_TITLE_MAX_LEN {
-			title = string(runes[:ALERT_TITLE_MAX_LEN])
+		event := Alert{Type: *request.Type, Title: cutRunes(request.Title, ALERT_TITLE_MAX_LEN), Active: request.Active, Timestamp: time.Now()}
+		if request.Tts != nil {
+			event = event.withTts(cutRunes(*request.Tts, ALERT_TITLE_MAX_LEN))
 		}
-		id = alerts.pushEvent(Alert{Type: *request.Type, Title: title, Active: request.Active, Timestamp: time.Now()})
+		id = alerts.pushEvent(event)
 		if id == -1 {
 			http.Error(w, `{"Error":"the alert function is not ready"}`, http.StatusServiceUnavailable)
 			return
@@ -316,7 +329,11 @@ var situationUpdate *uibroadcaster
 var weatherRawUpdate *uibroadcaster
 
 /*
-The /weather websocket starts off by sending the current buffer of weather messages, then sends updates as they are received.
+The /weather websocket sends each weather text report (WeatherMessage, gen_gdl90.go) as it is
+received, from then on: nothing is buffered, so a client that connects later sees only the
+reports received after it connected. Reports come from the UAT uplink (FIS-B text, Source
+"UAT") and from every /wx/metar and /wx/taf answer (main/wx.go), so a page asks for internet
+weather over REST and reads it here like FIS-B.
 */
 func handleWeatherWS(conn *websocket.Conn) {
 	// Subscribe the socket to receive updates.
@@ -2068,6 +2085,8 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						globalSettings.Ping_Enabled = val.(bool)
 					case "Audio_Enabled":
 						globalSettings.Audio_Enabled = val.(bool)
+					case "Alerts_Tts":
+						globalSettings.Alerts_Tts = val.(bool)
 					case "Audio_SoundsDir":
 						if dir, ok := val.(string); !ok || !setSoundsDir(dir) {
 							log.Printf("handleSettingsSetRequest:json: Audio_SoundsDir %v refused, not a folder\n", val)
@@ -3276,6 +3295,7 @@ func managementInterface() {
 	http.HandleFunc("/resources", handleResourcesGet)
 	// Addons Feature
 	http.HandleFunc("/addons", handleAddonsGet)
+	http.HandleFunc("/wx/", handleWxRequest)      // main/wx.go: METAR/TAF proxy for the RB-01 weather addon
 	// Settings files edited by the RB-01 settings addon
 	http.HandleFunc("/settings/aircraft.json", handleSettingsFileRest)
 	http.HandleFunc("/settings/ems.json", handleSettingsFileRest)

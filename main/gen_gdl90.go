@@ -1298,6 +1298,7 @@ type settings struct {
 	AutopilotUdp_Port    int  // Autopilot UDP Port, default 1234
 	Autopilot_HomeWaypoint Waypoint     // Autopilot GoToHome GPS Position
 	Audio_Enabled        bool // Alerts Audio Playback on RPI
+	Alerts_Tts           bool // Alerts carry a Tts text for a voice client (rbvoice); off, Tts is always "". Default true
 	Audio_SoundsDir      string // Folder of the .wav played on RPI: absolute or relative to the web folder, default RB-01/sounds
 	Camera_Enabled       bool // USB Camera and WebCam
 	Radio_Enabled        bool // RTL SDR Used as Audio Radio
@@ -1447,6 +1448,7 @@ func defaultSettings() {
 	globalSettings.AutopilotUdp_Port = 1234	
 	globalSettings.Autopilot_HomeWaypoint = Waypoint{Lat:41.95284169758052,Lon:12.501970590019647,Ele:0,Cmt:"Home"} // Home Location, LIRU as example
 	globalSettings.Audio_Enabled = false
+	globalSettings.Alerts_Tts = true
 	globalSettings.Audio_SoundsDir = ALERT_SOUNDS_DIR
 	globalSettings.Keypad_Enabled = false
 	globalSettings.Camera_Enabled = false

@@ -9,11 +9,16 @@ account the terrain under each glide path and the estimated wind:
   curtain, with a solid line along its foot. A line flat on the ground disappears at the grazing
   angles of a cockpit view, a fence does not.
 
-Both draw the same area: one calculation, over the terrain window the two screens share.
+- **Airfields plate, GLIDE:** the airfields inside that area, best first, each a one-tap
+  direct-to (see [Airfields in glide reach](#airfields-in-glide-reach)).
+
+All three judge the same way: one calculation, over the terrain window the screens share.
 
 Code: `web/RB-01/js/glidereach.js` (the calculation, pure), `web/RB-01/plates/js/map.js` (the
-layer), `web/RB-01/plates/js/synthview.js` (`buildGlideRange`, the curtain). Tests:
-`test/display/test_map_glide.py`, `test/display/test_synthview_glide.py`.
+layer), `web/RB-01/plates/js/synthview.js` (`buildGlideRange`, the curtain),
+`web/RB-01/plates/js/airfields.js` + `plates/airfields.html` (the GLIDE list). Tests:
+`test/display/test_map_glide.py`, `test/display/test_synthview_glide.py`,
+`test/display/test_airfields_glide.py`.
 
 ## Parameters: `aircraft.json` → `bestGlide`
 
@@ -107,6 +112,51 @@ is sampled every half cell, so it follows the ground between the radials. Like t
 curtain is rebuilt at most once a second and again on a new terrain window. It disappears below
 the clearance, with no fix, or with `bestGlide.enabled` set to `false`.
 
+## Airfields in glide reach
+
+The **GLIDE** toggle at the top of the Airfields plate (`#/airfields`) swaps the list of the 50
+nearest airfields for the airfields of `settings/db.airfields.json` that a best-glide descent
+reaches from here, best first. It is the first stop of the knob: from the plate, TAP turns it on;
+NEXT then TAP on a row, or a touch on a row, sets a direct-to that field, exactly as any airfield
+(the route goes to `/autopilot`, the autopilot output follows with `$GPRMB`, and the HSI opens).
+The choice is remembered on that display (`localStorage` `stratux.airfields.glide`).
+
+Each field is judged along the straight track to it, the same march as one radial of the area
+(`glideToPoint`): the wind triangle on that track, the glide path at least `clearanceAglFt`
+above the terrain all the way, and at the field itself above both its terrain cell and its listed
+elevation. So a field is listed exactly when it is inside the area along its own track. A row
+shows the track, the name, the runways, and **+arrival / distance**: the height above the field on
+arrival in the pilot's altitude unit (`aircraft.json` `units.altimeter`), and NM. The list is
+ordered by arrival height, highest first (`glideFieldsInReach`), and recomputed once a second
+while it is shown.
+
+| Field data | Used as |
+|---|---|
+| `Ele` | field elevation in **metres** (the file's unit, e.g. LIRZ 212.4). `0` or missing (109 rows) = the terrain grid at the field |
+| a field off the terrain window | not reachable: unknown ground |
+
+With nothing to list, the plate says why instead of showing an empty table:
+
+| Message | When |
+|---|---|
+| NO AIRFIELD IN GLIDE REACH | computed, and no field qualifies |
+| Below the glide clearance: no airfield in reach | already less than `clearanceAglFt` over the ground here (on the ground, for instance) |
+| No GPS fix: glide reach unknown | no fix |
+| No terrain data: glide reach unknown | the terrain window is not in (yet) |
+| Glide help is off: Settings, Aircraft, Best Glide | `bestGlide.enabled` is `false` |
+
+The GLIDE list asks for the terrain window itself, so it works with the map's Glide range
+layer off and the synthetic view never opened. On the round 480x480 panel the title and the two
+toggles are centred under the top edge of the circle (`css/airfields.css`).
+
+Not done: landable fields that are not in the airfield file (only `db.airfields.json` is
+searched), runway length and wind direction on the runway, and the time to set up the glide.
+How to improve the field coverage is proposed in
+[tech-debt/glide-landable-fields.md](tech-debt/glide-landable-fields.md).
+
+**Decision (owner, 2026-12-09):** the GLIDE list does **not** open by itself on an engine
+failure. The pilot opens it.
+
 ## Not modelled
 
 Cover these with `clearanceAglFt`:
@@ -117,5 +167,5 @@ Cover these with `clearanceAglFt`:
 - the ratio changing with weight. Best-glide speed does change with weight, but the ratio
   barely does.
 
-It shows where you can glide to, not where you can land: no airfields or landable fields are
-picked out yet. The rest of the competitor item (best field in reach, one-tap direct-to) is in `docs/product/competitor-features.md`, rank 2.
+The area shows where you can glide to, not where you can land: only the airfields of the GLIDE
+list are picked out, and only those in `db.airfields.json`.

@@ -17,6 +17,8 @@ Also carries the GPS Hobbs meter (`main/hobbsmeter.go`): `HobbsTimeMinutes` (the
 
 And the terrain function (`main/terrain.go`), updated once a second: `Terrain_State` (`OFF`, `CLEAR`, `CAUTION`, `WARNING`, `UNAVAILABLE`), `Terrain_Reason` (why unavailable: `NO_FIX`, `POOR_FIX`, `NO_RATE`, `OFF_GRID`, `GRID_BAD`), `Terrain_Phase` (`CRUISE`, `TAKEOFF`, `LANDING`), `Terrain_Suppressed` (near a field, no alert), `Terrain_ClearanceFt` (lowest predicted height above terrain in the next 60 s, 0 if not evaluated) and the threat on the path: `Terrain_TimeToThreatS`, `Terrain_ThreatLat`, `Terrain_ThreatLon`, `Terrain_ThreatElevationFt` (0 when there is none), and `Terrain_AglFt`, the GPS altitude above the grid cell under the aircraft. It can be negative, and is valid while `Terrain_AglValid` is true: a usable fix over the grid, on the ground too, whatever the state (0 otherwise). See [tech-debt/terrain-alerts.md](tech-debt/terrain-alerts.md).
 
+And the sensor health the RB-01 `sensors` addon (`web/RB-01/addons/js/sensors.js`) reads, which decides every state itself from these, the rest of `/status`, `/situation`, `/getSettings` and `/getEMS`. Set by `publishSensorHealth` (`main/sensors.go`) once a second, the chips on detection, the dongles by `sdrWatcher`. Ages are in ms, -1 = never: `IMU_Chip` (IMU found and its I²C address, `""` while none), `IMU_AgeMs` (since the last good IMU read), `Mag_Chip` (the magnetometer read with the IMU, `""` = none fitted), `Mag_AgeMs` (since the last sample the magnetometer checks accepted), `Mag_Fault` (why the last sample was refused, `""` if accepted), `Baro_Chip`, `ES_Dongle` / `UAT_Dongle` / `OGN_Dongle` / `AIS_Dongle` (the SDR assigned to the band, `"SDR"` plus its USB serial; `""` = none), `EMS_AgeMs` (since the last `POST /setEMS` frame), `EMS_OAT_Received` (a sender has posted `outsidetemperature` since start), `Attitude_Active` (the attitude source in use, `""` for none), `Attitude_Healthy` (`INTERNAL`, `NETWORK`, `RB-SERIAL`: working or not, listed in `AttitudeSourcePriority` or not) and `Attitude_InternalAgeMs` (since the internal AHRS engine's last valid attitude).
+
 #### `GET /getSituation`
 Returns the current GPS/AHRS situation: position, altitude, track, speed, vertical speed, and attitude (pitch/roll/slip-skid) if AHRS is connected.
 
@@ -252,6 +254,7 @@ Every alert raised since the daemon started, oldest first, as an array.
 | `Id` | The raise time as the integer `HHMMSScc`: 19:06:44.55 is `19064455`, 00:00:00.00 is `0`. Unique in the list, taking the next free centisecond if needed. Not ordered: a flight can cross midnight and the GPS steps the clock, so do not sort by it. |
 | `Type` | Event type, the row of `settings/alertsMapping.json` |
 | `Title` | Text of the alert, can be empty |
+| `Tts` | Text a voice client (rbvoice) speaks for the alert; `""` means silent. Always present. With `Alerts_Tts` off it is always `""`. Otherwise it is the text the producer set (`POST /alert` `Tts`, `""` included), else the `en-US` mapping row `Text` of the type. Also written to the flight log `alerts` table. |
 | `Timestamp` | When it was raised |
 | `TimestampEnd` | When its condition was last seen. The same as `Timestamp` for a one-shot event. `TimestampEnd - Timestamp` is the overall duration, which counts the gaps of a condition that came back. |
 | `Active` | The condition has not been seen to go. It clears when an EMS update finds the rule out of that colour, not when the updates stop. Always false for a one-shot event. |
@@ -261,6 +264,41 @@ Today only the alerts raised by an engine rule and "EMS data lost" have a condit
 
 #### `ws://…/alerts`
 One alert, with the fields above, each time an alert is raised. Nothing is sent when an alert changes: a client sounds an alarm for every frame, so a client that wants the state reads `/getAlerts`.
+
+---
+
+### Weather (METAR / TAF)
+
+A narrow proxy to aviationweather.gov for the RB-01 weather addon, which cannot call the
+provider from the browser (no CORS). `main/wx.go`; plan and requirements in
+[tech-debt/metar-taf.md](tech-debt/metar-taf.md). It is not a generic proxy: the host and paths
+are fixed and only the parameters below are accepted. The body is the provider's JSON, unchanged;
+the addon decodes the raw text itself.
+
+| Endpoint | Forwards to | Parameters |
+| --- | --- | --- |
+| `GET /wx/metar` | `/api/data/metar?format=json` | `ids` or `bbox` |
+| `GET /wx/taf` | `/api/data/taf?format=json` | `ids` |
+| `GET /wx/stationinfo` | `/api/data/stationinfo?format=json` | `ids` |
+
+- `ids`: up to 20 station ids of 3-4 letters or digits, comma separated (`LIRZ,LIRQ`), case ignored.
+- `bbox`: `minLat,minLon,maxLat,maxLon` in **whole degrees**, at most 6 degrees a side, so the
+  provider learns the 1-degree cell and not the aircraft's position.
+- `_` is ignored (a cache buster); any other parameter, both `ids` and `bbox`, or a bad value is a
+  `400` with `{"Error": "..."}`.
+
+Answers are cached (METAR 2 min, TAF 10 min, station info 24 h) and the daemon calls the provider
+at most 10 times a minute. Headers on every answer: `X-WX-Age` (seconds since the provider
+answered) and `X-WX-Offline` (`1` when served from the cache because the provider could not be
+reached or answered 429/5xx). Over the rate limit an older cached answer is served with its age.
+With nothing cached, no connection is a `503` with `X-WX-Offline: 1`; a provider `204` is `[]`;
+a provider `400`/`403` is a `502`. User-Agent `RB-Avionics/<version>`, no device or owner id.
+
+Every METAR and TAF answer, fetched, cached or old, is also sent on [`ws://…/weather`](#ws-weather)
+as one FIS-B message per report, with `Source: "aviationweather.gov"`. A client asks here and
+reads the reports there, just as it reads the UAT ones. Station info is not sent there. Each
+request goes to the daemon log on one line:
+`wx: GET /wx/metar?bbox=42,12,44,14 from <addr>: 200 cache, age 40 s, 34 sent on /weather`.
 
 ---
 
@@ -298,7 +336,25 @@ Live status updates pushed as JSON whenever system status changes.
 Live GPS/AHRS situation updates pushed as JSON.
 
 #### `ws://…/weather`
-Live FIS-B weather messages. On connect, sends the current weather buffer, then pushes updates as they arrive.
+<a id="ws-weather"></a>
+Weather text reports, one JSON object per report, sent as they are received. Nothing is buffered:
+a client that connects late sees only what arrives after it connected. Sources: the UAT uplink
+(FIS-B text) and every `/wx/metar` and `/wx/taf` answer.
+
+| Field | Meaning |
+| --- | --- |
+| `Type` | `METAR`, `SPECI`, `TAF`, `TAF.AMD` (`TAF.COR`), and from UAT also `WINDS`, `PIREP` |
+| `Location` | Station id |
+| `Time` | `DDHHMMZ` of the report, `""` when the report has none |
+| `Data` | The rest of the report text. A corrected METAR starts with `COR` |
+| `LocaltimeReceived` | When the daemon received it |
+| `Source` | `UAT` or `aviationweather.gov` |
+| `Lat`, `Lon`, `Elev`, `Name` | Station position, elevation in m and name. Internet reports only, left out otherwise |
+| `ObsTime` | Observation time in Unix seconds, internet METARs only |
+
+Stratux clients read only the first five fields. The whole report text is
+`Type` (with `.` read as a space) + `Location` + `Time` + `Data`. The RB-01 keeps the latest
+report of each kind and station in `web/RB-01/services/serviceweather.js`.
 
 #### `ws://…/traffic`
 Live traffic updates pushed as JSON.
