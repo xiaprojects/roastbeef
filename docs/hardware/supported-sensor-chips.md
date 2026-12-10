@@ -10,6 +10,8 @@ Which chips are still to come, and why, is in
 
 > **Status 2026-12-09:** the chips marked *new* were added from the datasheets and are
 > tested against scripted I²C buses only. None of them has run on real hardware yet.
+> A 0-5 star reliability vote for each chip and the recommended combinations are in
+> [Reliability rating for builders](#reliability-rating-for-builders).
 
 ## Where the daemon looks
 
@@ -124,6 +126,115 @@ if the ID is wrong.
 - **Plausibility:** whatever the chip, a pressure outside the equipment's envelope (the
   BMP388's lower limit, about 30 000 ft, up to the highest altimeter setting) is rejected
   (`plausiblePressure`, `baroAltitudeImplausible` in `main/sensors.go`).
+
+## Reliability rating for builders
+
+A vote from 0 to 5 stars for each chip in an aircraft AHRS: how well the chip holds its
+bias and scale through temperature and engine vibration, whether genuine parts can still
+be bought, and how common clones and relabelled boards are. Written 2026-12-10.
+
+**What the stars are.** They are an assessment from each chip's datasheet class, its
+production status and the board market. They are **not** a measurement on RB hardware.
+The **RB evidence** column says separately what has actually run. As of 2026-12-10 only the
+**GY-85 + BMP280** pair on I-RVDX has flown. Every chip marked *new* above has passed
+scripted-bus tests only. A high star count does not make a chip proven in RB.
+
+| Stars | Meaning |
+|---|---|
+| ★★★★★ | Current part, designed for vehicles or drones, genuine boards easy to buy. First choice. |
+| ★★★★☆ | Good current part with one known weakness. |
+| ★★★☆☆ | Usable. Older design, a compromise in mounting, or limited supply. |
+| ★★☆☆☆ | End of life or mostly sold as clones. Keep it if fitted, don't choose it for a new build. |
+| ★☆☆☆☆ | Works, but don't buy it. |
+| ☆☆☆☆☆ | Gives no attitude, or not supported. |
+
+### Gyro + accelerometer (IMU)
+
+| Chip | Vote | Why | RB evidence |
+|---|---|---|---|
+| **ICM-42688-P** | ★★★★★ | Lowest gyro noise on the list (about 2.8 mdps/√Hz typical), low bias drift with temperature, programmable anti-alias filter. Current part, the common choice in drone flight controllers. | *new*: scripted bus only |
+| **BMI088** | ★★★★★ | Bosch's IMU for drones: built to reject vibration, accelerometer up to ±24 g. Gyro noise is higher than the ICM-42688-P (about 14 mdps/√Hz), but it keeps its bias under vibration. Best match for a piston engine. Two dies, so more wiring. | *new*: scripted bus only |
+| **BMI270** | ★★★★☆ | Current, low noise. Made for wearables, not vibration. The driver uploads an 8 KB configuration at every start, one more step that can fail. No magnetometer. | driver older than 12-09; no flight record |
+| **ICM-20948** | ★★★☆☆ | Genuine TDK part, successor of the MPU-9250. Its magnetometer (AK09916) is in the IMU package, so the IMU has to go where the magnetometer is happy, away from panel currents and steel. That compromise usually costs both of them. | supported before 12-09; no flight record |
+| **BMX160** | ★★★☆☆ | BMI160 with a BMM150 inside: the same placement compromise as the ICM-20948. Hard to find. | gyro/accel older; magnetometer read path *new* (was a stub) |
+| **BMI160** | ★★★☆☆ | Decent older Bosch part, replaced by the BMI270. | *new*: scripted bus only |
+| **BMI055** | ★★★☆☆ | Older two-die Bosch part. Same gyro family as the BMI088, but a 12-bit accelerometer. | *new*: scripted bus only |
+| **MPU-9250 / MPU-9255** | ★★☆☆☆ | End of life at TDK. Most boards sold today are clones or relabelled parts, which is why the driver has to accept the `0x70` and `0x75` IDs. | supported for years (Stratux heritage); no RB flight record in the repo |
+| **MPU-6500** | ★★☆☆☆ | Same situation as the MPU-9250, and no magnetometer. | as MPU-9250 |
+| **MPU-6000 / 6050 / 9150** | ★★☆☆☆ | End of life. Large gyro zero-rate offset against temperature. GY-521 boards are almost all clones. | as MPU-9250 |
+| Unknown MPU clone (`0x75`) | ★☆☆☆☆ | Nobody knows what die is inside, so its datasheet is unknown. | runs through the MPU driver |
+| **GY-85**: ITG-3205 + ADXL345 | ★★☆☆☆ | 2010-era parts, the ITG-3205 is end of life. On I-RVDX the ADXL345 had to be fitted for −81 mg zero offset and 0.960 gain, and internal pitch still reads 4.4° nose-low against the external unit in cruise ([I-RVDX notes](#rb-evidence-from-i-rvdx)). | **flown on I-RVDX** (logs 2026-10 to 2026-12); quirks known |
+| GY-45 (MMA8452Q), MMA8451, ADXL345 alone | ☆☆☆☆☆ | Accelerometer only: no attitude is possible. | postponed (not supported) |
+| BHI260 | ☆☆☆☆☆ | Not supported, by decision. | – |
+
+### Magnetometer
+
+| Chip | Vote | Why | RB evidence |
+|---|---|---|---|
+| **MMC5883MA** (standalone) | ★★★★☆ | AMR sensor with SET/RESET: the driver flips the sensing element to cancel offset and its temperature drift, the main source of heading error. Not ★5 only because MEMSIC boards are less common. | *new*: scripted bus only |
+| **QMC5883P** (GY-85 board, standalone) | ★★★☆☆ | Current QST part. On I-RVDX the compass was clean to ±3-4° once calibrated in flight. The spikes seen on 2026-11-28 came from bus corruption, not from the chip. | **flown on I-RVDX** |
+| **BMM150** (standalone or in BMX160) | ★★★☆☆ | Bosch Hall sensor: noisier than AMR, needs trim compensation (done in the driver). | *new*: scripted bus only |
+| **AK09916** (in ICM-20948) | ★★★☆☆ | Good sensor. Rated down for the shared placement described under ICM-20948. | supported before 12-09; no flight record |
+| **QMC5883L** | ★★☆☆☆ | Low-cost HMC5883L replacement, often sold labelled "HMC5883L". Larger temperature drift. | *new*: scripted bus only |
+| **HMC5883L** | ★★☆☆☆ | Good genuine chip, but Honeywell discontinued it: almost every board sold under this name carries a QMC5883L. | *new*: scripted bus only |
+| **AK8963** (in MPU-9250/9255) | ★★☆☆☆ | Follows the MPU-9250: end of life, clones, shared placement. | as MPU-9250 |
+
+Whatever chip is used, magnetic heading depends more on **where** the sensor sits than on
+the chip. On I-RVDX, comparing the ground and in-flight calibrations of 2026-10-25 showed
+an onboard field of about 20 µT on the ground, larger than any chip difference in this
+table. A standalone magnetometer can be put away from the panel, the battery and
+steel. That is the main reason to pair a ★5 IMU with a separate magnetometer.
+
+### Barometer
+
+| Chip | Vote | Why | RB evidence |
+|---|---|---|---|
+| **BMP390** | ★★★★★ | Bosch's improved BMP388, about ±3 Pa relative accuracy (≈ 25 cm), low drift. | no flight record |
+| **BMP580 / 581 / 585 / 587** | ★★★★★ | Newest Bosch line, lowest noise. Tried last in detection. | driver older than 12-09; no flight record |
+| **BMP388** | ★★★★☆ | About ±8 Pa relative (≈ 0.7 m). Its lower limit sets the plausibility floor near 30 000 ft. | no flight record |
+| **MS5611** (GY-63) | ★★★★☆ | The classic flight-controller baro, about 10 cm resolution. Two weaknesses: the die is sensitive to light and to direct airflow, so it needs foam and a cover, and fake MS5611 chips are common on cheap GY-63 boards. | *new*: scripted bus only |
+| **BMP280** | ★★★☆☆ | Older part, about ±12 Pa relative (≈ 1 m). Many "BME280" boards are BMP280s. On I-RVDX a bus fault once made its reset value read as 9389 ft (rejected since 2026-11-28). | **flown on I-RVDX** |
+| **BME280** | ★★★☆☆ | Same baro as the BMP280, with humidity. | no flight record |
+| **BME680 / BME688** | ★★★☆☆ | Same baro class. The gas heater warms the die, which spoils temperature and humidity but not pressure. Choose it for air quality, not for altitude. | supported before 12-09; no flight record |
+| **BMP085 / BMP180** | ★☆☆☆☆ | End of life (BMP085 replaced by BMP180, BMP180 by BMP280). Slow and noisy compared to the rest. | *new*: scripted bus only |
+
+### Recommended combinations
+
+| Goal | IMU | Magnetometer | Barometer |
+|---|---|---|---|
+| **Best (piston engine)** | BMI088 | MMC5883MA, own board away from the panel | BMP390 or BMP581 |
+| **Best (smooth installation, lowest noise)** | ICM-42688-P | MMC5883MA, own board | BMP390 or BMP581 |
+| **Budget** | ICM-42688-P | QMC5883P (GY-271 newer) | BMP388 or MS5611 |
+| **Proven in RB today** | GY-85 | its QMC5883P | BMP280 |
+| Avoid for new builds | MPU-xxxx, unknown clones, GY-85 parts | HMC5883L-labelled boards | BMP085/180 |
+
+The best combinations above are made only of *new* drivers. Before one flies as the
+primary attitude source, it needs the bench check and the flight check from
+[sensor-chip-support.md](../tech-debt/sensor-chip-support.md#tests-for-each-chip):
+attitude at rest and at known tilts, baro altitude against a fitted reference, then
+one flight compared against an independent reference, as I-RVDX does with its external
+ADAHRS. A separate magnetometer also needs its **MagAxisMapping** set and an in-flight
+calibration.
+
+### Beyond the chip
+
+- **Board quality matters as much as the chip.** Buy from a vendor who names the chip and
+  ships genuine parts. A relabelled or clone die makes every rating above meaningless.
+- **Wiring and power.** On I-RVDX the I²C1 bus hung ("SDA stuck at low") and took the IMU,
+  the baro and SPI0 down together (flights of 2026-11-28 and 2026-12-06). No chip choice
+  fixes that. Use short, twisted I²C runs, a clean 3.3 V feed and solid mounting.
+- **Mounting.** Mount the IMU rigidly on the airframe, near the CG if possible, never on
+  an instrument panel that flexes. The barometer belongs on the static port, or inside the
+  box away from cabin air vents.
+
+### RB evidence from I-RVDX
+
+- GY-85 accelerometer: −81 mg zero offset and 0.960 gain, fitted on the 2026-10-17
+  aerobatic flights; `AccelGain` and the static cage set 2026-10-23.
+- Internal pitch is 4.4° nose-low against the external ADAHRS in level cruise
+  (2026-10-25), after the cage.
+- QMC5883P compass clean to ±3-4° (2026-11-28) apart from spikes from the corrupted bus.
+- BMP280 reset value read as 9389 ft after a bus glitch (2026-11-28), now rejected.
 
 ## Not supported
 

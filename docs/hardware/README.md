@@ -12,7 +12,7 @@ a new device."
 | GPS / GNSS receivers | [gps.md](gps.md) |
 | Checking a u-blox receiver for a clone chip | [gps-authenticity.md](gps-authenticity.md) |
 | Barometric & IMU/AHRS sensors | [sensors.md](sensors.md) |
-| Supported AHRS and barometric chips (IDs, addresses, detection order) | [supported-sensor-chips.md](supported-sensor-chips.md) |
+| Supported AHRS and barometric chips (IDs, addresses, detection order, 0-5 star reliability vote, recommended combinations) | [supported-sensor-chips.md](supported-sensor-chips.md) |
 | OGN trackers (RX/TX), AIS, and external ADS-B receivers (Ping/Pong/UATRadio) | [ogn-ais-receivers.md](ogn-ais-receivers.md) |
 | Cooling | **Raspberry Pi 5 Active Cooler (fan and aluminium heatsink) is mandatory** on RB-01; the Pi firmware drives its fan. The Stratux PWM fan controller (`fancontrol_main/`, `stratux_fancontrol.service`, BCM pin 18) is **not used** and is disabled by the install scripts (2026-11-24). Temperature: `CPUTemp` in `/getStatus`, `cpu_temp_c` / `cpu_fan` from rb-sysmon |
 | Booting from an NVMe SSD instead of the SD card | [nvme-boot.md](nvme-boot.md) |
