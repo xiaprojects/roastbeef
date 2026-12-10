@@ -8,7 +8,7 @@ Before you start you shall be aware on what you are doing
 | --- | --- | --- | --- | --- |
 | stratux | Existing stratux device upgrade | WiFi | 3 | Stratux optionals |
 | RB-01 | Round display | 80 mm HDMI | 5 | Internet, RS-232, SDR-RTL |
-| RB-03 | Aluminium remote box | WiFi | 3 | RS-232, SDR-RTL |
+| RB-03 | Aluminium remote box | WiFi | Zero 2 W | RS-232, SDR-RTL |
 | RB-01 | Rectangular display | All formats HDMI/DSI | 5 | Internet, RS-232, SDR-RTL, OGN TX |
 
 
