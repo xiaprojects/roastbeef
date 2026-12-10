@@ -70,7 +70,10 @@ Notes:
   (replay a recorded trace; filter contexts: `ais,nmea,aprs,ogn-rx,dump1090,godump978,lowpower_uat`),
   `-port <n>`, `-cpuprofile <file>`, `-write-network-config`.
 - **Go unit tests** exist for `common/` (`equations_test.go`), `sensors/`
-  (`ms4525do_test.go`, against a scripted I2C bus) and `uatparse/`
+  (`ms4525do_test.go`, against a scripted I2C bus; the drivers added 2026-12-09 -
+  magnetometers, ICM-42688-P, BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
+  in `mag_test.go`, `imu_new_test.go` and `baro_new_test.go` on the register bus of
+  `regbus_test.go`, and `sensors/bmm150/`) and `uatparse/`
   (`uatparse_test.go`, golden frame from `test-data/`); `main/` has `bridge_test.go`,
   `hobbsmeter_test.go`, `autopilot_test.go`, `gen_gdl90_test.go` (GDL90 framing against
   the ICD examples) and `traffic_test.go` (UAT/1090 decoding against recorded frames and
@@ -79,7 +82,8 @@ Notes:
   `flarm-nmea_test.go` (PFLAA/PFLAU out and in, ownship NMEA) and `sensors_test.go` (the
   attitude function: cage over all 24 board mountings, a simulated coordinated turn with an
   exact IMU, the GDL90/ForeFlight/X-Plane attitude outputs, and `sensorAttitudeSender`
-  itself on a fake IMU), `airdata_test.go` (the pitot and baro senders on scripted sensors)
+  itself on a fake IMU), `maggate_test.go` (the magnetometer checks: not a field, stuck
+  axis or frozen sample, spike), `airdata_test.go` (the pitot and baro senders on scripted sensors)
   and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
   pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
   `docs/tech-debt/attitude-source-priority.md`),
@@ -98,7 +102,10 @@ Notes:
   `terrain_test.go` (the terrain alerts on a synthetic
   grid: confirmation, one alert per episode, the settings and the minimum speed, the height above ground, field box, the TSO-C151c
   Class C tables, the window cut as `web/RB-01/js/global.js` cuts it; TER-nnn ids from
-  `docs/tech-debt/terrain-alerts.md`, no `Covers:` tags yet). The sensor loops run on real tickers, each in a child process (`inChild`), in
+  `docs/tech-debt/terrain-alerts.md`, no `Covers:` tags yet), `wx_test.go` (the METAR/TAF proxy
+  `GET /wx/*` against a fake provider: parameter checks, cache, rate limit, offline; WX-nnn ids
+  from `docs/tech-debt/metar-taf.md`; the decoder is JavaScript, checked by
+  `test/display/test_weather_addon.py` and `node test/display/wxcrosscheck.js`). The sensor loops run on real tickers, each in a child process (`inChild`), in
   parallel, so `go test ./main/` takes ~15 s. A known, undecided hazard is a test that
   measures it and `t.Skip`s with the numbers, so `go test -v ./main/` lists them. They are
   written requirements-style (one behaviour per test, robustness cases documented) — see
@@ -125,6 +132,10 @@ Notes:
   (`fixtures/rb01-device.json`, refreshed with `./capture.py`, GET-only), and can replay a
   recorded SQLite flight log through it (`flightlog.py`; `test_flight.py` verifies the plates
   against `expected/<log>.json` derived from a specific recording). See its `README.md`.
+  The sensors status addon is covered by `test_sensors_addon.py`. Marketing screenshots
+  (not tests) come from `marketing.py` (released plates) and `marketing_upcoming.py`
+  (features after the last release, each scene checked before it is shot, `captions.json`
+  alongside); update the scene list in `marketing_upcoming.py` when a release ships.
 - **Daemon integration test** in `test/integration/` (Go + Python 3, no root):
   `cd test/integration && python3 test_daemon.py` builds `stratuxrun`, replays two minutes of a
   real flight's dump1090 input and GPS through `-trace`, and checks the daemon's sockets
@@ -151,6 +162,23 @@ Notes:
   `test/display/test_performance.py`, training from flight logs with
   `tools/performance/perf_train.py`. The engine stays pure (no DOM, no clock) because the
   trainer runs the same code in Node. See `docs/performance/implementation.md`.
+- **Engine-out glide help** (`web/RB-01/js/glidereach.js`, pure): the glide range on the map
+  and the synthetic view, and the GLIDE list of airfields in reach on the Airfields plate
+  (`plates/js/airfields.js`, `css/airfields.css`). Tests: `test/display/test_map_glide.py`,
+  `test_synthview_glide.py`, `test_settings_glide.py`, `test_airfields_glide.py`. See
+  `docs/glide-range.md`.
+- **Airfield database** (`web/settings/db.airfields.json`, same rows in
+  `databases/airfields_with_freq/IT.json`): rebuilt from OurAirports by
+  `tools/airfields/build_airfields.py` (dry run by default, `--write` to write, `--report` for
+  the change list; keep the report under `tools/airfields/reports/`). Checked corrections, each
+  with its sources and date, go in `tools/airfields/overrides.json`, never by hand in the JSON
+  (a rebuild would undo them). Unit tests:
+  `python3 tools/airfields/test_build_airfields.py`. Rows OurAirports does not know (the
+  `airfield` type) are kept as they are. See `docs/tech-debt/airfield-database-sources.md`.
+- **Flight path marker, trend vectors and pitch ladder** on the RB-01 attitude plate
+  (`plates/js/SixPackInstruments.js` `fpmAngles()`, `trendVector()`, `ticks.pitch`; the
+  scene's marker in `plates/js/synthview.js`). Tests: `test/display/test_flight_path_marker.py`,
+  `test_trend_vectors.py`, `test_pitch_ladder.py`. See `docs/flight-path-marker.md`.
 - **HMI dev loop without the Pi**: `cd test/display && ./simulator.py --idle` serves the
   working tree at `http://localhost:8000/RB-01/` with the aircraft snapshot behind it; edit
   `web/RB-01/`, reload. `/sim/` moves the aircraft or plays a recorded flight (any
@@ -304,7 +332,7 @@ rather than duplicating them: `web/synthview/` (Three.js synthetic vision — `G
 - `main/` — the daemon (Go). `common/` — shared Go helpers.
 - `dump978/` (C lib, built locally), `godump978/` (cgo wrapper), `uatparse/` (UAT/FIS-B parser).
 - `dump1090/`, `rtl-ais/`, `ogn/ogn-tracker/`, `image_build/pi-gen/` — git **submodules**.
-- `sensors/` — baro/IMU/pitot hardware drivers.
+- `sensors/` — baro/IMU/magnetometer/pitot hardware drivers; the supported chips are listed in `docs/hardware/supported-sensor-chips.md`.
 - `web/` — AngularJS UIs and shared assets: the legacy Stratux UI (served at `/`) and the
   RB-01 product HMI in `web/RB-01/` (served at `/RB-01/`); shared 3D/synthetic-vision assets
   in `web/synthview/`.
