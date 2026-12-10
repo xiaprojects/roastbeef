@@ -26,7 +26,10 @@ BAR_JS = """(function () {
     // .attitude-center carries the pointer artwork and shares the overlays'
     // containing block, so it is the frame both are positioned in
     var ball = document.querySelector('.attitude-center').getBoundingClientRect();
+    // the roll pointer the bar hangs from, drawn in the .attitude-center SVG
+    var p = document.querySelector('.attitude-center .attitude-pointer');
     return {
+        pointerBottom: p ? p.getBoundingClientRect().bottom - ball.top : null,
         shown: true,
         left: r.left - ball.left,
         centre: r.left + r.width / 2 - ball.left,
@@ -63,9 +66,11 @@ def main():
         res.check(abs(zero["centre"] - zero["ballCentre"]) <= PX,
                   "coordinated flight centres it under the roll pointer",
                   "%.1f vs %.1f" % (zero["centre"], zero["ballCentre"]))
-        res.check(0.08 * zero["ballHeight"] < zero["top"] < 0.16 * zero["ballHeight"],
+        res.check(zero["pointerBottom"] is not None
+                  and 0 <= zero["top"] - zero["pointerBottom"] <= 0.02 * zero["ballHeight"],
                   "it hangs just under the pointer, not out in the sky",
-                  "%.0f px down a %.0f px ball" % (zero["top"], zero["ballHeight"]))
+                  "bar %.0f px down, pointer base %s, %.0f px ball"
+                  % (zero["top"], zero["pointerBottom"], zero["ballHeight"]))
 
         # One bar width of travel is full scale, and full scale is 10 degrees
         full = at_skid(d, 2, 10.0)

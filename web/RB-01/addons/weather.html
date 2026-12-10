@@ -1,0 +1,87 @@
+<div ui-content-for="title">Weather</div>
+<!-- METAR and TAF near the aircraft or found by a search, decoded (js/weather.js, WxDecode),
+     with the OAT ground check. Asked through the daemon (main/wx.go, GET /wx/*), received
+     on the /weather websocket with the UAT reports (services/serviceweather.js).
+     docs/tech-debt/metar-taf.md -->
+<div class="addonWxView">
+
+    <!-- The list -->
+    <div class="addonWxList" ng-if="!detail">
+        <div class="addonWxStatus">
+            <span ng-if="status.offline" class="addonWxOffline">OFFLINE</span>
+            <span>{{status.position}}</span>
+            <span ng-if="status.ageS !== null"> · data {{status.ageS < 120 ? status.ageS + ' s' : (status.ageS / 60 | number:0) + ' min'}} old</span>
+            <span ng-if="reference"> · ref {{reference.station.id}}<span ng-if="reference.pinned"> (pinned)</span></span>
+        </div>
+        <div ng-if="status.error" class="addonWxError">{{status.error}}</div>
+
+        <div ng-if="oat.visible" class="addonWxOat addonWxOat-{{oat.state || 'na'}}">
+            <div class="addonWxOatTitle">OAT check<span ng-if="oat.station"> vs {{oat.station}}</span></div>
+            <div class="addonWxOatValues">probe {{oat.probe}}<span ng-if="oat.expected"> · expected {{oat.expected}} · Δ {{oat.delta}}</span></div>
+            <div class="addonWxOatText">{{oat.text || oat.reason}}</div>
+        </div>
+
+        <div class="addonWxTools">
+            <input class="addonWxSearch" type="text" placeholder="Search ICAO or name" ng-model="search.text"
+                   ng-change="searchChanged()" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button ng-repeat="r in radii" class="addonWxChip" ng-class="{addonWxChipOn: r == radius}"
+                    data-keypad="tap" data-keypad-name="radius {{r}}" ng-click="setRadius(r)">{{r}} km</button>
+        </div>
+
+        <div ng-if="search.results.length" class="addonWxResults">
+            <div ng-repeat="h in search.results track by h.id" class="addonWxResult" data-keypad="tap"
+                 ng-click="openSearch(h)"><b>{{h.id}}</b> {{h.name}}</div>
+        </div>
+
+        <div class="addonWxRows">
+            <div ng-repeat="s in stations track by s.id" class="addonWxRow" data-keypad="tap" ng-click="open(s)">
+                <div class="addonWxCat addonWxCat-{{s.cat}}">{{s.catName || '?'}}</div>
+                <div class="addonWxMain">
+                    <div class="addonWxName"><b>{{s.id}}</b> <span class="addonWxDist">{{s.distKm | number:0}} km {{s.bearing}}°</span>
+                        <span class="addonWxAge {{s.ageClass}}">{{s.ageMin}} min</span>
+                        <span ng-if="s.hasTaf" class="addonWxTafTag">TAF</span>
+                        <span ng-if="reference.station.id == s.id" class="addonWxRefTag">REF</span></div>
+                    <div class="addonWxLine">{{s.windText}} · {{s.visText}} · {{s.ceilText}} · {{s.tempText}}<span ng-if="s.qnhText"> · {{s.qnhText}}</span></div>
+                </div>
+            </div>
+            <div ng-if="!stations.length && !status.loading && !status.error" class="addonWxEmpty">
+                {{status.position == 'No position yet' ? 'Waiting for a position' : 'No METAR within ' + radius + ' km'}}
+            </div>
+        </div>
+    </div>
+
+    <!-- One station -->
+    <div class="addonWxDetail" ng-if="detail">
+        <div class="addonWxDetailHead">
+            <button class="addonWxButton" data-keypad="tap" data-keypad-name="back" ng-click="back()">‹ Back</button>
+            <div class="addonWxDetailTitle"><b>{{detail.station.id}}</b> {{detail.station.name}}
+                <span class="addonWxDist">{{detail.distText}}</span></div>
+        </div>
+        <div class="addonWxSummary addonWxCatText-{{detail.station.cat}}">{{detail.summary}}</div>
+        <div class="addonWxDetailBody">
+            <table class="addonWxTable">
+                <tr ng-repeat="r in detail.rows"><td class="addonWxKey">{{r.k}}</td><td class="{{r.cls}}">{{r.v}}</td></tr>
+            </table>
+            <div ng-if="detail.runways.length" class="addonWxSection">Runways</div>
+            <table ng-if="detail.runways.length" class="addonWxTable">
+                <tr ng-repeat="r in detail.runways"><td class="addonWxKey">RWY {{r.name}}</td><td>{{r.text}}</td></tr>
+            </table>
+            <div class="addonWxSection">TAF</div>
+            <div ng-if="!detail.taf.length" class="addonWxMuted">No TAF for this station</div>
+            <div ng-repeat="p in detail.taf" class="addonWxTafRow" ng-class="{addonWxPossible: p.possible}">
+                <div class="addonWxCat addonWxCat-{{p.cat}}">{{p.catName || '–'}}</div>
+                <div class="addonWxMain">
+                    <div class="addonWxName"><b>{{p.label}}</b> {{p.time}}</div>
+                    <div class="addonWxLine">{{p.text}}</div>
+                </div>
+            </div>
+            <div ng-if="detail.tafNotDecoded" class="addonWxMuted wxAgeAmber">TAF not decoded: {{detail.tafNotDecoded}}</div>
+            <div ng-if="showRaw" class="addonWxRaw">{{detail.station.metar.raw}}<br><br>{{detail.tafRaw}}</div>
+        </div>
+        <div class="addonWxDetailFoot">
+            <button class="addonWxButton" data-keypad="tap" data-keypad-name="raw" ng-click="toggleRaw()">{{showRaw ? 'Decoded' : 'Raw'}}</button>
+            <button class="addonWxButton" data-keypad="tap" data-keypad-name="pin" ng-click="pin(detail.station)"
+                    ng-class="{addonWxChipOn: pinned == detail.station.id}">{{pinned == detail.station.id ? 'Unpin' : 'Pin as reference'}}</button>
+        </div>
+    </div>
+</div>

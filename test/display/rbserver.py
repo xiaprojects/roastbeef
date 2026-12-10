@@ -37,6 +37,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -85,6 +86,54 @@ def _deep_merge(base, overrides):
         else:
             base[key] = value
     return base
+
+
+WX_TIME = re.compile(r"^[0-9]{6}Z$")
+
+
+def wx_fisb_message(kind, raw):
+    """A raw METAR or TAF split into the FIS-B fields, as main/wx.go wxFisbMessage does."""
+    t = (raw or "").split()
+    if t and t[0] in ("METAR", "SPECI", "TAF"):
+        kind = t.pop(0)
+    typ, cor = kind, False
+    while t and t[0] in ("COR", "AMD"):
+        if kind == "TAF":
+            typ = "TAF." + t[0]
+        else:
+            cor = True
+        t.pop(0)
+    if len(t) < 2:
+        return None
+    loc = t.pop(0)
+    when = t.pop(0) if WX_TIME.match(t[0]) else ""
+    if cor:
+        t.insert(0, "COR")
+    return {"Type": typ, "Location": loc, "Time": when, "Data": " ".join(t),
+            "LocaltimeReceived": "0001-01-01T00:00:00Z", "Source": "aviationweather.gov"}
+
+
+def wx_answer(path, query, reports):
+    """What main/wx.go does with a /wx/metar or /wx/taf answer: the reports of the
+    asked ids (the recorded bbox lists are served whole), and the FIS-B messages it
+    sends on /weather."""
+    ids = (query.get("ids") or [""])[0].upper()
+    if ids:
+        wanted = set(ids.split(","))
+        reports = [o for o in reports if o.get("icaoId") in wanted]
+    kind = "TAF" if path == "/wx/taf" else "METAR"
+    messages = []
+    for o in reports:
+        m = wx_fisb_message(kind, o.get("rawTAF" if kind == "TAF" else "rawOb"))
+        if not m:
+            continue
+        for src, dst in (("lat", "Lat"), ("lon", "Lon"), ("elev", "Elev"), ("name", "Name")):
+            if o.get(src) is not None:
+                m[dst] = o[src]
+        if kind == "METAR" and o.get("obsTime"):
+            m["ObsTime"] = o["obsTime"]
+        messages.append(m)
+    return reports, messages
 
 
 def _accept_key(key):
@@ -293,7 +342,14 @@ class FakeStratux:
                     return self._json(outer.status)
                 if path in outer.rest:
                     value = outer.rest[path]
-                    return self._json(value() if callable(value) else value)
+                    value = value() if callable(value) else value
+                    if path in ("/wx/metar", "/wx/taf") and isinstance(value, list):
+                        # as the daemon: the reports also go on /weather, first
+                        query = urllib.parse.parse_qs(self.path.partition("?")[2])
+                        value, messages = wx_answer(path, query, value)
+                        for m in messages:
+                            outer.push("/weather", m)
+                    return self._json(value)
                 for prefix, value in outer.rest_prefixes.items():
                     if path.startswith(prefix):
                         return self._json(value() if callable(value) else value)

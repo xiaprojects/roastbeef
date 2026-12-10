@@ -44,7 +44,7 @@ CONF_TYPES = {
     "GPS_Enabled": bool, "UAT_Enabled": bool, "ES_Enabled": bool, "OGN_Enabled": bool,
     "AIS_Enabled": bool, "APRS_Enabled": bool, "IMU_Sensor_Enabled": bool,
     "BMP_Sensor_Enabled": bool, "MS4525DO_Enabled": bool, "AirspeedScale": float, "PWMDutyMin": int, "Ping_Enabled": bool, "Pong_Enabled": bool,
-    "OGNI2CTXEnabled": bool, "Camera_Enabled": bool, "Audio_Enabled": bool,
+    "OGNI2CTXEnabled": bool, "Camera_Enabled": bool, "Audio_Enabled": bool, "Alerts_Tts": bool,
     "Autopilot_Enabled": bool, "AutopilotUdp_Enabled": bool, "AutopilotUdp_Port": int,
     "Keypad_Enabled": bool, "Radio_Enabled": bool, "EMS_Enabled": bool, "SwitchBoard_Enabled": bool,
     "Terrain_Enabled": bool, "Terrain_Alerts_Enabled": bool, "Terrain_Alerts_MinSpeedKmh": int,

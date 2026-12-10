@@ -8,7 +8,9 @@ knob model and kept through its move onto js/keypadfocus.js, so it states what b
   touch on the row does;
 - a TAP right after entry sets no direct-to (only on the helper: the old plate had its first row
   selected on entry, so a stray press flew to it);
-- the sort toggle is a stop (only on the helper), and TAP on it re-sorts.
+- the sort toggle is a stop (only on the helper), and TAP on it re-sorts;
+- the GLIDE toggle (engine-out glide help, test_airfields_glide.py) comes first, before the sort
+  toggle.
 """
 
 import sys
@@ -33,6 +35,23 @@ def target(d):
         return route[-1]["Cmt"] if route else None
     except (KeyError, IndexError, TypeError):
         return str(route)[:60]
+
+
+def target_elevation(d):
+    """(posted Ele, expected Ele) of the last direct-to's airfield, both in feet.
+
+    db.airfields.json stores Ele in metres; a route waypoint's Ele is feet (Waypoint.Ele,
+    main/autopilot.go), so a direct-to must post the field's metres x 3.28084."""
+    import json, os, re
+    from plates import WEB
+    posts = [b for p, b in d.srv.posted if re.sub("/+", "/", p.split("?")[0]) == "/autopilot" and b.strip()]
+    if not posts:
+        return None, None
+    tgt = json.loads(posts[-1])[-1]
+    db = json.load(open(os.path.join(WEB, "settings", "db.airfields.json")))
+    field = next((f for f in db if abs(f["Lat"] - tgt["Lat"]) < 1e-6 and abs(f["Lon"] - tgt["Lon"]) < 1e-6), None)
+    want = round((float(field.get("Ele") or 0)) * 3.28084) if field else None
+    return tgt.get("Ele"), want
 
 
 def show(d):
@@ -62,13 +81,14 @@ def main():
             d.page.pump(0.5)
             res.check(len(d.srv.posted) == before, "a TAP right after entry sets no direct-to", d.srv.posted[before:][:1])
             stops = kt.stops(d)
-            res.check(stops[0].startswith("SORT BY") and len(stops) == len(rows) + 1,
-                      "the sort toggle is the first stop, then each row", stops[:3])
+            res.check(stops[0] == "GLIDE" and stops[1].startswith("SORT BY") and len(stops) == len(rows) + 2,
+                      "GLIDE then the sort toggle are the first stops, then each row", stops[:3])
 
         # Walk the rows: to the first row, then NEXT one at a time
         for _ in range(len(rows) + 2):
             d.key(kt.PREV, settle=0.02)
         if helper:
+            d.key(kt.NEXT, settle=0.1)    # past GLIDE
             d.key(kt.NEXT, settle=0.1)    # past the sort toggle
         seen = [d.page.eval(LIT_ROW)]
         n = min(len(rows), 8)
@@ -85,6 +105,9 @@ def main():
         d.page.eval("document.querySelectorAll('[ui-view] tr[id^=line_0_]')[2].click()")
         d.page.pump(1.0)
         res.check(target(d) == rows[2] and d.hash() == "#/hsi", "as a touch on a row does", (target(d), rows[2], d.hash()))
+        got, want = target_elevation(d)
+        res.check(want and got == want, "the direct-to posts the field's elevation in feet (db.airfields.json is metres)",
+                  (got, want))
 
         show(d)
         for _ in range(len(rows) + 3):
@@ -96,6 +119,7 @@ def main():
         if helper:
             for _ in range(len(rows) + 2):
                 d.key(kt.PREV, settle=0.02)
+            d.key(kt.NEXT, settle=0.1)    # past GLIDE
             first = kt.lit(d)
             d.key(kt.TAP, settle=0.5)
             res.check(kt.lit(d) != first and kt.lit(d)[0].startswith("SORT BY") and d.page.eval(ROWS) != rows,

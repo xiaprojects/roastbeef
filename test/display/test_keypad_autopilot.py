@@ -20,6 +20,7 @@ import sys
 
 import keypadtest as kt
 from plates import Result
+from test_keypad_airfields import target_elevation
 
 READY = "[ui-view] #hsi_panel"
 SCOPE = "angular.element(document.getElementById('hsi_panel')).scope()"
@@ -85,6 +86,13 @@ def main():
         res.check(names == ["hsi", "home", "WP WP0", "WP WP1", "WP WP2"] + airfields and len(airfields) > 3,
                   "the stops: HSI, HOME, the plan's waypoints, the airfields (%d)" % len(names), names[:7])
         res.check(d.page.eval(NOT_STOPS) == [], "nothing else is a stop", d.page.eval(NOT_STOPS))
+        # Rows of db.airfields.json without local_code (or gps_code) were labelled "undefined - <name>"
+        labels = d.page.eval("angular.element(document.querySelector('[ui-view]')).scope().airfields"
+                             ".map(a => [a.Cmt, a.local_code === undefined || a.gps_code === undefined])")
+        bad = [c for c, _ in labels if "undefined" in c]
+        res.check(not bad and any(m for _, m in labels),
+                  "airfield labels skip missing codes (%d of %d rows lack one)" % (sum(m for _, m in labels), len(labels)),
+                  bad[:3])
         kt.check_entry(d, res, "autopilot", lambda: len(d.srv.posted))
         kt.check_walk(d, res, "autopilot", want=names[:8] if len(names) <= 8 else None, plate="autopilot")
         kt.check_socket(d, res, "autopilot")
@@ -111,6 +119,9 @@ def main():
         direct(d, res, 3, "WP1", "a waypoint of the plan")
         airfield = kt.stops(d)[5]
         direct(d, res, 5, airfield[3:], "an airfield")
+        got, want = target_elevation(d)
+        res.check(want is not None and got == want,
+                  "an airfield's direct-to posts its elevation in feet (db.airfields.json is metres)", (got, want))
         direct(d, res, 1, HOME["Cmt"], "HOME")
 
         # A touch with the knob unused lights nothing

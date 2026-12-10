@@ -119,6 +119,27 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_synthview_traffic.py` | Traffic and own tubes on the 3D synthetic view: cells keep true proportions (`eastScale`, `unitsPerMeter`), targets at their true distance, pressure altitude shifted to MSL by GPS MSL minus pressure altitude, the predicted path's end point over `projection.seconds` for a climb, a descent, a 000 track and the own aircraft, both tubes resized on update, no path without a speed report |
 | `test_settings_glide.py` | The Best Glide panel of the settings addon (Aircraft section): `aircraft.json` `bestGlide` shown with the glide range defaults where missing, speed and clearance hints in km/h and m, out-of-range ratio, speed and clearance blocking Save with the reason, the save posting numbers and booleans with the rest of the profile untouched, `window.aircraftData` refreshed, the reload, and the map's glide range following a saved ratio |
 | `test_map_terrain.py` | The map's terrain overlay flown over Europe (Alps, Genoa, Po plain, the grid's north edge): ~2000 probes per view read back from the layer canvas and checked against the grid at the aircraft's altitude, the Terrain box in the layer switcher tapped off and on (and remembered on the next visit), the 3D mesh holding the same window and coloured by the same rule, the shared window around the aircraft (only its cells in memory) moved on both screens once the aircraft is past half way to its edge, and the downloads counted (none at all for the map with the overlay and the glide range off) |
+| `test_flight_path_marker.py` | The flight path marker on the attitude plate: conformal with the horizon (1 % of the height a degree), the drift and bank, held grey at its limits, gone without a fix, an attitude or 30 kt, the no-heading form, never on the six-pack, and the synthview sprite at the tip of the predicted path. `docs/flight-path-marker.md` |
+| `test_trend_vectors.py` | The 6 s speed and altitude trend vectors on the attitude tapes: the tip on the predicted value, blanked under 2 units / 100 fpm, pegged with an arrowhead, gated on a current barometer and a fix, inside the round panel |
+| `test_pitch_ladder.py` | The attitude pitch ladder on the horizon's scale (read from the screenshot), labelled both sides, rolling with the horizon, clipped round the symbol, none on the synthview overlay |
+| `test_airfields_glide.py` | Engine-out glide help: `glideToPoint` / `glideFieldsInReach` against a Python march (flat, ridge, wind, elevation, real grid over Vercelli), the airfields plate's GLIDE list and arrival heights, the empty reasons, the knob and touch direct-to, the toggle on the round glass. `docs/glide-range.md` |
+| `test_weather_addon.py` | The METAR/TAF weather addon (added to `/addons`) on recorded aviationweather.gov reports (`fixtures/wx/`): the decoder (also `node wxcrosscheck.js`), the list, the reference station on the float bridge, the raw console lines, FIS-B reports on `/weather`, the detail page, offline, the OAT check, the knob, at 480x480 to 1280x800. `docs/tech-debt/metar-taf.md` |
+| `test_sensors_addon.py` | The sensors status addon (added to `/addons`) fed `/status` and `/situation` health fields by a daemon stand-in: the enabled lines in groups and order, state colours, the attitude source in use and the backups, receiver counters, a recovery, a STALE GPS, an older daemon without health fields, on the glass at every panel |
+| `test_airquality.py` | The air quality addon: six gauges (AQI, eCO2, TVOC, RH, carburettor and airframe icing) through every sensor state and the `main/icing.go` EMS probes |
+| `test_performance.py` | The performance addon: KPIs from `js/perfengine.js` and `settings/performance.json`, the reasons before a flight, a synthetic flight fed to the engine |
+| `test_baro.py` | `BaroStatus` (ok, stale, none) from the barometer's age and source, and how the plates show a stale or missing barometer |
+| `test_chevrons.py` | The unusual-attitude recovery chevrons on the attitude ball, their thresholds, hysteresis and declutter |
+| `test_slipskid.py` | The slip/skid bar under the roll pointer: scale and sign shared with the ball and synthview |
+| `test_variometer.py` | The vertical speed strip on the attitude plate: bar, digits, full scale, blanking |
+| `test_speed_source.py` | GPS ground speed vs indicated airspeed: `SpeedKt` / `SpeedSource` and how the speed gauge, the tape and the top bar name it |
+| `test_wind.py` | The wind estimator (airspeed fit and compass triangle) and the wind shown on the attitude plate |
+| `test_variation.py` | Magnetic variation from the WMM grid, and the magnetometer addon aligning to the magnetic track with it |
+| `test_heading.py` | The heading plate: a magnetic card from every heading source, the variation and the wind |
+| `test_gps_fix_cross.py` | The NO GPS FIX cross goes when the fix comes, on every embedded six-pack copy, without changing page |
+| `test_ems_units.py` | The EMS temperatures, scales and arcs in the pilot's unit from `aircraft.json` |
+| `test_keypad_addons.py` | The addons page on the knob helper: one stop per addon row, TAP opens it |
+| `test_synthview_camera.py` | The synthview camera locked to the aircraft (`cameraLockedToAircraft`) |
+| `test_synthview_terrain.py` | The synthview never shows sky where the terrain is: back faces, the sky/ground dome, the clearance |
 | `test_guidance.py` | The guidance tunnel flown down a **real recorded path**: the plan is derived from the track, so the aircraft must fly inside its own tunnel |
 | `flightpath.py` | A committed JSON track: replay it through the sockets, and derive a flight plan from it |
 | `fixtures/*.path.json` | Ground tracks cut from a recording with `flightlog.py path` - small enough to commit, so a real flight is available on a clean clone |
@@ -126,6 +147,9 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_flight.py` | Integration test of one specific recording: at each checkpoint of the flight the plates must show the recorded values (`expected/<log>.json`) |
 | `expected/` | What the display must show at each checkpoint of a recording, derived by `flightlog.py expect`; readable, and checked against the recording on every run |
 | `known.py` | Bugs these tests found in pre-existing code — reported every run, but not failing the suite |
+| `marketing.py` | Not a test: marketing screenshots of the released plates from the recorded flight, 1280x800 and 720x720 at 2x, into `shots/marketing/` |
+| `marketing_synthview.py` | Not a test: the synthview video frames for the website, autopilot engaged |
+| `marketing_upcoming.py` | Not a test: marketing screenshots of the features after the last release (FPM + trend vectors + pitch ladder, synthview FPM, glide help, weather, sensors), each scene checked before its frame, with `captions.json`, into `shots/marketing/upcoming/` |
 | `run.py` | Discovers and runs `test_*.py`, prints a summary |
 
 ## What the control test does and does not reach
