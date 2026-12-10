@@ -61,6 +61,20 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.airfieldsSortByDistance = true;
     $scope.airfields = [
     ];
+    $scope.allAirfields = [];   // the whole of db.airfields.json; the list shows 50 or the reachable ones
+
+    // GLIDE: only the airfields a best-glide descent reaches from here, engine out, best first
+    // (the highest arrival above the field), with the arrival height in place of the time.
+    // The same judgement as the glide range on the map, along the track to each field
+    // (glideFieldsInReach, js/glidereach.js; docs/glide-range.md). Recomputed once a second
+    // while shown; remembered on this display.
+    var AIRFIELDS_GLIDE_SAVED = "stratux.airfields.glide";
+    var AIRFIELDS_GLIDE_RECOMPUTE_MS = 1000;
+    $scope.airfieldsGlide = localStorage.getItem(AIRFIELDS_GLIDE_SAVED) === "true";
+    $scope.glideStatus = null;      // why the glide list is empty: off, nofix, nogrid, low, none
+    $scope.glideAltitudeUnit = "ft";
+    $scope.glideGrid = null;        // the terrain window, globalTerrainGrid.data (js/global.js)
+    var glideComputedAt = 0;
 
     $scope.situation = window.situation;
     $scope.GPSGroundSpeedReference = 200;
@@ -152,14 +166,15 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.directToWaypoint(lastX, lastY);
         }
     }
-    $scope.calculateDistanceFromAirfields = function () {
-            for (var y = 0; y < $scope.airfields.length; y++) {
+    $scope.calculateDistanceFromAirfields = function (airfields) {
+            airfields = airfields || $scope.airfields;
+            for (var y = 0; y < airfields.length; y++) {
                 var orig = {
                     Ele:$scope.situation.GPSAltitudeMSL,
                     Lat:$scope.situation.GPSLatitude,
                     Lon:$scope.situation.GPSLongitude
                 }
-                var point = $scope.airfields[y];
+                var point = airfields[y];
                 var routing = $scope.calcRouting(
                     0,
                     orig.Ele,
@@ -170,14 +185,14 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
                     point.Lon
                 )
 
-                $scope.airfields[y].trk = routing.trk;
-                $scope.airfields[y].dist = routing.dist;
+                airfields[y].trk = routing.trk;
+                airfields[y].dist = routing.dist;
                 if ($scope.situation.GPSGroundSpeed > 10) {
                     $scope.GPSGroundSpeedReference = $scope.situation.GPSGroundSpeed;
                 }
                 else {
                 }
-                $scope.airfields[y].time = 60.0 * $scope.airfields[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
+                airfields[y].time = 60.0 * airfields[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
             }
     }
 
@@ -323,6 +338,9 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.directToAirfield = function(point) {
         if (point == null) return; // knob tapped before an airfield is selected
         point.Status = WAYPOINT_STATUS_TARGET
+        // db.airfields.json stores Ele in metres; a route waypoint's Ele is feet
+        // (Waypoint.Ele in main/autopilot.go). 0 stays 0, "no altitude".
+        var target = Object.assign({}, point, { Ele: Math.round((Number(point.Ele) || 0) * 3.28084) });
         $scope.gpxImportData({
             "routes": [{
                 "points": [  {
@@ -331,7 +349,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
                     "Ele": $scope.situation.BaroPressureAltitude,
                     "Status": WAYPOINT_STATUS_PAST,
                     "Cmt": "Current Position"
-                 },  point],
+                 },  target],
                 "index": 0,
                 "Cmt": point.Cmt,
                 "name": point.Cmt,
@@ -359,6 +377,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
 
     $state.get('airfields').onExit = function () {
 		removeEventListener("SituationUpdated", situationUpdated);
+		removeEventListener("SituationUpdated", glideSituationUpdated);
     };
 
 
@@ -407,32 +426,113 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
         return QFU;
     }
 
+    $scope.airfieldsToggleGlide = function () {
+        $scope.airfieldsGlide = !$scope.airfieldsGlide;
+        localStorage.setItem(AIRFIELDS_GLIDE_SAVED, $scope.airfieldsGlide ? "true" : "false");
+        $scope.airfieldsShow();
+    };
+
+    $scope.glideStatusText = function () {
+        switch ($scope.glideStatus) {
+            case "off": return "Glide help is off: Settings, Aircraft, Best Glide";
+            case "nofix": return "No GPS fix: glide reach unknown";
+            case "nogrid": return "No terrain data: glide reach unknown";
+            case "low": return "Below the glide clearance: no airfield in reach";
+            case "none": return "NO AIRFIELD IN GLIDE REACH";
+        }
+        return "Computing glide reach";
+    };
+
+    // The list on show: the reachable airfields in GLIDE, otherwise the first 50 by distance or name
+    $scope.airfieldsShow = function () {
+        if ($scope.airfieldsGlide) {
+            $scope.airfieldsGlideUpdate(true);
+            return;
+        }
+        $scope.calculateDistanceFromAirfields($scope.allAirfields);
+        var list = $scope.allAirfields.slice();
+        if ($scope.airfieldsSortByDistance == true) {
+            list.sort((a, b) => a.dist - b.dist);
+        } else {
+            list.sort((a, b) => a.Cmt.localeCompare(b.Cmt));
+        }
+        // Trim the list to the first 50 results
+        list = list.slice(0, 50);
+        for (var x = 0; x < list.length; x++) {
+            list[x].index = x;
+        }
+        $scope.airfields = list;
+    };
+
+    function glideList(situation, params) {
+        var wind = (params.useWind && situation.WindValid) ? { from: situation.WindDirection, speed: situation.WindSpeed } : null;
+        var reach = glideFieldsInReach($scope.glideGrid, situation.GPSLatitude, situation.GPSLongitude,
+            situation.GPSAltitudeMSL, params, wind, $scope.allAirfields);
+        if (reach.status != "ok") {
+            $scope.glideStatus = reach.status;
+            return [];
+        }
+        $scope.glideStatus = reach.fields.length ? null : "none";
+        if (situation.GPSGroundSpeed > 10) {
+            $scope.GPSGroundSpeedReference = situation.GPSGroundSpeed;
+        }
+        return reach.fields.map(function (r, x) {
+            var point = r.field;
+            point.trk = r.trackDeg;
+            point.dist = r.distM / 1852;
+            point.time = 60.0 * point.dist * 1.852 / $scope.GPSGroundSpeedReference;
+            point.glideArrival = pilotDisplayedAltitudeFromMeters(r.arrivalAglFt * 0.3048);
+            point.index = x;
+            return point;
+        });
+    }
+
+    // force: now, whatever the time of the last one (a toggle, a new terrain window)
+    $scope.airfieldsGlideUpdate = function (force) {
+        var now = Date.now();
+        if (!force && now - glideComputedAt < AIRFIELDS_GLIDE_RECOMPUTE_MS) {
+            return;
+        }
+        glideComputedAt = now;
+        var unit = String(window.aircraftData?.units?.altimeter ?? "meters").toLowerCase();
+        $scope.glideAltitudeUnit = unit.startsWith("f") ? "ft" : "m";
+        var s = $scope.situation;
+        var params = glideParameters(window.aircraftData);
+        if (!params.enabled) {
+            $scope.glideStatus = "off";
+            $scope.airfields = [];
+            return;
+        }
+        if (!s || !(s.GPSFixQuality > 0)) {
+            $scope.glideStatus = "nofix";
+            $scope.airfields = [];
+            return;
+        }
+        $scope.airfields = glideList(s, params);
+        // Asking on every update is what moves the window as the aircraft flies on
+        globalLoadTerrainGrid(s.GPSLatitude, s.GPSLongitude).then(function (grid) {
+            if (grid === $scope.glideGrid || !$scope.airfieldsGlide) {
+                return;
+            }
+            $scope.glideGrid = grid;
+            $scope.airfields = glideList($scope.situation, glideParameters(window.aircraftData));
+            $scope.$applyAsync();
+        }).catch(function (error) {
+            console.warn("Airfields glide reach: no terrain", error);
+        });
+    };
+
     $scope.airfieldsReload = function () {
         $http.get(URL_AIRFIELDS_GET).then(function (response) {
             var status = angular.fromJson(response.data);
             if (status.length > 0) {
-                $scope.airfields = [];
+                $scope.allAirfields = [];
                 status.forEach(element => {
                     element.Cmt = formatAirfieldNameByItem(element);
                     element.QFU = calculateQFU(element);
-                    $scope.airfields.push(element);
+                    $scope.allAirfields.push(element);
                 });
-                $scope.calculateDistanceFromAirfields();
-                if($scope.airfieldsSortByDistance==true){
-                    $scope.airfields.sort((a, b) => a.dist - b.dist);
-                } else {
-                    $scope.airfields.sort((a, b) => a.Cmt.localeCompare(b.Cmt));
-                }
-                for(var x=0;x<$scope.airfields.length;x++)
-                {
-                    //$scope.airfields[x].style =  x%2==0?"background-color:lightgray;":""
-                    $scope.airfields[x].index=x;
-                }
-                // Trim the list to the first 50 results
-                if($scope.airfields.length>50){
-                    $scope.airfields = $scope.airfields.slice(0, 50);
-                }
-
+                $scope.airfieldsShow();
             }
     });        
     }
@@ -452,6 +552,24 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
 	}
 
     addEventListener("SituationUpdated", situationUpdated);
+
+    // GLIDE follows the aircraft: the list is recomputed at most once a second
+    function glideSituationUpdated(event) {
+        if (($scope === undefined) || ($scope === null) || $state.current.controller != 'AirfieldsCtrl') {
+            removeEventListener("SituationUpdated", glideSituationUpdated);
+            return;
+        }
+        $scope.situation = event.detail;
+        if (!$scope.airfieldsGlide || $scope.allAirfields.length == 0) {
+            return;
+        }
+        var before = glideComputedAt;
+        $scope.airfieldsGlideUpdate(false);
+        if (glideComputedAt != before) {
+            $scope.$applyAsync();
+        }
+    }
+    addEventListener("SituationUpdated", glideSituationUpdated);
 
 }
 
