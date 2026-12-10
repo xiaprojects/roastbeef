@@ -441,19 +441,66 @@ exists for it to hang off.**
 - **Verification:** test
 - **Derived:** no
 
-### RB-HLR-ATT-310 — Samples with a dead axis are rejected
+### RB-HLR-ATT-310 — A sample that is not a field is rejected
 
-**The system shall discard a magnetometer sample in which any axis reads less than 5 µT
-in magnitude, and shall not fuse it into the attitude.**
+**The system shall discard, and shall not fuse into the attitude, a magnetometer sample
+that the driver reports as failed, that holds a value that is not a finite number, or
+whose three axes all read exactly zero.**
 
 - **Parent:** RB-SYS-ATT-060
-- **Source:** `main/sensors.go` `magSampleUsable()`
+- **Source:** `main/maggate.go` `magGate.check()`; `main/sensors.go` `sensorAttitudeSender()`
 - **Verification:** test
 - **Derived:** no
 
-A stuck or unpopulated axis does not make the heading noisy, it makes it meaningless — and
-one driver (`sensors/bmi270.go`) reports an all-zero magnetometer with no error, so the
-error return alone is not enough to catch it.
+An IMU without a magnetometer reports it as an error (`errNoIMUMagnetometer` in
+`sensors/`, the BMI270 included since 2026-12-09); the all-zero check stays for one that
+does not. Until 2026-12-09 this requirement discarded a sample with any axis under 5 µT.
+That is a property of the heading, not of the sensor: in level flight an axis across the
+horizontal field reads near zero, and with the field of northern Italy (47 µT, dip 59°)
+the rule threw away 26 % of all headings for the drivers that report µT (2.6 % for the
+GY-85, in mGauss). A dead axis is caught by RB-HLR-ATT-312 instead.
+
+### RB-HLR-ATT-312 — A stuck axis or a frozen magnetometer is rejected
+
+**The system shall discard magnetometer samples while one axis has kept exactly the same
+value for 60 consecutive new samples (3 s at 20 Hz) while the sample as a whole changed,
+and while the whole sample has repeated unchanged for 40 consecutive reads (2 s); it shall
+take samples again from the first one in which the axis, or the sample, changes.**
+
+- **Parent:** RB-SYS-ATT-060
+- **Source:** `main/maggate.go` `magGate.check()` (`magStuckReads`, `magFrozenReads`)
+- **Verification:** test
+- **Derived:** no
+
+A working axis always moves by at least one count from sample to sample. One that does
+not is dead, disconnected or saturated, and a heading computed through it is meaningless.
+A driver repeats its last sample while the chip has nothing new, at most twice in a row for
+the slowest one (the BMX160, 12.5 Hz), so short repeats keep the verdict of the first
+copy. A magnetometer that has stopped measuring but whose driver keeps answering
+repeats forever, and is caught after 2 s.
+
+### RB-HLR-ATT-314 — A spike in the field is rejected
+
+**The system shall discard a magnetometer sample whose field magnitude is less than 0.5
+or more than 1.5 times the running mean of the magnitudes it has accepted, the mean
+being an exponential average with a 30 s time constant started from the first 20
+samples. The magnitude shall be that of the field through the stored calibration while
+one exists and none is being taken, else that of the raw sample, and the mean shall start
+again when the system changes from one to the other, and after 200 consecutive samples
+(10 s) outside the band.**
+
+- **Parent:** RB-SYS-ATT-060
+- **Source:** `main/maggate.go` `magGate.check()`, `magGateNorm()`
+- **Verification:** test
+- **Derived:** no
+
+The Earth's field does not change strength in flight. A sample far from the recent
+magnitude is a corrupted read: the 2026-11-28 flight logged magnetometer spikes from a
+corrupted I²C bus (12:10 to 12:13) that nothing rejected. The calibrated magnitude is used where it
+can be, because a hard-iron offset makes the raw magnitude swing with the attitude. A
+spike does not move the mean. A field that stays at a new level for 10 s (a changed
+installation, a new calibration) is a new reference, not a spike; mag-sensor-read is up by
+then (RB-HLR-ALR-150), so the pilot has been told.
 
 ### RB-HLR-ATT-320 — Magnetometer conditioning for the fusion filter
 
@@ -735,3 +782,121 @@ of the attitude changes.**
 Derived (owner, 2026-12-07): the extremes are the aircraft's, not the source's. They are
 still blanked with the rest of the attitude while no source is healthy (RB-HLR-ATT-420), as
 they are when the IMU is given up on today.
+
+---
+
+## Flight path marker (display)
+
+The flight path marker (FPM) is a display cue built from the attitude, the GPS and the
+heading: where the aircraft is going, against the horizon. It is here because it rides the
+attitude plate's horizon and is gated on the attitude; its inputs come from `SIT` (track,
+ground and vertical speed) and `HDG` (magnetic heading and variation). Added 2026-12-09 for
+the competitor gap list (`docs/product/competitor-features.md`, rank 4).
+
+### RB-HLR-ATT-500 — The flight path marker is the flight path angle and the drift on the horizon's scale
+
+**The system shall draw the flight path marker on the attitude plate at the flight path
+angle, the arctangent of the GPS vertical speed over the GPS ground speed, above the
+horizon, and, while the heading and the magnetic variation are known, at the drift angle,
+the GPS track less the true heading, right of the centre, on the scale the horizon moves in
+for pitch, and shall turn it with the horizon in roll.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `fpmAngles()`,
+  `updateFlightPathMarker()`; `attitude.html` `.attitude-fpm-frame`, `css/Attitude.css`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a new cue, not in the FHA's instrument list. The true heading is `AHRSMagHeading`
+plus the magnetic variation of `/settings/deviation.json`. Both angles are damped with a
+1 s time constant. On this plate one degree of pitch is 1 % of the plate's height, and
+the pitch ladder is drawn on the same scale (RB-HLR-ATT-550), so the marker, the aircraft
+symbol and the ladder's numbers agree. GPS vertical speed rather than barometric: the two
+speeds of the ratio then come from one receiver on one clock. Without the heading the
+marker is drawn by RB-HLR-ATT-540.
+
+### RB-HLR-ATT-510 — A marker that would leave the attitude area is held at its edge and greyed
+
+**The system shall hold the flight path marker at 20° of drift either side of the centre
+and at 25° above or below the aircraft symbol, and shall draw it grey instead of green while
+it is held.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `FPM_LIMIT_DRIFT`,
+  `FPM_LIMIT_VERTICAL`; `css/Attitude.css` `.attitude-fpm-limited`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a held marker is no longer where the aircraft is going, and the grey says so.
+
+### RB-HLR-ATT-520 — No flight path marker without its inputs
+
+**The system shall not draw the flight path marker on the attitude plate while the GPS has
+no fix, the attitude is failed, or the ground speed is below 30 kt; once removed for the
+ground speed it shall not be drawn again below 35 kt.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `fpmAngles()`,
+  `fpmGroundSpeedGate()`, `updateFlightPathMarker()`
+- **Verification:** test
+- **Derived:** no
+
+Below 30 kt the GPS angles are taxi noise (30/35 kt accepted by the owner, 2026-12-09). A
+missing heading no longer removes the marker: see RB-HLR-ATT-540.
+
+### RB-HLR-ATT-530 — The synthetic view draws the marker at the tip of the predicted path
+
+**The system shall draw the flight path marker in the synthetic view at the end of the
+aircraft's own predicted path, over the terrain, while the GPS has a fix and the ground
+speed passes the gate of RB-HLR-ATT-520, unless `synthview.json` `flightPathMarker.enabled`
+is false, and shall not draw the attitude plate's marker in its overlay.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/synthview.js` `buildFlightPathMarker()`,
+  `updateFlightPathMarker()`; the overlay gate in `SixPackInstruments.js`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: in the scene the marker is a point on the path (projection.seconds ahead, 60 s by
+default) rather than an angle, so it needs no heading and keeps the scene's height scale:
+against a ridge it means the path meets the ridge. It is drawn without a depth test so the
+terrain in front never hides it. The overlay is drawn on the camera's field of view, not at
+1 % a degree, so the attitude plate's marker would be misplaced there.
+
+### RB-HLR-ATT-540 — Without a heading the marker shows the flight path angle only, and says so
+
+**The system shall draw the flight path marker on the attitude plate at the flight path
+angle and centred across, without its wings and with a dashed ring, while the magnetic
+heading is invalid or the magnetic variation is not known.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `fpmAngles()` (`driftValid`),
+  `updateFlightPathMarker()`; `css/Attitude.css` `.attitude-fpm-nodrift`
+- **Verification:** test
+- **Derived:** no
+
+An invalid `AHRSMagHeading` is how the daemon says "heading not available" (owner decision
+of 2026-11-24). The drift is then unknown, but the flight path angle is not. The owner
+chose a vertical-only marker over none on 2026-12-09. The wings would put it at a lateral
+position, so they go, and the dashed ring tells the pilot that the centring is not "no
+drift". When the heading comes back, the drift starts again from the measured value; it is
+not eased in from the centre.
+
+### RB-HLR-ATT-550 — The pitch ladder is on the horizon's scale and rolls with it
+
+**The system shall draw the attitude plate's pitch ladder with a rung every 5° of pitch,
+numbered every 10°, on the scale the horizon moves in for pitch, turned with the horizon in
+roll, and only inside a circle round the aircraft symbol 28° of pitch in radius.**
+
+- **Parent:** RB-SYS-ATT-030
+- **Source:** `web/RB-01/plates/attitude.html` `.attitude-ladder-window`, `ticks.pitch` in
+  `SixPackInstruments.js`; `css/Attitude.css`
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-09 the ladder was an image (`css/AttitudePitch.png`) drawn at about 0.73 % of
+the plate's height a degree while the horizon moved 1 %, and it did not roll: read against
+it the aircraft symbol showed about 1.4 times the pitch, so an attitude within RB-SYS-ATT-030
+was indicated outside it. Found while building the flight path marker. The owner asked for
+the fix on 2026-12-09. The window keeps the ladder inside the roll scale and off the tapes.
+The six-pack ball shares the plate and the fix.

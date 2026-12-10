@@ -21,15 +21,20 @@ type ICM20948 struct {
 }
 
 // NewICM20948 returns an instance of the ICM-20948 IMUReader, connected to an
-// ICM-20948 attached on the I2C bus with either valid address.
+// ICM-20948 attached on the I2C bus at 0x68 (AD0 low).
 func NewICM20948(i2cbus *embd.I2CBus) (*ICM20948, error) {
+	return NewICM20948At(i2cbus, 0x68)
+}
+
+// NewICM20948At is NewICM20948 at addr: 0x68 (AD0 low) or 0x69 (AD0 high).
+func NewICM20948At(i2cbus *embd.I2CBus, addr byte) (*ICM20948, error) {
 	var (
 		m   ICM20948
 		mpu *icm20948.ICM20948
 		err error
 	)
 
-	mpu, err = icm20948.NewICM20948(i2cbus, gyroRange, accelRange, updateFreq, true, false)
+	mpu, err = icm20948.NewICM20948At(i2cbus, addr, gyroRange, accelRange, updateFreq, true, false)
 	if err != nil {
 		return nil, err
 	}

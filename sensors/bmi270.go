@@ -529,9 +529,14 @@ type BMI270 struct {
 }
 
 func NewBMI270(i2cbus *embd.I2CBus) (*BMI270, error) {
+	return NewBMI270At(i2cbus, BMI270_I2C_PRIM_ADDR)
+}
+
+// NewBMI270At is NewBMI270 at addr: 0x68 (SDO low) or 0x69.
+func NewBMI270At(i2cbus *embd.I2CBus, addr byte) (*BMI270, error) {
 	m := &BMI270{
 		Bus:      i2cbus,
-		Addr:     BMI270_I2C_PRIM_ADDR,
+		Addr:     addr,
 		lastRead: time.Now(),
 	}
 
@@ -704,18 +709,19 @@ func (m *BMI270) readTempC() (float64, error) {
 }
 
 // Read returns the time since the last read (ns), gyro (deg/s) and accel (g)
-// of the latest sample; mag unused.
+// of the latest sample. The chip has no magnetometer: the magnetometer error
+// says so, rather than an all-zero field with no error.
 func (m *BMI270) Read() (T int64, G1, G2, G3, A1, A2, A3, M1, M2, M3 float64, GAError, MagError error) {
 	now := time.Now()
 	T = now.Sub(m.lastRead).Nanoseconds()
 
 	gx, gy, gz, err := m.readGyro()
 	if err != nil {
-		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, nil
+		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, errNoIMUMagnetometer
 	}
 	ax, ay, az, err := m.readAccel()
 	if err != nil {
-		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, nil
+		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, errNoIMUMagnetometer
 	}
 	// A failed temperature read keeps the previous value rather than 0 degC.
 	if tmp, err := m.readTempC(); err == nil {
@@ -726,7 +732,7 @@ func (m *BMI270) Read() (T int64, G1, G2, G3, A1, A2, A3, M1, M2, M3 float64, GA
 	m.lastAccelX, m.lastAccelY, m.lastAccelZ = ax, ay, az
 	m.lastRead = now
 
-	return T, gx, gy, gz, ax, ay, az, 0, 0, 0, nil, nil
+	return T, gx, gy, gz, ax, ay, az, 0, 0, 0, nil, errNoIMUMagnetometer
 }
 
 // ReadOne returns current timestamp (ns) and current gyro/accel.
@@ -735,18 +741,22 @@ func (m *BMI270) ReadOne() (T int64, G1, G2, G3, A1, A2, A3, M1, M2, M3 float64,
 
 	gx, gy, gz, err := m.readGyro()
 	if err != nil {
-		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, nil
+		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, errNoIMUMagnetometer
 	}
 	ax, ay, az, err := m.readAccel()
 	if err != nil {
-		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, nil
+		return T, 0, 0, 0, 0, 0, 0, 0, 0, 0, err, errNoIMUMagnetometer
 	}
 
-	return T, gx, gy, gz, ax, ay, az, 0, 0, 0, nil, nil
+	return T, gx, gy, gz, ax, ay, az, 0, 0, 0, nil, errNoIMUMagnetometer
 }
 
 // Close: bus is managed externally.
 func (m *BMI270) Close() {}
+
+// HasMagnetometer is false: the BMI270 has none, and its auxiliary interface
+// is not used.
+func (m *BMI270) HasMagnetometer() bool { return false }
 
 // Temperature returns the die temperature in degC from the last Read.  Only
 // Read updates it, so call it from the goroutine that polls Read.

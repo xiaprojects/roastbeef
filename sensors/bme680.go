@@ -598,6 +598,9 @@ func (b *BME680) Humidity() (float64, error) {
 }
 
 // GasResistance returns the current gas resistance in Ohms
+// HasHumidity is true: the BME680 always measures humidity.
+func (b *BME680) HasHumidity() bool { return true }
+
 func (b *BME680) GasResistance() (float64, error) {
 	if !b.running {
 		return 0, errBME

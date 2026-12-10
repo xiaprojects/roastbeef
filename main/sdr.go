@@ -928,6 +928,8 @@ func sdrWatcher() {
 			count = 3
 		}
 
+		publishSDRDongles() // the sensors addon: after a shutdown above
+
 		if interfaceCount == prevCount && prevESEnabled == esEnabled && prevUATEnabled == uatEnabled && prevOGNEnabled == ognEnabled && prevAISEnabled == aisEnabled &&
 			prevOGNTXEnabled == ognTXEnabled  && prevdump1090Gain == dump1090Gain {
 			continue
@@ -951,6 +953,7 @@ func sdrWatcher() {
 			AISDev = nil
 		}
 		configDevices(count, esEnabled, uatEnabled, ognEnabled, aisEnabled)
+		publishSDRDongles()
 
 		prevCount = interfaceCount
 		prevUATEnabled = uatEnabled
@@ -988,4 +991,35 @@ func sdrInit() {
 	go sdrWatcher()
 	go uatReader()
 	go godump978.ProcessDataFromChannel()
+}
+
+// dongleName is how /status names the dongle of a band: "SDR" and its USB serial,
+// often stratux:1090 and the like; "" for none.
+func dongleName(assigned bool, serial string) string {
+	if !assigned {
+		return ""
+	}
+	if serial == "" {
+		return "SDR"
+	}
+	return "SDR " + serial
+}
+
+// publishSDRDongles copies the dongle assignment into globalStatus for the sensors
+// addon. UATDev, ESDev, OGNDev and AISDev are only touched by sdrWatcher, which calls it.
+func publishSDRDongles() {
+	es, uat, ogn, ais := "", "", "", ""
+	if ESDev != nil {
+		es = dongleName(true, ESDev.serial)
+	}
+	if UATDev != nil {
+		uat = dongleName(true, UATDev.serial)
+	}
+	if OGNDev != nil {
+		ogn = dongleName(true, OGNDev.serial)
+	}
+	if AISDev != nil {
+		ais = dongleName(true, AISDev.serial)
+	}
+	globalStatus.ES_Dongle, globalStatus.UAT_Dongle, globalStatus.OGN_Dongle, globalStatus.AIS_Dongle = es, uat, ogn, ais
 }

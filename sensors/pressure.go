@@ -38,6 +38,14 @@ type PressureReader interface {
 	Close()                                       // Close stops reading from the sensor.
 }
 
+// HumidityReader is a pressure sensor that may also measure relative humidity:
+// the BME280 (through the BMP280 driver) and the BME680. HasHumidity is false
+// on a chip without the channel, a plain BMP280.
+type HumidityReader interface {
+	HasHumidity() bool
+	Humidity() (hum float64, humError error) // Humidity returns the relative humidity in %.
+}
+
 type AirReader interface {
 	Humidity() (hum float64, humError error)      // Humidity returns the relative humidity in %.
 	GasResistance() (gas float64, gasError error) // GasResistance returns the gas resistance in Ohm.

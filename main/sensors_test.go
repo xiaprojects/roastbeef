@@ -1169,7 +1169,7 @@ func alerted(pushed []Alert, typ int) bool {
 }
 
 // An IMU with no magnetometer, or one whose magnetometer never gives a usable field
-// (sensors/bmi270.go reports all zeros with no error), is not a failed magnetometer:
+// (here an all-zero field with no error), is not a failed magnetometer:
 // mag-sensor-read is raised only once the magnetometer has worked this run.
 //
 // As TestAttitudeLoop, in a child process (inChild), about 3 s.
@@ -1292,29 +1292,6 @@ func TestAHRSLogStartsWithAGPSFix(t *testing.T) {
 	imu.wait(t, 20)
 	if files2, _, recs2 := rows(); len(files2) != 1 || len(recs2) < len(recs)+15 {
 		t.Errorf("after the fix was lost: %d files, %d rows (from %d); want the one file growing", len(files2), len(recs2), len(recs))
-	}
-}
-
-// A magnetometer sample with a dead axis is not a noisy heading, it is a meaningless one:
-// any axis under 5 uT in magnitude rejects the whole sample, however healthy the other two
-// look. An all-zero sample is what sensors/bmi270.go reports, with no error, when no
-// magnetometer is populated.
-// Covers: RB-HLR-ATT-310
-func TestMagSampleWithADeadAxisIsRejected(t *testing.T) {
-	for _, c := range []struct {
-		m    [3]float64
-		want bool
-	}{
-		{[3]float64{20, -15, 40}, true},
-		{[3]float64{5, -5, 5}, true}, // exactly the deadband
-		{[3]float64{0, 0, 0}, false},
-		{[3]float64{20, -4.9, 40}, false},
-		{[3]float64{4.9, -15, 40}, false},
-		{[3]float64{20, -15, 4.9}, false},
-	} {
-		if got := magSampleUsable(c.m[0], c.m[1], c.m[2]); got != c.want {
-			t.Errorf("magSampleUsable(%v) = %v; want %v", c.m, got, c.want)
-		}
 	}
 }
 

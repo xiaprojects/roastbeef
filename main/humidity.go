@@ -81,13 +81,13 @@ func initHumiditySensor(i2cbus embd.I2CBus) (ok bool) {
 }
 
 // baroMeasuresHumidity reports whether the connected pressure sensor has its
-// own humidity channel (the BME680), which takes precedence.
+// own humidity channel (BME680, BME280), which takes precedence.
 func baroMeasuresHumidity() bool {
 	if !globalStatus.BMPConnected || myPressureReader == nil {
 		return false
 	}
-	_, ok := myPressureReader.(sensors.AirReader)
-	return ok
+	h, ok := myPressureReader.(sensors.HumidityReader)
+	return ok && h.HasHumidity()
 }
 
 // humiditySender copies the AHT20 humidity into mySituation.BaroHumidity

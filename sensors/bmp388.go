@@ -15,8 +15,12 @@ type BMP388 struct {
 }
 
 func NewBMP388(i2cbus *embd.I2CBus) (*BMP388, error) {
+	return NewBMP388At(i2cbus, bmp388.Address)
+}
 
-	bmp := bmp388.BMP388{Address: bmp388.Address, Config: bmp388.Config{
+// NewBMP388At is NewBMP388 at addr: 0x76 (SDO low) or 0x77.
+func NewBMP388At(i2cbus *embd.I2CBus, addr byte) (*BMP388, error) {
+	bmp := bmp388.BMP388{Address: addr, Config: bmp388.Config{
 		Temperature: bmp388.Sampling8X,
 		Pressure:    bmp388.Sampling2X,
 		IIR:         bmp388.Coeff0,

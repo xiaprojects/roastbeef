@@ -361,3 +361,34 @@ source. The GPS rate lags the barometric one and is noisier (RB-HLR-SIT-120). Wi
 source the strip reads "---" in red and the gauge is crossed out NO VS; until 2026-11-25
 the gauge read the barometric rate whatever its state, and the strip showed a GPS rate of
 0 — level — without a fix. Classified under FHA-VSI-1 (Minor) in `fha.md` §4.
+
+## Altitude trend
+
+### RB-HLR-ALT-210 — The altitude trend vector points at the altitude six seconds ahead
+
+**The system shall draw on the attitude plate's altitude tape a bar from the pointer line
+to the altitude reached in six seconds at the vertical speed of RB-HLR-ALT-200, on the
+tape's own scale, shall not draw it under 100 ft/min, and shall stop it at 30cqmin with an
+arrowhead.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `trendVector()`,
+  `updateAltitudeTrend()`; `attitude.html` `.attitude-altitude-trend`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a new cue (competitor gap list, rank 6). It uses the rate the VSI strip beside it
+shows, already smoothed by the daemon (RB-HLR-ALT-040), and blanks where the strip's digits
+blank. The tape is 0.3cqmin a foot, so the vector pegs at 100 ft, 1000 ft/min.
+
+### RB-HLR-ALT-220 — No altitude trend without a current barometer
+
+**The system shall not draw the altitude trend vector while the barometer is not current.**
+
+- **Parent:** RB-SYS-ALT-020
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `updateAltitudeTrend()`
+- **Verification:** test
+- **Derived:** no
+
+The tape it points along holds its last value then (RB-HLR-ALT-070); a GPS rate would
+point at altitudes on a stopped tape.

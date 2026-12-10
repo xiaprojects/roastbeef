@@ -21,15 +21,26 @@ type BMX160 struct {
 }
 
 // NewBMX160 returns an instance of the BMX160 IMUReader, connected to a
-// BMX160 attached on the I2C bus.
+// BMX160 attached on the I2C bus at 0x68.
 func NewBMX160(i2cbus *embd.I2CBus) (*BMX160, error) {
-	dev, err := bmx160.NewBMX160(i2cbus, bmx160GyroRange, bmx160AccelRange, bmx160UpdateFreq, false, false)
+	return NewBMX160At(i2cbus, bmx160.BMI160_I2C_ADDR)
+}
+
+// NewBMX160At returns the IMUReader of a BMX160 or a plain BMI160 at addr
+// (0x68 or 0x69). On a BMX160 the BMM150 magnetometer is read too; if it does
+// not come up the IMU still runs, without it (HasMagnetometer says which).
+func NewBMX160At(i2cbus *embd.I2CBus, addr byte) (*BMX160, error) {
+	dev, err := bmx160.NewAt(i2cbus, addr, bmx160GyroRange, bmx160AccelRange, bmx160UpdateFreq, true, false)
 	if err != nil {
 		return nil, err
 	}
 
 	return &BMX160{dev: dev}, nil
 }
+
+// HasMagnetometer reports whether the BMM150 of a BMX160 is read: false on a
+// BMI160, or when the magnetometer did not start.
+func (m *BMX160) HasMagnetometer() bool { return m.dev.MagEnabled() }
 
 // Read returns the average (since last reading) time, Gyro X-Y-Z, Accel X-Y-Z, Mag X-Y-Z,
 // error reading Gyro/Accel, and error reading Mag.

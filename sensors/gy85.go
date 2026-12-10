@@ -2,6 +2,7 @@
 package sensors
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -109,6 +110,9 @@ type GY85Config struct {
 	// I2CSpeedHz is the bus clock, used to reject output rates the bus cannot
 	// drain.  Zero assumes the Raspberry Pi default of 100 kHz.
 	I2CSpeedHz int
+
+	// gyroAddr is the gyro's address; zero is the GY-85's 0x68.
+	gyroAddr byte
 }
 
 // DefaultGY85Config returns the configuration used by NewGY85: everything
@@ -349,6 +353,13 @@ func qmc5883pCtrl1(odrHz, osr1, osr2 int) (byte, error) {
 type GY85 struct {
 	Bus *embd.I2CBus
 
+	// gyroAddr is the ITG-3200/3205 address (0x68, or 0x69 with AD0 high),
+	// accelAddr the ADXL345's (0x53, or 0x1D with SDO high). hasMag is false
+	// when no QMC5883P answers at 0x2C: the board then gives attitude only,
+	// and the daemon pairs it with a standalone magnetometer if it finds one.
+	gyroAddr, accelAddr byte
+	hasMag              bool
+
 	cfg GY85Config
 
 	// Scale factors derived from cfg at initialisation.
@@ -363,9 +374,31 @@ type GY85 struct {
 	lastRead                           time.Time
 }
 
+// ADXL345 addresses: SDO low (the GY-85's), then SDO high.
+var adxl345Addrs = []byte{ADXL345_ADDR, ADXL345_ADDR_ALT}
+
+// ADXL345_ADDR_ALT is the ADXL345's address with SDO pulled high.
+const ADXL345_ADDR_ALT = 0x1D
+
+// errNoMagnetometer is the magnetometer error of a GY-85 without a QMC5883P.
+var errNoMagnetometer = errors.New("GY-85: no QMC5883P magnetometer on this board")
+
+// IsITG3200ID reports whether v, read from register 0x00, is an ITG-3200/3205
+// WHO_AM_I: bits 6:1 hold 110100, bit 0 is not defined.
+func IsITG3200ID(v byte) bool { return v&0x7E == ITG3200_ID&0x7E }
+
 // NewGY85 initialises a GY-85 with DefaultGY85Config.
 func NewGY85(i2cbus *embd.I2CBus) (*GY85, error) {
 	return NewGY85WithConfig(i2cbus, DefaultGY85Config())
+}
+
+// NewGY85At initialises an ITG-3200/3205 gyro at gyroAddr with an ADXL345 at
+// either of its addresses, and the QMC5883P if there is one: the GY-85, or
+// the same chips on separate boards.
+func NewGY85At(i2cbus *embd.I2CBus, gyroAddr byte) (*GY85, error) {
+	cfg := DefaultGY85Config()
+	cfg.gyroAddr = gyroAddr
+	return NewGY85WithConfig(i2cbus, cfg)
 }
 
 // NewGY85WithConfig initialises a GY-85 from cfg, deriving every register value
@@ -409,75 +442,81 @@ func NewGY85WithConfig(i2cbus *embd.I2CBus, cfg GY85Config) (*GY85, error) {
 		return nil, err
 	}
 
+	gyroAddr := cfg.gyroAddr
+	if gyroAddr == 0 {
+		gyroAddr = ITG3200_ADDR
+	}
 	m := GY85{
 		Bus:       i2cbus,
 		cfg:       cfg,
+		gyroAddr:  gyroAddr,
 		gyroSens:  GYRO_SENSITIVITY,
 		accelSens: accelSens,
 		magSens:   magSens,
 		lastRead:  time.Now(),
 	}
 
-	// --- Gyroscope (ITG-3200) ---
-	// Identify before configuring, so a foreign device at this address is not
-	// written to.
-	gyroID, err := (*i2cbus).ReadByteFromReg(ITG3200_ADDR, ITG3200_WHO_AM_I)
+	// Identify every chip before writing to any of them, so a foreign device
+	// at one of these addresses (an MPU-6050 whose register 0x00 happens to
+	// read like the ITG's ID, an ENS160 at 0x53) is never written to.
+	gyroID, err := (*i2cbus).ReadByteFromReg(gyroAddr, ITG3200_WHO_AM_I)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read gyro chip ID: %w", err)
 	}
-	if gyroID != ITG3200_ID {
+	if !IsITG3200ID(gyroID) {
 		return nil, fmt.Errorf("gyro chip ID mismatch: got 0x%02x, expected 0x%02x", gyroID, ITG3200_ID)
 	}
+	for _, a := range adxl345Addrs {
+		if id, err := (*i2cbus).ReadByteFromReg(a, ADXL345_DEVID); err == nil && id == ADXL345_DEVID_VAL {
+			m.accelAddr = a
+			break
+		}
+	}
+	if m.accelAddr == 0 {
+		return nil, fmt.Errorf("no ADXL345 accelerometer (device ID 0x%02x) at 0x%02x or 0x%02x",
+			ADXL345_DEVID_VAL, ADXL345_ADDR, ADXL345_ADDR_ALT)
+	}
+	if id, err := (*i2cbus).ReadByteFromReg(HMC5883L_ADDR, QMC5883P_CHIP_ID); err == nil && id == QMC5883P_CHIP_ID_VAL {
+		m.hasMag = true
+	}
 
+	// --- Gyroscope (ITG-3200) ---
 	// Clear sleep and run off the X gyro PLL rather than the internal oscillator.
-	if err := (*i2cbus).WriteToReg(ITG3200_ADDR, ITG3200_PWR_MGMT, []byte{ITG3200_PWR_MGMT_PLL_X}); err != nil {
+	if err := (*i2cbus).WriteToReg(gyroAddr, ITG3200_PWR_MGMT, []byte{ITG3200_PWR_MGMT_PLL_X}); err != nil {
 		return nil, fmt.Errorf("failed to wake gyro: %w", err)
 	}
 	time.Sleep(100 * time.Millisecond)
 
 	// Full scale (+/-2000 deg/s, mandatory) and low-pass bandwidth.
-	if err := (*i2cbus).WriteToReg(ITG3200_ADDR, ITG3200_DLPF_FS, []byte{gyroDLPF}); err != nil {
+	if err := (*i2cbus).WriteToReg(gyroAddr, ITG3200_DLPF_FS, []byte{gyroDLPF}); err != nil {
 		return nil, fmt.Errorf("failed to configure gyro DLPF/FS: %w", err)
 	}
 
 	// Output rate = internal rate / (divider + 1).
-	if err := (*i2cbus).WriteToReg(ITG3200_ADDR, ITG3200_SMPLRT_DIV, []byte{gyroDiv}); err != nil {
+	if err := (*i2cbus).WriteToReg(gyroAddr, ITG3200_SMPLRT_DIV, []byte{gyroDiv}); err != nil {
 		return nil, fmt.Errorf("failed to configure gyro sample rate: %w", err)
 	}
 
 	// --- Accelerometer (ADXL345) ---
-	accelID, err := (*i2cbus).ReadByteFromReg(ADXL345_ADDR, ADXL345_DEVID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read accel chip ID: %w", err)
-	}
-	if accelID != ADXL345_DEVID_VAL {
-		return nil, fmt.Errorf("accel chip ID mismatch: got 0x%02x, expected 0x%02x", accelID, ADXL345_DEVID_VAL)
-	}
-
-	if err := (*i2cbus).WriteToReg(ADXL345_ADDR, ADXL345_DATA_FORMAT, []byte{accelFormat}); err != nil {
+	if err := (*i2cbus).WriteToReg(m.accelAddr, ADXL345_DATA_FORMAT, []byte{accelFormat}); err != nil {
 		return nil, fmt.Errorf("failed to configure accel data format: %w", err)
 	}
 
 	// Output rate; bandwidth follows at ODR/2 (LOW_POWER=0).
-	if err := (*i2cbus).WriteToReg(ADXL345_ADDR, ADXL345_BW_RATE, []byte{accelRate}); err != nil {
+	if err := (*i2cbus).WriteToReg(m.accelAddr, ADXL345_BW_RATE, []byte{accelRate}); err != nil {
 		return nil, fmt.Errorf("failed to configure accel BW_RATE: %w", err)
 	}
 
 	// Enable measurement mode
-	if err := (*i2cbus).WriteToReg(ADXL345_ADDR, ADXL345_POWER_CTL, []byte{0x08}); err != nil {
+	if err := (*i2cbus).WriteToReg(m.accelAddr, ADXL345_POWER_CTL, []byte{0x08}); err != nil {
 		return nil, fmt.Errorf("failed to enable accel measurement: %w", err)
 	}
 	time.Sleep(100 * time.Millisecond)
 
 	// --- Magnetometer (QMC5883P/HP5883) ---
-	chipID, err := (*i2cbus).ReadByteFromReg(HMC5883L_ADDR, QMC5883P_CHIP_ID)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read mag chip ID: %w", err)
+	if !m.hasMag {
+		return &m, nil
 	}
-	if chipID != QMC5883P_CHIP_ID_VAL {
-		return nil, fmt.Errorf("mag chip ID mismatch: got 0x%02x, expected 0x%02x", chipID, QMC5883P_CHIP_ID_VAL)
-	}
-
 	if err := (*i2cbus).WriteToReg(HMC5883L_ADDR, QMC5883P_SIGN_DEF, []byte{QMC5883P_SIGN_DEF_VAL}); err != nil {
 		return nil, fmt.Errorf("failed to configure mag sign def: %w", err)
 	}
@@ -506,7 +545,7 @@ func (m *GY85) Config() GY85Config {
 // gyro axes.
 func (m *GY85) readGyro() (gx, gy, gz, temp float64, err error) {
 	data := make([]byte, 8)
-	if err = (*m.Bus).ReadFromReg(ITG3200_ADDR, ITG3200_TEMP_OUT, data); err != nil {
+	if err = (*m.Bus).ReadFromReg(m.gyroAddr, ITG3200_TEMP_OUT, data); err != nil {
 		return 0, 0, 0, 0, err
 	}
 
@@ -526,7 +565,7 @@ func (m *GY85) readGyro() (gx, gy, gz, temp float64, err error) {
 // individually allows the sample to update part-way through.
 func (m *GY85) readAccel() (ax, ay, az float64, err error) {
 	data := make([]byte, 6)
-	if err = (*m.Bus).ReadFromReg(ADXL345_ADDR, ADXL345_DATAX0, data); err != nil {
+	if err = (*m.Bus).ReadFromReg(m.accelAddr, ADXL345_DATAX0, data); err != nil {
 		return 0, 0, 0, err
 	}
 
@@ -540,6 +579,9 @@ func (m *GY85) readAccel() (ax, ay, az float64, err error) {
 
 // readMag reads magnetometer data from QMC5883P/HP5883 (addr 0x2C), in mGauss.
 func (m *GY85) readMag() (mx, my, mz float64, err error) {
+	if !m.hasMag {
+		return 0, 0, 0, errNoMagnetometer
+	}
 	// Poll DRDY (status bit0). Datasheet says DRDY resets by reading status via I2C.
 	st, err := (*m.Bus).ReadByteFromReg(HMC5883L_ADDR, QMC5883P_STATUS)
 	if err == nil {
@@ -672,6 +714,9 @@ func (m *GY85) ReadOne() (T int64, G1, G2, G3, A1, A2, A3, M1, M2, M3 float64, G
 func (m *GY85) Close() {
 	// I2CBus is managed externally, nothing to do here
 }
+
+// HasMagnetometer reports whether the board's QMC5883P answered.
+func (m *GY85) HasMagnetometer() bool { return m.hasMag }
 
 // Temperature returns the ITG-3200 die temperature in degC from the last
 // successful Read.  Only Read updates it, so call it from the goroutine that

@@ -123,11 +123,13 @@ delivered a usable sample within the last 1 s.**
 - **Derived:** no
 
 **Open finding**, found by reading the code and not yet reproduced by a test. A sample that
-fails, or that `magSampleUsable()` rejects, leaves `AHRSMagHeading` at its previous value,
-and nothing ever ages it out: a magnetometer that dies in flight leaves the MAG source
-frozen and drawn as valid. On a unit whose IMU has no magnetometer — the BMI270 driver
-reports an all-zero field — the magnetic heading is never written at all and is published
-as its zero value, 0: a MAG mark at north, and a MAG primary reading 000. The heading is
+fails, or that the magnetometer checks reject (RB-HLR-ATT-310, -312, -314), leaves
+`AHRSMagHeading` at its previous value, and nothing ever ages it out: a magnetometer that
+dies in flight leaves the MAG source frozen and drawn as valid. (A magnetometer that dies
+by repeating its last sample is rejected after 2 s since 2026-12-09, RB-HLR-ATT-312;
+before that it was taken as a live field.) On a unit whose IMU has no magnetometer the
+magnetic heading is never written at all and is published as its zero value, 0: a MAG
+mark at north, and a MAG primary reading 000. The heading is
 set to `Invalid` only when the whole attitude is, which the Simple AHRS never reports
 (`SimpleState.Valid()` is unconditionally true, `roadmap.md` progress log).
 

@@ -9,47 +9,12 @@ import (
 	"time"
 
 	"github.com/kidoman/embd"
+	"github.com/xiaprojects/roastbeef/sensors/bmm150"
 )
 
 const (
 	bufSize = 25 // Size of buffer storing instantaneous sensor values
 )
-
-// contains the trim values need to calculate the magnetic field
-type bmm150TrimRegisters struct {
-	/*! trim x1 data */
-	digX1 byte
-
-	/*! trim y1 data */
-	digY1 byte
-
-	/*! trim x2 data */
-	digX2 byte
-
-	/*! trim y2 data */
-	digY2 byte
-
-	/*! trim z1 data */
-	digZ1 uint16
-
-	/*! trim z2 data */
-	digZ2 int16
-
-	/*! trim z3 data */
-	digZ3 int16
-
-	/*! trim z4 data */
-	digZ4 int16
-
-	/*! trim xy1 data */
-	digXY1 byte
-
-	/*! trim xy2 data */
-	digXY2 byte
-
-	/*! trim xyz1 data */
-	digXYZ1 uint16
-}
 
 // BMX160Data contains all the values measured by an BMX160.
 type BMX160Data struct {
@@ -72,7 +37,9 @@ type BMX160 struct {
 	scaleGyro, scaleAccel float64 // Max sensor reading for value 2**15-1
 	sampleRate            int
 	enableMag             bool
-	magnSensTrimValues    bmm150TrimRegisters
+	trim                  bmm150.Trim        // BMM150 trim data, for the compensation
+	addr                  byte               // I2C address: 0x68 (SDO low) or 0x69
+	chipID                byte               // ChipIDBMX160 or ChipIDBMI160
 	mcal1, mcal2, mcal3   float64            // Hardware magnetometer calibration values, uT
 	C                     <-chan *BMX160Data // Current instantaneous sensor values
 	CAvg                  <-chan *BMX160Data // Average sensor values (since CAvg last read)
@@ -89,21 +56,33 @@ is an error creating the object, an error is returned.
 //temperature corrections
 //magnetometer is not used
 func NewBMX160(i2cbus *embd.I2CBus, sensitivityGyro, sensitivityAccel, sampleRate int, enableMag bool, applyHWOffsets bool) (*BMX160, error) {
+	return NewAt(i2cbus, BMI160_I2C_ADDR, sensitivityGyro, sensitivityAccel, sampleRate, enableMag, applyHWOffsets)
+}
+
+// NewAt is NewBMX160 at I2C address addr (0x68 or 0x69). It also drives a plain
+// BMI160 (chip ID 0xD1), the same IMU without the BMM150: for one, enableMag is
+// ignored.
+func NewAt(i2cbus *embd.I2CBus, addr byte, sensitivityGyro, sensitivityAccel, sampleRate int, enableMag bool, applyHWOffsets bool) (*BMX160, error) {
 	var dev = new(BMX160)
 	dev.i2cbus = *i2cbus
+	dev.addr = addr
 	dev.sampleRate = sampleRate
 	dev.enableMag = enableMag
 
 	id, err := dev.GetChipID()
-	if id != 0xd8 {
-		log.Printf("chip is not BMX160! Chip ID is %x\n", id)
-		return nil, errors.New("chip is not BMX160!")
+	if err != nil {
+		return nil, err
 	}
-	log.Printf("found IMU chip BMX160!\n")
-
-	if id != BMI160_CHIP_ID {
-		return nil, errors.New("IMU is not BMX160")
+	switch id {
+	case ChipIDBMX160:
+		log.Printf("found IMU chip BMX160 at 0x%02x\n", addr)
+	case ChipIDBMI160:
+		log.Printf("found IMU chip BMI160 at 0x%02x (no magnetometer)\n", addr)
+		dev.enableMag = false
+	default:
+		return nil, fmt.Errorf("chip at 0x%02x is not a BMX160 or BMI160: chip ID 0x%02x", addr, id)
 	}
+	dev.chipID = id
 
 	//selftest of the IMU
 	//Testing the accelerometer
@@ -293,183 +272,13 @@ func NewBMX160(i2cbus *embd.I2CBus, sensitivityGyro, sensitivityAccel, sampleRat
 	// Magnetometer (non-functional)
 	// Set up magnetometer
 	if dev.enableMag {
-
-		if err := dev.i2cWrite(BMI160_COMMAND_REG_ADDR, BMI160_AUX_NORMAL_MODE); err != nil {
-			return nil, errors.New("Error setting magnetometer into normal mode")
+		if err := dev.setupMag(); err != nil {
+			// The accelerometer and gyro are set up and work without it, so
+			// a magnetometer that does not come up costs the heading only.
+			log.Printf("BMX160: magnetometer not available, attitude only: %s", err)
+			dev.enableMag = false
 		}
-		time.Sleep(50 * time.Millisecond) // wait time to switch to normal mode
-
-		//enable the secondary interface
-		//per BMI160 data sheet bit 5 and 4
-		//00: primary interface: autoconfig / secondary interface: off
-		//01: Primary interface:I2C / secondary interface:OIS
-		//02: Primary interface: autoconfig / secondary interface: Magnetometer
-		//11: reserved
-		ifConf, err := dev.i2cRead(BMI160_IF_CONF_ADDR)
-		if err != nil {
-			return nil, errors.New("Error reading BMX160 BMI160_IF_CONF_ADDR")
-		}
-
-		ifConf |= byte(1 << 5)
-
-		if err := dev.i2cWrite(BMI160_IF_CONF_ADDR, ifConf); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't enable aux interface")
-		}
-
-		if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, BMI160_MANUAL_MODE_EN_MSK); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't set magnetic sensor in normal mode")
-		}
-		time.Sleep(50 * time.Millisecond) // wait for command to trickle through
-
-		///////////////////////////////////////////////////////////////////////////////
-
-		var auxIf byte
-
-		//Get the configuration of the interface: shows 0x80 -> only bit 7 is enabled
-		//enables magnetometer register access, mag data are not updated!
-		//max mag_offset is maximal 2.5ms.
-		//read burst operation reads only one byte at a time
-		auxIf, err = dev.i2cRead(BMI160_AUX_IF_1_ADDR)
-		fmt.Printf("Config of magn interface in BMI160 AUX_IF_1_ADDR or MAG_IF_1 %x\n", auxIf)
-		if err != nil {
-			return nil, errors.New("Error reading ")
-		}
-		time.Sleep(time.Millisecond)
-
-		//from here on we try to talk with the BMM150 magnetic sensor that is
-		//internally connected inside the BMX160 to the IMU (it doesn't work, no response from sensor)
-		//turn magnetic sensor power on
-		var regData = make([]byte, 1)
-		if err := dev.bmm150GetRegs(BMM150_POWER_CONTROL_ADDR, regData); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-
-		regData[0] = (regData[0] & ^((byte)(BMM150_PWR_CNTRL_MSK))) | BMM150_POWER_CNTRL_ENABLE
-		fmt.Printf("what we want it to set to %x\n", regData[0])
-
-		if err := dev.bmm150SetRegs(BMM150_POWER_CONTROL_ADDR, regData[0]); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-
-		/* Start-up time delay of 3ms*/
-		time.Sleep(BMM150_START_UP_TIME * time.Millisecond)
-		if err := dev.bmm150GetRegs(BMM150_POWER_CONTROL_ADDR, regData); err != nil {
-			return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		}
-		fmt.Printf("what it is %x\n", regData[0])
-
-		//self test
-		/*
-		   if err:= dev.bmm150GetRegs(0x4C, regData); err != nil {
-		      return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   fmt.Printf("bmm150 op add %x\n", regData[0])
-		   if err := dev.bmm150SetRegs(0x4C,0x01); err != nil {
-		        return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   if err:= dev.bmm150GetRegs(0x4C, regData); err != nil {
-		      return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   fmt.Printf("bmm150 op add %x\n", regData[0])
-
-		   //test result X
-		   if err:= dev.bmm150GetRegs(0x42, regData); err != nil {
-		      return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   fmt.Printf("self test result X %x\n", regData[0])
-
-		   //test result Y
-		   if err:= dev.bmm150GetRegs(0x44, regData); err != nil {
-		      return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   fmt.Printf("self test result Y %x\n", regData[0])
-
-		   //test result Z
-		   if err:= dev.bmm150GetRegs(0x46, regData); err != nil {
-		         return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		   }
-		   fmt.Printf("self test result Z %x\n", regData[0])
-		*/
-
-		/* Chip ID of the sensor is read */
-		var chipID byte
-		if err := dev.bmm150GetRegs(BMM150_CHIP_ID_ADDR, regData); err != nil {
-			return nil, errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
-		}
-		fmt.Printf("bmm chip id %x\n", chipID)
-
-		/* Function to update trim values */
-		dev.readTrimRegisters()
-
-		//set read burst to 8 bytes
-		auxConf, err := dev.i2cRead(BMI160_AUX_IF_1_ADDR)
-		fmt.Printf("BMI160_AUX_IF_1_ADDR %x\n", auxConf)
-		if err != nil {
-			return nil, errors.New("Error reading ")
-		}
-
-		auxConf = (auxConf | 0x03)
-		fmt.Printf("new BMI160_AUX_IF_1_ADDR %x\n", auxConf)
-		if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, auxConf); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't write to AUX IF")
-		}
-		time.Sleep(time.Millisecond) // wait for command to trickle through
-
-		/////////////////////////////////////
-
-		//set regular precision XY
-		if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x04); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x51); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		time.Sleep(time.Millisecond) // wait for command to trickle through
-
-		//set regular precision Z
-		if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x0E); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x52); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		time.Sleep(time.Millisecond) // wait for command to trickle through
-
-		//ODR for magnetic sensor
-		if err := dev.i2cWrite(BMI160_AUX_ODR_ADDR, BMI160_AUX_ODR_12_5HZ); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-
-		//prepare for data mode
-		if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x02); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x4C); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		time.Sleep(time.Millisecond) // wait for command to trickle through
-		if err := dev.i2cWrite(BMI160_AUX_IF_2_ADDR, 0x42); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-		time.Sleep(time.Millisecond) // wait for command to trickle through
-
-		//set into data mode
-		if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, 0x0); err != nil {
-			return nil, errors.New("BMX160 Error: couldn't disable interrupts")
-		}
-
-		//check if magnetic sensor is in normal power mode
-		value, err = dev.i2cRead(BMI160_PMU_STATUS_ADDR)
-		if err != nil {
-			return nil, errors.New("Error reading BMX160 FIFO Config address 0")
-		}
-		if value&0b11 != 0x01 {
-			return nil, errors.New("BMX160 Magnetfield sensor is not in normal mode")
-		}
-
-		time.Sleep(100 * time.Millisecond) // Make sure mag is ready
-		log.Printf("magnetic sensor setup complete\n")
-	} //done with the magnetic sensor
+	}
 
 	go dev.readSensors()
 
@@ -480,13 +289,202 @@ func NewBMX160(i2cbus *embd.I2CBus, sensitivityGyro, sensitivityAccel, sampleRat
 	return dev, nil
 }
 
+// setupMag starts the BMM150 die through the BMI160 auxiliary interface: power
+// on, regular preset, forced mode read by the BMI160 every 80 ms (12.5 Hz)
+// into its DATA_MAG registers (0x04..0x0B), and the trim data for the
+// compensation.
+func (dev *BMX160) setupMag() error {
+	var value byte
+	var err error
+
+	if err := dev.i2cWrite(BMI160_COMMAND_REG_ADDR, BMI160_AUX_NORMAL_MODE); err != nil {
+		return errors.New("Error setting magnetometer into normal mode")
+	}
+	time.Sleep(50 * time.Millisecond) // wait time to switch to normal mode
+
+	//enable the secondary interface
+	//per BMI160 data sheet bit 5 and 4
+	//00: primary interface: autoconfig / secondary interface: off
+	//01: Primary interface:I2C / secondary interface:OIS
+	//02: Primary interface: autoconfig / secondary interface: Magnetometer
+	//11: reserved
+	ifConf, err := dev.i2cRead(BMI160_IF_CONF_ADDR)
+	if err != nil {
+		return errors.New("Error reading BMX160 BMI160_IF_CONF_ADDR")
+	}
+
+	ifConf |= byte(1 << 5)
+
+	if err := dev.i2cWrite(BMI160_IF_CONF_ADDR, ifConf); err != nil {
+		return errors.New("BMX160 Error: couldn't enable aux interface")
+	}
+
+	if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, BMI160_MANUAL_MODE_EN_MSK); err != nil {
+		return errors.New("BMX160 Error: couldn't set magnetic sensor in normal mode")
+	}
+	time.Sleep(50 * time.Millisecond) // wait for command to trickle through
+
+	///////////////////////////////////////////////////////////////////////////////
+
+	//Get the configuration of the interface: shows 0x80 -> only bit 7 is enabled
+	//enables magnetometer register access, mag data are not updated!
+	//max mag_offset is maximal 2.5ms.
+	//read burst operation reads only one byte at a time
+	if auxIf, err := dev.i2cRead(BMI160_AUX_IF_1_ADDR); err != nil {
+		return errors.New("Error reading ")
+	} else if auxIf&BMI160_MANUAL_MODE_EN_MSK == 0 {
+		return fmt.Errorf("BMX160 Error: auxiliary interface not in manual mode (MAG_IF_0 0x%02x)", auxIf)
+	}
+	time.Sleep(time.Millisecond)
+
+	//from here on we try to talk with the BMM150 magnetic sensor that is
+	//internally connected inside the BMX160 to the IMU (it doesn't work, no response from sensor)
+	//turn magnetic sensor power on
+	var regData = make([]byte, 1)
+	if err := dev.bmm150GetRegs(BMM150_POWER_CONTROL_ADDR, regData); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+
+	regData[0] = (regData[0] & ^((byte)(BMM150_PWR_CNTRL_MSK))) | BMM150_POWER_CNTRL_ENABLE
+
+	if err := dev.bmm150SetRegs(BMM150_POWER_CONTROL_ADDR, regData[0]); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+
+	/* Start-up time delay of 3ms*/
+	time.Sleep(BMM150_START_UP_TIME * time.Millisecond)
+	if err := dev.bmm150GetRegs(BMM150_POWER_CONTROL_ADDR, regData); err != nil {
+		return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	}
+
+	//self test
+	/*
+	   if err:= dev.bmm150GetRegs(0x4C, regData); err != nil {
+	      return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   fmt.Printf("bmm150 op add %x\n", regData[0])
+	   if err := dev.bmm150SetRegs(0x4C,0x01); err != nil {
+	        return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   if err:= dev.bmm150GetRegs(0x4C, regData); err != nil {
+	      return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   fmt.Printf("bmm150 op add %x\n", regData[0])
+
+	   //test result X
+	   if err:= dev.bmm150GetRegs(0x42, regData); err != nil {
+	      return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   fmt.Printf("self test result X %x\n", regData[0])
+
+	   //test result Y
+	   if err:= dev.bmm150GetRegs(0x44, regData); err != nil {
+	      return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   fmt.Printf("self test result Y %x\n", regData[0])
+
+	   //test result Z
+	   if err:= dev.bmm150GetRegs(0x46, regData); err != nil {
+	         return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	   }
+	   fmt.Printf("self test result Z %x\n", regData[0])
+	*/
+
+	/* Chip ID of the sensor is read */
+	if err := dev.bmm150GetRegs(BMM150_CHIP_ID_ADDR, regData); err != nil {
+		return errors.New("BMX160 Error: Couldn't retrieve magnetometer read register")
+	}
+	if regData[0] != bmm150.ChipID {
+		return fmt.Errorf("BMX160 Error: magnetometer chip ID 0x%02x, want 0x%02x", regData[0], bmm150.ChipID)
+	}
+
+	trim, err := bmm150.ReadTrim(func(reg byte, n int) ([]byte, error) {
+		b := make([]byte, n)
+		err := dev.bmm150GetRegs(reg, b)
+		return b, err
+	})
+	if err != nil {
+		return fmt.Errorf("BMX160 Error: couldn't read the magnetometer trim data: %s", err)
+	}
+	dev.trim = trim
+
+	//set read burst to 8 bytes
+	auxConf, err := dev.i2cRead(BMI160_AUX_IF_1_ADDR)
+	if err != nil {
+		return errors.New("Error reading ")
+	}
+
+	auxConf = (auxConf | 0x03)
+	if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, auxConf); err != nil {
+		return errors.New("BMX160 Error: couldn't write to AUX IF")
+	}
+	time.Sleep(time.Millisecond) // wait for command to trickle through
+
+	/////////////////////////////////////
+
+	//set regular precision XY
+	if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x04); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x51); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	time.Sleep(time.Millisecond) // wait for command to trickle through
+
+	//set regular precision Z
+	if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x0E); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x52); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	time.Sleep(time.Millisecond) // wait for command to trickle through
+
+	//ODR for magnetic sensor
+	if err := dev.i2cWrite(BMI160_AUX_ODR_ADDR, BMI160_AUX_ODR_12_5HZ); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+
+	//prepare for data mode
+	if err := dev.i2cWrite(BMI160_AUX_IF_4_ADDR, 0x02); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	if err := dev.i2cWrite(BMI160_AUX_IF_3_ADDR, 0x4C); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	time.Sleep(time.Millisecond) // wait for command to trickle through
+	if err := dev.i2cWrite(BMI160_AUX_IF_2_ADDR, 0x42); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+	time.Sleep(time.Millisecond) // wait for command to trickle through
+
+	//set into data mode
+	if err := dev.i2cWrite(BMI160_AUX_IF_1_ADDR, 0x0); err != nil {
+		return errors.New("BMX160 Error: couldn't disable interrupts")
+	}
+
+	//check if magnetic sensor is in normal power mode
+	value, err = dev.i2cRead(BMI160_PMU_STATUS_ADDR)
+	if err != nil {
+		return errors.New("Error reading BMX160 FIFO Config address 0")
+	}
+	if value&0b11 != 0x01 {
+		return errors.New("BMX160 Magnetfield sensor is not in normal mode")
+	}
+
+	time.Sleep(100 * time.Millisecond) // Make sure mag is ready
+	log.Printf("magnetic sensor setup complete\n")
+	return nil
+}
+
 // readSensors polls the gyro, accelerometer and magnetometer sensors as well as the die temperature.
 // Communication is via channels.
 func (dev *BMX160) readSensors() {
 	var (
-		g1, g2, g3, a1, a2, a3, m1, m2, m3, tmp   int16   // Current values
+		g1, g2, g3, a1, a2, a3, tmp               int16   // Current values
+		m1, m2, m3                                float64 // Current magnetic field, uT, chip axes
 		avg1, avg2, avg3, ava1, ava2, ava3, avtmp float64 // Accumulators for averages
-		avm1, avm2, avm3                          int32
+		avm1, avm2, avm3                          float64
 		n, nm                                     float64
 		gaError, magError                         error
 		t0, t, t0m, tm                            time.Time
@@ -545,9 +543,11 @@ func (dev *BMX160) readSensors() {
 			//M1:      dev.Ms11*mm1 + dev.Ms12*mm2 + dev.Ms13*mm3,
 			//M2:      dev.Ms21*mm1 + dev.Ms22*mm2 + dev.Ms23*mm3,
 			//M3:      dev.Ms31*mm1 + dev.Ms32*mm2 + dev.Ms33*mm3,
-			M1:      float64(m1),
-			M2:      float64(m2),
-			M3:      float64(m3),
+			// The BMM150 die shares the BMI160's axes; Y and Z are turned
+			// like the gyro and accel above.
+			M1:      m1,
+			M2:      -m2,
+			M3:      -m3,
 			Temp:    float64(tmp)*0.001938 + 23.0,
 			GAError: gaError, MagError: magError,
 			N: 1, NM: 1,
@@ -586,9 +586,9 @@ func (dev *BMX160) readSensors() {
 			//d.M1 = dev.Ms11*mm1 + dev.Ms12*mm2 + dev.Ms13*mm3
 			//d.M2 = dev.Ms21*mm1 + dev.Ms22*mm2 + dev.Ms23*mm3
 			//d.M3 = dev.Ms31*mm1 + dev.Ms32*mm2 + dev.Ms33*mm3
-			d.M1 = float64(avm1) / nm
-			d.M2 = float64(avm2) / nm
-			d.M3 = float64(avm3) / nm
+			d.M1 = avm1 / nm
+			d.M2 = -avm2 / nm
+			d.M3 = -avm3 / nm
 			d.NM = int(nm + 0.5)
 			d.TM = tm
 			d.DTM = t.Sub(t0m)
@@ -617,9 +617,6 @@ func (dev *BMX160) readSensors() {
 			ava2 += float64(a2)
 			ava3 += float64(a3)
 			avtmp += float64(tmp)
-			avm1 += int32(m1)
-			avm2 += int32(m2)
-			avm3 += int32(m3)
 			n++
 			select {
 			case cBuf <- curdata: // We update the buffer every time we read a new value.
@@ -636,9 +633,22 @@ func (dev *BMX160) readSensors() {
 				// Test validity of magnetometer data
 
 				// Update values and increment count of magnetometer readings
-				avm1 += int32(m1)
-				avm2 += int32(m2)
-				avm3 += int32(m3)
+				buf := make([]byte, 8)
+				if err := dev.i2cReadBytes(BMI160_AUX_DATA_ADDR, buf); err != nil {
+					magError = err
+					break
+				}
+				raw := bmm150.Decode(buf)
+				x, y, z, err := dev.trim.Compensate(raw)
+				if err != nil {
+					magError = err
+					break
+				}
+				magError = nil
+				m1, m2, m3 = x, y, z
+				avm1 += m1
+				avm2 += m2
+				avm3 += m3
 				nm++
 			}
 		case cC <- curdata: // Send the latest values
@@ -870,7 +880,7 @@ func (dev *BMX160) EnableOffsetCompensation() error {
 
 func (dev *BMX160) i2cWrite(register, value byte) (err error) {
 
-	if errWrite := dev.i2cbus.WriteByteToReg(BMI160_I2C_ADDR, register, value); errWrite != nil {
+	if errWrite := dev.i2cbus.WriteByteToReg(dev.addr, register, value); errWrite != nil {
 		err = fmt.Errorf("BMX160 Error writing %X to %X: %s\n",
 			value, register, errWrite.Error())
 	} else {
@@ -880,15 +890,15 @@ func (dev *BMX160) i2cWrite(register, value byte) (err error) {
 }
 
 func (dev *BMX160) i2cReadBytes(register byte, value []byte) (err error) {
-	errRead := (dev.i2cbus).ReadFromReg(BMI160_I2C_ADDR, register, value)
+	errRead := (dev.i2cbus).ReadFromReg(dev.addr, register, value)
 	if errRead != nil {
-		err = fmt.Errorf("BMX160 Error reading from %X: %s", register, err)
+		err = fmt.Errorf("BMX160 Error reading from %X: %s", register, errRead)
 	}
 	return
 }
 
 func (dev *BMX160) i2cRead(register byte) (value uint8, err error) {
-	value, errWrite := dev.i2cbus.ReadByteFromReg(BMI160_I2C_ADDR, register)
+	value, errWrite := dev.i2cbus.ReadByteFromReg(dev.addr, register)
 	if errWrite != nil {
 		err = fmt.Errorf("i2cRead error: %s", errWrite.Error())
 	}
@@ -898,7 +908,7 @@ func (dev *BMX160) i2cRead(register byte) (value uint8, err error) {
 func (dev *BMX160) i2cRead2(register byte) (value int16, err error) {
 
 	buf := make([]byte, 2)
-	if err := dev.i2cbus.ReadFromReg(BMI160_I2C_ADDR, register, buf); err != nil {
+	if err := dev.i2cbus.ReadFromReg(dev.addr, register, buf); err != nil {
 		err = fmt.Errorf("BMX160 Error reading %x: %s\n", register, err.Error())
 		return 0, err
 	}
@@ -906,48 +916,6 @@ func (dev *BMX160) i2cRead2(register byte) (value int16, err error) {
 	value = int16((uint16(buf[1]) << 8) | uint16(buf[0]))
 
 	return
-}
-
-/*!
- * @brief This internal API reads the trim registers of the sensor and stores
- * the trim values in the "trim_data" of device structure.
- * Taken from Boschs BMM150 API
- */
-func (dev *BMX160) readTrimRegisters() (err error) {
-	var (
-		trimX1Y1    = make([]byte, 2)
-		trimXYZData = make([]byte, 4)
-		trimXY1XY2  = make([]byte, 10)
-		tempMSB     uint16
-	)
-
-	/* Trim register value is read */
-	if err := dev.bmm150GetRegs(BMM150_DIG_X1, trimX1Y1); err == nil {
-		if err = dev.bmm150GetRegs(BMM150_DIG_Z4_LSB, trimXYZData); err == nil {
-			if err = dev.bmm150GetRegs(BMM150_DIG_Z2_LSB, trimXY1XY2); err == nil {
-				/* Trim data which is read is updated
-				 * in the device structure */
-				dev.magnSensTrimValues.digX1 = trimX1Y1[0]
-				dev.magnSensTrimValues.digY1 = trimX1Y1[1]
-				dev.magnSensTrimValues.digX2 = trimXYZData[2]
-				dev.magnSensTrimValues.digY2 = trimXYZData[3]
-				tempMSB = ((uint16)(trimXY1XY2[3])) << 8
-				dev.magnSensTrimValues.digZ1 = (uint16)(tempMSB | (uint16)(trimXY1XY2[2]))
-				tempMSB = ((uint16)(trimXY1XY2[1])) << 8
-				dev.magnSensTrimValues.digZ2 = (int16)(tempMSB | (uint16)(trimXY1XY2[0]))
-				tempMSB = ((uint16)(trimXY1XY2[7])) << 8
-				dev.magnSensTrimValues.digZ3 = (int16)(tempMSB | (uint16)(trimXY1XY2[6]))
-				tempMSB = ((uint16)(trimXYZData[1])) << 8
-				dev.magnSensTrimValues.digZ4 = (int16)(tempMSB | (uint16)(trimXYZData[0]))
-				dev.magnSensTrimValues.digXY1 = trimXY1XY2[9]
-				dev.magnSensTrimValues.digXY2 = trimXY1XY2[8]
-				tempMSB = ((uint16)(trimXY1XY2[5] & 0x7F)) << 8
-				dev.magnSensTrimValues.digXYZ1 = (uint16)(tempMSB | (uint16)(trimXY1XY2[4]))
-			}
-		}
-	}
-
-	return err
 }
 
 func (dev *BMX160) bmm150GetRegs(register byte, data []byte) (err error) {
@@ -969,11 +937,10 @@ func (dev *BMX160) bmm150GetRegs(register byte, data []byte) (err error) {
 		//fmt.Printf("The status bit (should be 0 if complete): %x\n",stat&0x04)
 
 		var tmp byte
-		if tmp, err = dev.i2cbus.ReadByteFromReg(BMI160_I2C_ADDR, BMI160_AUX_DATA_ADDR); err != nil {
+		if tmp, err = dev.i2cbus.ReadByteFromReg(dev.addr, BMI160_AUX_DATA_ADDR); err != nil {
 			err = fmt.Errorf("BMX160 Error reading %x: %s\n", register, err.Error())
 			return err
 		}
-		fmt.Printf("%x %x\n", register+(byte)(i), tmp)
 		data[i] = tmp
 	}
 
@@ -995,9 +962,6 @@ func (dev *BMX160) bmm150SetRegs(register byte, data byte) (err error) {
 		return errors.New("BMX160 Error setting value to write into bmm150")
 	}
 	time.Sleep(10 * BMI160_AUX_COM_DELAY * time.Millisecond) // wait for command to trickle through
-
-	stat, err := dev.i2cRead(BMI160_STATUS_ADDR)
-	fmt.Printf("writing status %x\n", stat&0x04)
 
 	return nil
 }

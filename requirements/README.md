@@ -12,9 +12,9 @@ mechanical half of it.
 |---|---|---|---|
 | [`RB-SYS.md`](RB-SYS.md) | System level, all core functions | system | — |
 | [`RB-HLR-ALR.md`](RB-HLR-ALR.md) | Alerts: raise, classify, annunciate, retain | software | `main/alerts_test.go` |
-| [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate | software | `main/sensors_test.go`, `main/attitudesource_test.go` |
-| [`RB-HLR-ALT.md`](RB-HLR-ALT.md) | Altimetry: pressure altitude, altimeter setting (pilot and AUTO), vertical speed | software | `main/airdata_test.go`, `main/gps_test.go`, `common/equations_test.go`, `test/display/test_keypad_altimeter.py`, `test/display/test_variometer.py`, `test/display/test_baro.py` |
-| [`RB-HLR-SPD.md`](RB-HLR-SPD.md) | Speed: pitot airspeed, zeroing, sensor loss, IAS/GS presentation | software | `main/airdata_test.go`, `common/equations_test.go`, `sensors/ms4525do_test.go`, `test/display/test_speed_source.py` |
+| [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate; the flight path marker, the pitch ladder | software | `main/sensors_test.go`, `main/attitudesource_test.go`, `test/display/test_flight_path_marker.py`, `test/display/test_pitch_ladder.py` |
+| [`RB-HLR-ALT.md`](RB-HLR-ALT.md) | Altimetry: pressure altitude, altimeter setting (pilot and AUTO), vertical speed, altitude trend | software | `main/airdata_test.go`, `main/gps_test.go`, `common/equations_test.go`, `test/display/test_keypad_altimeter.py`, `test/display/test_variometer.py`, `test/display/test_baro.py`, `test/display/test_trend_vectors.py` |
+| [`RB-HLR-SPD.md`](RB-HLR-SPD.md) | Speed: pitot airspeed, zeroing, sensor loss, IAS/GS presentation, speed trend | software | `main/airdata_test.go`, `common/equations_test.go`, `sensors/ms4525do_test.go`, `test/display/test_speed_source.py`, `test/display/test_trend_vectors.py` |
 | [`RB-HLR-HDG.md`](RB-HLR-HDG.md) | Heading: GPS track, gyro and magnetic sources, the heading plate, the attitude plate's heading | software | `main/sensors_test.go`, `test/display/test_heading.py`, `test/display/test_baro.py` |
 | [`RB-HLR-SIT.md`](RB-HLR-SIT.md) | Situation: NMEA parsing, fix currency, accuracy, GPS vertical speed, fix-loss alert | software | `main/gps_test.go`, `main/gpsvspeed_test.go`, `main/gpsfixalert_test.go`, `main/lastposition_test.go` |
 | [`RB-HLR-TRF.md`](RB-HLR-TRF.md) | Traffic: receive, fuse, age, present | software | `main/traffic_test.go`, `main/gen_gdl90_test.go`, `main/flarm-nmea_test.go`, `test/integration/test_daemon.py` |

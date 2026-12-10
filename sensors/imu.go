@@ -9,6 +9,9 @@ import "errors"
 // get an error rather than the nil sample a closed channel yields.
 var errIMUClosed = errors.New("IMU Error: IMU reader is closed")
 
+// errNoIMUMagnetometer is the magnetometer error of an IMU chip that has none.
+var errNoIMUMagnetometer = errors.New("IMU has no magnetometer")
+
 // IMUReader provides an interface to various Inertial Measurement Unit sensors,
 // such as the InvenSense MPU9150 or MPU9250.  It is a light abstraction on top
 // of the current github.com/westphae/goflying MPU9250 driver so that it can accommodate other types
@@ -32,8 +35,27 @@ type IMUTemperature interface {
 	Temperature() float64
 }
 
+// MagnetometerPresence is implemented by IMU readers that can tell whether
+// their chip set includes a magnetometer that is read. One that reports false
+// gets paired with a standalone magnetometer (CompositeIMU) when the daemon
+// finds one; a reader that does not implement it is taken to have its own.
+type MagnetometerPresence interface {
+	HasMagnetometer() bool
+}
+
+var (
+	_ MagnetometerPresence = (*GY85)(nil)
+	_ MagnetometerPresence = (*BMI270)(nil)
+	_ MagnetometerPresence = (*BMX160)(nil)
+	_ MagnetometerPresence = (*ICM42688)(nil)
+	_ MagnetometerPresence = (*BMI08x)(nil)
+)
+
 // Every IMU driver in this package reports its die temperature.
 var (
+	_ IMUTemperature = (*CompositeIMU)(nil)
+	_ IMUTemperature = (*ICM42688)(nil)
+	_ IMUTemperature = (*BMI08x)(nil)
 	_ IMUTemperature = (*GY85)(nil)
 	_ IMUTemperature = (*BMI270)(nil)
 	_ IMUTemperature = (*BMX160)(nil)

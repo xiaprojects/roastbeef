@@ -38,6 +38,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/xiaprojects/roastbeef/sensors/bmp388"
@@ -86,6 +87,7 @@ const (
 	MPUREG_WHO_AM_I_VAL_GY85	= 0x69
 	MPUREG_WHO_AM_I_VAL_BMI270	= 0x24
 	BMXREG_WHO_AM_I_VAL         = 0xD8             // Expected value for BMX160.
+	BMXREG_WHO_AM_I_VAL_BMI160  = 0xD1             // Expected value for BMI160 (BMX160 without the magnetometer).
 	PRESSURE_WHO_AM_I           = bmp388.RegChipId // Expected address for bosch pressure sensors bmpXXX.
 )
 
@@ -162,17 +164,20 @@ func pollSensors() {
 
 func initPressureSensor(i2cbus embd.I2CBus) (ok bool) {
 
-	v, err := i2cbus.ReadByteFromReg(0x76, PRESSURE_WHO_AM_I)
+	addr := byte(0x76)
+	v, err := i2cbus.ReadByteFromReg(addr, PRESSURE_WHO_AM_I)
 
 	if err != nil {
-		v, err = i2cbus.ReadByteFromReg(0x77, PRESSURE_WHO_AM_I)
+		addr = 0x77
+		v, err = i2cbus.ReadByteFromReg(addr, PRESSURE_WHO_AM_I)
 	}
 	if err == nil {
 		if v == bmp388.ChipId || v == bmp388.ChipId390 {
-			log.Printf("BMP-388 detected")
-			bmp, err := sensors.NewBMP388(&i2cbus)
+			log.Printf("BMP-388 detected at 0x%02x", addr)
+			bmp, err := sensors.NewBMP388At(&i2cbus, addr)
 			if err == nil {
 				myPressureReader = bmp
+				globalStatus.Baro_Chip = fmt.Sprintf("BMP388/390 at 0x%02x", addr)
 				return true
 			}
 		} else {
@@ -185,12 +190,27 @@ func initPressureSensor(i2cbus embd.I2CBus) (ok bool) {
 				if bme, err := sensors.NewBME680(&i2cbus, 100*time.Millisecond); err == nil {
 					log.Printf("BME680 detected")
 					myPressureReader = bme
+					globalStatus.Baro_Chip = "BME680"
 					return true
+				}
+			} else if v == sensors.BMP180_CHIP_ID {
+				if bmp, err := sensors.NewBMP180(&i2cbus); err == nil {
+					log.Printf("BMP085/BMP180 detected")
+					myPressureReader = bmp
+					globalStatus.Baro_Chip = "BMP085/BMP180"
+					return true
+				} else {
+					log.Printf("BMP085/BMP180: %s", err)
 				}
 			} else {
 				log.Printf("using BMP-280")
 				bmp, err := sensors.NewBMP280(&i2cbus, 100*time.Millisecond)
 				if err == nil {
+					globalStatus.Baro_Chip = "BMP280"
+					if bmp.HasHumidity() {
+						log.Printf("BME280 detected: humidity from the barometer")
+						globalStatus.Baro_Chip = "BME280"
+					}
 					myPressureReader = bmp
 					return true
 				}
@@ -206,6 +226,17 @@ func initPressureSensor(i2cbus embd.I2CBus) (ok bool) {
 	if err == nil {
 		log.Printf("BMP-58x detected")
 		myPressureReader = bmp58x
+		globalStatus.Baro_Chip = "BMP58x"
+		return true
+	}
+
+	// The MS5611 last: it has no chip ID, only a PROM whose CRC identifies it,
+	// and the Bosch paths above only read registers of a chip that is not theirs.
+	ms5611, err := sensors.NewMS5611(&i2cbus)
+	if err == nil {
+		log.Printf("MS5611 detected")
+		myPressureReader = ms5611
+		globalStatus.Baro_Chip = "MS5611"
 		return true
 	}
 
@@ -325,11 +356,13 @@ func tempAndPressureSender() {
 		}
 		failNum = 0 // numRetries counts failures in a row, as for the IMU and the pitot
 
-		if proInterface, ok := myPressureReader.(sensors.AirReader); ok {
-			hum, humError := proInterface.Humidity()
+		if h, ok := myPressureReader.(sensors.HumidityReader); ok && h.HasHumidity() {
+			hum, humError := h.Humidity()
 			if humError == nil {
 				mySituation.BaroHumidity = float32(hum)
 			}
+		}
+		if proInterface, ok := myPressureReader.(sensors.AirReader); ok {
 			gas, gasError := proInterface.GasResistance()
 			if gasError == nil {
 				mySituation.BaroGasResistance = float32(gas)
@@ -371,31 +404,67 @@ func tempAndPressureSender() {
 	//mySituation.BaroVerticalSpeed = 99999
 }
 
+// imuAddrs are the IMU addresses: AD0/SDO low, then high.
+var imuAddrs = []byte{0x68, 0x69}
+
 func initIMU(i2cbus embd.I2CBus) (ok bool) {
+	for _, addr := range imuAddrs {
+		imu, name, hasMag := detectIMU(&i2cbus, addr)
+		if imu == nil {
+			continue
+		}
+		magName := ""
+		if hasMag {
+			magName = "built into " + name
+		} else {
+			// An IMU without a magnetometer of its own takes a standalone one
+			// if there is one on the bus (RB-01 kits: GY-271, BMM150, ...).
+			if mag, err := sensors.DetectMagnetometer(&i2cbus); err == nil {
+				log.Printf("IMU %s paired with magnetometer %s\n", name, mag.Name())
+				imu = sensors.NewCompositeIMU(imu, mag)
+				magName = mag.Name()
+			} else {
+				log.Printf("IMU %s: no magnetometer of its own and none on the bus\n", name)
+			}
+		}
+		myIMUReader = imu
+		globalStatus.IMU_Chip = fmt.Sprintf("%s at 0x%02x", name, addr)
+		globalStatus.Mag_Chip = magName
+		return true
+	}
+	return false
+}
+
+// detectIMU identifies and starts the IMU at addr. hasMag is false for a chip
+// set without a magnetometer that is read, or one whose own is not certain
+// (MPU-6500/6050, unknown MPU), so that initIMU looks for a standalone one.
+// New chip IDs go after the existing ones, so the hardware already in the
+// field keeps its detection order.
+func detectIMU(i2cbus *embd.I2CBus, addr byte) (imu sensors.IMUReader, name string, hasMag bool) {
 	// Check if the chip is the ICM-20948 or MPU-9250.
-	v, err := i2cbus.ReadByteFromReg(0x68, ICMREG_WHO_AM_I)
+	v, err := (*i2cbus).ReadByteFromReg(addr, ICMREG_WHO_AM_I)
 	if err != nil {
-		log.Printf("Error identifying IMU: %s\n", err.Error())
-		return false
+		if addr == imuAddrs[0] {
+			log.Printf("Error identifying IMU: %s\n", err.Error())
+		}
+		return nil, "", false
 	}
 
 	if v == MPUREG_WHO_AM_I_VAL_BMI270 {
 		log.Printf("MPU detected (%02x).\n", v)
-		imu, err := sensors.NewBMI270(&i2cbus)
+		imu, err := sensors.NewBMI270At(i2cbus, addr)
 		if err == nil {
-			myIMUReader = imu
-			return true
+			return imu, "BMI270", false
 		} else {
 			log.Printf("Error identifying IMU: %s\n", err.Error())
 		}
 	}
 
-	if v == MPUREG_WHO_AM_I_VAL_GY85 {
+	if sensors.IsITG3200ID(v) {
 		log.Printf("MPU detected (%02x).\n", v)
-		imu, err := sensors.NewGY85(&i2cbus)
+		imu, err := sensors.NewGY85At(i2cbus, addr)
 		if err == nil {
-			myIMUReader = imu
-			return true
+			return imu, "GY-85 (ITG-3200/3205 + ADXL345)", imu.HasMagnetometer()
 		} else {
 			log.Printf("Error identifying IMU: %s\n", err.Error())
 		}
@@ -405,56 +474,79 @@ func initIMU(i2cbus embd.I2CBus) (ok bool) {
 	// I2C address 0x68), distinguished by value; the MPU-9250 family reports
 	// its ID in a different register (0x75). Check register 0x00 first, then
 	// fall back to the MPU register.
-	icmBmxID, err := i2cbus.ReadByteFromReg(0x68, ICMREG_WHO_AM_I) // 0x00, shared by ICM-20948 and BMX160
-
-	if err != nil {
-		log.Printf("Error identifying IMU: %s\n", err.Error())
-		return false
-	}
+	icmBmxID := v // 0x00, shared by ICM-20948 and BMX160
 
 	switch icmBmxID {
 	case BMXREG_WHO_AM_I_VAL:
 		log.Println("BMX160 detected.")
-		imu, err := sensors.NewBMX160(&i2cbus)
+		imu, err := sensors.NewBMX160At(i2cbus, addr)
 		if err != nil {
 			log.Printf("Error initializing BMX160: %s\n", err.Error())
-			return false
+			return nil, "", false
 		}
-		myIMUReader = imu
-		return true
+		return imu, "BMX160", imu.HasMagnetometer()
 	case ICMREG_WHO_AM_I_VAL:
-		log.Println("ICM-20948 detected.")
-		imu, err := sensors.NewICM20948(&i2cbus)
+		log.Printf("ICM-20948 detected at 0x%02x.\n", addr)
+		imu, err := sensors.NewICM20948At(i2cbus, addr)
 		if err != nil {
 			log.Printf("Error initializing ICM-20948: %s\n", err.Error())
-			return false
+			return nil, "", false
 		}
-		myIMUReader = imu
-		return true
+		return imu, "ICM-20948", true
 	}
 
 	// Fall back to the MPU-9250 family, which uses a different WHO_AM_I register.
-	mpuID, err := i2cbus.ReadByteFromReg(0x68, MPUREG_WHO_AM_I) // 0x75
+	mpuID, err := (*i2cbus).ReadByteFromReg(addr, MPUREG_WHO_AM_I) // 0x75
 	if err != nil {
 		log.Printf("Error identifying IMU: %s\n", err.Error())
-		return false
+		return nil, "", false
 	}
 
 	switch mpuID {
 	case MPUREG_WHO_AM_I_VAL, MPUREG_WHO_AM_I_VAL_9255, MPUREG_WHO_AM_I_VAL_6500,
 		MPUREG_WHO_AM_I_VAL_60X0, MPUREG_WHO_AM_I_VAL_UNKNOWN:
-		log.Printf("MPU detected (%02x).\n", mpuID)
-		imu, err := sensors.NewMPU9250(&i2cbus)
+		log.Printf("MPU detected (%02x) at 0x%02x.\n", mpuID, addr)
+		imu, err := sensors.NewMPU9250At(i2cbus, addr)
 		if err != nil {
 			log.Printf("Error initializing MPU: %s\n", err.Error())
-			return false
+			return nil, "", false
 		}
-		myIMUReader = imu
-		return true
+		// The MPU-9250/9255 carry an AK8963; the others may have nothing.
+		return imu, fmt.Sprintf("MPU (%02x)", mpuID), mpuID == MPUREG_WHO_AM_I_VAL || mpuID == MPUREG_WHO_AM_I_VAL_9255
+	case sensors.ICM42688_WHO_AM_I_VAL:
+		log.Printf("ICM-42688-P detected at 0x%02x.\n", addr)
+		imu, err := sensors.NewICM42688(i2cbus, addr)
+		if err != nil {
+			log.Printf("Error initializing ICM-42688-P: %s\n", err.Error())
+			return nil, "", false
+		}
+		return imu, "ICM-42688-P", false
 	}
 
-	log.Printf("Could not identify IMU. reg0x00=%02x, reg0x75=%02x.\n", icmBmxID, mpuID)
-	return false
+	// Chip IDs in register 0x00 that an MPU-6050 could also read there (it
+	// holds trim bits): checked only after the MPU register said it is not
+	// one, and each driver confirms its chip before writing.
+	switch icmBmxID {
+	case BMXREG_WHO_AM_I_VAL_BMI160:
+		log.Printf("BMI160 detected at 0x%02x.\n", addr)
+		imu, err := sensors.NewBMX160At(i2cbus, addr)
+		if err != nil {
+			log.Printf("Error initializing BMI160: %s\n", err.Error())
+			return nil, "", false
+		}
+		return imu, "BMI160", false
+	case sensors.BMI08X_GYRO_CHIP_ID:
+		imu, err := sensors.NewBMI08x(i2cbus, addr)
+		if err != nil {
+			log.Printf("Error initializing BMI088/BMI055: %s\n", err.Error())
+			return nil, "", false
+		}
+		log.Printf("%s detected at 0x%02x.\n", imu.Name(), addr)
+		return imu, imu.Name(), false
+	}
+
+	log.Printf("Could not identify IMU at 0x%02x. reg0x00=%02x, reg0x75=%02x.\n", addr, icmBmxID, mpuID)
+	return nil, "", false
 }
 
 
@@ -462,6 +554,75 @@ func initIMU(i2cbus embd.I2CBus) (ok bool) {
 // AHRSLastAttitudeTime is not: the GPS attitude of an installation without an IMU
 // stamps it too.
 var lastIMUReadTime time.Time
+
+// magHealth is the magGate verdict of the last IMU read, which mySituation does not
+// keep, for the sensors addon (publishSensorHealth).
+var magHealth struct {
+	sync.Mutex
+	lastGood time.Time // stratux clock of the last sample magGate accepted
+	why      string    // why the last sample was refused, "" if accepted
+}
+
+// noteMagSample records the magnetometer verdict of one good IMU read.
+func noteMagSample(t time.Time, ok bool, why string) {
+	magHealth.Lock()
+	defer magHealth.Unlock()
+	if ok {
+		magHealth.lastGood, magHealth.why = t, ""
+	} else {
+		magHealth.why = why
+	}
+}
+
+// resetMagHealth forgets the last connection's verdicts: a new one may be a different chip.
+func resetMagHealth() {
+	magHealth.Lock()
+	defer magHealth.Unlock()
+	magHealth.lastGood, magHealth.why = time.Time{}, ""
+}
+
+// ageMsOrNever is the stratux-clock age of t in ms, -1 for a zero t (never).
+func ageMsOrNever(t time.Time) int64 {
+	if t.IsZero() {
+		return -1
+	}
+	return stratuxClock.Since(t).Milliseconds()
+}
+
+// publishSensorHealth copies into globalStatus what the RB-01 sensors addon
+// (web/RB-01/addons/js/sensors.js) needs and no other field carries: sample ages,
+// the magnetometer verdict, the EMS feed and the attitude sources. The addon decides
+// every state from those and the rest of /status, /situation and /getSettings.
+// Called once a second by updateStatus.
+func publishSensorHealth() {
+	globalStatus.IMU_AgeMs = ageMsOrNever(lastIMUReadTime) // written unlocked by the IMU loop, as the stats log reads it
+
+	magHealth.Lock()
+	globalStatus.Mag_AgeMs = ageMsOrNever(magHealth.lastGood)
+	globalStatus.Mag_Fault = magHealth.why
+	magHealth.Unlock()
+
+	globalStatus.EMS_AgeMs = -1
+	if ems.emsDataMutex != nil {
+		ems.emsDataMutex.Lock()
+		if !ems.lastFrame.IsZero() {
+			globalStatus.EMS_AgeMs = time.Since(ems.lastFrame).Milliseconds() // wall clock, as ems.go stamps it
+		}
+		globalStatus.EMS_OAT_Received = ems.emsReceived["outsidetemperature"]
+		ems.emsDataMutex.Unlock()
+	}
+
+	// Every source, listed in AttitudeSourcePriority or not, so the page can tell a
+	// source that delivers without being listed. attitudeSourceHealth takes muAttitude.
+	healthy := attitudeSourceHealth([]string{ATT_SRC_INTERNAL, ATT_SRC_NETWORK, ATT_SRC_RBSERIAL}, stratuxClock.Time)
+	mySituation.muAttitude.Lock()
+	active := activeAttitudeSource
+	internalAge := ageMsOrNever(internalAttitudeTime)
+	mySituation.muAttitude.Unlock()
+	globalStatus.Attitude_Healthy = healthy
+	globalStatus.Attitude_Active = active
+	globalStatus.Attitude_InternalAgeMs = internalAge
+}
 
 // invalidateAttitudeLocked marks every IMU-derived value of mySituation as not
 // available, ahrs.Invalid, the way the displays and the outputs recognise it. The
@@ -523,6 +684,8 @@ func sensorAttitudeSender() {
 		// a usable sample this run, so an IMU with no magnetometer never alerts.
 		magSeen bool
 		magBad  int
+		// magCheck decides whether each magnetometer sample is a field.
+		magCheck magGate
 		// imu-read is up, raised when the IMU was given up on.
 		imuAlerted bool
 	)
@@ -588,6 +751,8 @@ func sensorAttitudeSender() {
 		}
 
 		failNum = 0
+		magCheck = magGate{} // a new connection may be a different magnetometer
+		resetMagHealth()     // and the sensors addon must not show the old one's verdicts
 		<-timer.C
 		time.Sleep(950 * time.Millisecond)
 		for globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected {
@@ -715,14 +880,27 @@ func sensorAttitudeSender() {
 			}
 			failNum = 0
 			lastIMUReadTime = stratuxClock.Time
-			if magError == nil && magSampleUsable(m.M1, m.M2, m.M3) {
+			// RB-HLR-ATT-310/312/314: not a field, a stuck or frozen sensor, a spike.
+			magOK, magWhy := false, ""
+			if magError == nil {
+				norm, calibrated := magGateNorm(m.M1, m.M2, m.M3)
+				magOK, magWhy = magCheck.check([3]float64{m.M1, m.M2, m.M3}, norm, calibrated)
+			} else {
+				magWhy = magError.Error()
+			}
+			noteMagSample(lastIMUReadTime, magOK, magWhy) // the sensors addon (publishSensorHealth)
+			if magOK {
 				if magBad >= magFailReads {
 					removeSingleSystemError("mag-sensor-read")
 				}
 				magSeen, magBad = true, 0
 			} else if magSeen {
+				why := magWhy
+				if magError != nil {
+					why = magError.Error()
+				}
 				if magBad++; magBad == magFailReads {
-					addSingleSystemErrorf("mag-sensor-read", "AHRS Error: the magnetometer stopped giving a usable field, magnetic heading lost")
+					addSingleSystemErrorf("mag-sensor-read", "AHRS Error: the magnetometer stopped giving a usable field, magnetic heading lost: %s", why)
 				}
 			}
 			if magError != nil {
@@ -730,11 +908,12 @@ func sensorAttitudeSender() {
 					log.Printf("AHRS Magnetometer Error, not using for this run: %s\n", magError)
 				}
 				m.MValid = false
-			} else if !magSampleUsable(m.M1, m.M2, m.M3) {
-				// Not a usable field vector. Clear MValid so the AHRS does not
-				// fuse it either: it is set from magError alone above, and some
-				// drivers (sensors/bmi270.go) report an all-zero magnetometer
-				// with a nil error.
+			} else if !magOK {
+				// Clear MValid so the AHRS does not fuse it either: it is set
+				// from magError alone above.
+				if globalSettings.DEBUG {
+					log.Printf("AHRS Magnetometer sample rejected: %s\n", magWhy)
+				}
 				m.MValid = false
 			} else {
 				MagnetometerDataMutex.Lock()
@@ -1234,13 +1413,6 @@ func accelRestOffset(a [3]float64) (axis int, offset float64, err error) {
 		return axis, offset, fmt.Errorf("axis %d would need %+.3f g, more than %.2f g: not at rest, or wrong AccelGain", axis, offset, restOffsetLimit)
 	}
 	return axis, offset, nil
-}
-
-// magSampleUsable rejects a magnetometer sample with a near-zero axis. A stuck
-// or unpopulated axis does not make the heading noisy, it makes it meaningless.
-func magSampleUsable(m1, m2, m3 float64) bool {
-	const deadband = 5.0
-	return math.Abs(m1) >= deadband && math.Abs(m2) >= deadband && math.Abs(m3) >= deadband
 }
 
 // makeMagOrientationQuaternion composes the magnetometer alignment out of the

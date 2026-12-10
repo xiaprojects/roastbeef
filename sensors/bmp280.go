@@ -154,6 +154,29 @@ func (bmp *BMP280) Pressure() (float64, error) {
 	return d.Pressure, nil
 }
 
+// HasHumidity reports whether the chip is a BME280, which measures humidity.
+func (bmp *BMP280) HasHumidity() bool {
+	return bmp.sensor != nil && bmp.sensor.HasHumiditySensor()
+}
+
+// errNoHumidity is the humidity error of a plain BMP280.
+var errNoHumidity = errors.New("BMP280 has no humidity sensor")
+
+// Humidity returns the relative humidity in % measured by a BME280.
+func (bmp *BMP280) Humidity() (float64, error) {
+	if !bmp.running {
+		return 0, errBMP
+	}
+	if !bmp.HasHumidity() {
+		return 0, errNoHumidity
+	}
+	d := bmp.data
+	if bmp.isReset(d) {
+		return 0, ErrPressureSensorReset
+	}
+	return d.Humidity, nil
+}
+
 // Close stops the measurements of the BMP280
 func (bmp *BMP280) Close() {
 	bmp.running = false

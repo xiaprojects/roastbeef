@@ -243,3 +243,35 @@ indicated airspeed failed for the lack of a fix.**
 "No fix" is `GPSFixQuality` 0 as the daemon publishes it, so this inherits the GPS currency
 limit (RB-HLR-SIT-070, 3 s) and its open finding (RB-HLR-SIT-080). The top bar's slot
 has no failure marking; not specified, for the review.
+
+## Speed trend
+
+### RB-HLR-SPD-240 — The speed trend vector points at the speed six seconds ahead
+
+**The system shall draw on the attitude plate's speed tape a bar from the pointer line to
+the speed predicted six seconds ahead at the present rate of change of the displayed speed,
+on the tape's own scale, shall not draw it for a predicted change under 2 units of the
+pilot's speed unit, and shall stop it at 30cqmin with an arrowhead.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `createRateFilter()`,
+  `trendVector()`, `updateSpeedTrend()`; `attitude.html` `.attitude-speed-trend`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a new cue (competitor gap list, rank 6). The rate is taken from the displayed
+speed smoothed with a 1 s time constant and its derivative smoothed again over 1.5 s, so a
+GPS speed that steps once a second does not spike it. A change of speed source (IAS to GS
+or back) starts the rate again: the step between the two is not an acceleration.
+
+### RB-HLR-SPD-250 — No speed trend on a failed ground speed
+
+**The system shall not draw the speed trend vector while the speed source is the ground
+speed and the GPS has no fix.**
+
+- **Parent:** RB-SYS-SPD-050
+- **Source:** `web/RB-01/plates/js/SixPackInstruments.js` `updateSpeedTrend()`
+- **Verification:** test
+- **Derived:** no
+
+The same condition marks the speed box failed (RB-HLR-SPD-230).

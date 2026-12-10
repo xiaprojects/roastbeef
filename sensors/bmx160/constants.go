@@ -16,8 +16,10 @@ const (
 	BMM150_PWR_CNTRL_MSK      = 0x01
 	BMM150_START_UP_TIME      = 3 // Start-up time delay, in ms.
 
-	// BMI160 unique chip identifier.
-	BMI160_CHIP_ID = 0xD8
+	// Chip identifiers in register 0x00: the BMX160 (BMI160 + BMM150) and the
+	// plain BMI160, which share the IMU register map.
+	ChipIDBMX160 = 0xD8
+	ChipIDBMI160 = 0xD1
 
 	// BMI160 register map.
 	BMI160_CHIP_ID_ADDR       = 0x00

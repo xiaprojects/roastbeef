@@ -21,15 +21,20 @@ type MPU9250 struct {
 }
 
 // NewMPU9250 returns an instance of the MPU9250 IMUReader, connected to an
-// MPU9250 attached on the I2C bus with either valid address.
+// MPU9250 attached on the I2C bus at 0x68 (AD0 low).
 func NewMPU9250(i2cbus *embd.I2CBus) (*MPU9250, error) {
+	return NewMPU9250At(i2cbus, 0x68)
+}
+
+// NewMPU9250At is NewMPU9250 at addr: 0x68 (AD0 low) or 0x69 (AD0 high).
+func NewMPU9250At(i2cbus *embd.I2CBus, addr byte) (*MPU9250, error) {
 	var (
 		m   MPU9250
 		mpu *mpu9250.MPU9250
 		err error
 	)
 
-	mpu, err = mpu9250.NewMPU9250(i2cbus, mpu9250GyroRange, mpu9250AccelRange, mpu9250UpdateFreq, true, false)
+	mpu, err = mpu9250.NewMPU9250At(i2cbus, addr, mpu9250GyroRange, mpu9250AccelRange, mpu9250UpdateFreq, true, false)
 	if err != nil {
 		return nil, err
 	}
