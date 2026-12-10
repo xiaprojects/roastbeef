@@ -10,22 +10,28 @@
     "local_code": "TOMAZ",
     "ident": "IT-0001",
     "iso_country": "IT",
-    "length_ft": 1148,
+    "length_ft": 2133,
     "width_ft": 66,
-    "QFU": "36",
-    "heading": 360
+    "QFU": "25",
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "San Sepolcro Airfield",
-    "gps_code": "IT-0003",
+    "gps_code": "LIQF",
     "freq": "",
     "Lat": 43.55916,
     "Lon": 12.155903,
     "Ele": 320,
     "local_code": "AR01",
     "ident": "IT-0003",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "icao_code": "LIQF",
+    "length_ft": 2887,
+    "width_ft": 59,
+    "QFU": "20",
+    "heading": 200
   },
   {
     "type": "small_airport",
@@ -41,7 +47,8 @@
     "length_ft": 2100,
     "width_ft": 65,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "concrete"
   },
   {
     "type": "small_airport",
@@ -56,7 +63,8 @@
     "iso_country": "IT",
     "length_ft": 1804,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -68,10 +76,7 @@
     "Ele": 164.9,
     "local_code": "TPCVE",
     "ident": "IT-0006",
-    "iso_country": "IT",
-    "length_ft": 2822,
-    "QFU": "36",
-    "heading": 360
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -86,7 +91,8 @@
     "iso_country": "IT",
     "length_ft": 1312,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -96,18 +102,19 @@
     "Lat": 37.19222,
     "Lon": 14.613297,
     "Ele": 452,
-    "local_code": "CTGMM",
+    "local_code": "CT07",
     "ident": "IT-0009",
     "iso_country": "IT",
     "length_ft": 754,
     "width_ft": 131,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Calatabiano (Aviosuperficie Angelo D'Arrigo)",
-    "gps_code": "IT-0010",
+    "gps_code": "LICN",
     "freq": "",
     "Lat": 37.799561,
     "Lon": 15.22775,
@@ -118,7 +125,8 @@
     "icao_code": "LICN",
     "length_ft": 1640,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -133,7 +141,8 @@
     "iso_country": "IT",
     "length_ft": 1312,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -148,7 +157,8 @@
     "iso_country": "IT",
     "length_ft": 2756,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -163,7 +173,8 @@
     "iso_country": "IT",
     "length_ft": 2362,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -178,7 +189,8 @@
     "iso_country": "IT",
     "length_ft": 1969,
     "QFU": "26",
-    "heading": 260
+    "heading": 260,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -192,7 +204,8 @@
     "iso_country": "IT",
     "length_ft": 1640,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -207,13 +220,14 @@
     "iso_country": "IT",
     "length_ft": 1640,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Campo di Volo Capo d'Orlando",
     "gps_code": "IT-0018",
-    "freq": "",
+    "freq": "130.000",
     "Lat": 38.126421,
     "Lon": 14.707904,
     "Ele": 4.9,
@@ -221,8 +235,9 @@
     "ident": "IT-0018",
     "iso_country": "IT",
     "length_ft": 1181,
-    "QFU": "19",
-    "heading": 190
+    "QFU": "20",
+    "heading": 200,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -236,7 +251,8 @@
     "iso_country": "IT",
     "length_ft": 1476,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -252,7 +268,8 @@
     "length_ft": 1115,
     "width_ft": 197,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -266,7 +283,8 @@
     "iso_country": "IT",
     "length_ft": 1083,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -281,7 +299,8 @@
     "iso_country": "IT",
     "length_ft": 820,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -297,7 +316,8 @@
     "length_ft": 1476,
     "width_ft": 98,
     "QFU": "26",
-    "heading": 260
+    "heading": 260,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -312,7 +332,8 @@
     "iso_country": "IT",
     "length_ft": 1640,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -327,12 +348,13 @@
     "iso_country": "IT",
     "length_ft": 1969,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
     "name": "Scalea Airport",
-    "gps_code": "IT-0030",
+    "gps_code": "LICK",
     "freq": "128.450",
     "Lat": 39.776188,
     "Lon": 15.811343,
@@ -340,10 +362,12 @@
     "local_code": "CS08",
     "ident": "IT-0030",
     "iso_country": "IT",
+    "icao_code": "LICK",
     "length_ft": 4921,
     "width_ft": 98,
+    "QFU": "27",
     "heading": 89,
-    "QFU": "27"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -358,7 +382,8 @@
     "iso_country": "IT",
     "length_ft": 1476,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -376,13 +401,18 @@
     "type": "small_airport",
     "name": "Ivrea Montalto Dora Airfield",
     "gps_code": "IT-0035",
-    "freq": "",
+    "freq": "130.000",
     "Lat": 45.487546,
     "Lon": 7.84323,
-    "Ele": 246,
+    "Ele": 246.9,
     "local_code": "TO10",
     "ident": "IT-0035",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 2621,
+    "width_ft": 72,
+    "QFU": "32",
+    "heading": 143,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -398,7 +428,8 @@
     "length_ft": 1476,
     "width_ft": 82,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -473,7 +504,8 @@
     "length_ft": 2460,
     "width_ft": 65,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -500,7 +532,8 @@
     "iso_country": "IT",
     "length_ft": 2625,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -517,7 +550,7 @@
   {
     "type": "small_airport",
     "name": "Castelnuovo Don Bosco Airfield",
-    "gps_code": "IT-0048",
+    "gps_code": "LILF",
     "freq": "130.000",
     "Lat": 45.024444,
     "Lon": 7.966389,
@@ -527,20 +560,26 @@
     "iso_country": "IT",
     "length_ft": 2460,
     "width_ft": 82,
+    "QFU": "33",
     "heading": 150,
-    "QFU": "33"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Chavez-Marini Airfield",
     "gps_code": "IT-0049",
-    "freq": "",
+    "freq": "130.000",
     "Lat": 46.134167,
     "Lon": 8.306333,
-    "Ele": 278,
+    "Ele": 281,
     "local_code": "VBMAS",
     "ident": "IT-0049",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 2559,
+    "width_ft": 82,
+    "QFU": "19",
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -567,7 +606,8 @@
     "length_ft": 1476,
     "width_ft": 98,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -601,7 +641,7 @@
     "Lat": 45.708725,
     "Lon": 8.595706,
     "Ele": 213.1,
-    "local_code": "NOBRT",
+    "local_code": "NO01",
     "ident": "IT-0054",
     "iso_country": "IT"
   },
@@ -618,7 +658,8 @@
     "iso_country": "IT",
     "length_ft": 1477,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -634,7 +675,8 @@
     "length_ft": 1575,
     "width_ft": 66,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -661,7 +703,8 @@
     "iso_country": "IT",
     "length_ft": 1969,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -677,19 +720,20 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie Bosio Guido",
+    "name": "Bosio Guido Airfield",
     "gps_code": "IT-0062",
     "freq": "130.000",
     "Lat": 44.434208,
     "Lon": 7.632153,
     "Ele": 457.2,
-    "local_code": "CNCST",
+    "local_code": "CN05",
     "ident": "IT-0062",
     "iso_country": "IT",
     "length_ft": 1575,
     "width_ft": 82,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -705,7 +749,8 @@
     "length_ft": 1378,
     "width_ft": 66,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -733,15 +778,16 @@
     "length_ft": 1477,
     "width_ft": 82,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
-    "name": "Altiporto Chamois",
+    "name": "Chamois Altiport",
     "gps_code": "IT-0067",
     "freq": "",
-    "Lat": 45.833793,
-    "Lon": 7.618504,
+    "Lat": 45.833502,
+    "Lon": 7.617651,
     "Ele": 1706.9,
     "local_code": "AOCHA",
     "ident": "IT-0067",
@@ -761,7 +807,7 @@
   },
   {
     "type": "small_airport",
-    "name": "Falchi della Baraggia Airfield",
+    "name": "Airfield ASD Carisio Gliding Club",
     "gps_code": "IT-0069",
     "freq": "",
     "Lat": 45.446617,
@@ -784,7 +830,8 @@
     "iso_country": "IT",
     "length_ft": 2133,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -812,7 +859,8 @@
     "length_ft": 1148,
     "width_ft": 75,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -827,7 +875,8 @@
     "iso_country": "IT",
     "length_ft": 1969,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -855,7 +904,8 @@
     "length_ft": 1213,
     "width_ft": 82,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -941,12 +991,13 @@
     "iso_country": "IT",
     "length_ft": 1200,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "La Comina Airfield",
-    "gps_code": "IT-0086",
+    "gps_code": "LIKL",
     "freq": "",
     "Lat": 45.991852,
     "Lon": 12.65399,
@@ -958,7 +1009,7 @@
   {
     "type": "small_airport",
     "name": "Guglielmo Zamboni Airfield",
-    "gps_code": "IT-0087",
+    "gps_code": "LIKO",
     "freq": "128.450",
     "Lat": 44.475,
     "Lon": 11.541664,
@@ -969,7 +1020,8 @@
     "length_ft": 2756,
     "width_ft": 59,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -997,7 +1049,8 @@
     "length_ft": 2625,
     "width_ft": 98,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1013,7 +1066,8 @@
     "length_ft": 2300,
     "width_ft": 100,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1051,7 +1105,8 @@
     "iso_country": "IT",
     "length_ft": 1476,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1080,7 +1135,7 @@
   {
     "type": "small_airport",
     "name": "Aviosuperficie Sabaudia",
-    "gps_code": "IT-0096",
+    "gps_code": "LISB",
     "freq": "",
     "Lat": 41.333611,
     "Lon": 13.021389,
@@ -1103,7 +1158,8 @@
     "length_ft": 1640,
     "width_ft": 98,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1119,7 +1175,7 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie \"Tuscania\"",
+    "name": "Tuscania Airfield",
     "gps_code": "IT-0099",
     "freq": "127.000",
     "Lat": 42.410446,
@@ -1130,7 +1186,8 @@
     "iso_country": "IT",
     "length_ft": 1641,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1170,7 +1227,8 @@
     "length_ft": 1411,
     "width_ft": 98,
     "QFU": "26",
-    "heading": 260
+    "heading": 260,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1185,8 +1243,9 @@
     "iso_country": "IT",
     "length_ft": 2166,
     "width_ft": 82,
+    "QFU": "33",
     "heading": 148,
-    "QFU": "33"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1287,7 +1346,7 @@
   {
     "type": "small_airport",
     "name": "Litorale di Caorle Airfield",
-    "gps_code": "IT-0113",
+    "gps_code": "LIKE",
     "freq": "118.125",
     "Lat": 45.611944,
     "Lon": 12.814722,
@@ -1298,7 +1357,8 @@
     "length_ft": 2625,
     "width_ft": 98,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1338,19 +1398,20 @@
   },
   {
     "type": "small_airport",
-    "name": "Il Nido delle Acquile Airfield",
+    "name": "Ceraso Airfield/Aero Club I Templari",
     "gps_code": "IT-0117",
     "freq": "130.000",
     "Lat": 40.93769,
     "Lon": 16.497,
     "Ele": 494.1,
-    "local_code": "BA05",
+    "local_code": "BAALT",
     "ident": "IT-0117",
     "iso_country": "IT",
-    "length_ft": 525,
-    "width_ft": 82,
-    "QFU": "36",
-    "heading": 360
+    "length_ft": 2500,
+    "width_ft": 92,
+    "QFU": "30",
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1366,7 +1427,8 @@
     "length_ft": 2625,
     "width_ft": 164,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1382,7 +1444,8 @@
     "length_ft": 2297,
     "width_ft": 82,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1398,7 +1461,8 @@
     "length_ft": 1148,
     "width_ft": 59,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1438,7 +1502,8 @@
     "length_ft": 1640,
     "width_ft": 131,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1454,7 +1519,8 @@
     "length_ft": 1558,
     "width_ft": 66,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -1470,11 +1536,12 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
-    "name": "\"Delta Club Napoli\" Airfield",
+    "name": "Delta Club Napoli Airfield",
     "gps_code": "IT-0126",
     "freq": "",
     "Lat": 41.065757,
@@ -1486,7 +1553,8 @@
     "length_ft": 1837,
     "width_ft": 66,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1503,14 +1571,18 @@
   {
     "type": "small_airport",
     "name": "Caposile Airfield",
-    "gps_code": "IT-0129",
+    "gps_code": "LIKI",
     "freq": "",
     "Lat": 45.56529,
     "Lon": 12.576835,
     "Ele": 0,
     "local_code": "VECAP",
     "ident": "IT-0129",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 1476,
+    "width_ft": 72,
+    "QFU": "22",
+    "heading": 220
   },
   {
     "type": "small_airport",
@@ -1537,7 +1609,8 @@
     "iso_country": "IT",
     "length_ft": 2300,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1587,7 +1660,8 @@
     "iso_country": "IT",
     "length_ft": 2133,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1615,7 +1689,8 @@
     "length_ft": 951,
     "width_ft": 98,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1655,7 +1730,8 @@
     "length_ft": 1476,
     "width_ft": 66,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1694,7 +1770,8 @@
     "length_ft": 2362,
     "width_ft": 131,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1722,7 +1799,8 @@
     "length_ft": 820,
     "width_ft": 82,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1737,7 +1815,8 @@
     "iso_country": "IT",
     "length_ft": 1477,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1753,33 +1832,25 @@
     "length_ft": 3281,
     "width_ft": 98,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
-    "name": "Bibione Airfield",
-    "gps_code": "IT-0151",
-    "freq": "",
-    "Lat": 45.669654,
-    "Lon": 13.039451,
-    "Ele": 0.3,
-    "ident": "IT-0151",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
-    "name": "Aviosuperficie Olivola",
-    "gps_code": "IT-0152",
+    "name": "Benevento-Olivola Airport",
+    "gps_code": "LIRO",
     "freq": "",
     "Lat": 41.17751,
     "Lon": 14.74734,
-    "Ele": 0,
+    "Ele": 206.7,
     "local_code": "BNBEN",
     "ident": "IT-0152",
     "iso_country": "IT",
-    "length_ft": 1804,
-    "QFU": "29",
-    "heading": 290
+    "icao_code": "LIRO",
+    "length_ft": 2133,
+    "QFU": "22",
+    "heading": 220,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -1829,7 +1900,8 @@
     "length_ft": 1378,
     "width_ft": 85,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1845,7 +1917,8 @@
     "length_ft": 1739,
     "width_ft": 66,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1892,11 +1965,7 @@
     "Ele": 529.7,
     "local_code": "CBCCH",
     "ident": "IT-0161",
-    "iso_country": "IT",
-    "length_ft": 1624,
-    "width_ft": 59,
-    "QFU": "29",
-    "heading": 290
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -1947,7 +2016,8 @@
     "length_ft": 1083,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -1975,31 +2045,20 @@
   },
   {
     "type": "small_airport",
-    "name": "Flying Tigers Airfield",
-    "gps_code": "IT-0169",
-    "freq": "",
-    "Lat": 45.440878,
-    "Lon": 7.937,
-    "Ele": 228.9,
-    "local_code": "TOALB",
-    "ident": "IT-0169",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
     "name": "Kong Airfield",
     "gps_code": "IT-0170",
-    "freq": "",
+    "freq": "130.000",
     "Lat": 45.761969,
     "Lon": 9.445002,
     "Ele": 192.9,
     "local_code": "LCMON",
     "ident": "IT-0170",
     "iso_country": "IT",
-    "length_ft": 1214,
+    "length_ft": 984,
     "width_ft": 36,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -2015,7 +2074,8 @@
     "length_ft": 2625,
     "width_ft": 72,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2031,7 +2091,8 @@
     "length_ft": 1640,
     "width_ft": 59,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2059,22 +2120,6 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie Stintino",
-    "gps_code": "IT-0175",
-    "freq": "",
-    "Lat": 40.88295,
-    "Lon": 8.25418,
-    "Ele": 0,
-    "local_code": "SSSTI",
-    "ident": "IT-0175",
-    "iso_country": "IT",
-    "length_ft": 2379,
-    "width_ft": 66,
-    "QFU": "20",
-    "heading": 200
-  },
-  {
-    "type": "small_airport",
     "name": "La Filanda Airfield",
     "gps_code": "IT-0176",
     "freq": "",
@@ -2087,7 +2132,8 @@
     "length_ft": 2133,
     "width_ft": 118,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2102,8 +2148,9 @@
     "iso_country": "IT",
     "length_ft": 4600,
     "width_ft": 100,
+    "QFU": "31",
     "heading": 128,
-    "QFU": "31"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -2120,7 +2167,7 @@
   {
     "type": "small_airport",
     "name": "Sibari Fly Airfield",
-    "gps_code": "IT-0179",
+    "gps_code": "CS11",
     "freq": "",
     "Lat": 39.757785,
     "Lon": 16.437453,
@@ -2131,7 +2178,8 @@
     "length_ft": 2789,
     "width_ft": 82,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2148,7 +2196,7 @@
   {
     "type": "small_airport",
     "name": "Aliscarlino Airfield",
-    "gps_code": "IT-0181",
+    "gps_code": "LIQY",
     "freq": "130.000",
     "Lat": 42.912222,
     "Lon": 10.816667,
@@ -2159,7 +2207,8 @@
     "length_ft": 2133,
     "width_ft": 98,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2186,7 +2235,8 @@
     "length_ft": 1312,
     "width_ft": 59,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2238,7 +2288,7 @@
   {
     "type": "small_airport",
     "name": "Rivoli Avro Airfield",
-    "gps_code": "IT-0189",
+    "gps_code": "LIKH",
     "freq": "122.610",
     "Lat": 46.233786,
     "Lon": 13.072443,
@@ -2246,10 +2296,11 @@
     "local_code": "UD03",
     "ident": "IT-0189",
     "iso_country": "IT",
-    "length_ft": 1967,
+    "length_ft": 2720,
     "width_ft": 131,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -2265,7 +2316,8 @@
     "length_ft": 1476,
     "width_ft": 98,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2293,7 +2345,8 @@
     "length_ft": 1115,
     "width_ft": 82,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2320,7 +2373,8 @@
     "length_ft": 2133,
     "width_ft": 89,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2352,7 +2406,8 @@
     "length_ft": 1542,
     "width_ft": 115,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2405,7 +2460,7 @@
   {
     "type": "small_airport",
     "name": "Venaria Reale Mario Santi Airfield",
-    "gps_code": "IT-0202",
+    "gps_code": "LILW",
     "freq": "",
     "Lat": 45.130127,
     "Lon": 7.612008,
@@ -2427,7 +2482,8 @@
     "length_ft": 2133,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2442,7 +2498,8 @@
     "iso_country": "IT",
     "length_ft": 984,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2459,14 +2516,18 @@
   {
     "type": "small_airport",
     "name": "Fondone Airfield",
-    "gps_code": "IT-0206",
+    "gps_code": "LINK",
     "freq": "128.450",
     "Lat": 40.355883,
     "Lon": 18.232425,
     "Ele": 39.6,
     "local_code": "LEFON",
     "ident": "IT-0206",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 2297,
+    "width_ft": 66,
+    "QFU": "33",
+    "heading": 330
   },
   {
     "type": "small_airport",
@@ -2530,7 +2591,8 @@
     "length_ft": 1640,
     "width_ft": 82,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2546,15 +2608,16 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie Aliquirra",
-    "gps_code": "IT-0213",
+    "name": "Aliquirra Airfield",
+    "gps_code": "LIEP",
     "freq": "",
-    "Lat": 39.678,
-    "Lon": 9.46299,
-    "Ele": 0,
+    "Lat": 39.678438,
+    "Lon": 9.462163,
+    "Ele": 573.9,
     "local_code": "OGPER",
     "ident": "IT-0213",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "icao_code": "LIEP"
   },
   {
     "type": "small_airport",
@@ -2570,7 +2633,8 @@
     "length_ft": 1804,
     "width_ft": 98,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2586,7 +2650,7 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie L'Aquila",
+    "name": "L'Aquila Airfield",
     "gps_code": "IT-0216",
     "freq": "",
     "Lat": 42.300878,
@@ -2597,8 +2661,9 @@
     "iso_country": "IT",
     "length_ft": 2132,
     "width_ft": 98,
+    "QFU": "29",
     "heading": 110,
-    "QFU": "29"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2648,7 +2713,8 @@
     "length_ft": 2100,
     "width_ft": 56,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2663,8 +2729,9 @@
     "iso_country": "IT",
     "length_ft": 3280,
     "width_ft": 196,
+    "QFU": "29",
     "heading": 110,
-    "QFU": "29"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2680,7 +2747,8 @@
     "length_ft": 1969,
     "width_ft": 98,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2724,7 +2792,8 @@
     "length_ft": 2297,
     "width_ft": 98,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2740,7 +2809,8 @@
     "length_ft": 1312,
     "width_ft": 131,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2756,7 +2826,8 @@
     "length_ft": 1476,
     "width_ft": 66,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2772,7 +2843,8 @@
     "length_ft": 1509,
     "width_ft": 79,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2788,7 +2860,8 @@
     "length_ft": 1398,
     "width_ft": 82,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2804,7 +2877,8 @@
     "length_ft": 2953,
     "width_ft": 52,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "concrete"
   },
   {
     "type": "small_airport",
@@ -2856,7 +2930,8 @@
     "length_ft": 1969,
     "width_ft": 131,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2872,7 +2947,8 @@
     "length_ft": 1312,
     "width_ft": 98,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2899,7 +2975,8 @@
     "iso_country": "IT",
     "length_ft": 656,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -2914,12 +2991,13 @@
     "iso_country": "IT",
     "length_ft": 1640,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
     "name": "Corte Airfield",
-    "gps_code": "IT-0242",
+    "gps_code": "LINB",
     "freq": "130.000",
     "Lat": 40.107104,
     "Lon": 18.257618,
@@ -2927,10 +3005,12 @@
     "local_code": "LE12",
     "ident": "IT-0242",
     "iso_country": "IT",
+    "icao_code": "LINB",
     "length_ft": 3232,
     "width_ft": 66,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -2969,7 +3049,8 @@
     "length_ft": 1575,
     "width_ft": 98,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3008,7 +3089,8 @@
     "iso_country": "IT",
     "length_ft": 2690,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3060,7 +3142,8 @@
     "length_ft": 951,
     "width_ft": 82,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3088,7 +3171,8 @@
     "length_ft": 1411,
     "width_ft": 98,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3104,7 +3188,8 @@
     "length_ft": 2953,
     "width_ft": 98,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3120,7 +3205,8 @@
     "length_ft": 2297,
     "width_ft": 98,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3136,7 +3222,8 @@
     "length_ft": 1804,
     "width_ft": 177,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3152,13 +3239,14 @@
     "length_ft": 1378,
     "width_ft": 98,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Campogalliano Airfield",
     "gps_code": "IT-0259",
-    "freq": "156.725",
+    "freq": "",
     "Lat": 44.70355,
     "Lon": 10.85416,
     "Ele": 36,
@@ -3168,7 +3256,8 @@
     "length_ft": 1247,
     "width_ft": 82,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3181,10 +3270,11 @@
     "local_code": "PRCAN",
     "ident": "IT-0260",
     "iso_country": "IT",
-    "length_ft": 1312,
+    "length_ft": 1640,
     "width_ft": 66,
-    "QFU": "31",
-    "heading": 310
+    "QFU": "21",
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3212,7 +3302,8 @@
     "length_ft": 1083,
     "width_ft": 164,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3252,7 +3343,8 @@
     "length_ft": 1969,
     "width_ft": 66,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3268,7 +3360,8 @@
     "length_ft": 1969,
     "width_ft": 82,
     "QFU": "26",
-    "heading": 260
+    "heading": 260,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3284,7 +3377,8 @@
     "length_ft": 1837,
     "width_ft": 66,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3300,7 +3394,8 @@
     "length_ft": 1640,
     "width_ft": 66,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3313,7 +3408,8 @@
     "ident": "IT-0269",
     "iso_country": "IT",
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3340,11 +3436,11 @@
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie Costa d'Argento",
+    "name": "Costa d'Argento Airfield",
     "gps_code": "IT-0272",
     "freq": "",
-    "Lat": 42.495016,
-    "Lon": 11.238771,
+    "Lat": 42.495327,
+    "Lon": 11.239424,
     "Ele": 0,
     "local_code": "GRORB",
     "ident": "IT-0272",
@@ -3375,7 +3471,8 @@
     "iso_country": "IT",
     "length_ft": 1476,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3417,7 +3514,7 @@
     "type": "small_airport",
     "name": "Falcone Airfield",
     "gps_code": "IT-0278",
-    "freq": "123.450",
+    "freq": "130.000",
     "Lat": 41.105084,
     "Lon": 15.876483,
     "Ele": 150.9,
@@ -3427,11 +3524,12 @@
     "length_ft": 2133,
     "width_ft": 105,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
-    "name": "Aviosuperficie Celano",
+    "name": "Celano Airfield",
     "gps_code": "IT-0279",
     "freq": "",
     "Lat": 42.05167,
@@ -3459,7 +3557,8 @@
     "length_ft": 1837,
     "width_ft": 110,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -3475,7 +3574,8 @@
     "length_ft": 3281,
     "width_ft": 98,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3491,7 +3591,8 @@
     "length_ft": 1430,
     "width_ft": 59,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3507,7 +3608,8 @@
     "length_ft": 1247,
     "width_ft": 82,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3523,7 +3625,8 @@
     "length_ft": 1312,
     "width_ft": 98,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3540,7 +3643,7 @@
   {
     "type": "small_airport",
     "name": "Skydive Venice Airfield",
-    "gps_code": "IT-0286",
+    "gps_code": "LIVS",
     "freq": "",
     "Lat": 45.700009,
     "Lon": 12.763909,
@@ -3574,7 +3677,8 @@
     "length_ft": 1640,
     "width_ft": 66,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3590,7 +3694,8 @@
     "length_ft": 1181,
     "width_ft": 197,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3618,7 +3723,8 @@
     "length_ft": 2526,
     "width_ft": 66,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3670,7 +3776,8 @@
     "length_ft": 1969,
     "width_ft": 131,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3686,7 +3793,8 @@
     "length_ft": 1640,
     "width_ft": 98,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3714,7 +3822,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3730,7 +3839,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3746,7 +3856,8 @@
     "length_ft": 1476,
     "width_ft": 49,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3762,7 +3873,8 @@
     "length_ft": 591,
     "width_ft": 92,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3775,7 +3887,11 @@
     "local_code": "PD19",
     "ident": "IT-0307",
     "iso_country": "IT",
-    "icao_code": "LION"
+    "icao_code": "LION",
+    "length_ft": 3937,
+    "width_ft": 98,
+    "QFU": "19",
+    "heading": 190
   },
   {
     "type": "small_airport",
@@ -3791,7 +3907,8 @@
     "length_ft": 1509,
     "width_ft": 66,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3807,7 +3924,8 @@
     "length_ft": 1316,
     "width_ft": 66,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3823,7 +3941,8 @@
     "length_ft": 755,
     "width_ft": 131,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3839,7 +3958,8 @@
     "length_ft": 2001,
     "width_ft": 131,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3855,7 +3975,8 @@
     "length_ft": 1312,
     "width_ft": 148,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3871,7 +3992,8 @@
     "length_ft": 1804,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3881,13 +4003,14 @@
     "Lat": 43.122501,
     "Lon": 12.206919,
     "Ele": 240.8,
+    "local_code": "PGMAC",
     "ident": "IT-0315",
     "iso_country": "IT",
-    "local_code": "PGMAC",
     "length_ft": 1640,
     "width_ft": 66,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3917,7 +4040,8 @@
     "iso_country": "IT",
     "length_ft": 1312,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3933,7 +4057,8 @@
     "length_ft": 1542,
     "width_ft": 131,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3961,7 +4086,8 @@
     "length_ft": 1640,
     "width_ft": 82,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3977,7 +4103,8 @@
     "length_ft": 3281,
     "width_ft": 148,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -3993,7 +4120,8 @@
     "length_ft": 1148,
     "width_ft": 98,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4009,7 +4137,8 @@
     "length_ft": 2461,
     "width_ft": 82,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4025,7 +4154,8 @@
     "length_ft": 984,
     "width_ft": 98,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4041,7 +4171,8 @@
     "length_ft": 1312,
     "width_ft": 98,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4057,7 +4188,8 @@
     "length_ft": 1017,
     "width_ft": 66,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4118,7 +4250,15 @@
     "freq": "",
     "Lat": 41.474462,
     "Lon": 14.537457,
-    "Ele": 508.7
+    "Ele": 508.7,
+    "local_code": "CB05",
+    "ident": "IT-0335",
+    "iso_country": "IT",
+    "length_ft": 1624,
+    "width_ft": 59,
+    "QFU": "29",
+    "heading": 290,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -4146,7 +4286,8 @@
     "length_ft": 1020,
     "width_ft": 98,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4162,7 +4303,8 @@
     "length_ft": 1312,
     "width_ft": 82,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4178,7 +4320,8 @@
     "length_ft": 1804,
     "width_ft": 98,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4194,7 +4337,8 @@
     "length_ft": 2297,
     "width_ft": 82,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4210,7 +4354,8 @@
     "length_ft": 1280,
     "width_ft": 33,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4226,7 +4371,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4242,7 +4388,8 @@
     "length_ft": 1247,
     "width_ft": 164,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4258,7 +4405,8 @@
     "length_ft": 984,
     "width_ft": 131,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4274,7 +4422,8 @@
     "length_ft": 1280,
     "width_ft": 82,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4290,7 +4439,8 @@
     "length_ft": 1640,
     "width_ft": 66,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4306,7 +4456,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4322,7 +4473,8 @@
     "length_ft": 755,
     "width_ft": 82,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4338,7 +4490,8 @@
     "length_ft": 1716,
     "width_ft": 82,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4354,7 +4507,8 @@
     "length_ft": 1414,
     "width_ft": 98,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4370,7 +4524,8 @@
     "length_ft": 984,
     "width_ft": 98,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4386,7 +4541,8 @@
     "length_ft": 1903,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4402,7 +4558,8 @@
     "length_ft": 1755,
     "width_ft": 125,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4418,7 +4575,8 @@
     "length_ft": 1476,
     "width_ft": 66,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4446,7 +4604,8 @@
     "length_ft": 2297,
     "width_ft": 98,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4462,14 +4621,15 @@
     "length_ft": 1280,
     "width_ft": 59,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Gragnano Airfield",
     "gps_code": "IT-0362",
     "freq": "",
-    "Lat": 45,
+    "Lat": 45.0,
     "Lon": 9.581999,
     "Ele": 86.9,
     "local_code": "PCGRA",
@@ -4500,19 +4660,20 @@
   },
   {
     "type": "small_airport",
-    "name": "Bedizzole Airfield",
-    "gps_code": "IT-0366",
-    "freq": "",
-    "Lat": 45.51851,
-    "Lon": 10.449577,
-    "Ele": 189.9,
-    "local_code": "BSBED",
+    "name": "Carzago Riviera Airfield",
+    "gps_code": "IT-0476",
+    "freq": "130.000",
+    "Lat": 45.516789,
+    "Lon": 10.464759,
+    "Ele": 194.8,
+    "local_code": "BSCAR",
     "ident": "IT-0476",
     "iso_country": "IT",
     "length_ft": 2077,
     "width_ft": 164,
+    "QFU": "33",
     "heading": 15,
-    "QFU": "33"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4528,7 +4689,8 @@
     "length_ft": 1542,
     "width_ft": 65,
     "QFU": "31",
-    "heading": 310
+    "heading": 310,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4544,7 +4706,8 @@
     "length_ft": 1411,
     "width_ft": 69,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4572,7 +4735,8 @@
     "length_ft": 1476,
     "width_ft": 98,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4588,7 +4752,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4604,7 +4769,8 @@
     "length_ft": 2264,
     "width_ft": 131,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4617,10 +4783,12 @@
     "local_code": "AR04",
     "ident": "IT-0373",
     "iso_country": "IT",
+    "icao_code": "LIQQ",
     "length_ft": 1640,
     "width_ft": 66,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -4672,7 +4840,8 @@
     "length_ft": 1247,
     "width_ft": 66,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4700,7 +4869,8 @@
     "length_ft": 1969,
     "width_ft": 82,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4728,19 +4898,20 @@
   },
   {
     "type": "small_airport",
-    "name": "Gemini Flying Field",
+    "name": "Gemini",
     "gps_code": "IT-0382",
-    "freq": "",
+    "freq": "130.000",
     "Lat": 39.894733,
     "Lon": 18.189937,
     "Ele": 98.5,
-    "local_code": "LEUGN",
+    "local_code": "LE05",
     "ident": "IT-0382",
     "iso_country": "IT",
-    "length_ft": 1674,
+    "length_ft": 2066,
     "width_ft": 65,
-    "heading": 137,
-    "QFU": "32"
+    "QFU": "34",
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4756,7 +4927,8 @@
     "length_ft": 984,
     "width_ft": 33,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4783,8 +4955,8 @@
     "iso_country": "IT",
     "length_ft": 1181,
     "width_ft": 66,
-    "heading": 74,
-    "QFU": "24"
+    "QFU": "24",
+    "heading": 74
   },
   {
     "type": "small_airport",
@@ -4800,7 +4972,8 @@
     "length_ft": 2625,
     "width_ft": 131,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4816,11 +4989,12 @@
     "length_ft": 2625,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
-    "name": "Campo di Volo \"Delta Top Pegaso\"",
+    "name": "Delta Top Pegaso Airfield",
     "gps_code": "IT-0390",
     "freq": "",
     "Lat": 42.224206,
@@ -4832,7 +5006,8 @@
     "length_ft": 1312,
     "width_ft": 131,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4860,7 +5035,8 @@
     "length_ft": 2231,
     "width_ft": 98,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4876,7 +5052,8 @@
     "length_ft": 2854,
     "width_ft": 148,
     "QFU": "25",
-    "heading": 250
+    "heading": 250,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4892,7 +5069,8 @@
     "length_ft": 2362,
     "width_ft": 115,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4920,7 +5098,8 @@
     "length_ft": 1427,
     "width_ft": 82,
     "QFU": "32",
-    "heading": 320
+    "heading": 320,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4936,7 +5115,8 @@
     "length_ft": 1640,
     "width_ft": 62,
     "QFU": "26",
-    "heading": 260
+    "heading": 260,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4952,7 +5132,8 @@
     "length_ft": 984,
     "width_ft": 112,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4980,7 +5161,8 @@
     "length_ft": 1017,
     "width_ft": 75,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -4996,7 +5178,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5012,7 +5195,8 @@
     "length_ft": 2297,
     "width_ft": 39,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -5028,7 +5212,8 @@
     "length_ft": 1312,
     "width_ft": 66,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5044,7 +5229,8 @@
     "length_ft": 1739,
     "width_ft": 66,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5060,7 +5246,8 @@
     "length_ft": 820,
     "width_ft": 49,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5099,8 +5286,9 @@
     "iso_country": "IT",
     "length_ft": 2559,
     "width_ft": 98,
+    "QFU": "24",
     "heading": 60,
-    "QFU": "24"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5152,7 +5340,8 @@
     "length_ft": 951,
     "width_ft": 66,
     "QFU": "19",
-    "heading": 190
+    "heading": 190,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5337,7 +5526,8 @@
     "length_ft": 2297,
     "width_ft": 98,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5397,18 +5587,6 @@
     "Ele": 64,
     "local_code": "RNSAR",
     "ident": "IT-0445",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
-    "name": "Policoro Saline Flying Field",
-    "gps_code": "IT-0447",
-    "freq": "",
-    "Lat": 40.216161,
-    "Lon": 16.731721,
-    "Ele": 0,
-    "local_code": "MT05",
-    "ident": "IT-0447",
     "iso_country": "IT"
   },
   {
@@ -5673,7 +5851,7 @@
     "Lat": 41.891615,
     "Lon": 12.783311,
     "Ele": 170.1,
-    "local_code": "RMGAL",
+    "local_code": "RM24",
     "ident": "IT-0471",
     "iso_country": "IT"
   },
@@ -5691,7 +5869,8 @@
     "length_ft": 2132,
     "width_ft": 65,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -5712,7 +5891,9 @@
     "freq": "",
     "Lat": 42.1447222,
     "Lon": 12.6333333,
-    "Ele": 29.9
+    "Ele": 29.9,
+    "ident": "IT-0474",
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -5725,15 +5906,6 @@
     "local_code": "AQCOR",
     "ident": "IT-0475",
     "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
-    "name": "Carzago Riviera Airfield",
-    "gps_code": "IT-0476",
-    "freq": "130.000",
-    "Lat": 45.516789,
-    "Lon": 10.464759,
-    "Ele": 194.8
   },
   {
     "type": "small_airport",
@@ -5820,18 +5992,6 @@
   },
   {
     "type": "small_airport",
-    "name": "La Strozza Airfield",
-    "gps_code": "IT-0487",
-    "freq": "",
-    "Lat": 44.894653,
-    "Lon": 11.669125,
-    "Ele": 0,
-    "local_code": "FEFRA",
-    "ident": "IT-0487",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
     "name": "Francesco Cantelmo Airfield",
     "gps_code": "IT-0488",
     "freq": "",
@@ -5840,18 +6000,6 @@
     "Ele": 0,
     "local_code": "VTTES",
     "ident": "IT-0488",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
-    "name": "Pellicano Airfield",
-    "gps_code": "IT-0489",
-    "freq": "",
-    "Lat": 44.847222,
-    "Lon": 7.562222,
-    "Ele": 247.8,
-    "local_code": "TOVIR",
-    "ident": "IT-0489",
     "iso_country": "IT"
   },
   {
@@ -5941,14 +6089,15 @@
   {
     "type": "small_airport",
     "name": "AvioSciacca Airfield",
-    "gps_code": "IT-0497",
+    "gps_code": "LICS",
     "freq": "",
-    "Lat": 37.528056,
-    "Lon": 13.003611,
+    "Lat": 37.528809,
+    "Lon": 13.003122,
     "Ele": 61,
     "local_code": "AGSCI",
     "ident": "IT-0497",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "icao_code": "LICS"
   },
   {
     "type": "small_airport",
@@ -5978,8 +6127,8 @@
     "name": "Selva Negra Airfield",
     "gps_code": "IT-0501",
     "freq": "",
-    "Lat": 42.406825,
-    "Lon": 11.396192,
+    "Lat": 42.406981,
+    "Lon": 11.395237,
     "Ele": 0,
     "local_code": "GRCAP",
     "ident": "IT-0501",
@@ -6080,7 +6229,8 @@
     "iso_country": "IT",
     "length_ft": 640,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6111,8 +6261,8 @@
     "name": "Le Prata Private Airfield",
     "gps_code": "IT-0513",
     "freq": "",
-    "Lat": 43.74537,
-    "Lon": 10.404967,
+    "Lat": 43.745788,
+    "Lon": 10.405136,
     "Ele": 3,
     "local_code": "PISGT",
     "ident": "IT-0513",
@@ -6175,7 +6325,11 @@
     "Ele": 43,
     "local_code": "TVGRA",
     "ident": "IT-0518",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 2153,
+    "width_ft": 107,
+    "QFU": "31",
+    "heading": 310
   },
   {
     "type": "small_airport",
@@ -6274,17 +6428,6 @@
   },
   {
     "type": "small_airport",
-    "name": "Ali dello Stilaro Flying Field",
-    "gps_code": "IT-0533",
-    "freq": "",
-    "Lat": 38.424475,
-    "Lon": 16.551869,
-    "Ele": 25.9,
-    "ident": "IT-0533",
-    "iso_country": "IT"
-  },
-  {
-    "type": "small_airport",
     "name": "Rivaltella Private Airfield",
     "gps_code": "IT-0534",
     "freq": "",
@@ -6330,7 +6473,7 @@
   },
   {
     "type": "small_airport",
-    "name": "Meda Airfield",
+    "name": "Airfield ASD Verbano fly",
     "gps_code": "IT-0549",
     "freq": "",
     "Lat": 45.676374,
@@ -6347,7 +6490,7 @@
     "Lat": 43.022255,
     "Lon": 10.611618,
     "Ele": 14.9,
-    "local_code": "LI11",
+    "local_code": "LICMA",
     "ident": "IT-0551",
     "iso_country": "IT"
   },
@@ -6363,7 +6506,8 @@
     "iso_country": "IT",
     "length_ft": 1266,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6433,7 +6577,11 @@
     "Lon": 12.614758,
     "Ele": 1757.5,
     "ident": "IT-0613",
-    "iso_country": "IT"
+    "iso_country": "IT",
+    "length_ft": 1253,
+    "width_ft": 98,
+    "QFU": "30",
+    "heading": 300
   },
   {
     "type": "small_airport",
@@ -6513,7 +6661,8 @@
     "iso_country": "IT",
     "length_ft": 1400,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6551,8 +6700,9 @@
     "iso_country": "IT",
     "length_ft": 2460,
     "width_ft": 66,
+    "QFU": "19",
     "heading": 1,
-    "QFU": "19"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6567,8 +6717,9 @@
     "iso_country": "IT",
     "length_ft": 1673,
     "width_ft": 164,
+    "QFU": "34",
     "heading": 16,
-    "QFU": "34"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6595,7 +6746,8 @@
     "length_ft": 1476,
     "width_ft": 65,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "gravel"
   },
   {
     "type": "small_airport",
@@ -6622,7 +6774,8 @@
     "length_ft": 1476,
     "width_ft": 59,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6638,7 +6791,8 @@
     "length_ft": 1312,
     "width_ft": 65,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6678,7 +6832,8 @@
     "length_ft": 1968,
     "width_ft": 65,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6694,7 +6849,8 @@
     "length_ft": 1542,
     "width_ft": 59,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6732,7 +6888,8 @@
     "length_ft": 328,
     "width_ft": 49,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6747,8 +6904,9 @@
     "iso_country": "IT",
     "length_ft": 328,
     "width_ft": 32,
+    "QFU": "28",
     "heading": 10,
-    "QFU": "28"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -6780,9 +6938,9 @@
     "Lat": 44.129994,
     "Lon": 10.395309,
     "Ele": 380.1,
+    "local_code": "LUPFS",
     "ident": "IT-0763",
-    "iso_country": "IT",
-    "local_code": "LUPFS"
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -6808,7 +6966,7 @@
   },
   {
     "type": "small_airport",
-    "name": "Leoni Airfield",
+    "name": "San Michele NO11",
     "gps_code": "IT-0767",
     "freq": "",
     "Lat": 45.66137,
@@ -6990,9 +7148,9 @@
     "Lat": 44.49545,
     "Lon": 11.10378,
     "Ele": 91.1,
+    "local_code": "BO17",
     "ident": "IT-0788",
-    "iso_country": "IT",
-    "local_code": "BO17"
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -7012,7 +7170,9 @@
     "freq": "",
     "Lat": 45.492637,
     "Lon": 7.060532,
-    "Ele": 0
+    "Ele": 0,
+    "ident": "IT-0790",
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -7021,7 +7181,9 @@
     "freq": "",
     "Lat": 45.496949,
     "Lon": 7.037968,
-    "Ele": 0
+    "Ele": 0,
+    "ident": "IT-0791",
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -7074,7 +7236,9 @@
     "freq": "",
     "Lat": 44.65734,
     "Lon": 7.44981,
-    "Ele": 302.1
+    "Ele": 302.1,
+    "ident": "IT-0801",
+    "iso_country": "IT"
   },
   {
     "type": "small_airport",
@@ -7083,7 +7247,13 @@
     "freq": "",
     "Lat": 37.113977,
     "Lon": 14.214206,
-    "Ele": 25
+    "Ele": 25,
+    "ident": "IT-0808",
+    "iso_country": "IT",
+    "length_ft": 1312,
+    "QFU": "24",
+    "heading": 240,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -7110,7 +7280,8 @@
     "length_ft": 2854,
     "width_ft": 59,
     "QFU": "27",
-    "heading": 270
+    "heading": 270,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7120,14 +7291,15 @@
     "Lat": 42.9328,
     "Lon": 12.71237,
     "Ele": 222.5,
+    "local_code": "PG02",
     "ident": "LIAF",
     "iso_country": "IT",
     "icao_code": "LIAF",
-    "local_code": "PG02",
     "length_ft": 4593,
     "width_ft": 98,
+    "QFU": "35",
     "heading": 170,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7137,10 +7309,14 @@
     "Lat": 43.354901,
     "Lon": 12.21807,
     "Ele": 299.9,
+    "local_code": "PG07",
     "ident": "LIAL",
     "iso_country": "IT",
     "icao_code": "LIAL",
-    "local_code": "PG07"
+    "length_ft": 2625,
+    "width_ft": 82,
+    "QFU": "22",
+    "heading": 220
   },
   {
     "type": "small_airport",
@@ -7150,14 +7326,15 @@
     "Lat": 42.379902,
     "Lon": 13.3092,
     "Ele": 673.9,
+    "local_code": "AQ03",
     "ident": "LIAP",
     "iso_country": "IT",
     "icao_code": "LIAP",
-    "local_code": "AQ03",
     "length_ft": 4623,
     "width_ft": 85,
+    "QFU": "36",
     "heading": 178,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7167,10 +7344,10 @@
     "Lat": 41.491983,
     "Lon": 13.719342,
     "Ele": 110,
+    "local_code": "FR01",
     "ident": "LIAQ",
     "iso_country": "IT",
-    "icao_code": "LIAQ",
-    "local_code": "FR01"
+    "icao_code": "LIAQ"
   },
   {
     "type": "small_airport",
@@ -7192,10 +7369,10 @@
     "Lat": 43.592164,
     "Lon": 10.696294,
     "Ele": 11.9,
+    "local_code": "PI04",
     "ident": "LIAT",
     "iso_country": "IT",
     "icao_code": "LIAT",
-    "local_code": "PI04",
     "length_ft": 2215,
     "QFU": "30",
     "heading": 300
@@ -7208,27 +7385,31 @@
     "Lat": 41.116001,
     "Lon": 14.178,
     "Ele": 19.5,
+    "local_code": "CE03",
     "ident": "LIAU",
     "iso_country": "IT",
     "icao_code": "LIAU",
-    "local_code": "CE03"
+    "QFU": "26",
+    "heading": 83,
+    "surface": "grass"
   },
   {
     "type": "medium_airport",
     "name": "Amendola Air Base",
     "gps_code": "LIBA",
-    "freq": "118.850",
+    "freq": "118.200",
     "Lat": 41.538443,
     "Lon": 15.717181,
     "Ele": 55.8,
+    "local_code": "FG06",
     "ident": "LIBA",
     "iso_country": "IT",
     "icao_code": "LIBA",
-    "local_code": "FG06",
     "length_ft": 8727,
     "width_ft": 144,
+    "QFU": "29",
     "heading": 114,
-    "QFU": "29"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7238,33 +7419,35 @@
     "Lat": 38.9972,
     "Lon": 17.0802,
     "Ele": 159.1,
+    "local_code": "KR01",
     "ident": "LIBC",
     "iso_country": "IT",
     "icao_code": "LIBC",
     "iata_code": "CRV",
-    "local_code": "KR01",
     "length_ft": 6562,
     "width_ft": 148,
+    "QFU": "35",
     "heading": 169,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Bari Karol Wojtyła International Airport",
     "gps_code": "LIBD",
-    "freq": "119.500",
+    "freq": "118.300",
     "Lat": 41.138901,
     "Lon": 16.760599,
     "Ele": 58.8,
+    "local_code": "BA02",
     "ident": "LIBD",
     "iso_country": "IT",
     "icao_code": "LIBD",
     "iata_code": "BRI",
-    "local_code": "BA02",
-    "length_ft": 512,
-    "width_ft": 164,
-    "heading": 123,
-    "QFU": "30"
+    "length_ft": 9843,
+    "width_ft": 148,
+    "QFU": "25",
+    "heading": 67,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7274,15 +7457,16 @@
     "Lat": 41.433596,
     "Lon": 15.534566,
     "Ele": 80.8,
+    "local_code": "FG05",
     "ident": "LIBF",
     "iso_country": "IT",
     "icao_code": "LIBF",
     "iata_code": "FOG",
-    "local_code": "FG05",
     "length_ft": 5692,
     "width_ft": 154,
+    "QFU": "33",
     "heading": 156,
-    "QFU": "33"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7292,69 +7476,73 @@
     "Lat": 40.517502,
     "Lon": 17.4032,
     "Ele": 65.5,
+    "local_code": "TA02",
     "ident": "LIBG",
     "iso_country": "IT",
     "icao_code": "LIBG",
     "iata_code": "TAR",
-    "local_code": "TA02",
     "length_ft": 10499,
     "width_ft": 148,
+    "QFU": "35",
     "heading": 169,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Lecce Galatina Air Base / Galatina Fortunato Cesari Airport",
     "gps_code": "LIBN",
-    "freq": "118.950",
+    "freq": "119.550",
     "Lat": 40.239201,
     "Lon": 18.133301,
     "Ele": 47.5,
+    "local_code": "LE08",
     "ident": "LIBN",
     "iso_country": "IT",
     "icao_code": "LIBN",
     "iata_code": "LCC",
-    "local_code": "LE08",
     "length_ft": 6240,
     "width_ft": 190,
+    "QFU": "32",
     "heading": 146,
-    "QFU": "32"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Abruzzo Airport",
     "gps_code": "LIBP",
-    "freq": "120.050",
-    "Lat": 42.431702,
-    "Lon": 14.1811,
+    "freq": "118.450",
+    "Lat": 42.431079,
+    "Lon": 14.182981,
     "Ele": 14.6,
+    "local_code": "PE01",
     "ident": "LIBP",
     "iso_country": "IT",
     "icao_code": "LIBP",
     "iata_code": "PSR",
-    "local_code": "PE01",
     "length_ft": 7933,
     "width_ft": 148,
-    "heading": 37.5,
-    "QFU": "22"
+    "QFU": "22",
+    "heading": 37,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Brindisi Airport",
     "gps_code": "LIBR",
-    "freq": "36.365",
+    "freq": "118.100",
     "Lat": 40.6576,
     "Lon": 17.947001,
     "Ele": 14.3,
+    "local_code": "BR03",
     "ident": "LIBR",
     "iso_country": "IT",
     "icao_code": "LIBR",
     "iata_code": "BDS",
-    "local_code": "BR03",
     "length_ft": 10000,
     "width_ft": 148,
+    "QFU": "31",
     "heading": 137,
-    "QFU": "31"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7364,67 +7552,72 @@
     "Lat": 40.767799,
     "Lon": 16.9333,
     "Ele": 361.8,
+    "local_code": "BA07",
     "ident": "LIBV",
     "iso_country": "IT",
-    "local_code": "BA07",
+    "icao_code": "LIBV",
     "length_ft": 9846,
     "width_ft": 148,
+    "QFU": "32",
     "heading": 141,
-    "QFU": "32"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Lamezia Terme Sant'Eufemia International Airport",
     "gps_code": "LICA",
-    "freq": "118.800",
-    "Lat": 38.905197,
-    "Lon": 16.243762,
+    "freq": "122.100",
+    "Lat": 38.906214,
+    "Lon": 16.246007,
     "Ele": 11.9,
+    "local_code": "CZ02",
     "ident": "LICA",
     "iso_country": "IT",
     "icao_code": "LICA",
     "iata_code": "SUF",
-    "local_code": "CZ02",
     "length_ft": 9898,
     "width_ft": 148,
+    "QFU": "28",
     "heading": 99,
-    "QFU": "28"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Comiso Airport",
     "gps_code": "LICB",
-    "freq": "108.900",
+    "freq": "125.275",
     "Lat": 36.99583,
     "Lon": 14.60889,
     "Ele": 230.4,
+    "local_code": "RG06",
     "ident": "LICB",
     "iso_country": "IT",
     "icao_code": "LICB",
     "iata_code": "CIY",
-    "local_code": "RG06",
     "length_ft": 8070,
     "width_ft": 148,
+    "QFU": "23",
     "heading": 48,
-    "QFU": "23"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Catania-Fontanarossa Airport",
     "gps_code": "LICC",
-    "freq": "119.250",
+    "freq": "118.700",
     "Lat": 37.466801,
     "Lon": 15.0664,
     "Ele": 11.9,
+    "local_code": "CT03",
     "ident": "LICC",
     "iso_country": "IT",
     "icao_code": "LICC",
     "iata_code": "CTA",
-    "local_code": "CT03",
     "length_ft": 7989,
     "width_ft": 148,
+    "QFU": "26",
     "heading": 84,
-    "QFU": "26"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7434,15 +7627,16 @@
     "Lat": 35.497898,
     "Lon": 12.6181,
     "Ele": 21.3,
+    "local_code": "AG01",
     "ident": "LICD",
     "iso_country": "IT",
     "icao_code": "LICD",
     "iata_code": "LMP",
-    "local_code": "AG01",
     "length_ft": 5906,
     "width_ft": 148,
+    "QFU": "26",
     "heading": 81,
-    "QFU": "26"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7452,102 +7646,109 @@
     "Lat": 36.816502,
     "Lon": 11.9689,
     "Ele": 191.4,
+    "local_code": "TP02",
     "ident": "LICG",
     "iso_country": "IT",
     "icao_code": "LICG",
     "iata_code": "PNL",
-    "local_code": "TP02",
-    "length_ft": 5495,
+    "length_ft": 5692,
     "width_ft": 148,
+    "QFU": "25",
     "heading": 76,
-    "QFU": "25"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Falcone–Borsellino Airport",
     "gps_code": "LICJ",
-    "freq": "120.200",
+    "freq": "119.050",
     "Lat": 38.175999,
     "Lon": 13.091,
     "Ele": 19.8,
+    "local_code": "PA03",
     "ident": "LICJ",
     "iso_country": "IT",
     "icao_code": "LICJ",
     "iata_code": "PMO",
-    "local_code": "PA03",
     "length_ft": 10912,
     "width_ft": 197,
-    "heading": 66.9,
-    "QFU": "25"
+    "QFU": "25",
+    "heading": 66,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Palermo-Boccadifalco Airport",
     "gps_code": "LICP",
-    "freq": "122.100",
-    "Lat": 38.110802,
-    "Lon": 13.3133,
+    "freq": "122.600",
+    "Lat": 38.115919,
+    "Lon": 13.31337,
     "Ele": 105.2,
+    "local_code": "PA04",
     "ident": "LICP",
     "iso_country": "IT",
-    "local_code": "PA04",
+    "icao_code": "LICP",
     "length_ft": 4016,
     "width_ft": 148,
-    "heading": 174.7,
-    "QFU": "35"
+    "QFU": "35",
+    "heading": 174,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Reggio Calabria Airport",
     "gps_code": "LICR",
-    "freq": "120.275",
+    "freq": "118.250",
     "Lat": 38.071201,
     "Lon": 15.6516,
     "Ele": 29.3,
+    "local_code": "RC01",
     "ident": "LICR",
     "iso_country": "IT",
     "icao_code": "LICR",
     "iata_code": "REG",
-    "local_code": "RC01",
     "length_ft": 6549,
     "width_ft": 148,
+    "QFU": "33",
     "heading": 153,
-    "QFU": "33"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Vincenzo Florio Airport Trapani-Birgi",
     "gps_code": "LICT",
-    "freq": "119.950",
+    "freq": "119.700",
     "Lat": 37.9114,
     "Lon": 12.488,
     "Ele": 7.6,
+    "local_code": "TP01",
     "ident": "LICT",
     "iso_country": "IT",
     "icao_code": "LICT",
     "iata_code": "TPS",
-    "local_code": "TP01",
     "length_ft": 8852,
     "width_ft": 148,
+    "QFU": "31",
     "heading": 128,
-    "QFU": "31"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Sigonella Navy Air Base",
     "gps_code": "LICZ",
-    "freq": "30.700",
+    "freq": "118.050",
     "Lat": 37.401699,
     "Lon": 14.9224,
     "Ele": 24.1,
+    "local_code": "CT04",
     "ident": "LICZ",
     "iso_country": "IT",
     "icao_code": "LICZ",
-    "local_code": "CT04",
     "length_ft": 8077,
     "width_ft": 148,
+    "QFU": "28",
     "heading": 98,
-    "QFU": "28"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7557,13 +7758,15 @@
     "Lat": 45.886155,
     "Lon": 11.515861,
     "Ele": 1039.1,
+    "local_code": "VI06",
     "ident": "LIDA",
     "iso_country": "IT",
-    "local_code": "VI06",
+    "icao_code": "LIDA",
+    "length_ft": 3675,
+    "width_ft": 75,
     "QFU": "26",
-    "length_ft": 3609,
-    "width_ft": 295,
-    "heading": 75.2
+    "heading": 76,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7573,14 +7776,15 @@
     "Lat": 46.166549,
     "Lon": 12.250389,
     "Ele": 378,
+    "local_code": "BL05",
     "ident": "LIDB",
     "iso_country": "IT",
     "icao_code": "LIDB",
     "iata_code": "BLX",
-    "local_code": "BL05",
     "length_ft": 2664,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -7590,26 +7794,28 @@
     "Lat": 45.08608,
     "Lon": 12.161455,
     "Ele": 0.3,
+    "local_code": "ROCAN",
     "ident": "LIDC",
     "iso_country": "IT",
-    "icao_code": "LIDC",
-    "local_code": "ROCAN"
+    "icao_code": "LIDC"
   },
   {
     "type": "small_airport",
     "name": "Reggio Emilia Airport",
     "gps_code": "LIDE",
     "freq": "127.150",
-    "Lat": 44.697701,
-    "Lon": 10.666031,
+    "Lat": 44.698039,
+    "Lon": 10.664885,
     "Ele": 46.3,
+    "local_code": "RE01",
     "ident": "LIDE",
     "iso_country": "IT",
-    "local_code": "RE01",
-    "length_ft": 3976,
+    "icao_code": "LIDE",
+    "length_ft": 3970,
     "width_ft": 98,
-    "heading": 110,
-    "QFU": "30"
+    "QFU": "29",
+    "heading": 108,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7619,13 +7825,15 @@
     "Lat": 43.824032,
     "Lon": 13.02588,
     "Ele": 16.5,
+    "local_code": "PS03",
     "ident": "LIDF",
     "iso_country": "IT",
-    "local_code": "PS03",
+    "icao_code": "LIDF",
     "length_ft": 4429,
     "width_ft": 164,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -7635,13 +7843,15 @@
     "Lat": 44.397476,
     "Lon": 11.854777,
     "Ele": 18.9,
+    "local_code": "RA05",
     "ident": "LIDG",
     "iso_country": "IT",
-    "local_code": "RA05",
-    "length_ft": 50,
-    "width_ft": 50,
+    "icao_code": "LIDG",
+    "length_ft": 2624,
+    "width_ft": 75,
+    "QFU": "21",
     "heading": 3,
-    "QFU": "21"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7651,45 +7861,51 @@
     "Lat": 45.67783,
     "Lon": 11.496306,
     "Ele": 102.1,
+    "local_code": "VI07",
     "ident": "LIDH",
     "iso_country": "IT",
-    "local_code": "VI07",
+    "icao_code": "LIDH",
     "length_ft": 3937,
     "width_ft": 98,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Legnago Airfield",
     "gps_code": "LIDL",
     "freq": "",
-    "Lat": 45.129259,
-    "Lon": 11.293344,
+    "Lat": 45.130116,
+    "Lon": 11.293218,
     "Ele": 9.1,
+    "local_code": "VR09",
     "ident": "LIDL",
     "iso_country": "IT",
-    "local_code": "VR09",
+    "icao_code": "LIDL",
     "length_ft": 2001,
     "width_ft": 82,
     "QFU": "34",
-    "heading": 340
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Pavullo Airfield",
     "gps_code": "LIDP",
     "freq": "124.980",
-    "Lat": 44.322399,
-    "Lon": 10.8317,
+    "Lat": 44.322222,
+    "Lon": 10.831667,
     "Ele": 684,
+    "local_code": "MO12",
     "ident": "LIDP",
     "iso_country": "IT",
-    "local_code": "MO12",
-    "length_ft": 3899,
+    "icao_code": "LIDP",
+    "length_ft": 2559,
     "width_ft": 75,
+    "QFU": "20",
     "heading": 18,
-    "QFU": "21"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7699,31 +7915,34 @@
     "Lat": 44.364291,
     "Lon": 12.224996,
     "Ele": 0.3,
+    "local_code": "RA06",
     "ident": "LIDR",
     "iso_country": "IT",
     "icao_code": "LIDR",
     "iata_code": "RAN",
-    "local_code": "RA06",
-    "length_ft": 2625,
-    "width_ft": 164,
-    "heading": 90,
-    "QFU": "27"
+    "length_ft": 3937,
+    "width_ft": 98,
+    "QFU": "26",
+    "heading": 81,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Trento-Mattarello Airport",
     "gps_code": "LIDT",
-    "freq": "119.650",
-    "Lat": 46.0214,
-    "Lon": 11.1242,
+    "freq": "119.655",
+    "Lat": 46.023333,
+    "Lon": 11.125,
     "Ele": 185.9,
+    "local_code": "TN01",
     "ident": "LIDT",
     "iso_country": "IT",
-    "local_code": "TN01",
+    "icao_code": "LIDT",
     "length_ft": 3707,
     "width_ft": 98,
+    "QFU": "36",
     "heading": 181,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7733,13 +7952,15 @@
     "Lat": 44.833231,
     "Lon": 10.871186,
     "Ele": 21,
+    "local_code": "MO10",
     "ident": "LIDU",
     "iso_country": "IT",
-    "local_code": "MO10",
+    "icao_code": "LIDU",
     "length_ft": 2789,
     "width_ft": 66,
     "QFU": "20",
-    "heading": 200
+    "heading": 200,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7749,14 +7970,15 @@
     "Lat": 44.790884,
     "Lon": 11.671901,
     "Ele": 6.1,
+    "local_code": "FE02",
     "ident": "LIDV",
     "iso_country": "IT",
     "icao_code": "LIDV",
-    "local_code": "FE02",
     "length_ft": 3855,
     "width_ft": 265,
+    "QFU": "28",
     "heading": 109,
-    "QFU": "28"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -7766,103 +7988,110 @@
     "Lat": 45.6992,
     "Lon": 12.5431,
     "Ele": 2.1,
+    "local_code": "TV03",
     "ident": "LIDW",
     "iso_country": "IT",
-    "local_code": "TV03",
+    "icao_code": "LIDW",
     "length_ft": 2461,
     "width_ft": 164,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "medium_airport",
     "name": "Alghero-Fertilia Airport",
     "gps_code": "LIEA",
-    "freq": "128.550",
+    "freq": "118.850",
     "Lat": 40.632099,
     "Lon": 8.29077,
     "Ele": 26.5,
+    "local_code": "SS02",
     "ident": "LIEA",
     "iso_country": "IT",
     "icao_code": "LIEA",
     "iata_code": "AHO",
-    "local_code": "SS02",
     "length_ft": 9843,
     "width_ft": 148,
+    "QFU": "20",
     "heading": 25,
-    "QFU": "20"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Decimomannu Air Base",
     "gps_code": "LIED",
-    "freq": "118.750",
+    "freq": "122.100",
     "Lat": 39.354198,
     "Lon": 8.97248,
     "Ele": 30.5,
+    "local_code": "CA12",
     "ident": "LIED",
     "iso_country": "IT",
     "icao_code": "LIED",
     "iata_code": "DCI",
-    "local_code": "CA12",
-    "length_ft": 9072,
-    "width_ft": 98,
+    "length_ft": 9793,
+    "width_ft": 148,
+    "QFU": "34",
     "heading": 167,
-    "QFU": "34"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Cagliari Elmas Airport",
     "gps_code": "LIEE",
-    "freq": "118.750",
+    "freq": "120.600",
     "Lat": 39.251499,
     "Lon": 9.05428,
     "Ele": 4,
+    "local_code": "CA07",
     "ident": "LIEE",
     "iso_country": "IT",
     "icao_code": "LIEE",
     "iata_code": "CAG",
-    "local_code": "CA07",
     "length_ft": 9196,
     "width_ft": 148,
+    "QFU": "32",
     "heading": 138,
-    "QFU": "32"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Olbia Costa Smeralda Airport",
     "gps_code": "LIEO",
-    "freq": "125.950",
-    "Lat": 40.898701,
-    "Lon": 9.51763,
+    "freq": "118.975",
+    "Lat": 40.898953,
+    "Lon": 9.518457,
     "Ele": 11.3,
+    "local_code": "SS03",
     "ident": "LIEO",
     "iso_country": "IT",
     "icao_code": "LIEO",
     "iata_code": "OLB",
-    "local_code": "SS03",
-    "length_ft": 9006,
+    "length_ft": 8990,
     "width_ft": 148,
+    "QFU": "23",
     "heading": 53,
-    "QFU": "23"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Oristano-Fenosu Airport",
     "gps_code": "LIER",
-    "freq": "118.750",
+    "freq": "122.600",
     "Lat": 39.895308,
     "Lon": 8.642661,
     "Ele": 11,
+    "local_code": "OR01",
     "ident": "LIER",
     "iso_country": "IT",
     "icao_code": "LIER",
     "iata_code": "FNU",
-    "local_code": "OR01",
     "length_ft": 3934,
     "width_ft": 98,
+    "QFU": "32",
     "heading": 133,
-    "QFU": "32"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -7872,14 +8101,15 @@
     "Lat": 39.9188,
     "Lon": 9.68298,
     "Ele": 7,
+    "local_code": "NU01",
     "ident": "LIET",
     "iso_country": "IT",
     "icao_code": "LIET",
-    "local_code": "NU01",
     "length_ft": 3898,
     "width_ft": 98,
+    "QFU": "30",
     "heading": 121,
-    "QFU": "30"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7889,13 +8119,14 @@
     "Lat": 46.572786,
     "Lon": 11.307635,
     "Ele": 1298.1,
+    "local_code": "BZ05",
     "ident": "LIGT",
     "iso_country": "IT",
-    "local_code": "BZ05",
-    "length_ft": 656,
+    "length_ft": 984,
     "width_ft": 82,
     "QFU": "33",
-    "heading": 330
+    "heading": 330,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -7905,13 +8136,14 @@
     "Lat": 44.925635,
     "Lon": 8.626728,
     "Ele": 91.1,
+    "local_code": "AL03",
     "ident": "LILA",
     "iso_country": "IT",
-    "local_code": "AL03",
     "length_ft": 2100,
     "width_ft": 98,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -7921,13 +8153,14 @@
     "Lat": 45.769644,
     "Lon": 9.162333,
     "Ele": 384,
+    "local_code": "CO03",
     "ident": "LILB",
     "iso_country": "IT",
-    "local_code": "CO03",
     "length_ft": 1968,
     "width_ft": 49,
     "QFU": "21",
-    "heading": 210
+    "heading": 210,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7937,7 +8170,7 @@
     "Lat": 45.8097,
     "Lon": 8.76806,
     "Ele": 242.9,
-    "local_code": "128.455",
+    "local_code": "VA01",
     "ident": "LILC",
     "iso_country": "IT"
   },
@@ -7949,13 +8182,14 @@
     "Lat": 45.4953,
     "Lon": 8.10278,
     "Ele": 280.4,
+    "local_code": "BI03",
     "ident": "LILE",
     "iso_country": "IT",
-    "local_code": "BI03",
-    "length_ft": 331,
+    "length_ft": 4331,
     "width_ft": 98,
+    "QFU": "34",
     "heading": 156,
-    "QFU": "34"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -7965,9 +8199,9 @@
     "Lat": 45.712633,
     "Lon": 8.700714,
     "Ele": 263,
+    "local_code": "VA03",
     "ident": "LILG",
     "iso_country": "IT",
-    "local_code": "VA03",
     "length_ft": 2625,
     "QFU": "34",
     "heading": 340
@@ -7980,42 +8214,49 @@
     "Lat": 44.952,
     "Lon": 9.01653,
     "Ele": 128.9,
+    "local_code": "PV06",
     "ident": "LILH",
     "iso_country": "IT",
-    "local_code": "PV06",
     "length_ft": 3281,
     "width_ft": 98,
-    "heading": 159.6,
-    "QFU": "34"
+    "QFU": "34",
+    "heading": 159,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Vercelli Airport",
     "gps_code": "LILI",
-    "freq": "124.925",
-    "Lat": 45.309935,
-    "Lon": 8.417931,
+    "freq": "118.855",
+    "Lat": 45.311111,
+    "Lon": 8.4175,
     "Ele": 127.1,
+    "local_code": "VC04",
     "ident": "LILI",
     "iso_country": "IT",
     "icao_code": "LILI",
-    "local_code": "VC04",
     "length_ft": 1837,
     "width_ft": 75,
     "QFU": "27",
-    "heading": 270
+    "heading": 83,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Casale Monferrato Airfield",
     "gps_code": "LILM",
-    "freq": "",
+    "freq": "118.355",
     "Lat": 45.110039,
     "Lon": 8.456898,
     "Ele": 114.9,
+    "local_code": "AL04",
     "ident": "LILM",
     "iso_country": "IT",
-    "local_code": "AL04"
+    "length_ft": 2887,
+    "width_ft": 75,
+    "QFU": "36",
+    "heading": 178,
+    "surface": "dirt"
   },
   {
     "type": "medium_airport",
@@ -8025,46 +8266,50 @@
     "Lat": 45.742199,
     "Lon": 8.888233,
     "Ele": 335.3,
+    "local_code": "VA02",
     "ident": "LILN",
     "iso_country": "IT",
     "icao_code": "LILN",
-    "local_code": "VA02",
     "length_ft": 4659,
     "width_ft": 131,
+    "QFU": "35",
     "heading": 176,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Caiolo Sondrio Airfield",
     "gps_code": "LILO",
-    "freq": "",
+    "freq": "129.500",
     "Lat": 46.154448,
     "Lon": 9.79507,
     "Ele": 274,
+    "local_code": "SO01",
     "ident": "LILO",
     "iso_country": "IT",
-    "local_code": "SO01",
-    "length_ft": 3117,
-    "width_ft": 72,
+    "icao_code": "LILO",
+    "length_ft": 3445,
+    "width_ft": 75,
     "QFU": "27",
-    "heading": 270
+    "heading": 85,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Massa Cinquale Municipal Airfield",
     "gps_code": "LILQ",
-    "freq": "120.350",
+    "freq": "120.355",
     "Lat": 43.98598,
     "Lon": 10.143785,
     "Ele": 4,
+    "local_code": "MS01",
     "ident": "LILQ",
     "iso_country": "IT",
-    "local_code": "MS01",
-    "length_ft": 2461,
-    "width_ft": 59,
-    "heading": 45,
-    "QFU": "23"
+    "length_ft": 2329,
+    "width_ft": 65,
+    "QFU": "23",
+    "heading": 51,
+    "surface": "dirt"
   },
   {
     "type": "small_airport",
@@ -8074,13 +8319,14 @@
     "Lat": 45.168261,
     "Lon": 10.001864,
     "Ele": 49.1,
+    "local_code": "CR04",
     "ident": "LILR",
     "iso_country": "IT",
-    "local_code": "CR04",
     "length_ft": 2132,
     "width_ft": 98,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8090,99 +8336,108 @@
     "Lat": 45.719864,
     "Lon": 9.593954,
     "Ele": 227.1,
+    "local_code": "BG02",
     "ident": "LILV",
     "iso_country": "IT",
-    "local_code": "BG02",
-    "length_ft": 2297,
-    "width_ft": 164,
+    "icao_code": "LILV",
+    "length_ft": 2641,
+    "width_ft": 46,
     "QFU": "20",
-    "heading": 200
+    "heading": 20,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Torino-Aeritalia Airport",
     "gps_code": "LIMA",
     "freq": "119.800",
-    "Lat": 45.086399,
-    "Lon": 7.60337,
+    "Lat": 45.084444,
+    "Lon": 7.603056,
     "Ele": 287.4,
+    "local_code": "TO12",
     "ident": "LIMA",
     "iso_country": "IT",
-    "local_code": "TO12",
-    "length_ft": 2461,
-    "width_ft": 131,
-    "heading": 101.5,
-    "QFU": "28"
+    "icao_code": "LIMA",
+    "length_ft": 3524,
+    "width_ft": 98,
+    "QFU": "28",
+    "heading": 101,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Milano-Bresso Airfield",
     "gps_code": "LIMB",
     "freq": "122.005",
-    "Lat": 45.539182,
-    "Lon": 9.202452,
+    "Lat": 45.541389,
+    "Lon": 9.202222,
     "Ele": 147.5,
+    "local_code": "MI08",
     "ident": "LIMB",
     "iso_country": "IT",
-    "local_code": "MI08",
+    "icao_code": "LIMB",
     "length_ft": 3543,
     "width_ft": 98,
+    "QFU": "36",
     "heading": 180,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Milan Malpensa International Airport",
     "gps_code": "LIMC",
-    "freq": "132.700",
+    "freq": "119.000",
     "Lat": 45.6306,
     "Lon": 8.72811,
     "Ele": 234.1,
+    "local_code": "MI12",
     "ident": "LIMC",
     "iso_country": "IT",
     "icao_code": "LIMC",
     "iata_code": "MXP",
-    "local_code": "MI12",
     "length_ft": 12861,
     "width_ft": 197,
-    "heading": 169.6,
-    "QFU": "35"
+    "QFU": "35",
+    "heading": 170,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
-    "name": "Milan Bergamo Airport / Antonio Locatelli Air Base",
+    "name": "Il Caravaggio International Airport",
     "gps_code": "LIME",
-    "freq": "126.750",
-    "Lat": 45.670725,
-    "Lon": 9.709223,
+    "freq": "125.875",
+    "Lat": 45.669362,
+    "Lon": 9.708851,
     "Ele": 238.4,
+    "local_code": "BG01",
     "ident": "LIME",
     "iso_country": "IT",
     "icao_code": "LIME",
     "iata_code": "BGY",
-    "local_code": "BG01",
-    "length_ft": 2343,
-    "width_ft": 59,
-    "heading": 121,
-    "QFU": "30"
+    "length_ft": 9429,
+    "width_ft": 148,
+    "QFU": "28",
+    "heading": 105,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Turin Airport",
     "gps_code": "LIMF",
-    "freq": "23.440",
+    "freq": "118.500",
     "Lat": 45.200802,
     "Lon": 7.64963,
     "Ele": 301.4,
+    "local_code": "TO11",
     "ident": "LIMF",
     "iso_country": "IT",
     "icao_code": "LIMF",
     "iata_code": "TRN",
-    "local_code": "TO11",
     "length_ft": 10827,
     "width_ft": 197,
+    "QFU": "36",
     "heading": 183,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8192,84 +8447,90 @@
     "Lat": 44.050598,
     "Lon": 8.12743,
     "Ele": 45.1,
+    "local_code": "SV01",
     "ident": "LIMG",
     "iso_country": "IT",
     "icao_code": "LIMG",
-    "local_code": "SV01",
-    "length_ft": 4688,
+    "length_ft": 4698,
     "width_ft": 148,
+    "QFU": "27",
     "heading": 94,
-    "QFU": "27"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Genoa Cristoforo Colombo Airport",
     "gps_code": "LIMJ",
-    "freq": "119.600",
+    "freq": "118.600",
     "Lat": 44.412039,
     "Lon": 8.840732,
     "Ele": 4,
+    "local_code": "GE01",
     "ident": "LIMJ",
     "iso_country": "IT",
     "icao_code": "LIMJ",
     "iata_code": "GOA",
-    "local_code": "GE01",
     "length_ft": 9564,
     "width_ft": 148,
+    "QFU": "28",
     "heading": 105,
-    "QFU": "28"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Milano Linate Airport",
     "gps_code": "LIML",
-    "freq": "132.700",
+    "freq": "118.100",
     "Lat": 45.445099,
     "Lon": 9.27674,
     "Ele": 107.6,
+    "local_code": "MI11",
     "ident": "LIML",
     "iso_country": "IT",
     "icao_code": "LIML",
     "iata_code": "LIN",
-    "local_code": "MI11",
-    "length_ft": 1972,
-    "width_ft": 72,
+    "length_ft": 8012,
+    "width_ft": 197,
+    "QFU": "35",
     "heading": 176,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
-    "name": "Cameri Air Base [MIL]",
+    "name": "Cameri Air Base",
     "gps_code": "LIMN",
-    "freq": "125.620",
+    "freq": "122.100",
     "Lat": 45.529598,
     "Lon": 8.66922,
     "Ele": 178.6,
+    "local_code": "NO08",
     "ident": "LIMN",
     "iso_country": "IT",
-    "local_code": "NO08",
+    "icao_code": "LIMN",
     "length_ft": 9818,
     "width_ft": 94,
+    "QFU": "35",
     "heading": 168,
-    "QFU": "35"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Parma Airport",
     "gps_code": "LIMP",
-    "freq": "126.550",
+    "freq": "118.450",
     "Lat": 44.826351,
     "Lon": 10.29705,
     "Ele": 49.1,
+    "local_code": "PR03",
     "ident": "LIMP",
     "iso_country": "IT",
     "icao_code": "LIMP",
     "iata_code": "PMF",
-    "local_code": "PR03",
     "length_ft": 6962,
     "width_ft": 148,
+    "QFU": "20",
     "heading": 17,
-    "QFU": "20"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8279,9 +8540,9 @@
     "Lat": 44.779999,
     "Lon": 8.78639,
     "Ele": 185,
+    "local_code": "AL05",
     "ident": "LIMR",
     "iso_country": "IT",
-    "local_code": "AL05",
     "length_ft": 3035,
     "width_ft": 98,
     "QFU": "36",
@@ -8291,17 +8552,19 @@
     "type": "medium_airport",
     "name": "Piacenza San Damiano Air Base",
     "gps_code": "LIMS",
-    "freq": "123.925",
-    "Lat": 44.913102,
-    "Lon": 9.723322,
+    "freq": "122.100",
+    "Lat": 44.91442,
+    "Lon": 9.722318,
     "Ele": 139,
+    "local_code": "PC08",
     "ident": "LIMS",
     "iso_country": "IT",
-    "local_code": "PC08",
+    "icao_code": "LIMS",
     "length_ft": 9828,
     "width_ft": 148,
-    "heading": 118.4,
-    "QFU": "30"
+    "QFU": "30",
+    "heading": 118,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8311,71 +8574,77 @@
     "Lat": 45.738552,
     "Lon": 7.3683,
     "Ele": 545.9,
+    "local_code": "AO01",
     "ident": "LIMW",
     "iso_country": "IT",
     "icao_code": "LIMW",
     "iata_code": "AOT",
-    "local_code": "AO01",
     "length_ft": 4088,
     "width_ft": 98,
+    "QFU": "27",
     "heading": 85,
-    "QFU": "27"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Cuneo International Airport",
     "gps_code": "LIMZ",
     "freq": "119.550",
-    "Lat": 44.547001,
-    "Lon": 7.62322,
+    "Lat": 44.547458,
+    "Lon": 7.623045,
     "Ele": 386.2,
+    "local_code": "CN03",
     "ident": "LIMZ",
     "iso_country": "IT",
     "icao_code": "LIMZ",
     "iata_code": "CUF",
-    "local_code": "CN03",
     "length_ft": 6903,
     "width_ft": 148,
+    "QFU": "21",
     "heading": 32,
-    "QFU": "21"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Fermano Airfield",
     "gps_code": "LINF",
     "freq": "130.000",
-    "Lat": 43.22652,
-    "Lon": 13.74252,
+    "Lat": 43.226774,
+    "Lon": 13.743299,
     "Ele": 14.9,
+    "local_code": "APFRM",
     "ident": "LINF",
     "iso_country": "IT",
-    "local_code": "APFRM",
+    "icao_code": "LINF",
     "length_ft": 1804,
     "width_ft": 82,
     "QFU": "24",
-    "heading": 240
+    "heading": 240,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
     "name": "Lecce-San Cataldo Lepore Airfield",
     "gps_code": "LINL",
     "freq": "",
-    "Lat": 40.35974,
-    "Lon": 18.297923,
+    "Lat": 40.358928,
+    "Lon": 18.297958,
     "Ele": 18,
+    "local_code": "LE06",
     "ident": "LINL",
     "iso_country": "IT",
-    "local_code": "LE06",
+    "icao_code": "LINL",
     "length_ft": 2014,
     "width_ft": 98,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Aviano Air Base",
     "gps_code": "LIPA",
-    "freq": "264.800",
+    "freq": "122.100",
     "Lat": 46.031898,
     "Lon": 12.596503,
     "Ele": 125,
@@ -8385,42 +8654,46 @@
     "iata_code": "AVB",
     "length_ft": 8551,
     "width_ft": 144,
+    "QFU": "23",
     "heading": 48,
-    "QFU": "23"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Bolzano Airport",
     "gps_code": "LIPB",
     "freq": "120.600",
-    "Lat": 46.460201,
-    "Lon": 11.3264,
+    "Lat": 46.459245,
+    "Lon": 11.326125,
     "Ele": 240.5,
+    "local_code": "BZ01",
     "ident": "LIPB",
     "iso_country": "IT",
     "icao_code": "LIPB",
     "iata_code": "BZO",
-    "local_code": "BZ01",
-    "length_ft": 2290,
-    "width_ft": 66,
-    "heading": 10.6,
-    "QFU": "19"
+    "length_ft": 5708,
+    "width_ft": 148,
+    "QFU": "19",
+    "heading": 10,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Cervia Air Base",
     "gps_code": "LIPC",
-    "freq": "36.230",
+    "freq": "122.100",
     "Lat": 44.224201,
     "Lon": 12.3072,
     "Ele": 5.5,
+    "local_code": "RA08",
     "ident": "LIPC",
     "iso_country": "IT",
-    "local_code": "RA08",
+    "icao_code": "LIPC",
     "length_ft": 10007,
     "width_ft": 148,
+    "QFU": "29",
     "heading": 116,
-    "QFU": "29"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8430,32 +8703,34 @@
     "Lat": 46.0308,
     "Lon": 13.18225,
     "Ele": 93,
+    "local_code": "UD07",
     "ident": "LIPD",
     "iso_country": "IT",
     "icao_code": "LIPD",
-    "local_code": "UD07",
     "length_ft": 2395,
     "width_ft": 131,
     "QFU": "22",
-    "heading": 220
+    "heading": 220,
+    "surface": "grass"
   },
   {
     "type": "large_airport",
     "name": "Bologna Guglielmo Marconi Airport",
     "gps_code": "LIPE",
-    "freq": "118.150",
+    "freq": "120.800",
     "Lat": 44.5354,
     "Lon": 11.2887,
     "Ele": 37.5,
+    "local_code": "BO08",
     "ident": "LIPE",
     "iso_country": "IT",
     "icao_code": "LIPE",
     "iata_code": "BLQ",
-    "local_code": "BO08",
     "length_ft": 9196,
     "width_ft": 148,
+    "QFU": "30",
     "heading": 117,
-    "QFU": "30"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8465,9 +8740,14 @@
     "Lat": 44.812328,
     "Lon": 11.613884,
     "Ele": 6.1,
+    "local_code": "FE05",
     "ident": "LIPF",
     "iso_country": "IT",
-    "local_code": "FE05"
+    "icao_code": "LIPF",
+    "length_ft": 2953,
+    "width_ft": 197,
+    "QFU": "27",
+    "heading": 270
   },
   {
     "type": "small_airport",
@@ -8477,81 +8757,89 @@
     "Lat": 45.906898,
     "Lon": 13.5993,
     "Ele": 63.1,
+    "local_code": "GO01",
     "ident": "LIPG",
     "iso_country": "IT",
-    "local_code": "GO01",
+    "icao_code": "LIPG",
     "length_ft": 4101,
-    "QFU": "27",
     "width_ft": 98,
-    "heading": 85
+    "QFU": "27",
+    "heading": 85,
+    "surface": "grass"
   },
   {
-    "type": "medium_airport",
-    "name": "Treviso Antonio Canova Airport",
+    "type": "large_airport",
+    "name": "Treviso Airport",
     "gps_code": "LIPH",
-    "freq": "36.230",
+    "freq": "118.700",
     "Lat": 45.648399,
     "Lon": 12.1944,
     "Ele": 18,
+    "local_code": "TV01",
     "ident": "LIPH",
     "iso_country": "IT",
     "icao_code": "LIPH",
     "iata_code": "TSF",
-    "local_code": "TV01",
     "length_ft": 7941,
     "width_ft": 144,
+    "QFU": "25",
     "heading": 69,
-    "QFU": "25"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Udine-Rivolto Air Base",
     "gps_code": "LIPI",
-    "freq": "120.125",
+    "freq": "122.100",
     "Lat": 45.978699,
     "Lon": 13.0493,
     "Ele": 54.6,
+    "local_code": "UD16",
     "ident": "LIPI",
     "iso_country": "IT",
-    "local_code": "UD16",
+    "icao_code": "LIPI",
     "length_ft": 8365,
     "width_ft": 144,
+    "QFU": "24",
     "heading": 59,
-    "QFU": "24"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
-    "name": "Forlì Luigi Ridolfi Airport",
+    "name": "Forlì-Luigi Ridolfi International Airport",
     "gps_code": "LIPK",
-    "freq": "37.975",
+    "freq": "118.950",
     "Lat": 44.194801,
     "Lon": 12.0701,
     "Ele": 29.6,
+    "local_code": "FC03",
     "ident": "LIPK",
     "iso_country": "IT",
     "icao_code": "LIPK",
     "iata_code": "FRL",
-    "local_code": "FC03",
-    "length_ft": 7907,
+    "length_ft": 8402,
     "width_ft": 148,
+    "QFU": "30",
     "heading": 117,
-    "QFU": "30"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Ghedi Air Base",
     "gps_code": "LIPL",
-    "freq": "124.450",
+    "freq": "122.100",
     "Lat": 45.432551,
     "Lon": 10.268612,
     "Ele": 101.5,
+    "local_code": "BS12",
     "ident": "LIPL",
     "iso_country": "IT",
-    "local_code": "BS12",
+    "icao_code": "LIPL",
     "length_ft": 9813,
     "width_ft": 148,
+    "QFU": "31",
     "heading": 135,
-    "QFU": "31"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8561,13 +8849,15 @@
     "Lat": 44.631389,
     "Lon": 10.808611,
     "Ele": 56.1,
+    "local_code": "MO11",
     "ident": "LIPM",
     "iso_country": "IT",
-    "local_code": "MO11",
+    "icao_code": "LIPM",
     "length_ft": 2625,
     "width_ft": 66,
     "QFU": "29",
-    "heading": 290
+    "heading": 290,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8577,83 +8867,90 @@
     "Lat": 45.472,
     "Lon": 10.9279,
     "Ele": 87.2,
+    "local_code": "VR11",
     "ident": "LIPN",
     "iso_country": "IT",
-    "local_code": "VR11",
+    "icao_code": "LIPN",
     "length_ft": 3327,
     "width_ft": 72,
-    "heading": 74.7,
-    "QFU": "26"
+    "QFU": "26",
+    "heading": 74,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Brescia Gabriele d'Annunzio Airport",
     "gps_code": "LIPO",
-    "freq": "124.450",
+    "freq": "119.400",
     "Lat": 45.428902,
     "Lon": 10.3306,
     "Ele": 108.2,
+    "local_code": "BS04",
     "ident": "LIPO",
     "iso_country": "IT",
     "icao_code": "LIPO",
     "iata_code": "VBS",
-    "local_code": "BS04",
     "length_ft": 9810,
     "width_ft": 148,
+    "QFU": "32",
     "heading": 135,
-    "QFU": "32"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
-    "name": "Trieste–Friuli Venezia Giulia Airport",
+    "type": "large_airport",
+    "name": "Trieste Airport",
     "gps_code": "LIPQ",
-    "freq": "119.175",
-    "Lat": 45.827499,
-    "Lon": 13.4722,
+    "freq": "130.200",
+    "Lat": 45.827862,
+    "Lon": 13.466672,
     "Ele": 11.9,
+    "local_code": "GO02",
     "ident": "LIPQ",
     "iso_country": "IT",
     "icao_code": "LIPQ",
     "iata_code": "TRS",
-    "local_code": "GO02",
     "length_ft": 9843,
     "width_ft": 148,
+    "QFU": "27",
     "heading": 90,
-    "QFU": "27"
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Federico Fellini International Airport",
     "gps_code": "LIPR",
-    "freq": "36.230",
-    "Lat": 44.020302,
-    "Lon": 12.6117,
+    "freq": "119.100",
+    "Lat": 44.020024,
+    "Lon": 12.612198,
     "Ele": 12.2,
+    "local_code": "RN01",
     "ident": "LIPR",
     "iso_country": "IT",
     "icao_code": "LIPR",
     "iata_code": "RMI",
-    "local_code": "RN01",
     "length_ft": 9828,
     "width_ft": 148,
+    "QFU": "30",
     "heading": 128,
-    "QFU": "31"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Istrana Air Base",
     "gps_code": "LIPS",
-    "freq": "36.230",
-    "Lat": 45.684358,
-    "Lon": 12.087107,
+    "freq": "122.100",
+    "Lat": 45.684382,
+    "Lon": 12.086594,
     "Ele": 41.8,
+    "local_code": "TV16",
     "ident": "LIPS",
     "iso_country": "IT",
-    "local_code": "TV16",
+    "icao_code": "LIPS",
     "length_ft": 9816,
     "width_ft": 105,
+    "QFU": "26",
     "heading": 82,
-    "QFU": "26"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8663,83 +8960,90 @@
     "Lat": 45.395316,
     "Lon": 11.847124,
     "Ele": 13.4,
+    "local_code": "PD11",
     "ident": "LIPU",
     "iso_country": "IT",
-    "local_code": "PD11",
+    "icao_code": "LIPU",
     "length_ft": 3681,
     "width_ft": 98,
+    "QFU": "22",
     "heading": 40,
-    "QFU": "22"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
     "name": "Venice-Lido Giovanni Nicelli Airfield",
     "gps_code": "LIPV",
     "freq": "118.525",
-    "Lat": 45.428299,
-    "Lon": 12.3881,
+    "Lat": 45.428779,
+    "Lon": 12.388733,
     "Ele": 4.6,
+    "local_code": "VE06",
     "ident": "LIPV",
     "iso_country": "IT",
-    "local_code": "VE06",
+    "icao_code": "LIPV",
     "length_ft": 3261,
     "width_ft": 148,
     "QFU": "23",
-    "heading": 230
+    "heading": 230,
+    "surface": "grass"
   },
   {
     "type": "large_airport",
     "name": "Verona Villafranca Valerio Catullo Airport",
     "gps_code": "LIPX",
-    "freq": "36.230",
+    "freq": "118.650",
     "Lat": 45.394955,
     "Lon": 10.887303,
     "Ele": 72.8,
+    "local_code": "VR10",
     "ident": "LIPX",
     "iso_country": "IT",
     "icao_code": "LIPX",
     "iata_code": "VRN",
-    "local_code": "VR10",
     "length_ft": 10064,
     "width_ft": 148,
+    "QFU": "22",
     "heading": 46,
-    "QFU": "22"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Marche Airport",
     "gps_code": "LIPY",
-    "freq": "37.975",
+    "freq": "119.800",
     "Lat": 43.616299,
     "Lon": 13.3623,
     "Ele": 14.9,
+    "local_code": "AN01",
     "ident": "LIPY",
     "iso_country": "IT",
     "icao_code": "LIPY",
     "iata_code": "AOI",
-    "local_code": "AN01",
     "length_ft": 9718,
     "width_ft": 148,
+    "QFU": "22",
     "heading": 45,
-    "QFU": "22"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Venice Marco Polo Airport",
     "gps_code": "LIPZ",
-    "freq": "118.900",
+    "freq": "120.200",
     "Lat": 45.505299,
     "Lon": 12.3519,
     "Ele": 2.1,
+    "local_code": "VE05",
     "ident": "LIPZ",
     "iso_country": "IT",
     "icao_code": "LIPZ",
     "iata_code": "VCE",
-    "local_code": "VE05",
     "length_ft": 10827,
     "width_ft": 148,
+    "QFU": "22",
     "heading": 42,
-    "QFU": "22"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8749,13 +9053,15 @@
     "Lat": 43.455248,
     "Lon": 11.847393,
     "Ele": 248.1,
+    "local_code": "AR03",
     "ident": "LIQB",
     "iso_country": "IT",
-    "local_code": "AR03",
+    "icao_code": "LIQB",
     "length_ft": 2165,
     "width_ft": 75,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8765,13 +9071,14 @@
     "Lat": 43.2856,
     "Lon": 10.521183,
     "Ele": 0,
+    "local_code": "LI05",
     "ident": "LIQG",
     "iso_country": "IT",
-    "local_code": "LI05",
-    "length_ft": 3410,
+    "length_ft": 3281,
     "width_ft": 115,
+    "QFU": "33",
     "heading": 150,
-    "QFU": "33"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -8781,14 +9088,15 @@
     "Lat": 43.825825,
     "Lon": 10.577928,
     "Ele": 11.9,
+    "local_code": "LU02",
     "ident": "LIQL",
     "iso_country": "IT",
     "icao_code": "LIQL",
-    "local_code": "LU02",
     "length_ft": 2986,
     "width_ft": 59,
     "QFU": "28",
-    "heading": 280
+    "heading": 280,
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8798,94 +9106,107 @@
     "Lat": 42.4272,
     "Lon": 12.8517,
     "Ele": 389.5,
+    "local_code": "RI01",
     "ident": "LIQN",
     "iso_country": "IT",
-    "local_code": "RI01"
+    "icao_code": "LIQN",
+    "length_ft": 2650,
+    "width_ft": 127,
+    "QFU": "34",
+    "heading": 161,
+    "surface": "grass"
   },
   {
     "type": "medium_airport",
     "name": "Siena-Ampugnano Airport",
     "gps_code": "LIQS",
     "freq": "122.600",
-    "Lat": 43.256302,
-    "Lon": 11.255,
+    "Lat": 43.254942,
+    "Lon": 11.255084,
     "Ele": 193.2,
+    "local_code": "SI01",
     "ident": "LIQS",
     "iso_country": "IT",
     "icao_code": "LIQS",
-    "local_code": "SI01",
     "length_ft": 4570,
     "width_ft": 98,
+    "QFU": "36",
     "heading": 178,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
-    "name": "Sarzana-Luni Air Base",
+    "name": "Sarzana-Luni Bartolomeo Arrigoni Airport",
     "gps_code": "LIQW",
     "freq": "",
-    "Lat": 44.088001,
-    "Lon": 9.98795,
+    "Lat": 44.087375,
+    "Lon": 9.987877,
     "Ele": 13.7,
+    "local_code": "SP01",
     "ident": "LIQW",
     "iso_country": "IT",
-    "local_code": "SP01",
+    "icao_code": "LIQW",
     "length_ft": 2969,
     "width_ft": 75,
     "QFU": "36",
-    "heading": 360
+    "heading": 360,
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Ciampino–G. B. Pastine International Airport",
     "gps_code": "LIRA",
-    "freq": "119.200",
-    "Lat": 41.7994,
-    "Lon": 12.5949,
+    "freq": "120.500",
+    "Lat": 41.798769,
+    "Lon": 12.595331,
     "Ele": 130.1,
+    "local_code": "RM12",
     "ident": "LIRA",
     "iso_country": "IT",
     "icao_code": "LIRA",
     "iata_code": "CIA",
-    "local_code": "RM12",
     "length_ft": 7226,
     "width_ft": 147,
+    "QFU": "33",
     "heading": 152,
-    "QFU": "33"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
-    "name": "Pratica Di Mare Air Base",
+    "name": "Pratica di Mare Air Base",
     "gps_code": "LIRE",
-    "freq": "121.600",
+    "freq": "122.100",
     "Lat": 41.654499,
     "Lon": 12.4452,
     "Ele": 12.5,
+    "local_code": "RM22",
     "ident": "LIRE",
     "iso_country": "IT",
-    "local_code": "RM22",
+    "icao_code": "LIRE",
     "length_ft": 8138,
     "width_ft": 98,
-    "heading": 129.9,
-    "QFU": "31"
+    "QFU": "31",
+    "heading": 129,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Rome–Fiumicino Leonardo da Vinci International Airport",
     "gps_code": "LIRF",
-    "freq": "120.175",
+    "freq": "118.700",
     "Lat": 41.804532,
     "Lon": 12.251998,
     "Ele": 4,
+    "local_code": "RM11",
     "ident": "LIRF",
     "iso_country": "IT",
     "icao_code": "LIRF",
     "iata_code": "FCO",
-    "local_code": "RM11",
     "length_ft": 12801,
     "width_ft": 196,
+    "QFU": "34",
     "heading": 163,
-    "QFU": "34"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8895,13 +9216,15 @@
     "Lat": 41.990299,
     "Lon": 12.7408,
     "Ele": 88.1,
+    "local_code": "RM13",
     "ident": "LIRG",
     "iso_country": "IT",
-    "local_code": "RM13",
-    "length_ft": 4797,
+    "icao_code": "LIRG",
+    "length_ft": 4741,
     "width_ft": 98,
+    "QFU": "36",
     "heading": 181,
-    "QFU": "36"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -8911,10 +9234,10 @@
     "Lat": 41.648537,
     "Lon": 13.294573,
     "Ele": 0,
+    "local_code": "FR04",
     "ident": "LIRH",
     "iso_country": "IT",
     "icao_code": "LIRH",
-    "local_code": "FR04",
     "length_ft": 4695,
     "QFU": "34",
     "heading": 340
@@ -8927,15 +9250,16 @@
     "Lat": 40.620399,
     "Lon": 14.9113,
     "Ele": 37.5,
+    "local_code": "SA02",
     "ident": "LIRI",
     "iso_country": "IT",
     "icao_code": "LIRI",
     "iata_code": "QSR",
-    "local_code": "SA02",
     "length_ft": 6437,
     "width_ft": 148,
+    "QFU": "23",
     "heading": 52,
-    "QFU": "23"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -8945,101 +9269,109 @@
     "Lat": 42.760871,
     "Lon": 10.239811,
     "Ele": 9.4,
+    "local_code": "LI04",
     "ident": "LIRJ",
     "iso_country": "IT",
     "icao_code": "LIRJ",
     "iata_code": "EBA",
-    "local_code": "LI04",
     "length_ft": 3114,
     "width_ft": 75,
+    "QFU": "34",
     "heading": 160,
-    "QFU": "34"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Latina Air Base",
     "gps_code": "LIRL",
-    "freq": "122.100",
+    "freq": "119.150",
     "Lat": 41.5424,
     "Lon": 12.909,
     "Ele": 28.7,
+    "local_code": "LT02",
     "ident": "LIRL",
     "iso_country": "IT",
-    "local_code": "LT02",
+    "icao_code": "LIRL",
     "length_ft": 5577,
     "width_ft": 131,
-    "heading": 124.5,
-    "QFU": "30"
+    "QFU": "30",
+    "heading": 124,
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Grazzanise Air Base",
     "gps_code": "LIRM",
-    "freq": "140.400",
+    "freq": "118.025",
     "Lat": 41.060799,
     "Lon": 14.0819,
     "Ele": 8.8,
+    "local_code": "CE07",
     "ident": "LIRM",
     "iso_country": "IT",
-    "local_code": "CE07",
+    "icao_code": "LIRM",
     "length_ft": 9813,
     "width_ft": 98,
-    "heading": 59.9,
-    "QFU": "24"
+    "QFU": "24",
+    "heading": 60,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Naples International Airport",
     "gps_code": "LIRN",
-    "freq": "124.350",
+    "freq": "118.500",
     "Lat": 40.886002,
     "Lon": 14.2908,
     "Ele": 89.6,
+    "local_code": "NA01",
     "ident": "LIRN",
     "iso_country": "IT",
     "icao_code": "LIRN",
     "iata_code": "NAP",
-    "local_code": "NA01",
     "length_ft": 8622,
     "width_ft": 148,
-    "heading": 58.1,
-    "QFU": "24"
+    "QFU": "23",
+    "heading": 58,
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Pisa International Airport",
     "gps_code": "LIRP",
-    "freq": "122.100",
+    "freq": "119.100",
     "Lat": 43.683899,
     "Lon": 10.3927,
     "Ele": 1.8,
+    "local_code": "PI05",
     "ident": "LIRP",
     "iso_country": "IT",
     "icao_code": "LIRP",
     "iata_code": "PSA",
-    "local_code": "PI05",
     "length_ft": 9820,
     "width_ft": 148,
+    "QFU": "21",
     "heading": 37,
-    "QFU": "22"
+    "surface": "asphalt"
   },
   {
     "type": "large_airport",
     "name": "Florence Airport, Peretola",
     "gps_code": "LIRQ",
-    "freq": "126.075",
+    "freq": "118.300",
     "Lat": 43.808558,
     "Lon": 11.202822,
     "Ele": 43.3,
+    "local_code": "FI04",
     "ident": "LIRQ",
     "iso_country": "IT",
     "icao_code": "LIRQ",
     "iata_code": "FLR",
-    "local_code": "FI04",
     "length_ft": 5118,
     "width_ft": 148,
+    "QFU": "23",
     "heading": 48,
-    "QFU": "23"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
@@ -9049,65 +9381,71 @@
     "Lat": 42.759701,
     "Lon": 11.0719,
     "Ele": 5.2,
+    "local_code": "GR06",
     "ident": "LIRS",
     "iso_country": "IT",
     "icao_code": "LIRS",
     "iata_code": "GRS",
-    "local_code": "GR06",
-    "length_ft": 7723,
-    "width_ft": 82,
+    "length_ft": 9823,
+    "width_ft": 148,
+    "QFU": "21",
     "heading": 31,
-    "QFU": "21"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Rome Urbe Airport",
     "gps_code": "LIRU",
-    "freq": "122.700",
+    "freq": "123.800",
     "Lat": 41.952096,
     "Lon": 12.502231,
     "Ele": 16.8,
+    "local_code": "RM10",
     "ident": "LIRU",
     "iso_country": "IT",
-    "local_code": "RM10",
+    "icao_code": "LIRU",
     "length_ft": 3556,
     "width_ft": 98,
+    "QFU": "34",
     "heading": 160,
-    "QFU": "34"
+    "surface": "asphalt"
   },
   {
     "type": "medium_airport",
     "name": "Viterbo Airport",
     "gps_code": "LIRV",
     "freq": "122.100",
-    "Lat": 42.430199,
-    "Lon": 12.0642,
+    "Lat": 42.435297,
+    "Lon": 12.061362,
     "Ele": 302.4,
+    "local_code": "VT03",
     "ident": "LIRV",
     "iso_country": "IT",
-    "local_code": "VT03",
-    "length_ft": 1936,
-    "width_ft": 112,
-    "heading": 39,
-    "QFU": "22"
+    "icao_code": "LIRV",
+    "length_ft": 4265,
+    "width_ft": 164,
+    "QFU": "22",
+    "heading": 38,
+    "surface": "asphalt"
   },
   {
-    "type": "medium_airport",
+    "type": "large_airport",
     "name": "Perugia San Francesco d'Assisi – Umbria International Airport",
     "gps_code": "LIRZ",
-    "freq": "118.105",
+    "freq": "118.100",
     "Lat": 43.095901,
     "Lon": 12.5132,
     "Ele": 212.4,
+    "local_code": "PG10",
     "ident": "LIRZ",
     "iso_country": "IT",
     "icao_code": "LIRZ",
     "iata_code": "PEG",
-    "local_code": "PG10",
     "length_ft": 7215,
     "width_ft": 148,
+    "QFU": "19",
     "heading": 14,
-    "QFU": "19"
+    "surface": "asphalt"
   },
   {
     "type": "small_airport",
@@ -9117,25 +9455,32 @@
     "Lat": 46.727021,
     "Lon": 12.230723,
     "Ele": 1239.9,
+    "local_code": "BZ04",
     "ident": "LIVD",
     "iso_country": "IT",
-    "local_code": "BZ04"
+    "icao_code": "LIVD",
+    "length_ft": 2953,
+    "width_ft": 164,
+    "QFU": "28",
+    "heading": 280
   },
   {
     "type": "small_airport",
-    "name": "Moncucco Airfield",
+    "name": "Moncucco-Vische Airfield",
     "gps_code": "LIVV",
     "freq": "118.950",
     "Lat": 45.344613,
     "Lon": 7.919072,
     "Ele": 238,
+    "local_code": "TO03",
     "ident": "LIVV",
     "iso_country": "IT",
-    "local_code": "TO03",
-    "length_ft": 2198,
-    "width_ft": 82,
+    "icao_code": "LIVV",
+    "length_ft": 2073,
+    "width_ft": 72,
+    "QFU": "36",
     "heading": 180,
-    "QFU": "36"
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -9145,13 +9490,14 @@
     "Lat": 39.012206,
     "Lon": 8.601758,
     "Ele": 0,
+    "local_code": "SU01",
     "ident": "SU01",
     "iso_country": "IT",
-    "local_code": "SU01",
     "length_ft": 1377,
     "width_ft": 65,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
@@ -9161,24 +9507,32 @@
     "Lat": 45.996254,
     "Lon": 8.303132,
     "Ele": 216.1,
+    "local_code": "VB02",
     "ident": "VB02",
     "iso_country": "IT",
-    "local_code": "VB02",
     "length_ft": 1181,
     "width_ft": 59,
     "QFU": "30",
-    "heading": 300
+    "heading": 300,
+    "surface": "grass"
   },
   {
     "type": "small_airport",
-    "name": "Aeródromo Torraccia",
-    "services": "",
+    "name": "Torraccia Airfield",
+    "gps_code": "LIKD",
     "freq": "118.075",
     "Lat": 43.948895,
     "Lon": 12.511411,
-    "Ele": 787,
-    "local_code": "",
-    "gps_code": "LIKD"
+    "Ele": 239.9,
+    "local_code": "RSM01",
+    "ident": "LIKD",
+    "iso_country": "SM",
+    "icao_code": "LIKD",
+    "length_ft": 2133,
+    "width_ft": 98,
+    "QFU": "34",
+    "heading": 340,
+    "surface": "grass"
   },
   {
     "name": "Cosenza",
@@ -9291,17 +9645,158 @@
     "local_code": "MNSAB"
   },
   {
+    "type": "small_airport",
+    "name": "Campovolo Bellamarinafly",
+    "gps_code": "IT-0811",
+    "freq": "",
     "Lat": 40.524149,
     "Lon": 17.774945,
-    "type": "small_airport",
-    "ident": "IT-0811",
-    "name": "Campovolo Bellamarinafly",
-    "Ele": 290,
-    "iso_country": "IT",
+    "Ele": 88.4,
     "local_code": "BR10",
+    "ident": "IT-0811",
+    "iso_country": "IT",
     "length_ft": 2067,
     "width_ft": 82,
     "QFU": "35",
-    "heading": 350
+    "heading": 350,
+    "surface": "grass"
+  },
+  {
+    "type": "small_airport",
+    "name": "Bedizzole Airfield",
+    "gps_code": "IT-0366",
+    "freq": "",
+    "Lat": 45.51851,
+    "Lon": 10.449577,
+    "Ele": 189.9,
+    "local_code": "BSBED",
+    "ident": "IT-0366",
+    "iso_country": "IT",
+    "length_ft": 2215,
+    "width_ft": 98,
+    "QFU": "22",
+    "heading": 220,
+    "surface": "grass"
+  },
+  {
+    "type": "small_airport",
+    "name": "Cà del Pierpa",
+    "gps_code": "IT-0977",
+    "freq": "",
+    "Lat": 44.899176,
+    "Lon": 8.782698,
+    "Ele": 91.1,
+    "ident": "IT-0977",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "ANZANO DEL PARCO EA",
+    "gps_code": "IT-0978",
+    "freq": "",
+    "Lat": 45.777757,
+    "Lon": 9.215711,
+    "Ele": 98.8,
+    "ident": "IT-0978",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Isolone Airstrip",
+    "gps_code": "IT-0979",
+    "freq": "",
+    "Lat": 45.09135,
+    "Lon": 9.66593,
+    "Ele": 14,
+    "ident": "IT-0979",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Il Go - Le Caminaglie Airfield",
+    "gps_code": "IT-0980",
+    "freq": "",
+    "Lat": 44.97634,
+    "Lon": 9.49446,
+    "Ele": 143.3,
+    "ident": "IT-0980",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Valtidone Airstrip",
+    "gps_code": "IT-0981",
+    "freq": "",
+    "Lat": 45.026389,
+    "Lon": 9.435361,
+    "Ele": 103,
+    "ident": "IT-0981",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "AerialBanners Airfield",
+    "gps_code": "IT-0997",
+    "freq": "",
+    "Lat": 40.641473,
+    "Lon": 14.887715,
+    "Ele": 0,
+    "ident": "IT-0997",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Rancia",
+    "gps_code": "IT-0999",
+    "freq": "",
+    "Lat": 43.236033,
+    "Lon": 13.356197,
+    "Ele": 0,
+    "ident": "IT-0999",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Umberto Nobile Airfield",
+    "gps_code": "IT-1010",
+    "freq": "",
+    "Lat": 41.262517,
+    "Lon": 13.782853,
+    "Ele": 7,
+    "ident": "IT-1010",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Easy Flyte",
+    "gps_code": "IT-1011",
+    "freq": "",
+    "Lat": 42.126217,
+    "Lon": 12.60985,
+    "Ele": 0,
+    "ident": "IT-1011",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Vall'Ornara Airfield",
+    "gps_code": "IT-1012",
+    "freq": "",
+    "Lat": 42.04065,
+    "Lon": 12.538278,
+    "Ele": 19.8,
+    "ident": "IT-1012",
+    "iso_country": "IT"
+  },
+  {
+    "type": "small_airport",
+    "name": "Fonte di Papa",
+    "gps_code": "IT-1013",
+    "freq": "",
+    "Lat": 42.052272,
+    "Lon": 12.566569,
+    "Ele": 0,
+    "ident": "IT-1013",
+    "iso_country": "IT"
   }
 ]

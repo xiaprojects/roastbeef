@@ -1,0 +1,15 @@
+{
+  "about": "Values that replace OurAirports for one field, applied by build_airfields.py after the merge and listed in its report. Each entry names the sources that agree and the date they were checked. Remove an entry when OurAirports has the same value (the report says so).",
+  "fields": [
+    {"ident": "LICA", "freq": "122.100", "checked": "2026-12-10",
+     "why": "OurAirports 119.700 is in no other source; TWR 122.100 in openAIP (2026-11-11) and SkyVector (TWR 122.10, 125.90)"},
+    {"ident": "LICB", "freq": "125.275", "checked": "2026-12-10",
+     "why": "OurAirports lists no airband frequency; TWR 125.275 in openAIP (2026-11-11) and SkyVector (COMISO TOWER 125.27)"},
+    {"ident": "LIME", "freq": "125.875", "checked": "2026-12-10",
+     "why": "OurAirports 126.875 looks like a typo; TWR 125.875 in openAIP (2026-11-11) and SkyVector (ORIO TOWER 125.87)"},
+    {"ident": "LIPA", "freq": "122.100", "checked": "2026-12-10",
+     "why": "OurAirports lists only military UHF; TWR 122.100 in openAIP (2026-11-11) and SkyVector (AVIANO TWR 122.10)"},
+    {"ident": "IT-0156", "freq": "130.000", "checked": "2026-12-10",
+     "why": "OurAirports' TWR 128.100 is Grosseto Tower, a neighbouring military aerodrome; the field's own Info is 130.000"}
+  ]
+}
