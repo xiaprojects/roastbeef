@@ -98,6 +98,9 @@ function AutopilotService($scope, $http) {
                 dispatchEvent(proxy);
             }
             $scope.autopilotData = k;
+            // The latest status and when it came: the HSI hosts (plates/js/hsi.js
+            // hsiNavFromAutopilot) draw it, and call it stale 3 s after it stops coming
+            window.autopilotLast = { status: k, at: Date.now() };
             // Every status, once a second while the autopilot setting is on: the top bar reads it
             dispatchEvent(new CustomEvent("AutopilotUpdated", { detail: k }));
             // Angular UI Updated, due to background WebSocket

@@ -1,7 +1,7 @@
 <div ui-content-for="title">HSI</div>
 <div id="hsi" class="hsi" style="--hsi-fg: {{HSI.fg}};">
   <div class="hsi-gs" ng-repeat="side in HSI.sides track by $index" ng-class="'hsi-gs-' + side">
-    <div class="hsi-gs-label" ng-show="HSI.gsActive">GS</div>
+    <div class="hsi-gs-label" ng-show="HSI.gsActive">{{HSI.gsLabel}}</div>
     <div class="hsi-gs-dot" ng-repeat="i in HSI.gsDots track by $index" ng-class="{'hsi-gs-dot-center': i == 0}" style="--i: {{::i}};"></div>
     <div class="hsi-gs-diamond" ng-show="HSI.showGs" style="transform: translate(-50%, -50%) translateY({{HSI.gs}});"></div>
   </div>
@@ -13,14 +13,24 @@
     <div class="hsi-ring"></div>
     <div class="hsi-cdi" ng-show="HSI.showCdi" style="transform: translate(-50%, -50%) translateX({{HSI.cdi}});"></div>
     <div class="hsi-dot" ng-repeat="i in HSI.courseDots track by $index" style="--i: {{::i}};"></div>
-    <div class="hsi-arrow"></div>
-    <div class="hsi-tail"></div>
+    <div class="hsi-arrow" ng-show="HSI.showCourse"></div>
+    <div class="hsi-tail" ng-show="HSI.showCourse"></div>
     <div class="hsi-bug-layer" style="transform: rotate({{HSI.bug}});"><div class="hsi-bug"></div></div>
   </div>
   <div class="hsi-lubber"></div>
   <div class="hsi-aircraft-a"></div>
   <div class="hsi-aircraft-b"></div>
   <div class="hsi-aircraft-c"></div>
+  <!-- GPS annunciators (hsiShowNav): source, card, scale, TO/FROM, OBS, flag -->
+  <div class="hsi-nav" ng-if="HSI.nav">
+    <div class="hsi-nav-source">{{HSI.nav.source}}</div>
+    <div class="hsi-nav-vnav" ng-show="HSI.nav.vnav">VNAV</div>
+    <div class="hsi-nav-mode">{{HSI.nav.cardMode}}</div>
+    <div class="hsi-nav-scale" ng-show="HSI.nav.scale">{{HSI.nav.scale}}</div>
+    <div class="hsi-nav-tofrom" ng-show="HSI.nav.toFrom">{{HSI.nav.toFrom}}</div>
+    <div class="hsi-nav-obs" ng-show="HSI.nav.obs">{{HSI.nav.obs}} <span class="hsi-nav-obs-note">G5: LEG</span></div>
+    <div class="hsi-nav-flag" ng-show="HSI.nav.flag">{{HSI.nav.flag}}</div>
+  </div>
   <!-- No GPS fix: the same red X as an attitude failure, see -->
   <!-- the attitude plate; transparent so the last picture stays readable -->
   <div class="attitude-fail" ng-if="gpsNoFix" style="background-color: transparent; pointer-events: none; z-index: 1000;">

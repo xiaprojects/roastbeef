@@ -410,3 +410,78 @@ Derived: the cue of RB-HLR-ALT-210 on the synthetic view, which has no altitude 
 readout beside it is the GPS altitude, so the fix gates the vector. Without a current
 barometer the vertical speed is the GPS one (RB-HLR-ALT-200), and that agrees with the
 readout, so unlike RB-HLR-ALT-220 the vector stays.
+
+## Barometer source
+
+### RB-HLR-ALT-240 — The barometer follows the attitude source list
+
+**The system shall take the pressure altitude and the barometric vertical speed from the
+first healthy source of `AttitudeSourcePriority`, with `INTERNAL` the unit's own
+barometer and `INTERNAL` added last when it is not listed; it shall leave a failed source
+within one 100 ms tick, go back up the list only after 10 s of continuous health, and
+while `NETWORK` or `RB-SERIAL` is in use the internal barometer, the OGN tracker, `$PGRMZ`
+and the ADS-B estimate shall not write them. With no healthy source of the list those
+four write as before.**
+
+- **Parent:** none
+- **Source:** `main/barosource.go` `baroSourcePriority()`, `baroSourceStep()` (the
+  selection is `selectAttitudeSource()`, RB-HLR-ATT-390 to -420); `main/sensors.go`
+  `tempAndPressureSender()`; `main/gps.go` the `$POGNB`, `$PGRMZ` and ADS-B writers
+- **Verification:** test
+- **Derived:** yes
+
+Derived: an owner decision of 2026-12-11, flying I-RVDX with the I2C barometer
+disconnected and an RB-02 as attitude backup: "use the same priority of the AHRS". INTERNAL
+is added last rather than dropped, so a list written for the attitude never switches off a
+working barometer. Healthy means: `INTERNAL` enabled, connected and a plausible altitude
+less than 1 s ago; `NETWORK` see RB-HLR-ALT-250; `RB-SERIAL` a valid `$RBAIR` less than
+2 s ago. The new `BaroSourceType` values are 5 (`NETWORK`) and 6 (`RB-SERIAL`).
+
+### RB-HLR-ALT-250 — The EFIS pressure altitude is used only while the air data is live
+
+**The system shall take `NETWORK` as healthy only while the bridge holds `press_alt_m`
+(m, 1013.25 hPa) and `baro_vs_mps` (m/s) within −2000..40 000 ft and ±20 000 ft/min, and
+`airdata_counter_ms` changed less than 3 s ago.**
+
+- **Parent:** none
+- **Source:** `main/barosource.go` `networkBaroNow()`; `main/bridge.go` `setFloats()`
+  (`bridgeFloatChanged`)
+- **Verification:** test
+- **Derived:** yes
+
+Derived: mag-can-bridge posts a key only when its value changes, so the age of
+`press_alt_m` cannot tell level flight from a dead bridge. The DD0A counter changes with
+every frame (flight 2026-12-06: 3 798 posts at 1 Hz, p99 gap 1.01 s, max 5.0 s). On the
+2026-11-29 flights `press_alt_m` agreed with the RB-01 BMP to a median 41–54 ft.
+
+### RB-HLR-ALT-260 — The RB-02 `$RBAIR` gives a pressure altitude
+
+**The system shall read `$RBAIR` with a valid checksum on the `RB-SERIAL` inputs, and turn
+field 1 (static pressure, inHg) into the ISA pressure altitude without `AltitudeOffset`
+and take field 4 as the vertical speed (ft/min); a sentence without either, with a
+pressure outside 300..1100 hPa, an altitude outside −2000..40 000 ft or a rate beyond
+±20 000 ft/min shall not be used.**
+
+- **Parent:** none
+- **Source:** `main/barosource.go` `parseRBAIR()`, `applyRBAIR()`;
+  `main/attitudesource.go` `handleAttitudeSerialLine()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the format is RB-01's own `$RBAIR` (`docs/integration/slave-nmea-display-format.md`
+§3), which the RB-02 sends since firmware 1.7.2 while its BMP280 works. `AltitudeOffset` is
+the calibration of the unit's own sensor and is not applied to another's.
+
+### RB-HLR-ALT-270 — A backup barometer in use is alerted
+
+**The system shall raise the barometer alert `baro-source` while the barometer comes from
+a source other than the first of its list, and clear it when the first is back or when no
+source of the list is healthy.**
+
+- **Parent:** none
+- **Source:** `main/barosource.go` `baroSourceStep()`; `main/alerts.go`
+  `pushEventByIdent()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: as `attitude-source` (RB-HLR-ATT-450).

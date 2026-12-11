@@ -188,17 +188,21 @@ function SituationService($scope, $http) {
     // RB-HLR-ALT-070 and RB-HLR-ALT-130. The daemon stamps every measurement on
     // its own uptime clock (BaroLastMeasurementTime) and names the source
     // (BaroSourceType: 1 the unit's own sensor, 2 an OGN tracker, 3 $PGRMZ from
-    // a SoftRF or FLARM, 4 estimated from nearby ADS-B traffic). The stamp cannot
+    // a SoftRF or FLARM, 4 estimated from nearby ADS-B traffic, 5 the EFIS air
+    // data over CAN, 6 an RB-02 $RBAIR: the backup barometers of the attitude
+    // source list, main/barosource.go). The stamp cannot
     // be compared with the browser's clock, so a barometer that stopped is one
     // whose stamp has not changed for BARO_STALE_MS of browser time: 1 s for the
     // unit's sensor, read at 10 Hz, 3 s for the NMEA ones, which send at 1 Hz (the
-    // GPS currency limit for the same reason, RB-HLR-SIT-070).
+    // GPS currency limit for the same reason, RB-HLR-SIT-070). The EFIS one is
+    // written at 10 Hz by the daemon; the RB-02 sends at 10 Hz over a console
+    // that can hold a sentence back, so 2 s.
     //   BaroStatus  "ok"     current, from a barometer
     //               "stale"  a barometer that has stopped (or is rejecting its
     //                        readings, RB-HLR-ALT-030/035): BARO FAIL
     //               "none"   no barometer, or only the ADS-B estimate: NO BARO
     //   BaroValid   BaroStatus == "ok"
-    var BARO_STALE_MS = { 1: 1000, 2: 3000, 3: 3000 };
+    var BARO_STALE_MS = { 1: 1000, 2: 3000, 3: 3000, 5: 1000, 6: 2000 };
     var BARO_ZERO_TIME = "0001-01-01T00:00:00Z"; // Go's zero time: never measured
     var baroStamp = null;
     var baroStampSeenAt = 0;

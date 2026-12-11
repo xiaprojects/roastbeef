@@ -56,14 +56,144 @@ const HSI_LABELS = [
 const HSI_UNIT_CQW = 100 / 280;
 
 // showGs / showCdi: the VOR addon parks the GS diamonds and the CDI bar when there is no
-// usable signal; the other hosts always draw them. gsActive: a glideslope signal is being
-// received (only the VOR addon has a receiver), it gates the small "GS" labels
+// usable signal; the GPS hosts (hsiShowNav) park them with no valid solution. gsActive: a
+// vertical signal is being shown, it gates the small labels, which read gsLabel ("GS" for
+// the VOR addon, "VNAV" for GPS). showCourse: the course pointer, hidden with no solution.
+// nav: the GPS hosts' annunciators (hsiShowNav); null for the VOR addon, whose markup has none
 function hsiCreate(foregroundColor) {
     return { fg: foregroundColor, ticks: HSI_TICKS, labels: HSI_LABELS,
              sides: ["left", "right"], gsDots: [-4, -3, -2, -1, 0, 1, 2, 3, 4],
              courseDots: [-3, -2, -1, 0, 1, 2, 3],
-             showGs: true, showCdi: true, gsActive: false,
+             showGs: true, showCdi: true, showCourse: true, gsActive: false, gsLabel: "GS",
+             nav: null,
              card: "0deg", course: "0deg", bug: "0deg", cdi: "0cqw", gs: "0cqw" };
+}
+
+/*
+ * GPS navigation on the HSI (docs/tech-debt/hsi-autopilot-ux.md, phase Z): every GPS host
+ * (plates/hsi.html, the synthview HSI, plates/autopilot.html) draws the DAEMON's solution,
+ * the one the G5 and the autopilot receive as $GPRMB / $GPBOD / $PGRMH, from the /autopilot
+ * socket (services/serviceautopilot.js keeps the latest status in window.autopilotLast).
+ */
+const HSI_CDI_FULL_SCALE_NM = 2;      // D1: en-route, the third dot
+const HSI_VNAV_FULL_SCALE_FT = 500;   // D2: the fourth dot, 125 ft a dot
+const HSI_NAV_STALE_MS = 3000;        // D4: the daemon sends once a second
+const HSI_EARTH_RADIUS_NM = 6371008.8 / 1852;   // main/autopilot.go EARTH_RADIUS_METERS
+
+function hsiWrap360(deg) { return ((deg % 360) + 360) % 360; }
+function hsiWrap180(deg) { return hsiWrap360(deg + 180) - 180; }
+
+// One formatter for coordinates on the plates: 4 decimals (about 10 m), "---" for none
+function navFormatCoord(value) {
+    const v = Number(value);
+    return (value === null || value === undefined || value === "" || !isFinite(v)) ? "---" : v.toFixed(4);
+}
+
+// A whole number with a true minus sign (U+2212), "---" for none: GRAD \u22126 %
+function navFormatSigned(value) {
+    const v = Math.round(Number(value));
+    if (value === null || value === undefined || value === "" || !isFinite(v)) return "---";
+    return (v < 0 ? "\u2212" : "") + Math.abs(v);
+}
+
+// A course as the pilot reads it: 3 digits, 360 for north
+function navFormatCourse(deg) {
+    let c = Math.round(hsiWrap360(Number(deg)));
+    if (c == 0) c = 360;
+    return ("00" + c).slice(-3) + "\u00b0";
+}
+
+/**
+ * The navigation solution to draw, from the daemon's status. Pure: no DOM, no clock.
+ * @param last {status, at}: the latest /autopilot status and Date.now() when it arrived
+ * @param situation the latest /situation (GPSFixQuality)
+ * @param now Date.now()
+ * @param obsOffset the knob's override, degrees added to the leg course (D3: display-only OBS)
+ * @returns {valid, flag, source, course, legCourse, xtkNM, toFrom, vnavActive, vnavFt,
+ *          ageS, obs, wpt, distNM, bearing}; xtkNM is + when the aircraft is RIGHT of course
+ *          (steer left), as crossTrackNM in main/autopilot.go; flag says why it is not valid
+ */
+function hsiNavFromAutopilot(last, situation, now, obsOffset) {
+    const nav = { valid: false, flag: "NO NAV", source: "GPS", course: null, legCourse: null,
+                  xtkNM: 0, toFrom: "", vnavActive: false, vnavFt: null, ageS: null,
+                  obs: false, wpt: "", distNM: null, bearing: null };
+    if (!(situation && situation.GPSFixQuality > 0)) {
+        // the daemon stops computing without a fix and keeps sending the last solution
+        nav.flag = "NO GPS";
+        return nav;
+    }
+    const status = last ? last.status : null;
+    if (!status) return nav;
+    nav.ageS = (now - last.at) / 1000;
+    if (!(now - last.at <= HSI_NAV_STALE_MS)) {
+        nav.flag = "NAV ---";
+        return nav;
+    }
+    const g = status.GPRMB || {};
+    if (status.Active !== true || g.Status !== "A") return nav;
+    const num = function (v) { return (v === null || v === undefined || v === "") ? NaN : Number(v); };
+    const leg = num(g.LegCourse), xtk = num(g.XTRKDistance), dist = num(g.Distance), brg = num(g.TrueBearing);
+    if (![leg, xtk, dist, brg].every(isFinite)) return nav;
+
+    nav.valid = true;
+    nav.flag = "";
+    nav.legCourse = hsiWrap360(leg);
+    nav.course = nav.legCourse;
+    nav.distNM = dist;
+    nav.bearing = hsiWrap360(brg);
+    nav.wpt = (status.To && status.To.Cmt) || "";
+    // Steer is the way to turn: R = the aircraft is left of course
+    nav.xtkNM = g.Steer === "R" ? -Math.abs(xtk) : Math.abs(xtk);
+    const offset = Number(obsOffset) || 0;
+    if (offset != 0) {
+        // OBS: a course through the active waypoint. The aircraft lies at bearing + 180
+        // from the waypoint; the cross-track is from that line, + right of it.
+        nav.obs = true;
+        nav.course = hsiWrap360(nav.legCourse + offset);
+        const angular = dist / HSI_EARTH_RADIUS_NM;
+        const off = (nav.bearing + 180 - nav.course) * Math.PI / 180;
+        nav.xtkNM = Math.asin(Math.sin(angular) * Math.sin(off)) * HSI_EARTH_RADIUS_NM;
+    }
+    // Past the waypoint the bearing to it points back against the course
+    nav.toFrom = Math.abs(hsiWrap180(nav.bearing - nav.course)) > 90 ? "FROM" : "TO";
+    const v = g.Vnav;
+    if (v && v.Active === true && isFinite(num(v.ErrorFt))) {
+        nav.vnavActive = true;
+        nav.vnavFt = num(v.ErrorFt);   // + above the path
+    }
+    return nav;
+}
+
+/**
+ * Draw a solution from hsiNavFromAutopilot on an HSI made by hsiCreate. The card is
+ * track-up (D5): `track` is GPSTrueCourse. Needle: full scale (third dot) at
+ * HSI_CDI_FULL_SCALE_NM, pegged beyond. Vertical: VNAV only, full scale (fourth dot) at
+ * HSI_VNAV_FULL_SCALE_FT, the diamond below the centre when the aircraft is above the path.
+ */
+function hsiShowNav(HSI, nav, track) {
+    track = Number(track);
+    if (!isFinite(track)) track = 0;
+    HSI.showCdi = nav.valid;
+    HSI.showCourse = nav.valid;
+    HSI.showGs = nav.valid && nav.vnavActive;
+    // The VNAV label is an annunciator inside the ring (vnav below), not the scale
+    // columns' labels: those sit in the square's corners, outside a round panel
+    HSI.gsActive = false;
+    HSI.gsLabel = "VNAV";
+    HSI.nav = {
+        source: nav.source,
+        cardMode: "TRK UP",
+        flag: nav.flag,
+        scale: nav.valid ? "\u00b1" + HSI_CDI_FULL_SCALE_NM + " NM" : "",
+        toFrom: nav.valid ? nav.toFrom : "",
+        vnav: HSI.showGs,
+        obs: nav.valid && nav.obs ? "OBS " + navFormatCourse(nav.course) : "",
+        xtkNM: nav.xtkNM, vnavFt: nav.vnavFt
+    };
+    const vertical = nav.valid ? nav.xtkNM / HSI_CDI_FULL_SCALE_NM * 6 : 0;
+    let gs = HSI.showGs ? -nav.vnavFt / HSI_VNAV_FULL_SCALE_FT * 12 : 0;
+    gs = Math.max(-12, Math.min(12, gs));
+    hsiUpdate(HSI, track, nav.valid ? track - nav.course : 0, vertical, 0, gs);
 }
 
 // Same arguments, order and clamps as the SVG.js renderer this replaced, minus its
@@ -83,6 +213,8 @@ angular.module('appControllers').controller('HSICtrl', HSICtrl); // get the main
 HSICtrl.$inject = ['$rootScope', '$scope', '$state', '$http', '$interval']; // Inject my dependencies
 
 // create our controller function with all necessary logic
+// The HSI plate and the synthview HSI: the daemon's GPS navigation solution (hsiNavFromAutopilot),
+// on a track-up card. The knob turns a display-only OBS (D3), 5 degrees a click.
 function HSICtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.name="HSICtrl";
     $scope.controllerName = $scope.name;
@@ -93,40 +225,16 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.foregroundColor = foregroundColor;
         $scope.HSI.fg = foregroundColor;
     }
-    $scope.directTo = {
-        "Lat": 0,
-        "Lon": 0,
-        "Ele": 0,
-        "Cmt": ""
-    };
-
-    $scope.to = {
-        trk: 0.0,
-        Ele: 0.0,
-        slope: 0.0,
-        ata: "--:--",
-        ete: "--:--",
-        xtrk: 0.0,
-        dele: 0.0,
-        dist: 0.0
-    };
     $scope.overrideHSI = 0;
+    $scope.situation = window.situation || {};
+    $scope.gpsNoFix = !(window.situation?.GPSFixQuality > 0);
 
-
-    $scope.autopilotLoadCurrentStatus = function () {
-        // Restore Flight Plan
-        $http.get(URL_AUTOPILOT_GET).then(function (response) {
-            var status = angular.fromJson(response.data);
-            if (status.length > 0) {
-                $scope.directTo = status[status.length - 1];
-
-            }
-            else {
-            }
-        });
-    }
-
-
+    // Navigation solution -> instrument. Cheap: called on every status, every second and
+    // on the knob, so a stale status parks the needle without any new frame.
+    $scope.renderNav = function () {
+        $scope.nav = hsiNavFromAutopilot(window.autopilotLast, $scope.situation, Date.now(), $scope.overrideHSI);
+        hsiShowNav($scope.HSI, $scope.nav, $scope.situation.GPSTrueCourse);
+    };
 
     /*****************************************************
      * Situation Update
@@ -143,11 +251,14 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
         const noFix = !(event.detail.GPSFixQuality > 0);
         if (noFix !== $scope.gpsNoFix) {
             $scope.gpsNoFix = noFix;
+            $scope.situation = event.detail;
+            $scope.renderNav();
             // Not skipped while a digest runs: that one may be past this scope
             // already, and the cross would stay up until the next one.
             $scope.$applyAsync();
         }
         if($scope.situation.GPSTrueCourse == event.detail.GPSTrueCourse) {
+            $scope.situation = event.detail;
             return;
         }
         var now = Date.now();
@@ -160,8 +271,27 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
         if (!$scope.$root.$$phase) $scope.$apply(); // the DOM is bound: digest
     }
 
-
-    $scope.autopilotLoadCurrentStatus();
+    // The daemon's status, once a second while its autopilot setting is on
+    addEventListener("AutopilotUpdated", autopilotUpdated);
+    function autopilotUpdated() {
+        if (($scope === undefined) || ($scope === null) || ($state.current.controller != $scope.controllerName)) {
+            removeEventListener("AutopilotUpdated", autopilotUpdated);
+            return;
+        }
+        $scope.renderNav();
+        $scope.$applyAsync();
+    }
+    // Stale (D4) is a status that stops coming: look again every second, and digest
+    // only when the instrument's state changed
+    const staleTimer = $interval(function () {
+        const before = $scope.nav ? $scope.nav.flag : null;
+        $scope.renderNav();
+        if ($scope.nav.flag !== before) $scope.$applyAsync();
+    }, 1000, 0, false);
+    $scope.$on("$destroy", function () {
+        $interval.cancel(staleTimer);
+        removeEventListener("AutopilotUpdated", autopilotUpdated);
+    });
 
     $state.get('hsi').onEnter = function () {
         // everything gets handled correctly by the controller
@@ -169,137 +299,15 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
 
     $state.get('hsi').onExit = function () {
         removeEventListener("keypad", keypadEventListener);
-        removeEventListener("WaypointChanged", waypointChanged);
         removeEventListener("SituationUpdated", SituationUpdated);
+        removeEventListener("AutopilotUpdated", autopilotUpdated);
     };
 
-
-
-
-
-
-
-    /*****************************************************
-     * XTRK Routines
-     */
-
-    // Converts from degrees to radians.
-    function toRadians(degrees) {
-        return degrees * Math.PI / 180;
-    };
-
-    // Converts from radians to degrees.
-    function toDegrees(radians) {
-        return radians * 180 / Math.PI;
-    }
-
-    function bearing(startLng, startLat, destLng, destLat) {
-        startLat = toRadians(startLat);
-        startLng = toRadians(startLng);
-        destLat = toRadians(destLat);
-        destLng = toRadians(destLng);
-
-        y = Math.sin(destLng - startLng) * Math.cos(destLat);
-        x = Math.cos(startLat) * Math.sin(destLat) - Math.sin(startLat) * Math.cos(destLat) * Math.cos(destLng - startLng);
-        brng = Math.atan2(y, x);
-        brng = toDegrees(brng);
-        return (brng + 360) % 360;
-    }
-
-    function distance(lon1, lat1, lon2, lat2) {
-        var R = 6371; // Radius of the earth in km
-        var dLat = toRadians(lat2 - lat1);  // deg2rad below
-        var dLon = toRadians(lon2 - lon1);
-        var a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2)
-            ;
-        var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        var d = R * c; // Distance in km
-        return d;
-    }
-
-
-
-    $scope.calcRouting = function (currentTrk, currentAltitude, destElevantion, lat1, lon1, lat2, lon2) {
-        var trk = bearing(lon1, lat1, lon2, lat2)
-        var newTo = {
-            Lon: lon1,
-            Lat: lat1,
-            trk: trk,
-            Ele: destElevantion,
-            xtrk: currentTrk - trk,
-            hsi: 0,
-            dele: destElevantion - currentAltitude,
-            dist: distance(lon1, lat1, lon2, lat2) / 1.852
-        };
-        newTo.hsi = newTo.dist * Math.tan(toRadians(newTo.xtrk));
-        if (newTo.dist == 0 || newTo.dele == 0) {
-            newTo.slope = 0;
-        }
-        else {
-            // 1925
-            var delemeters = (newTo.dele / 32.8084);
-            var distmeters = (1.852 * newTo.dist);
-            newTo.slope = delemeters / distmeters;
-        }
-        if (newTo.slope > 99) {
-            newTo.slope = 99;
-        }
-        else
-            if (newTo.slope < -99) {
-                newTo.slope = -99;
-            }
-
-
-        if (newTo.xtrk > 180) {
-            newTo.xtrk = newTo.xtrk - 360;
-        }
-        if (newTo.xtrk < -180) {
-            newTo.xtrk = newTo.xtrk + 360;
-        }
-
-
-        newTo.time = 60.0 * newTo.dist * 1.852 / $scope.GPSGroundSpeedReference;
-        newTo.ete = textBySeconds(newTo.time);
-        newTo.ata = textBySeconds(newTo.time + new Date().getHours() * 60 + new Date().getMinutes())
-
-
-
-        return newTo;
-    }
-
-
-    $scope.tickForRouting = function () {
-        var point = $scope.directTo;
-        var to = $scope.calcRouting(
-            $scope.situation.GPSTrueCourse - $scope.overrideHSI,
-            $scope.situation.BaroPressureAltitude,
-            point.Ele,
-            $scope.situation.GPSLatitude,
-            $scope.situation.GPSLongitude,
-            point.Lat,
-            point.Lon
-        );
-        $scope.to = to;
-    }
-
-    $scope.situation = {};
-    $scope.gpsNoFix = !(window.situation?.GPSFixQuality > 0);
     $scope.loadSituationInHSI = function (situation) { // mySituation
-
         $scope.situation = situation;
-        $scope.tickForRouting();
-        hsiUpdate($scope.HSI,
-            $scope.situation.GPSTrueCourse,
-            $scope.to.xtrk,
-            $scope.to.hsi,
-            $scope.overrideHSI,
-            $scope.to.slope
-        );
+        $scope.renderNav();
     }
-
+    $scope.renderNav();
 
 
     // Keypad Listener with supported keys
@@ -337,28 +345,9 @@ function HSICtrl($rootScope, $scope, $state, $http, $interval) {
                 $scope.overrideHSI = $scope.overrideHSI + 5;
                 break;
         }
-        $scope.tickForRouting();
-
-        hsiUpdate($scope.HSI,
-            $scope.situation.GPSTrueCourse,
-            $scope.to.xtrk,
-            $scope.to.hsi,
-            $scope.overrideHSI,
-            $scope.to.slope
-        );
+        $scope.renderNav();
         $scope.$apply();
     }
 
     addEventListener("keypad", keypadEventListener);
-    addEventListener("WaypointChanged", waypointChanged);
-
-    function waypointChanged(event) {
-        if (($scope === undefined) || ($scope === null)) {
-            removeEventListener("WaypointChanged", waypointChanged);
-            return; // we are getting called once after clicking away from the status page
-        }
-        console.log(event);
-        $scope.autopilotLoadCurrentStatus();
-    }
 }
-

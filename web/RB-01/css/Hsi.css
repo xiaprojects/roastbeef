@@ -188,3 +188,80 @@
 .hsi-aircraft-a { top: 51.786%; width: 0.714%; height: 10.714%; }
 .hsi-aircraft-b { top: 55.357%; width: 3.571%; height: 0.714%; }
 .hsi-aircraft-c { top: 50%; width: 10.714%; height: 0.714%; }
+/* GPS annunciators (hsiShowNav), fixed, inside the course ring (radius 35.7 %) so they stay
+   inside the circle of a round panel: source and card top, scale and TO/FROM bottom */
+.hsi-nav {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+/* Light text on a dark backing plate with a halo: readable on the black plates and over
+   the synthetic view's sky and terrain alike (its HSI foreground is black) */
+.hsi-nav > div {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 4.3cqw;
+    line-height: 1;
+    font-weight: bold;
+    white-space: nowrap;
+    color: #ffffff;
+    padding: 0.5cqw 1cqw;
+    border-radius: 1cqw;
+    background: rgba(0, 0, 0, 0.75);
+    text-shadow: 0 0 0.6cqw #000000, 0 0 0.6cqw #000000;
+}
+
+.hsi-nav-source { left: 31%; top: 31%; color: #ff40ff !important; }
+/* VNAV: the vertical scale is in use. Here, not on the scale columns, whose corners are
+   outside the instrument's circle (the VOR addon's "GS" labels stay there) */
+.hsi-nav-vnav { left: 31%; top: 38.5%; color: #ff40ff !important; }
+.hsi-nav-mode { left: 69%; top: 31%; }
+.hsi-nav-scale { left: 31%; top: 69%; }
+.hsi-nav-tofrom { left: 69%; top: 69%; color: #ff40ff !important; }
+.hsi-nav-obs { left: 50%; top: 78%; color: #00e5ff !important; }
+.hsi-nav-obs-note { font-size: 3.2cqw; font-weight: normal; color: #dddddd; }
+
+/* No solution: the needle and pointer are parked and this says why */
+.hsi-nav-flag {
+    left: 50%;
+    top: 38%;
+    padding: 0.6cqw 1.4cqw;
+    font-size: 6cqw !important;
+    color: #ff2020 !important;
+    background: rgba(0, 0, 0, 0.75);
+    border: 0.4cqw solid #ff2020;
+}
+
+/* Destination panel of plates/autopilot.html, next to its HSI: one item per figure, label
+   then value then unit, wrapping between items and never inside one */
+.dest-line {
+    line-height: 1.15;
+    margin: 0.2em 0;
+}
+
+.dest-item {
+    display: inline-block;
+    white-space: nowrap;
+    margin: 0 0.55em;
+    vertical-align: baseline;
+}
+
+.dest-label {
+    font-size: clamp(10px, 1.3vmax, 18px);
+    color: #8a8a8a;
+    letter-spacing: 0.04em;
+}
+
+.dest-value {
+    font-size: clamp(17px, 2.6vmax, 40px);
+}
+
+.dest-value small {
+    font-size: 0.55em;
+    color: #8a8a8a;
+}
+
+.dest-steer {
+    color: #ff00ff;
+}

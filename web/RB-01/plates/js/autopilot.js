@@ -174,6 +174,8 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
         return d;
     }
 
+    // Bearing, distance and gradient for the flight plan and airfield tables and the
+    // Destination text. NOT the HSI: that draws the daemon's leg solution (renderNav).
     $scope.calcRouting = function (currentTrk, currentAltitude, destElevantion, lat1, lon1, lat2, lon2) {
         var trk = bearing(lon1, lat1, lon2, lat2)
         var newTo = {
@@ -363,7 +365,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
                     continue;
                 }
                 var to = $scope.calcRouting(
-                    $scope.situation.GPSTrueCourse - $scope.overrideHSI,
+                    $scope.situation.GPSTrueCourse,
                     $scope.situation.BaroPressureAltitude,
                     point.Ele,
                     $scope.situation.GPSLatitude,
@@ -555,7 +557,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.tickForRouting = function () {
         var point = $scope.directTo;
         var to = $scope.calcRouting(
-            $scope.situation.GPSTrueCourse - $scope.overrideHSI,
+            $scope.situation.GPSTrueCourse,
             $scope.situation.BaroPressureAltitude,
             point.Ele,
             $scope.situation.GPSLatitude,
@@ -575,6 +577,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
 
     $state.get('autopilot').onExit = function () {
         removeEventListener("WaypointChanged", waypointChanged);
+        removeEventListener("AutopilotUpdated", autopilotUpdated);
 /*
         $scope.noSleep.disable();
         delete $scope.noSleep;
@@ -598,13 +601,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
         adjust: {
             hsi: function (direction) {
                 $scope.overrideHSI = $scope.overrideHSI + direction;
-                $scope.tickForRouting();
-                hsiUpdate($scope.HSI, $scope.situation.GPSTrueCourse,
-                    $scope.to.xtrk,
-                    $scope.to.hsi,
-                    $scope.overrideHSI,
-                    $scope.to.slope
-                );
+                $scope.renderNav();
             }
         }
     });
@@ -667,6 +664,35 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
     * Init
     */
     $scope.HSI = hsiCreate("#ffffff");
+    $scope.navFormatCoord = navFormatCoord;
+    $scope.navFormatCourse = navFormatCourse;
+    $scope.navFormatSigned = navFormatSigned;
+    // The HSI: the daemon's solution (plates/js/hsi.js hsiNavFromAutopilot), the one the G5
+    // and the autopilot receive; the override radial is a display-only OBS (D3)
+    $scope.renderNav = function () {
+        $scope.nav = hsiNavFromAutopilot(window.autopilotLast, $scope.situation || {}, Date.now(), $scope.overrideHSI);
+        hsiShowNav($scope.HSI, $scope.nav, ($scope.situation || {}).GPSTrueCourse);
+    };
+    $scope.renderNav();
+    addEventListener("AutopilotUpdated", autopilotUpdated);
+    function autopilotUpdated() {
+        if (($scope === undefined) || ($scope === null) || $state.current.controller != 'AutopilotCtrl') {
+            removeEventListener("AutopilotUpdated", autopilotUpdated);
+            return;
+        }
+        $scope.renderNav();
+        $scope.$applyAsync();
+    }
+    // Stale (D4) is a status that stops coming: look again every second, digest on a change
+    var navStaleTimer = $interval(function () {
+        var before = $scope.nav ? $scope.nav.flag : null;
+        $scope.renderNav();
+        if ($scope.nav.flag !== before) $scope.$applyAsync();
+    }, 1000, 0, false);
+    $scope.$on("$destroy", function () {
+        $interval.cancel(navStaleTimer);
+        removeEventListener("AutopilotUpdated", autopilotUpdated);
+    });
     addEventListener("WaypointChanged", waypointChanged);
     //$scope.tickForAll();
 
@@ -756,13 +782,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
 
         
         $scope.tickForRouting();
-        hsiUpdate($scope.HSI,
-            $scope.situation.GPSTrueCourse,
-            $scope.to.xtrk,
-            $scope.to.hsi,
-            $scope.overrideHSI,
-            $scope.to.slope
-        );
+        $scope.renderNav();
     }
 
     function resetSituation() { // mySituation

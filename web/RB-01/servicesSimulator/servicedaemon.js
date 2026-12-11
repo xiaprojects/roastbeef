@@ -40,8 +40,11 @@
     one map, and the whole map goes to /bridge/float/ws when anything changed.
     servicevorreceiver.js is the receiver on the other side of it.
 
-    Not simulated: the autopilot takes a route but never flies it, so /autopilot
-    stays silent, and no alert is ever raised.
+    The autopilot flies a route as main/autopilot.go does (autopilotRoutine): the
+    target waypoint, the leg from the waypoint before it (or from where a direct-to
+    began), the leg course and cross-track, sequenced at 500 m, and its status on
+    /autopilot once a second, so the HSI hosts draw one code path (hsi-autopilot-ux.md
+    D6). Not simulated: VNAV (always inactive), the NMEA sentences, the alerts.
 */
 
 // The VOR addon (servicevorreceiver.js answers it) and the performance one (pure JS on
@@ -87,6 +90,109 @@ var daemonTimers = [
 ];
 
 var daemonWaypoints = [];
+
+/*
+    The autopilot, as main/autopilot.go runs it. WAYPOINT_STATUS_* and the 500 m arrival
+    radius are the daemon's; daemonDistance is common.Distance, daemonCrossTrackNM is
+    crossTrackNM (+ right of course).
+*/
+const DAEMON_WAYPOINT_TARGET = 1;
+const DAEMON_WAYPOINT_PAST = 2;
+const DAEMON_ARRIVAL_RADIUS_M = 500;
+const DAEMON_EARTH_RADIUS_M = 6371008.8;
+const DAEMON_METERS_TO_NM = 0.000539956803;
+
+function daemonGprmbIdle() {
+    return { "Status": "V", "XTRKDistance": 0, "Steer": "L", "WaypointStart": "Current", "WaypointDest": "",
+             "Lat": 0, "Lon": 0, "Distance": 0, "TrueBearing": 0, "Knots": 0, "Arrived": "V", "LegCourse": 0,
+             "NextLegTrue": 0, "HasNextLeg": false, "IsLastWaypoint": false,
+             "Vnav": { "Active": false, "ErrorFt": null, "VsToTargetFpm": null, "VsToWptFpm": null } };
+}
+
+var daemonAutopilot = { "Active": false, "To": { "Lat": 0, "Lon": 0, "Ele": 0, "Status": 0, "Cmt": "" }, "GPRMB": daemonGprmbIdle() };
+var daemonLegOrigin = null;     // where a direct-to leg began
+
+// common.Distance: metres and initial bearing, degrees true
+function daemonDistance(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180;
+    const p1 = lat1 * r, p2 = lat2 * r, dl = (lon2 - lon1) * r;
+    const c = Math.max(-1, Math.min(1, Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl)));
+    const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+    const y = Math.sin(dl) * Math.cos(p2);
+    return { meters: Math.acos(c) * DAEMON_EARTH_RADIUS_M, bearing: ((Math.atan2(y, x) / r) % 360 + 360) % 360 };
+}
+
+function daemonCrossTrackNM(lat, lon, originLat, originLon, destLat, destLon) {
+    const toAircraft = daemonDistance(originLat, originLon, lat, lon);
+    const leg = daemonDistance(originLat, originLon, destLat, destLon);
+    const off = (toAircraft.bearing - leg.bearing) * Math.PI / 180;
+    return Math.asin(Math.sin(toAircraft.meters / DAEMON_EARTH_RADIUS_M) * Math.sin(off)) * DAEMON_EARTH_RADIUS_M * DAEMON_METERS_TO_NM;
+}
+
+// autopilotRoutine: the solution for the current position
+function daemonAutopilotRoutine(situation) {
+    const gprmb = daemonGprmbIdle();
+    const wps = daemonWaypoints;
+    const lat = situation.GPSLatitude, lon = situation.GPSLongitude;
+    let index = wps.findIndex(w => w.Status == DAEMON_WAYPOINT_TARGET);
+    if (index < 0) {
+        // no target chosen: the nearest one not passed, outside the arrival radius
+        let nearest = Infinity;
+        wps.forEach((w, i) => {
+            if (w.Status == DAEMON_WAYPOINT_PAST) return;
+            const d = daemonDistance(lat, lon, w.Lat, w.Lon).meters;
+            if (d >= DAEMON_ARRIVAL_RADIUS_M && d < nearest) { nearest = d; index = i; }
+        });
+    }
+    if (index < 0) return gprmb;
+    const wp = wps[index];
+    if (daemonAutopilot.To.Lat != wp.Lat || daemonAutopilot.To.Lon != wp.Lon) {
+        // autopilotEventGoTo: a new leg
+        wp.Status = DAEMON_WAYPOINT_TARGET;
+        daemonAutopilot.To = Object.assign({}, wp);
+        daemonLegOrigin = null;
+    }
+    const to = daemonDistance(lat, lon, wp.Lat, wp.Lon);
+    let origin = index > 0 ? wps[index - 1] : null;
+    if (origin === null) {
+        if (daemonLegOrigin === null) daemonLegOrigin = { "Lat": lat, "Lon": lon };
+        origin = daemonLegOrigin;
+    }
+    gprmb.Status = "A";
+    gprmb.WaypointDest = ("00" + (index + 1)).slice(-3);
+    gprmb.WaypointStart = ("00" + index).slice(-3);
+    gprmb.Lat = wp.Lat;
+    gprmb.Lon = wp.Lon;
+    gprmb.Distance = to.meters * DAEMON_METERS_TO_NM;
+    gprmb.TrueBearing = to.bearing;
+    gprmb.Knots = (situation.GPSGroundSpeed || 0) * Math.cos((to.bearing - (situation.GPSTrueCourse || 0)) * Math.PI / 180);
+    gprmb.LegCourse = daemonDistance(origin.Lat, origin.Lon, wp.Lat, wp.Lon).bearing;
+    if (index + 1 < wps.length) {
+        gprmb.NextLegTrue = daemonDistance(wp.Lat, wp.Lon, wps[index + 1].Lat, wps[index + 1].Lon).bearing;
+        gprmb.HasNextLeg = true;
+    }
+    gprmb.IsLastWaypoint = !gprmb.HasNextLeg;
+    const xtk = daemonCrossTrackNM(lat, lon, origin.Lat, origin.Lon, wp.Lat, wp.Lon);
+    // Right of course means steer left to regain it
+    gprmb.Steer = xtk < 0 ? "R" : "L";
+    gprmb.XTRKDistance = Math.abs(xtk);
+    if (to.meters < DAEMON_ARRIVAL_RADIUS_M) {
+        // autopilotEventAbeamPoint
+        gprmb.Arrived = "A";
+        wp.Status = DAEMON_WAYPOINT_PAST;
+        if (index + 1 < wps.length) wps[index + 1].Status = DAEMON_WAYPOINT_TARGET;
+    }
+    return gprmb;
+}
+
+// The daemon's loop: a solution while active and with a fix, the status every second
+setInterval(function () {
+    const situation = window.situation || {};
+    if (daemonAutopilot.Active && situation.GPSFixQuality > 0) {
+        daemonAutopilot.GPRMB = daemonAutopilotRoutine(situation);
+    }
+    loopbackPush("/autopilot", JSON.stringify(daemonAutopilot));
+}, 1000);
 
 function daemonChecklistGroup(id, name, items) {
     return {
@@ -211,8 +317,13 @@ const DAEMON_REST = {
             daemonWaypoints = Array.isArray(waypoints) ? waypoints : [];
             return [];
         },
+        // handleAutopilotPut / Delete: start and stop, the route is kept
+        PUT: () => {
+            daemonAutopilot.Active = daemonWaypoints.length > 0;
+            return {};
+        },
         DELETE: () => {
-            daemonWaypoints = [];
+            daemonAutopilot.Active = false;
             return {};
         }
     },

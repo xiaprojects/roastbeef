@@ -87,6 +87,9 @@ Notes:
   and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
   pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
   `docs/tech-debt/attitude-source-priority.md`),
+  `barosource_test.go` (the barometer on the same list: the `$RBAIR` parser, the EFIS
+  `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
+  §12 of the same doc),
   `serialinput_test.go` (what a serial output port receives: `DumpFile` and `InputProtocol` 1
   `$RBATT`, the line splitter and read loop, and end to end on a real pseudo-terminal)
   and `gps_test.go` (the NMEA parser: textbook sentences, all hemispheres, malformed input,
@@ -179,6 +182,13 @@ Notes:
   (`plates/js/SixPackInstruments.js` `fpmAngles()`, `trendVector()`, `ticks.pitch`; the
   scene's marker in `plates/js/synthview.js`). Tests: `test/display/test_flight_path_marker.py`,
   `test_trend_vectors.py`, `test_pitch_ladder.py`. See `docs/flight-path-marker.md`.
+- **GPS HSI** (`#/hsi`, the synthetic view's HSI, `#/autopilot`): all draw the daemon's leg
+  solution from `ws://…/autopilot` through `hsiNavFromAutopilot()` / `hsiShowNav()` in
+  `plates/js/hsi.js` (CDI ±2 NM full scale, VNAV ±500 ft, stale after 3 s, display-only OBS);
+  the standalone simulator's `servicesSimulator/servicedaemon.js` computes the same solution.
+  `addons/js/vor.js` keeps calling `hsiUpdate()` directly. Test:
+  `test/display/test_hsi_nav.py` (`hsi`, `autopilot`, `synthview` or `simulator` to run one
+  part). See `docs/tech-debt/hsi-autopilot-ux.md` phase Z.
 - **HMI dev loop without the Pi**: `cd test/display && ./simulator.py --idle` serves the
   working tree at `http://localhost:8000/RB-01/` with the aircraft snapshot behind it; edit
   `web/RB-01/`, reload. `/sim/` moves the aircraft or plays a recorded flight (any

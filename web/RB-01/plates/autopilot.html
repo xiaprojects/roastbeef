@@ -27,7 +27,7 @@
                 <div class="panel-body" id="hsi_container">
                             <div id="hsi" class="hsi" style="--hsi-fg: {{HSI.fg}};">
                               <div class="hsi-gs" ng-repeat="side in HSI.sides track by $index" ng-class="'hsi-gs-' + side">
-                                <div class="hsi-gs-label" ng-show="HSI.gsActive">GS</div>
+                                <div class="hsi-gs-label" ng-show="HSI.gsActive">{{HSI.gsLabel}}</div>
                                 <div class="hsi-gs-dot" ng-repeat="i in HSI.gsDots track by $index" ng-class="{'hsi-gs-dot-center': i == 0}" style="--i: {{::i}};"></div>
                                 <div class="hsi-gs-diamond" ng-show="HSI.showGs" style="transform: translate(-50%, -50%) translateY({{HSI.gs}});"></div>
                               </div>
@@ -39,16 +39,26 @@
                                 <div class="hsi-ring"></div>
                                 <div class="hsi-cdi" ng-show="HSI.showCdi" style="transform: translate(-50%, -50%) translateX({{HSI.cdi}});"></div>
                                 <div class="hsi-dot" ng-repeat="i in HSI.courseDots track by $index" style="--i: {{::i}};"></div>
-                                <div class="hsi-arrow"></div>
-                                <div class="hsi-tail"></div>
+                                <div class="hsi-arrow" ng-show="HSI.showCourse"></div>
+                                <div class="hsi-tail" ng-show="HSI.showCourse"></div>
                                 <div class="hsi-bug-layer" style="transform: rotate({{HSI.bug}});"><div class="hsi-bug"></div></div>
                               </div>
                               <div class="hsi-lubber"></div>
                               <div class="hsi-aircraft-a"></div>
                               <div class="hsi-aircraft-b"></div>
                               <div class="hsi-aircraft-c"></div>
+                              <!-- GPS annunciators (hsiShowNav): source, card, scale, TO/FROM, OBS, flag -->
+                              <div class="hsi-nav" ng-if="HSI.nav">
+                                <div class="hsi-nav-source">{{HSI.nav.source}}</div>
+                                <div class="hsi-nav-vnav" ng-show="HSI.nav.vnav">VNAV</div>
+                                <div class="hsi-nav-mode">{{HSI.nav.cardMode}}</div>
+                                <div class="hsi-nav-scale" ng-show="HSI.nav.scale">{{HSI.nav.scale}}</div>
+                                <div class="hsi-nav-tofrom" ng-show="HSI.nav.toFrom">{{HSI.nav.toFrom}}</div>
+                                <div class="hsi-nav-obs" ng-show="HSI.nav.obs">{{HSI.nav.obs}} <span class="hsi-nav-obs-note">G5: LEG</span></div>
+                                <div class="hsi-nav-flag" ng-show="HSI.nav.flag">{{HSI.nav.flag}}</div>
+                              </div>
                             </div>
-                            <span class="label {{hsiEditing()?'label-danger':(overrideHSI!=0?'label-warning':'label-info')}}" id="overrideHSI">OVERRIDE RADIAL {{overrideHSI==0?'OFF':overrideHSI+'°'}}</span>
+                            <span class="label {{hsiEditing()?'label-danger':(overrideHSI!=0?'label-warning':'label-info')}}" id="overrideHSI">OBS {{overrideHSI==0?'OFF':(overrideHSI>0?'+':'')+overrideHSI+'°'}}</span>
 
                 </div>
             </div>
@@ -60,26 +70,22 @@
                 <div class="panel panel-default">
                     <div class="panel-heading">
                         <span ng-click="hideClick()" class="panel_label">Destination</span>
-                        <span class="label label-info">From: {{situation.GPSLatitude}}, {{situation.GPSLongitude}}
+                        <span class="label label-info">From: {{navFormatCoord(situation.GPSLatitude)}}, {{navFormatCoord(situation.GPSLongitude)}}
                         TRK: {{situation.GPSTrueCourse.toFixed(1)}}°</span>
                     </div>
                     <div class="panel-body text-center">
-                        <div>
-                            <span style="font-size: 3vmax;padding: 0px;margin:0px;color:{{to.xtrk<0?'blue':'purple'}};">{{to.xtrk<0?'&#9658;':'&#9668;'}}</span>
-                                    <span style="font-size: 4vmax;padding: 0px;margin:0px;">{{to.trk.toFixed(0)}}°</span>
-                                    <span style="font-size: 4vmax;padding: 0px;margin:0px;">{{to.dist.toFixed(1)}}</span><span>NM</span>
-                                    <span style="font-size: 4vmax;padding: 0px;margin:0px;">{{to.slope.toFixed(0)}}</span><span>%</span>
+                        <!-- One item per figure: label, value, unit; items wrap between, never inside -->
+                        <div class="dest-line" id="dest_line">
+                            <!-- Steer and cross-track: the daemon's leg solution, as the HSI -->
+                            <span class="dest-item" ng-show="nav.valid"><span class="dest-label">XTK</span> <span class="dest-value dest-steer" id="dest_xtk">{{nav.xtkNM>0?'&#9668;':'&#9658;'}}&nbsp;{{(nav.xtkNM>0?nav.xtkNM:-nav.xtkNM).toFixed(1)}}&nbsp;<small>NM</small></span></span>
+                            <span class="dest-item"><span class="dest-label">BRG</span> <span class="dest-value" id="dest_brg">{{navFormatCourse(to.trk)}}</span></span>
+                            <span class="dest-item"><span class="dest-label">DIST</span> <span class="dest-value" id="dest_dist">{{to.dist.toFixed(1)}}&nbsp;<small>NM</small></span></span>
+                            <span class="dest-item"><span class="dest-label">GRAD</span> <span class="dest-value" id="dest_grad">{{navFormatSigned(to.slope)}}&nbsp;<small>%</small></span></span>
                         </div>
-                        <div>
-                            <span
-                                To: style="font-size: 3vmax;padding: 0px;margin:0px;">{{directTo.Lat.toFixed(4)}},{{directTo.Lon.toFixed(4)}}</span>
-                                <span
-                                style="font-size: 3vmax;padding: 0px;margin:0px;color:{{to.dele>0?'green':'red'}};">{{to.dele>0?'&#9650;':'&#9660;'}}</span>
-                            <span
-                                style="font-size: 3vmax;padding: 0px;margin:0px;">{{to.dele>0?to.dele.toFixed(0):(-to.dele.toFixed(0))}}</span>
-                            <span>ft</span>
-
-                            </div>
+                        <div class="dest-line" id="dest_line2">
+                            <span class="dest-item"><span class="dest-label">WPT</span> <span class="dest-value" id="dest_wpt">{{directTo.Cmt || (navFormatCoord(directTo.Lat) + ', ' + navFormatCoord(directTo.Lon))}}</span></span>
+                            <span class="dest-item"><span class="dest-label">&Delta; ALT</span> <span class="dest-value" id="dest_dalt"><span style="color:{{to.dele>0?'#3c3':'#f33'}};">{{to.dele>0?'&#9650;':'&#9660;'}}</span>&nbsp;{{to.dele>0?to.dele.toFixed(0):(-to.dele.toFixed(0))}}&nbsp;<small>ft</small></span></span>
+                        </div>
                         <button class="btn btn-success" data-keypad="tap" data-keypad-name="home" data-keypad-order="2"
                             ng-click="directToHome();">&ETH; HOME</button>
                         <button class="btn btn-default" ng-click="directToNearest()">&ETH; Nearest</button>
@@ -161,7 +167,7 @@
                         <td class="text-center"
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;">
                             <strong>{{point.Cmt}}</strong>
-                            {{point.Lat.toFixed(4)}}, {{point.Lon.toFixed(4)}}
+                            {{navFormatCoord(point.Lat)}}, {{navFormatCoord(point.Lon)}}
     
                         </td>
                         <td class="text-center" style="margin: 0px;padding:0px;border-right: 1px #acacac solid;">
@@ -284,7 +290,7 @@
                         <td class="text-center"
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;">
                             <strong>{{point.Cmt}}</strong>
-                            {{point.Lat.toFixed(4)}}, {{point.Lon.toFixed(4)}}
+                            {{navFormatCoord(point.Lat)}}, {{navFormatCoord(point.Lon)}}
     
                         </td>
                         <td class="text-center" style="margin: 0px;padding:0px;border-right: 1px #acacac solid;">
