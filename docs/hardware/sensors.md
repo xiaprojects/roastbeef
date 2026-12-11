@@ -66,12 +66,21 @@ Each second, when the AHT20/AHT21 is read, its temperature and humidity are writ
 ENS160's `TEMP_IN`/`RH_IN` registers so the gas algorithm corrects for them (otherwise the
 chip assumes 25 °C and 50 %RH). Readings taken during `warm-up` and `start-up` are published
 with that validity; a display should show them as provisional. The RB-01 shows them on the *airquality* addon
-(`web/RB-01/addons/airquality.html`, Addons → airquality): six round gauges of the G-meter /
-speed component (`css/Speed.css`) for AQI, eCO₂, TVOC, cabin RH (with the cabin temperature),
+(`web/RB-01/addons/airquality.html`, Addons → airquality): seven round gauges of the G-meter /
+speed component (`css/Speed.css`) for AQI, eCO₂, TVOC, the BME680 CO estimate, cabin RH (with the cabin temperature),
 carburettor icing and airframe icing (see [Icing advisories](#icing-advisories)), whose coloured arcs are the bands of the rules below, so the value box turns yellow or red
 exactly when the daemon alarms. The AQI gauge's unit line gives the band word, or WARM-UP,
 START-UP, NO DATA (10 s without a new sample), NO SENSOR; ▲/▼ after eCO₂ and TVOC is a
 one-minute trend. `test/display/test_airquality.py` drives it.
+
+The *CO EST* gauge shows `BaroPpm`, present only with a BME680/688 (`BaroGasResistance` > 0):
+NO BME680 without one, NO DATA after 10 s without a new baro sample. Its bands (green to 35 ppm,
+yellow to 70, red above) are written in `js/airquality.js` and there is no daemon rule, so it never
+alarms. The value is `COppm()` in `sensors/bme680.go`: −50 · ln(gas resistance / baseline), corrected
+for humidity, where the baseline is a moving average of the gas resistance (0.995 per 100 ms sample, a
+time constant of about 20 s). It reacts to any reducing gas, not only CO. A steady level is
+absorbed into the baseline within a minute or two and reads back towards 0, so it shows changes,
+not a concentration. It is for bench tests only.
 
 ### Alarms: EMS probes and rbvoice-aircraft-rules.json
 

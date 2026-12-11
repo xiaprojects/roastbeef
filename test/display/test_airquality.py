@@ -1,5 +1,5 @@
-"""The air quality addon (#/addons/airquality): six G-meter style gauges (AQI, eCO2, TVOC, RH,
-carburettor icing, airframe icing).
+"""The air quality addon (#/addons/airquality): seven G-meter style gauges (AQI, eCO2, TVOC,
+the BME680 CO estimate, RH, carburettor icing, airframe icing).
 
 Drives the situation through each state the page draws (no sensor, warm-up, clean, yellow,
 red and off-scale, stale), pushes the icing probes of main/icing.go on the EMS stream
@@ -33,7 +33,8 @@ RULES = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "web"
 YELLOW_BOX, RED_BOX, BLACK = "#aaaa00", "#aa0000", "#000000"
 
 NO_SENSOR = dict(AirQualityIndex=0, AirQualityTVOC=0, AirQualityECO2=0, AirQualityValidity="",
-                 AirQualityLastMeasurementTime="0001-01-01T00:00:00Z", BaroHumidity=0)
+                 AirQualityLastMeasurementTime="0001-01-01T00:00:00Z", BaroHumidity=0,
+                 BaroGasResistance=0, BaroPpm=0)
 CABIN = dict(BaroHumidity=46.0, BaroTemperature=22.4, BaroLastMeasurementTime="0001-01-01T00:20:00Z")
 
 
@@ -76,6 +77,17 @@ def ems(d, frame, key, want):
     d.page.pump(0.3)
 
 
+def co(d, ppm, want):
+    """Push BME680 samples (gas resistance, CO estimate, a new baro time each) until CO reads want."""
+    for i in range(6):
+        SEQ[0] += 1
+        d.srv.push_situation(BaroGasResistance=45000.0, BaroPpm=ppm, BaroHumidity=46.0, BaroTemperature=22.4,
+                             BaroLastMeasurementTime="0001-01-01T00:40:%02d.5Z" % (SEQ[0] % 60))
+        time.sleep(0.3)
+    d.page.wait(GAUGES + ".find(g => g.key == 'co').speed == '%s'" % want, timeout=6, label="co %s" % want)
+    d.page.pump(0.3)
+
+
 def gauges(d):
     return {g["key"]: g for g in d.page.eval(GAUGES)}
 
@@ -110,6 +122,8 @@ def main():
         res.check(all(g[k]["speed"] == "--" for k in ("aqi", "eco2", "tvoc", "rh"))
                   and g["aqi"]["unit"] == "NO SENSOR" and not g["aqi"]["valid"],
                   "no sensor: every value reads -- and AQI says NO SENSOR", g["aqi"])
+        res.check(g["co"]["speed"] == "--" and g["co"]["unit"] == "NO BME680" and g["co"]["opacity"] == 0.35,
+                  "no gas resistance: CO says NO BME680, dimmed", g["co"])
         d.shot("airquality_none")
 
         # The arcs are the rule's bands: CABINAIR yellow 3.5..4.5 on the 1..5 dial of 280 degrees
@@ -177,6 +191,19 @@ def main():
                   "airframe 40 %: POSSIBLE, yellow", g["airframe"])
         d.shot("airquality_icing_lowpower")
 
+        # BME680 CO estimate: display-only bands green < 35, yellow 35..70, red > 70 ppm
+        co(d, 12.4, "12")
+        g = gauges(d)
+        res.check(g["co"]["valid"] and g["co"]["unit"] == "ppm est" and g["co"]["backgroundColor"] == BLACK
+                  and g["co"]["color"] == "green", "CO estimate 12 ppm: green, black box", g["co"])
+        co(d, 50, "50")
+        res.check(gauges(d)["co"]["backgroundColor"] == YELLOW_BOX, "CO estimate 50 ppm: yellow", gauges(d)["co"])
+        co(d, 140, "140")
+        g = gauges(d)
+        res.check(g["co"]["backgroundColor"] == RED_BOX and g["co"]["speedDegree"] == "230deg",
+                  "CO estimate 140 ppm: red, needle pinned at the scale end", g["co"])
+        d.shot("airquality_co_red")
+
         # OAT lost: the daemon withdraws the outside probes
         ems(d, {"dew_point": -3}, "carb", "--")
         g = gauges(d)
@@ -187,6 +214,8 @@ def main():
         d.page.pump(1.2)
         g = gauges(d)
         res.check(g["aqi"]["unit"] == "NO DATA" and g["aqi"]["speed"] == "--", "no new sample for 10 s: NO DATA", g["aqi"])
+        res.check(g["co"]["unit"] == "NO DATA" and g["co"]["speed"] == "--" and g["co"]["opacity"] == 0.35,
+                  "no new baro sample for 10 s: CO reads NO DATA", g["co"])
         d.shot("airquality_stale")
         errs = kt.errors(d, "airquality")
         res.check(not errs, "no JS error", errs[:3])
@@ -199,6 +228,7 @@ def main():
             ready(d)
             sample(d, 4, 1250, 450, **CABIN)
             ems(d, {"dew_point": 12, "icing_carb": 75, "icing_airframe": 40}, "carb", "75")
+            co(d, 48, "48")
             check_glass(d, res, "airquality", width, height)
             d.shot("airquality_%dx%d" % (width, height))
         finally:

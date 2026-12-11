@@ -29,9 +29,12 @@
  * Dual licensing for commercial agreement is available
  * Please join Discord community
  *
- * airquality.js: the air quality page, #/addons/airquality. Six round
+ * airquality.js: the air quality page, #/addons/airquality. Seven round
  * instruments of the G-meter / speed component (css/Speed.css): AQI 1..5,
- * eCO2 and TVOC from the ENS160 (main/airquality.go), the cabin relative
+ * eCO2 and TVOC from the ENS160 (main/airquality.go), the BME680's CO
+ * estimate (BaroPpm, sensors/bme680.go COppm: a guess from the gas
+ * resistance against a ~20 s moving baseline, not a CO measurement, display
+ * only, no rule), the cabin relative
  * humidity (BaroHumidity: AHT20/21 or BME680) with the cabin temperature, and
  * the two icing advisories of main/icing.go, read from the EMS stream:
  * icing_carb (carburettor icing chart, % risk if power is reduced) and
@@ -69,6 +72,8 @@ const AQ_DEFAULT_RULES = {
     ECO2: [{ color: "green", min: 400, max: 1000 }, { color: "yellow", min: 1000, max: 1500 }, { color: "red", min: 1500, max: 65000 }],
     TVOC: [{ color: "green", min: 0, max: 660 }, { color: "yellow", min: 660, max: 2200 }, { color: "red", min: 2200, max: 65000 }],
     // Display only: the daemon has no humidity rule, so these bands stay as written here
+    // Display only, no daemon rule: the usual CO alarm levels (35 ppm, 70 ppm) on the BME680 estimate
+    CABINCO: [{ color: "green", min: 0, max: 35 }, { color: "yellow", min: 35, max: 70 }, { color: "red", min: 70, max: 65000 }],
     CABINHUMIDITY: [{ color: "yellow", min: 0, max: 20 }, { color: "green", min: 20, max: 70 }, { color: "yellow", min: 70, max: 100 }],
     ICINGCARB: [{ color: "green", min: 0, max: 20 }, { color: "yellow", min: 20, max: 60 }, { color: "red", min: 60, max: 100 }],
     ICINGAIRFRAME: [{ color: "green", min: 0, max: 20 }, { color: "yellow", min: 20, max: 60 }, { color: "red", min: 60, max: 100 }]
@@ -86,12 +91,13 @@ function AirqualityCtrl($rootScope, $scope, $state, $http, $interval) {
         { key: "aqi", rule: "CABINAIR", label: "AQI", unit: "", min: 1, max: 5 },
         { key: "eco2", rule: "ECO2", label: "eCO₂", unit: "ppm", min: 400, max: 2000 },
         { key: "tvoc", rule: "TVOC", label: "TVOC", unit: "ppb", min: 0, max: 3000 },
+        { key: "co", rule: "CABINCO", label: "CO EST", unit: "ppm", min: 0, max: 100 },
         { key: "rh", rule: "CABINHUMIDITY", label: "RH", unit: "%", min: 0, max: 100 },
         { key: "carb", rule: "ICINGCARB", label: "CARB ICE", unit: "%", min: 0, max: 100 },
         { key: "airframe", rule: "ICINGAIRFRAME", label: "AIRFRAME", unit: "%", min: 0, max: 100 }
     ];
     let bands = angular.copy(AQ_DEFAULT_RULES);
-    const last = { stamp: null, seenAt: 0, history: [] };
+    const last = { stamp: null, seenAt: 0, history: [], baroStamp: null, baroSeenAt: 0 };
     let lastSituation = {};
     // The last EMS map: each frame of the stream is the daemon's whole map, so a probe
     // missing from it was withdrawn (main/icing.go: its inputs are not reliable)
@@ -204,21 +210,36 @@ function AirqualityCtrl($rootScope, $scope, $state, $http, $interval) {
         out.push(gauge(DEFS[2], values.tvoc, usable, live, undefined, DEFS[2].label + (usable ? trendOf("tvoc", now, values.tvoc) : "")));
         for (let i = 0; i < 3; i++) out[i].opacity = opacity;
 
+        const baroStamp = String(s.BaroLastMeasurementTime ?? "");
+        const baroRead = baroStamp !== "" && baroStamp.indexOf("0001-01-01T00:00:00") !== 0;
+        if (baroStamp !== last.baroStamp) {
+            last.baroStamp = baroStamp;
+            last.baroSeenAt = now;
+        }
+
+        // CO estimate of the BME680: only that chip reports a gas resistance (> 0 once read)
+        const gas = Number(s.BaroGasResistance) || 0;
+        const coPresent = gas > 0 && baroRead;
+        const coFresh = coPresent && now - last.baroSeenAt <= AQ_STALE_MS;
+        const coPpm = Math.max(0, Number(s.BaroPpm) || 0);
+        const co = gauge(DEFS[3], coPpm, coFresh, coFresh, !coPresent ? "NO BME680" : !coFresh ? "NO DATA" : "ppm est");
+        co.opacity = coFresh ? 1 : 0.35;
+        out.push(co);
+
         // Cabin humidity, with the cabin temperature beside the unit
         const hum = Number(s.BaroHumidity) || 0;
         let rhUnit = "%";
-        const baroStamp = String(s.BaroLastMeasurementTime ?? "");
         const t = Number(s.BaroTemperature);
-        if (baroStamp !== "" && baroStamp.indexOf("0001-01-01T00:00:00") !== 0 && isFinite(t)) {
+        if (baroRead && isFinite(t)) {
             rhUnit = "% " + Math.round(pilotDisplayedTemperaturesFromCelsius(t)) + pilotTemperatureUnit();
         }
-        const rh = gauge(DEFS[3], hum, hum > 0, hum > 0, hum > 0 ? rhUnit : "NO SENSOR");
+        const rh = gauge(DEFS[4], hum, hum > 0, hum > 0, hum > 0 ? rhUnit : "NO SENSOR");
         rh.opacity = hum > 0 ? 1 : 0.35;
         out.push(rh);
 
         // Icing, from the EMS probes of main/icing.go
-        out.push(icingGauge(DEFS[4], lastEms.icing_carb, function (v) { return AQ_CARB_WORDS[v] || ""; }));
-        out.push(icingGauge(DEFS[5], lastEms.icing_airframe, function (v) {
+        out.push(icingGauge(DEFS[5], lastEms.icing_carb, function (v) { return AQ_CARB_WORDS[v] || ""; }));
+        out.push(icingGauge(DEFS[6], lastEms.icing_airframe, function (v) {
             return v <= 0 ? "NONE" : v < 50 ? "POSSIBLE" : "LIKELY";
         }));
 

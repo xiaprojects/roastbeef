@@ -2,11 +2,12 @@
    alongside <name>.html and js/<name>.js.
 
    The gauges themselves are the shared round instrument of css/Speed.css
-   (the G-meter and speed plates); this file only lays six of them out:
-   two rows of three on a landscape panel, a 3x2 block on a square one sized
+   (the G-meter and speed plates); this file only lays seven of them out:
+   rows of four and three, on a landscape panel and on a square one, sized
    so the block stays inside the circle of the round 480x480 panel. The outer
-   dials are centred at (1, 0.5) cells from the middle, so their far edge is
-   at 1.618 cells: a cell of 0.30 of the side keeps it on the glass. */
+   dials of the row of four are centred at (1.5, 0.5) cells from the middle,
+   so their far edge is at 2.08 cells: a cell of 0.23 of the side keeps it
+   on the glass. */
 
 .addonAqView {
     width: 100%;
@@ -28,18 +29,18 @@
 }
 
 .addonAqCell {
-    width: min(33.3cqw, 45cqh);
+    width: min(25cqw, 45cqh);
     transition: opacity 0.6s ease;
 }
 
 @container (aspect-ratio < 1.3) {
     .addonAqGrid {
-        /* three cells per row */
-        width: 90cqmin;
+        /* four cells per row */
+        width: 92cqmin;
         margin: 0 auto;
     }
     .addonAqCell {
-        width: 30cqmin;
+        width: 23cqmin;
     }
 }
 
@@ -63,7 +64,7 @@
 /* Two short lines below the lower row of dials, high enough for the circle to be wide */
 @container (aspect-ratio < 1.3) {
     .addonAqFootnote {
-        bottom: 9cqmin;
+        bottom: 14cqmin;
         font-size: 2.2cqmin;
         text-align: center;
         line-height: 1.2;
