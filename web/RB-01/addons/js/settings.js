@@ -638,7 +638,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         const home = $scope.autopilot.Autopilot_HomeWaypoint;
         home.Lat = Number(window.situation.GPSLatitude.toFixed(6));
         home.Lon = Number(window.situation.GPSLongitude.toFixed(6));
-        home.Ele = Math.round(window.situation.GPSAltitudeMSL * 3.28084);
+        home.Ele = Math.round(window.situation.GPSAltitudeMSL); // already feet MSL
     };
 
     // ---- AHRS: the sensor board's forward axis (IMUMapping[0], see

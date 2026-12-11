@@ -212,6 +212,10 @@
                         gives no slip or G. RB-02 serial reads its $RBATT: no heading. Its input is the RB-02 device,
                         or a serial output set to Input: $RBATT in Receiver (then leave the device empty). Do not set the device to
                         the port of an RB-09, RB-01 would read its own attitude back.</div>
+                    <div class="addonSettingsHint">The barometer follows the same list: Internal is the unit's
+                        own sensor (used last when it is not listed), Network the EFIS pressure altitude
+                        (press_alt_m, fresh while the air-data counter moves), RB-02 serial its $RBAIR. A backup
+                        barometer in use raises an alert.</div>
                 </div>
             </div>
         </div>
