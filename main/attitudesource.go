@@ -378,7 +378,8 @@ func applyRBATT(s rbattSample, now time.Time) {
 	}
 }
 
-// handleAttitudeSerialLine takes one line of the device. A read may hold several
+// handleAttitudeSerialLine takes one line of the device: $RBATT feeds the attitude,
+// $RBAIR the barometer (RB-HLR-ALT-260). A read may hold several
 // sentences, and the RB-02 console can put ESP log text in front of one: split on '$' as
 // the FLARM reader does. Whatever has no valid checksum is dropped silently.
 func handleAttitudeSerialLine(line string, now time.Time) {
@@ -390,8 +391,11 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 		if !ok {
 			continue
 		}
-		if s, ok := parseRBATT(strings.Split(body, ",")); ok {
+		fields := strings.Split(body, ",")
+		if s, ok := parseRBATT(fields); ok {
 			applyRBATT(s, now)
+		} else if a, ok := parseRBAIR(fields); ok {
+			applyRBAIR(a, now) // the RB-02 barometer, barosource.go
 		}
 	}
 }

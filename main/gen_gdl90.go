@@ -2070,6 +2070,8 @@ func main() {
 		// Choose the attitude source from AttitudeSourcePriority, and read the RB-02.
 		go attitudeSourceManager()
 		go attitudeSerialManager()
+		// The barometer follows the same list: the BMP, the EFIS over CAN, the RB-02 $RBAIR.
+		go baroSourceManager()
 	}
 
 	// Start the GPS external sensor monitoring.

@@ -41,6 +41,9 @@ import (
 type BridgeStratuxPlugin struct {
 	StratuxPlugin
 	bridgeFloatData  map[string]float32
+	// bridgeFloatChanged is the stratux clock of the last change of each float key. A
+	// repeat of the same value does not move it. Guarded by bridgeDataMutex.
+	bridgeFloatChanged map[string]time.Time
 	bridgeStringData map[string]string
 	bridgeDataMutex  *sync.Mutex
 }
@@ -59,6 +62,7 @@ func (bridgeInstance *BridgeStratuxPlugin) InitFunc() bool {
 	bridgeInstance.Name = "Unix Socket"
 	bridgeInstance.bridgeDataMutex = &sync.Mutex{}
 	bridgeInstance.bridgeFloatData = make(map[string]float32)
+	bridgeInstance.bridgeFloatChanged = make(map[string]time.Time)
 	bridgeInstance.bridgeStringData = make(map[string]string)
 
 	return true
@@ -76,6 +80,12 @@ func (bridgeInstance *BridgeStratuxPlugin) setFloats(values map[string]float32) 
 			continue
 		}
 		bridgeInstance.bridgeFloatData[key] = value
+		if bridgeInstance.bridgeFloatChanged == nil {
+			bridgeInstance.bridgeFloatChanged = make(map[string]time.Time)
+		}
+		if stratuxClock != nil {
+			bridgeInstance.bridgeFloatChanged[key] = stratuxClock.Time
+		}
 		changed = true
 		logBridgeFloat(BridgeFloatDataLogger{time.Now(), key, value}) // also a first reading, or the replay starts without it
 	}

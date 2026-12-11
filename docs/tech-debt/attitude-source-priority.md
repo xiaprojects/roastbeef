@@ -391,3 +391,33 @@ Deviations from the text above and points for the owner:
   started in `main()` after `initI2CSensors()`, because on a box without I2C that function
   returns before `sensorAttitudeSender()` starts.
 - **RB-09 on NETWORK.** With slip and G Invalid, no `$RBATT` goes out (section 4).
+
+## 12. The barometer on the same list, 2026-12-11
+
+Owner, 2026-12-11, flying I-RVDX with the I2C BMP disconnected and the RB-02 as attitude
+backup: the barometer uses the same priority as the AHRS. Built in `main/barosource.go`,
+requirements RB-HLR-ALT-240 to -270, tests in `main/barosource_test.go`. Not flown.
+
+| Source | Barometer | Healthy |
+|---|---|---|
+| `INTERNAL` | the I2C BMP (`tempAndPressureSender`) | a plausible altitude < 1 s ago |
+| `NETWORK` | EFIS DD0A `press_alt_m`, `baro_vs_mps` from mag-can-bridge | both present and in range, `airdata_counter_ms` changed < 3 s ago |
+| `RB-SERIAL` | RB-02 `$RBAIR` (field 1 static inHg, field 4 ft/min), same reader as `$RBATT` | a valid sentence < 2 s ago |
+
+- The list is `AttitudeSourcePriority`; INTERNAL is added last when not listed.
+- Selection is `selectAttitudeSource()` itself, on its own 10 Hz manager
+  (`baroSourceManager`): same fail-over, same 10 s return hold.
+- `BaroSourceType` 5 = NETWORK, 6 = RB-SERIAL. The HMI's stale limit
+  (`servicesituation.js` `BARO_STALE_MS`) is 1 s and 2 s for them; the terrain alerts take
+  their vertical speed as they do the BMP's.
+- Alert `baro-source`, typed as a barometer alert, while a backup is in use.
+- With no listed source healthy, OGN, `$PGRMZ` and the ADS-B estimate write as before.
+- **No `AltitudeOffset`** on NETWORK or RB-SERIAL: it calibrates the unit's own sensor.
+  The EFIS reads the aircraft static port; the RB-02 BMP280 sits in its case, as RB-01's.
+- **Freshness.** The bridge now keeps a change time per float key
+  (`bridgeFloatChanged`). The attitude NETWORK source (section 2) still does not use it;
+  `ahrs_time_ms` could serve it the way `airdata_counter_ms` serves the barometer.
+- **Loopback.** RB-01 sends its own `$RBAIR` on its NMEA outputs. Like `$RBATT`, an RB-09
+  on the RB-SERIAL input would echo it back; the RB-02 does not.
+- The AHRS itself (`baroRateCurrent`) still takes the vertical speed only from the
+  internal BMP.

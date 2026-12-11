@@ -27,6 +27,9 @@ an RB-02 on a port that is also an RB-01 output is fine. The loopback happens wh
 **RB-09** is on the line: RB-01 would read its own `$RBATT` back as `RB-SERIAL`. Do not set
 `AttitudeSerialInDevice` to the port of an RB-09.
 
+The same input reads the RB-02 `$RBAIR` as the barometer source `RB-SERIAL` (§3, field 1 and 4 only;
+`docs/tech-debt/attitude-source-priority.md` §12), with the same loopback caveat.
+
 The Slave NMEA Display plugin (`slaveNMEADisplay`, started by `InitFunc()` and stopped by
 `ShutdownFunc()` from `main/gen_gdl90.go`) runs one loop. It sends `$RBATT` and `$RBAIR`
 together, each only if it has data (§2, §3), then sleeps for **`SlaveNMEADisplay_SleepMs`**

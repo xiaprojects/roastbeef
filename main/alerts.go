@@ -250,7 +250,8 @@ func (alertsInstance *AlertsStratuxPlugin) pushEventByIdent(ident string, event 
 
 	} else if (ident=="pressure-sensor-temp-read" ||
 	ident=="pressure-sensor-pressure-read" ||
-	ident=="BaroBroken"){
+	ident=="BaroBroken" ||
+	ident=="baro-source"){
 		event.Type = EVENT_TYPE_SYSTEM_DANGER_BAROMETER
 	} else if (ident=="sdrconfig" ||
 	ident=="ping-missing"){

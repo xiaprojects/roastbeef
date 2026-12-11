@@ -371,11 +371,13 @@ func (terrainInstance *TerrainStratuxPlugin) readSituation() (in terrainInput, r
 		}
 	}
 	in.turnRate = terrainInstance.turnRate()
-	// TER-040, narrowed: only the internal sensor and an OGN tracker give a rate. The $PGRMZ
+	// TER-040, narrowed: only the internal sensor, an OGN tracker and the backup barometers
+	// (EFIS over CAN, RB-02 $RBAIR, barosource.go) give a rate. The $PGRMZ
 	// and ADS-B estimate sources set a fresh altitude and leave BaroVerticalSpeed as it was
 	mySituation.muBaro.Lock()
 	source := mySituation.BaroSourceType
-	baro := isTempPressValid() && (source == BARO_TYPE_BMP280 || source == BARO_TYPE_OGNTRACKER)
+	baro := isTempPressValid() && (source == BARO_TYPE_BMP280 || source == BARO_TYPE_OGNTRACKER ||
+		source == BARO_TYPE_NETWORK || source == BARO_TYPE_RBSERIAL)
 	baroFpm := float64(mySituation.BaroVerticalSpeed)
 	mySituation.muBaro.Unlock()
 	if baro {

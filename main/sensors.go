@@ -313,7 +313,13 @@ func tempAndPressureSender() {
 		// (RB-HLR-ALT-032); goodAt is zero until the first one.
 		goodAlt float64
 		goodAt  time.Time
+		// ownVs is this sensor's vertical speed, ft/min, kept while a backup barometer
+		// supplies the situation.
+		ownVs float32
 	)
+	mySituation.muBaro.Lock()
+	ownVs = mySituation.BaroVerticalSpeed
+	mySituation.muBaro.Unlock()
 
 	// Initialize variables for rate of climb calc
 	u := 5 / (5 + float32(dt)) // Use 5 sec decay time for rate of climb, slightly faster than typical VSI
@@ -386,17 +392,24 @@ func tempAndPressureSender() {
 		}
 		goodAlt, goodAt = altitude, stratuxClock.Time
 
-		// Update the Situation data.
-		mySituation.muBaro.Lock()
-		mySituation.BaroLastMeasurementTime = stratuxClock.Time
-		mySituation.BaroTemperature = float32(temp)
-		mySituation.BaroPressureAltitude = float32(altitude)
 		if altLast < -2000 {
 			altLast = altitude // Initialize
 		}
-		// Assuming timer is reasonably accurate, use a regular ewma
-		mySituation.BaroVerticalSpeed = u*mySituation.BaroVerticalSpeed + (1-u)*float32(altitude-altLast)/(float32(dt)/60)
-		mySituation.BaroSourceType = BARO_TYPE_BMP280
+		// Assuming timer is reasonably accurate, use a regular ewma. Kept here, so the
+		// rate is continuous whichever source the situation shows.
+		ownVs = u*ownVs + (1-u)*float32(altitude-altLast)/(float32(dt)/60)
+
+		// Update the Situation data, unless a backup barometer (NETWORK, RB-SERIAL)
+		// supplies it (barosource.go, RB-HLR-ALT-240). The health stamp is always set.
+		mySituation.muBaro.Lock()
+		internalBaroTime = stratuxClock.Time
+		mySituation.BaroTemperature = float32(temp)
+		if !baroBackupActiveLocked() {
+			mySituation.BaroLastMeasurementTime = stratuxClock.Time
+			mySituation.BaroPressureAltitude = float32(altitude)
+			mySituation.BaroVerticalSpeed = ownVs
+			mySituation.BaroSourceType = BARO_TYPE_BMP280
+		}
 		mySituation.muBaro.Unlock()
 		altLast = altitude
 	}

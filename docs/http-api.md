@@ -302,6 +302,43 @@ request goes to the daemon log on one line:
 
 ---
 
+### Autopilot / direct-to
+
+The waypoint list the internal autopilot flies (`main/autopilot.go`) and its navigation solution,
+the same one sent as NMEA to a G5 or an autopilot
+([nmea-navigation-output.md](integration/nmea-navigation-output.md)). A waypoint is
+`{Lat, Lon, Ele, Status, Cmt}`: `Ele` in feet, 0 meaning "no altitude"; `Status` 0 on the way,
+1 the target, 2 passed.
+
+| Method | Effect |
+|---|---|
+| `GET /autopilot` | The waypoint list |
+| `POST /autopilot` | Replaces the list (a JSON array of waypoints) |
+| `PUT /autopilot` | Starts flying it (`Active` goes true if the list is not empty) |
+| `DELETE /autopilot` | Stops; the list is kept |
+
+#### `ws://…/autopilot`
+<a id="ws-autopilot"></a>
+One `AutopilotStatus` a second while the `Autopilot_Enabled` setting is on, active or not. The
+RB-01 HSIs (`#/hsi`, the synthetic view's, `#/autopilot`) draw only this, through
+`hsiNavFromAutopilot()` in `web/RB-01/plates/js/hsi.js`, and call it stale 3 s after the last one.
+The fields they rely on:
+
+| Field | Meaning |
+|---|---|
+| `Active` | The autopilot is flying the list. False: the HSI shows `NO NAV` |
+| `To.Cmt` | Name of the active waypoint |
+| `GPRMB.Status` | `A` with a target, `V` without (`NO NAV`) |
+| `GPRMB.LegCourse` | Course of the leg, origin to waypoint, degrees true: the course pointer. The origin is the waypoint before, or on a direct-to where the aircraft was when the leg began |
+| `GPRMB.XTRKDistance`, `GPRMB.Steer` | Cross-track from the leg in NM, unsigned, and the way to steer: `L` means the aircraft is right of course, `R` left of it |
+| `GPRMB.TrueBearing`, `GPRMB.Distance` | Bearing (degrees true) and distance (NM) from the aircraft to the waypoint: TO / FROM, and the display-only OBS |
+| `GPRMB.Vnav.Active`, `GPRMB.Vnav.ErrorFt` | Advisory VNAV: the vertical deviation, + above the path, only while `Active` |
+
+The solution is computed only with a valid GPS fix; without one the last solution keeps being
+sent, so a client must check the fix itself.
+
+---
+
 ### Map Data
 
 #### `GET /tiles/tilesets`

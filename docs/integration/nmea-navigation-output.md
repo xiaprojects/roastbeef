@@ -28,6 +28,12 @@ stay.
 
 ## 2. Current state (b69d6263)
 
+> **Out of date (2026-12-11):** `$PGRMH` is now generated from RB-01's own plan
+> (`makePGRMHString(pgrmhFromSolution(...))` in `main/autopilot.go`, VNAV per §6), and the
+> passthrough from `autopilotudp.go` remains for an external navigator. The RB-01 HSIs draw the
+> same solution from `ws://…/autopilot` (see [http-api.md](../http-api.md#ws-autopilot)). The
+> table below is the state this spec started from.
+
 | Sentence | Today | Gap |
 |---|---|---|
 | `$GPRMB` | 1 Hz; leg XTK, closing speed, zero-padded lat/lon | IDs are indexes (`"%03d"`); nothing is sent on GPS loss |

@@ -47,6 +47,8 @@ const (
 	BARO_TYPE_OGNTRACKER   = 2 // OGN Tracker with baro pressure
 	BARO_TYPE_NMEA         = 3 // Other NMEA provider that reports $PGRMZ (SoftRF)
 	BARO_TYPE_ADSBESTIMATE = 4 // If we have no baro, we will try to estimate baro pressure from ADS-B targets reporting GnssDiffFromBaroAlt (HAE<->Baro difference)
+	BARO_TYPE_NETWORK      = 5 // EFIS air data over CAN: press_alt_m from mag-can-bridge (barosource.go)
+	BARO_TYPE_RBSERIAL     = 6 // RB-02 $RBAIR on the RB-SERIAL input (barosource.go)
 )
 
 type SatelliteInfo struct {
@@ -1794,7 +1796,8 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 			return false
 		}
 
-		if !isTempPressValid() || mySituation.BaroSourceType != BARO_TYPE_BMP280 {
+		// A backup barometer of the priority list wins too (barosource.go)
+		if !baroBackupActive() && (!isTempPressValid() || mySituation.BaroSourceType != BARO_TYPE_BMP280) {
 			mySituation.muBaro.Lock()
 			mySituation.BaroPressureAltitude = float32(pressureAlt * 3.28084) // meters to feet
 			mySituation.BaroVerticalSpeed = float32(vspeed * 196.85) // m/s in ft/min
@@ -1858,7 +1861,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 			pressureAlt *= 3.28084
 		}
 		// Prefer internal sensor and OGN tracker over this...
-		if !isTempPressValid() || (mySituation.BaroSourceType != BARO_TYPE_BMP280 && mySituation.BaroSourceType != BARO_TYPE_OGNTRACKER) {
+		if !baroBackupActive() && (!isTempPressValid() || (mySituation.BaroSourceType != BARO_TYPE_BMP280 && mySituation.BaroSourceType != BARO_TYPE_OGNTRACKER)) {
 			mySituation.muBaro.Lock()
 			mySituation.BaroPressureAltitude = float32(pressureAlt) // meters to feet
 			mySituation.BaroLastMeasurementTime = stratuxClock.Time
@@ -1947,7 +1950,7 @@ func baroAltGuesser() {
 		if len(gnssBaroAltDiffs) < 30 {
 			continue // not enough data
 		}
-		if isGPSValid() && (!isTempPressValid() || mySituation.BaroSourceType == BARO_TYPE_NONE || mySituation.BaroSourceType == BARO_TYPE_ADSBESTIMATE) {
+		if isGPSValid() && !baroBackupActive() && (!isTempPressValid() || mySituation.BaroSourceType == BARO_TYPE_NONE || mySituation.BaroSourceType == BARO_TYPE_ADSBESTIMATE) {
 			// We have no real baro source.. try to estimate baro altitude with the help of closeby ADS-B aircraft that define BaroGnssDiff...
 
 			myAlt := mySituation.GPSAltitudeMSL
