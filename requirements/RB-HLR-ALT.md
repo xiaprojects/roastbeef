@@ -148,6 +148,35 @@ it is a candidate problem report.
 The numbers are the FHA candidate's. The BMP388's datasheet range is 300–1250 hPa; 1100
 is the highest QNH the pilot can set (RB-HLR-ALT-100). To confirm at review.
 
+### RB-HLR-ALT-038 — A barometer that has stopped measuring is a failed read
+
+**The system shall treat a read of the barometric sensor as a failed read when the sensor
+has produced no new measurement for more than 1 s, or, for a sensor whose measurement
+cycle is longer than a third of that, for more than three of its cycles, and shall then
+leave the last accepted altitude and its measurement time unchanged.**
+
+- **Parent:** RB-SYS-ALT-010
+- **Source:** `sensors/pressure.go` `freshness`, `BaroStaleAfter`, `ErrPressureStale`;
+  `sensors/bmp280.go` `accept()`, `current()` (with goflying v1.2.2, whose
+  `BMPData.T` is the time of the last successful read); `sensors/bmp388.go` `measure()`,
+  `latest()`; `sensors/bme680.go` `check()`, `bme680StaleAfter()`
+- **Verification:** test
+- **Derived:** no
+
+The BMP280, BMP388 and BME680 drivers read the chip in a goroutine of their own and keep
+its last values when a read fails. Before this requirement they handed those values out as
+current, so a chip that stopped answering looked live for ever: on I-RVDX, 2026-12-06,
+I2C1 failed at 14:29:30Z and the RB-01 served a frozen 2798 ft as the current pressure
+altitude for 58 min. The barometer never went stale (RB-HLR-ALT-070), the ADS-B estimate
+could not take over, and the ownship check against that altitude sent the aircraft's own
+transponder to the EFB as traffic near Rimini (RB-HLR-TRF-135).
+
+As a failed read it counts towards RB-HLR-ALT-050, so the sensor is dropped 5 s after it
+stops and looked for again, and its altitude goes stale 15 s after its last measurement.
+The BMP5XX, MS5611 and BMP180 drivers already report a failed read as an error. 1 s is ten
+of the daemon's reads and 16 cycles of the BMP280 (63 ms); the BME680 is read in forced
+mode, a 250 ms wait plus its ticker, so with the daemon's 0.1 s it allows 1.05 s.
+
 ### RB-HLR-ALT-040 — Vertical speed from the pressure altitude
 
 **The system shall compute the barometric vertical speed, in ft/min, as the rate of change

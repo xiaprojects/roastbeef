@@ -73,7 +73,8 @@ Notes:
   (`ms4525do_test.go`, against a scripted I2C bus; the drivers added 2026-12-09 -
   magnetometers, ICM-42688-P, BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
   in `mag_test.go`, `imu_new_test.go` and `baro_new_test.go` on the register bus of
-  `regbus_test.go`, and `sensors/bmm150/`) and `uatparse/`
+  `regbus_test.go`, `baro_stale_test.go` for a barometer that stops measuring
+  (RB-HLR-ALT-038), and `sensors/bmm150/`) and `uatparse/`
   (`uatparse_test.go`, golden frame from `test-data/`); `main/` has `bridge_test.go`,
   `hobbsmeter_test.go`, `autopilot_test.go`, `gen_gdl90_test.go` (GDL90 framing against
   the ICD examples) and `traffic_test.go` (UAT/1090 decoding against recorded frames and

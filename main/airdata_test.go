@@ -24,6 +24,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/xiaprojects/roastbeef/sensors"
 )
 
 // inChild runs the calling test in a child process of the test binary, in parallel
@@ -427,6 +429,32 @@ func TestPressureSenderCountsConsecutiveFailures(t *testing.T) {
 	if !globalStatus.BMPConnected || b.closed {
 		t.Errorf("two bursts of 30 failed reads with good ones between: connected %v closed %v; want still in use",
 			globalStatus.BMPConnected, b.closed)
+	}
+}
+
+// A sensor that stopped measuring (the driver's last values, no longer new) is a
+// failed read: the altitude and its measurement time stand, so the barometer goes
+// stale for the display and the ADS-B estimate instead of reading as live, and the
+// sensor is dropped after 51 such reads, for pollSensors to look for it again. On
+// I-RVDX, 2026-12-06, a BMP280 on a dead I2C bus served 2798 ft as current for 58 min.
+// Covers: RB-HLR-ALT-038, RB-HLR-ALT-050
+func TestPressureSenderStaleSensor(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	b := &fakeBaro{}
+	b.fly(2798, 0)
+	done := startBaro(b)
+	b.wait(t, 5)
+	alt0, _, at0 := baro()
+	b.fail(sensors.ErrPressureStale)
+	b.wait(t, 20)
+	if alt, _, at := baro(); alt != alt0 || at != at0 {
+		t.Errorf("20 stale reads: altitude %.0f measured %v; want %.0f measured %v, standing", alt, at, alt0, at0)
+	}
+	stopped(t, done, 8*time.Second, "60 stale reads in a row")
+	if globalStatus.BMPConnected || !b.closed {
+		t.Errorf("after 51 stale reads: connected %v closed %v; want dropped and closed", globalStatus.BMPConnected, b.closed)
 	}
 }
 
