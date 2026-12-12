@@ -491,6 +491,36 @@
                 </div>
             </div>
         </div>
+        <!-- Display: the attitude indicator's colours on this display, browser storage -->
+        <div class="panel-group col-sm-12" ng-if="section == 'display' && display">
+            <div class="panel panel-default">
+                <div class="panel-heading">Attitude Colours</div>
+                <div class="panel-body">
+                    <div class="attitude-template-list">
+                        <button type="button" class="btn attitude-template" ng-repeat="t in attitudeTemplates"
+                            ng-class="display.template == t.id ? 'btn-primary' : 'btn-default'"
+                            ng-click="pickAttitudeTemplate(t)">
+                            <span class="attitude-template-swatch"
+                                ng-style="{'background': 'linear-gradient(' + t.sky + ' 50%, ' + t.ground + ' 50%)'}">
+                                <span class="attitude-template-bar" ng-style="{'background-color': t.symbol}"></span>
+                            </span>
+                            <span class="attitude-template-text">{{t.label}}<br /><small>{{t.hint}}</small></span>
+                        </button>
+                    </div>
+                    <form name="DisplayForm" novalidate>
+                        <div class="form-group addonSettingsRow" ng-repeat="field in attitudeColorFields">
+                            <label class="control-label col-xs-5">{{field.label}}</label>
+                            <div class="col-xs-7"><input type="color" class="attitude-color-input"
+                                ng-model="display[field.key]" ng-change="attitudeColorEdited()" /></div>
+                        </div>
+                        <div class="addonSettingsHint" ng-if="display.template == 'custom'">Custom colours: no template matches them.</div>
+                    </form>
+                    <div class="addonSettingsHint">Kept in this display's browser, not in stratux.conf: each display has its own.
+                        Saving repaints the attitude indicator, the six-pack and autopilot balls at once.
+                        The white marks and the black keylines do not change.</div>
+                </div>
+            </div>
+        </div>
         <!-- Cloud: GET /cloud/status (main/cloud.go); the editor is in the right column -->
         <div class="panel-group col-sm-12" ng-if="section == 'cloud' && cloud">
             <div class="panel panel-default">

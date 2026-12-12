@@ -432,3 +432,63 @@ function localDisplayGetFlag(flagName) {
   }
   return false;
 }
+
+// ---- Attitude indicator colours: per display, in this browser's storage
+// (not stratux.conf). Sky, ground and own-aircraft symbol, the three
+// --attitude-* variables of css/Attitude.css, picked from a template or set by
+// hand in Settings > Display. docs/attitude-rendering.md, "Colour templates".
+const ATTITUDE_COLORS_KEY = "Display_Attitude_Colors";
+const ATTITUDE_COLORS_DEFAULT = "classic";
+const ATTITUDE_COLOR_TEMPLATES = [
+  { id: "classic", label: "RB Classic", sky: "#20a8e0", ground: "#803000", symbol: "#ff0000",
+    hint: "the RB-02 colours, flight tested; for LCDs with a fair backlight" },
+  { id: "highcontrast", label: "High Contrast", sky: "#28b4f0", ground: "#5a2400", symbol: "#ffff00",
+    hint: "brightest sky, darkest ground; for weak backlights and sunlight" },
+  { id: "pfd", label: "PFD Dark", sky: "#1c64c8", ground: "#7c4f26", symbol: "#ffd200",
+    hint: "deep blue and brown; for OLED and bright panels, and night" }
+];
+
+function attitudeColorIsValid(color) {
+  return typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color);
+}
+
+// What this display shows: { template, sky, ground, symbol }. A template name
+// takes its colours from the table, so a retuned template reaches every
+// display; "custom" keeps the stored ones. Anything unreadable is the default.
+function attitudeColorsLoad() {
+  var stored = null;
+  try {
+    stored = JSON.parse(window.localStorage.getItem(ATTITUDE_COLORS_KEY));
+  } catch (e) {
+    stored = null;
+  }
+  var fallback = ATTITUDE_COLOR_TEMPLATES.find(function (t) { return t.id === ATTITUDE_COLORS_DEFAULT; });
+  if (stored && stored.template === "custom" &&
+      attitudeColorIsValid(stored.sky) && attitudeColorIsValid(stored.ground) && attitudeColorIsValid(stored.symbol)) {
+    return { template: "custom", sky: stored.sky, ground: stored.ground, symbol: stored.symbol };
+  }
+  var template = stored ? ATTITUDE_COLOR_TEMPLATES.find(function (t) { return t.id === stored.template; }) : null;
+  template = template || fallback;
+  return { template: template.id, sky: template.sky, ground: template.ground, symbol: template.symbol };
+}
+
+function attitudeColorsStore(colors) {
+  window.localStorage.setItem(ATTITUDE_COLORS_KEY, JSON.stringify({
+    template: colors.template, sky: colors.sky, ground: colors.ground, symbol: colors.symbol
+  }));
+}
+
+// One <style> at the end of <head>, after css/Attitude.css; ":root .attitude"
+// outranks the ".attitude" defaults there.
+function attitudeColorsApply(colors) {
+  var style = document.getElementById("attitude-colors");
+  if (style === null) {
+    style = document.createElement("style");
+    style.id = "attitude-colors";
+    document.head.appendChild(style);
+  }
+  style.textContent = ":root .attitude { --attitude-sky: " + colors.sky +
+    "; --attitude-ground: " + colors.ground + "; --attitude-symbol: " + colors.symbol + "; }";
+}
+
+attitudeColorsApply(attitudeColorsLoad());

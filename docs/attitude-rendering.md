@@ -60,11 +60,47 @@ What this shows:
   The old aircraft symbol was nearly invisible against the ground except by hue. The
   yellow symbol also has a black outline, as do the white marks (dark keyline), so they
   hold over the 3D scene as well.
+- **Correction (2026-12-12).** The darker sky and ground above raised the marks' contrast
+  but cut the one that matters most, sky against ground, to 1.2:1: only the hue tells
+  them apart, and hue is what a dim backlight loses first. The RB-02 colours, flight
+  tested, give 3.3:1. The default is now those colours ("RB Classic"), and each display
+  picks its own (next section).
 - Following the usual digital attitude display conventions: yellow own-aircraft wing
   bars and a centre square, a white roll pointer tip to tip with the zero index, a white
   slip/skid bar under it, short ticks at 10/20, long at 30/60, triangles at 45, a drawn
   arc, and a white horizon line. Colours are `--attitude-sky`, `--attitude-ground` and
   `--attitude-symbol` on `.attitude`.
+
+## Colour templates (per display, browser storage)
+
+Settings > Display picks the sky, ground and aircraft symbol colours of this display, from a
+template or by hand. Stored as `Display_Attitude_Colors` in the browser's localStorage
+(`{"template": "classic"}`, or `"custom"` with the three colours), not in stratux.conf.
+`ATTITUDE_COLOR_TEMPLATES` and `attitudeColorsApply` are in `js/global.js`: a `<style>`
+with `:root .attitude { --attitude-sky ... }`, so the attitude plate, the six-pack and
+autopilot balls repaint on Save. A stored template name takes the table's colours, so a
+retuned template reaches every display; anything unreadable falls back to RB Classic.
+
+| Template | sky | ground | symbol | sky/ground | white on sky / ground | symbol on sky / ground |
+|---|---|---|---|---|---|---|
+| RB Classic (default, = RB-02 firmware) | `#20a8e0` | `#803000` | `#ff0000` | 3.3 | 2.7 / 9.0 | 1.5 / 2.2 |
+| High Contrast | `#28b4f0` | `#5a2400` | `#ffff00` | 5.3 | 2.4 / 12.4 | 2.2 / 11.6 |
+| PFD Dark | `#1c64c8` | `#7c4f26` | `#ffd200` | 1.2 | 5.7 / 7.0 | 3.9 / 4.8 |
+| (RB-01 2025, not a template) | `#00bfff` | `#d2691e` | `#ff4a24` | 1.7 | 2.1 / 3.6 | 1.6 / 1.1 |
+
+Every mark and the symbol carry a black keyline, so their own contrast against the
+background matters less than the horizon's. Panels (owner's notes, not measured):
+
+| Panel | Owner's note | Template |
+|---|---|---|
+| RB-02 Waveshare 1.75" AMOLED | any colour | PFD Dark (night, true black) or RB Classic |
+| RB-02 Waveshare 2.1" | high-contrast colours | RB Classic |
+| RB-02 Waveshare 2.8" | poor luminosity, RB Classic found by trial | RB Classic, High Contrast to try |
+| RB-01 Waveshare 8DP2 | poor backlight, high contrast | High Contrast |
+| RB-01 Wisecoco 2.8" | high-contrast colours | RB Classic |
+
+The RB-02 firmware (`rb-esp*/main/RB/RB02_AAttitude.c`) has its colours compiled in and
+is not affected by this setting.
 
 ## Open: sky pointer or ground pointer (owner decision)
 

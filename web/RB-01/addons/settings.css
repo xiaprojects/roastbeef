@@ -207,3 +207,42 @@
 .addonSettings .addonSettingsStorageHolds {
     opacity: 0.7;
 }
+
+/* Display: attitude colour templates, each with a small horizon preview */
+.addonSettings .attitude-template-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+.addonSettings .attitude-template {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    white-space: normal;
+    flex: 1 1 220px;
+}
+.addonSettings .attitude-template-swatch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+}
+.addonSettings .attitude-template-bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: 21px;
+    height: 6px;
+    outline: 2px solid #000000;
+}
+.addonSettings .attitude-color-input {
+    width: 80px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    background: transparent;
+}

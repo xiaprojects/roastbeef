@@ -69,7 +69,7 @@ def audio_flag_on(key, stored):
     return stored != "false" if key in AUDIO_DEFAULT_ON else stored == "true"
 
 SECTIONS = ["aircraft", "ems", "autopilot", "ahrs", "receiver", "hardware", "switchboard", "audio",
-            "navigation", "keypad"]
+            "display", "navigation", "keypad"]
 
 # The addon lives in the routed view; the sidebar carries its own EMS gauges and
 # panels, so every selector is anchored to [ui-view] to keep them apart.
@@ -188,7 +188,7 @@ def load_test(d, res):
                          % json.dumps(VIEW + ".addonSettingsTabs button"))
     res.check(all(s.lower() in labels.lower() for s in ("Aircraft", "EMS", "Autopilot", "AHRS",
                                                         "Receiver", "Hardware", "Switchboard", "Audio",
-                                                        "Navigation", "Keypad", "Cloud", "Storage")),
+                                                        "Display", "Navigation", "Keypad", "Cloud", "Storage")),
               "every section has a tab", labels)
     loaded = [s for s in SECTIONS if d.page.eval(SCOPE + ".%s !== null" % s)]
     res.check(len(loaded) == len(SECTIONS), "every section loads its configuration",
@@ -689,6 +689,67 @@ def audio_test(d, res):
               "a flag flipped elsewhere shows on Reload")
 
 
+# The attitude colour templates, as js/global.js lists them (sky, ground, symbol).
+ATTITUDE_TEMPLATES = {"classic": ("#20a8e0", "#803000", "#ff0000"),
+                      "highcontrast": ("#28b4f0", "#5a2400", "#ffff00"),
+                      "pfd": ("#1c64c8", "#7c4f26", "#ffd200")}
+
+# What a fresh .attitude box paints with: the CSS variables after every rule.
+ATTITUDE_VARS = ("(function(){var e=document.createElement('div'); e.className='attitude';"
+                 " document.body.appendChild(e); var c=getComputedStyle(e);"
+                 " var v=['--attitude-sky','--attitude-ground','--attitude-symbol']"
+                 ".map(k=>c.getPropertyValue(k).trim().toLowerCase()); e.remove(); return v;})()")
+
+
+def display_test(d, res):
+    """Display: the attitude colours of this display, a template or custom, in localStorage."""
+    d.page.eval("window.localStorage.removeItem('Display_Attitude_Colors')")
+    tab(d, "Display")
+    press(d, "Reload")
+    shown = d.page.eval(SCOPE + ".display")
+    res.check(shown.get("template") == "classic" and
+              (shown["sky"], shown["ground"], shown["symbol"]) == ATTITUDE_TEMPLATES["classic"],
+              "a display that never chose shows RB Classic, the RB-02 colours", shown)
+    res.check(d.page.eval(ATTITUDE_VARS) == list(ATTITUDE_TEMPLATES["classic"]),
+              "and the attitude paints with it", d.page.eval(ATTITUDE_VARS))
+    res.check(d.page.eval("document.querySelectorAll(%s).length" % json.dumps(VIEW + ".attitude-template"))
+              == len(ATTITUDE_TEMPLATES), "one button per template")
+
+    press(d, "High Contrast")
+    res.check(badge(d) == "MODIFIED", "picking a template is flagged as unsaved", badge(d))
+    res.check(d.page.eval(ATTITUDE_VARS) == list(ATTITUDE_TEMPLATES["classic"]),
+              "the attitude does not change before Save", d.page.eval(ATTITUDE_VARS))
+    before = count(d)
+    save(d)
+    res.check(count(d) == before, "the colours post nothing to the daemon")
+    stored = json.loads(d.page.eval("window.localStorage.getItem('Display_Attitude_Colors')") or "{}")
+    res.check(stored.get("template") == "highcontrast", "Save stores the template in this browser", stored)
+    res.check(d.page.eval(ATTITUDE_VARS) == list(ATTITUDE_TEMPLATES["highcontrast"]),
+              "the attitude repaints at once, no reload", d.page.eval(ATTITUDE_VARS))
+    d.shot("settings_display")
+
+    set_input_nth(d, "display[field.key]", "#123456", 0)
+    res.check(d.page.eval(SCOPE + ".display.template") == "custom", "a colour set by hand makes it custom",
+              d.page.eval(SCOPE + ".display.template"))
+    save(d)
+    res.check(d.page.eval(ATTITUDE_VARS) == ["#123456"] + list(ATTITUDE_TEMPLATES["highcontrast"][1:]),
+              "a custom colour paints", d.page.eval(ATTITUDE_VARS))
+    set_input_nth(d, "display[field.key]", ATTITUDE_TEMPLATES["highcontrast"][0], 0)
+    res.check(d.page.eval(SCOPE + ".display.template") == "highcontrast",
+              "setting a template's colours back finds the template", d.page.eval(SCOPE + ".display.template"))
+
+    d.page.eval("window.localStorage.setItem('Display_Attitude_Colors', '{\"template\":\"custom\",\"sky\":\"red\"}')")
+    press(d, "Reload")
+    res.check(d.page.eval(SCOPE + ".display.template") == "classic",
+              "an unreadable stored value falls back to RB Classic", d.page.eval(SCOPE + ".display"))
+    d.page.eval("window.localStorage.setItem('Display_Attitude_Colors', '{\"template\":\"pfd\"}')")
+    press(d, "Reload")
+    save(d)
+    res.check(d.page.eval(ATTITUDE_VARS) == list(ATTITUDE_TEMPLATES["pfd"]),
+              "a template name alone is enough", d.page.eval(ATTITUDE_VARS))
+    d.page.eval("window.localStorage.removeItem('Display_Attitude_Colors')")
+
+
 # GET /cloud/status as main/cloud.go answers it, connected and refused.
 CLOUD_TOKEN = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJJLVRFU1QifQ.c2ln"
 CLOUD_OK = {
@@ -906,7 +967,7 @@ def main():
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
                              autopilot_test, ahrs_test, receiver_test, hardware_test,
-                             switchboard_test, audio_test, cloud_test, storage_test):
+                             switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)
         # The browser logs the refusal cloud_editor_test asks for: one 400, no more

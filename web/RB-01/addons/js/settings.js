@@ -68,10 +68,14 @@
  *                  (Command run by the daemon, or Display toggle run by the
  *                  browser) and the command or toggle; posted as a whole list.
  *
- * One section is neither a file nor stratux.conf:
+ * Two sections are neither a file nor stratux.conf, but this browser's
+ * localStorage, so each display has its own:
  *   Audio          this display's sound switches, localStorage flags
  *                  (Display_Audio_*), the same ones the Switchboard's display
  *                  toggles flip in flight (plates/js/switchboard.js).
+ *   Display        the attitude indicator's sky, ground and symbol colours,
+ *                  a template or custom (Display_Attitude_Colors, JSON; the
+ *                  templates and the apply are in js/global.js).
  *
  * One section is a status with its own small editor, not a file:
  *   Cloud          GET /cloud/status (main/cloud.go): what
@@ -190,6 +194,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         { id: "hardware", label: "Hardware" },
         { id: "switchboard", label: "Switchboard" },
         { id: "audio", label: "Audio" },
+        { id: "display", label: "Display" },
         { id: "navigation", label: "Navigation" },
         { id: "keypad", label: "Keypad" },
         { id: "cloud", label: "Cloud" },
@@ -1128,6 +1133,43 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         }
     };
 
+    // ---- Display: the attitude indicator's colours on this display, from a
+    // template or by hand (ATTITUDE_COLOR_TEMPLATES in js/global.js). Saving
+    // repaints every attitude ball at once; a colour edited by hand makes it
+    // "custom".
+    $scope.attitudeTemplates = ATTITUDE_COLOR_TEMPLATES;
+    $scope.attitudeColorFields = [
+        { key: "sky", label: "Sky" },
+        { key: "ground", label: "Ground" },
+        { key: "symbol", label: "Aircraft Symbol" }
+    ];
+
+    $scope.pickAttitudeTemplate = function (template) {
+        $scope.display.template = template.id;
+        $scope.display.sky = template.sky;
+        $scope.display.ground = template.ground;
+        $scope.display.symbol = template.symbol;
+    };
+
+    $scope.attitudeColorEdited = function () {
+        const d = $scope.display;
+        const same = ATTITUDE_COLOR_TEMPLATES.find(function (t) {
+            return t.sky == d.sky.toLowerCase() && t.ground == d.ground.toLowerCase() && t.symbol == d.symbol.toLowerCase();
+        });
+        d.template = same ? same.id : "custom";
+    };
+
+    const displaySection = {
+        local: true, name: "this display (browser storage)",
+        load: attitudeColorsLoad,
+        store: attitudeColorsStore,
+        normalize: function (db) { return db; },
+        serialize: angular.toJson,
+        applyLive: function () {
+            attitudeColorsApply(attitudeColorsLoad());
+        }
+    };
+
     // ---- Switchboard: the tiles of plates/switchboard.html, stratux.conf
     // "Switches". /setSettings rebuilds the list from Name, Uri and Type only,
     // asserting each type (a missing or wrong one panics the request), and
@@ -1502,6 +1544,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         hardware: hardwareSection,
         switchboard: switchboardSection,
         audio: audioSection,
+        display: displaySection,
         navigation: { getUrl: URL_NAVIGATION_SETTINGS, postUrl: URL_NAVIGATION_SETTINGS, name: "navigation.json",
             normalize: normalizeNavigation, serialize: angular.toJson, applyLive: applyNavigationLive },
         keypad: { getUrl: URL_KEYPAD_SETTINGS, postUrl: URL_KEYPAD_SETTINGS, name: "keypad.json",

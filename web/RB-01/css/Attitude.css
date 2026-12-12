@@ -2,12 +2,12 @@
   margin: 0 auto;
   max-height: 100cqh;
   overflow: hidden;
-  /* Darker than the old deepskyblue/chocolate, as PFDs draw them: white marks
-     read 5.7:1 on this sky and 7:1 on this ground, against 2.1:1 and 3.6:1, and
-     the yellow symbol 3.9:1 and 4.8:1 (the old orange one was 1.1:1 on ground) */
-  --attitude-sky: #1c64c8;
-  --attitude-ground: #7c4f26;
-  --attitude-symbol: #ffd200;
+  /* The RB Classic template, the RB-02 colours. Each display picks its own in
+     Settings > Display (ATTITUDE_COLOR_TEMPLATES in js/global.js, browser
+     storage), which overrides these; see docs/attitude-rendering.md */
+  --attitude-sky: #20a8e0;
+  --attitude-ground: #803000;
+  --attitude-symbol: #ff0000;
 }
 
 .attitude-doughnut { 
