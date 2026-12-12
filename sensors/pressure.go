@@ -30,6 +30,43 @@ Please join Discord community
 */
 package sensors
 
+import (
+	"errors"
+	"sync"
+	"time"
+)
+
+// BaroStaleAfter is how long a barometric sensor may go without a new
+// measurement before a read of it is a failed read (RB-HLR-ALT-038). Ten of
+// the daemon's 0.1 s reads, and well above the BMP280's 63 ms cycle.
+const BaroStaleAfter = time.Second
+
+// ErrPressureStale is returned while the sensor has produced no new
+// measurement for longer than its limit: it holds the last values of a chip
+// that stopped answering, which must not be read as current.
+var ErrPressureStale = errors.New("pressure sensor: no new measurement, the sensor stopped answering")
+
+// freshness records when a sensor last produced a measurement.
+type freshness struct {
+	mu sync.Mutex
+	at time.Time // zero until the first measurement
+}
+
+// mark records a measurement made at now.
+func (f *freshness) mark(now time.Time) {
+	f.mu.Lock()
+	f.at = now
+	f.mu.Unlock()
+}
+
+// stale reports whether there has been no measurement within limit of now,
+// or none at all.
+func (f *freshness) stale(now time.Time, limit time.Duration) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.at.IsZero() || now.Sub(f.at) > limit
+}
+
 // PressureReader provides an interface to a sensor reading pressure and maybe
 // temperature or humidity, like the BMP180 or BMP280.
 type PressureReader interface {

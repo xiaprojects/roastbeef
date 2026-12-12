@@ -1,6 +1,7 @@
 package sensors
 
 import (
+	"sync/atomic"
 	"time"
 
 	"github.com/kidoman/embd"
@@ -11,7 +12,8 @@ type BMP388 struct {
 	sensor      *bmp388.BMP388
 	temperature float64
 	pressure    float64
-	running     bool
+	running     atomic.Bool // false once Close is called: run returns
+	fresh       freshness   // when both values were last read (RB-HLR-ALT-038)
 }
 
 func NewBMP388(i2cbus *embd.I2CBus) (*BMP388, error) {
@@ -41,43 +43,68 @@ func NewBMP388At(i2cbus *embd.I2CBus, addr byte) (*BMP388, error) {
 	if err != nil {
 		return nil, err
 	}
-	newBmp := BMP388{sensor: &bmp}
+	newBmp := &BMP388{sensor: &bmp}
+	newBmp.running.Store(true)
 
 	go newBmp.run()
-	return &newBmp, nil
+	return newBmp, nil
 }
-func (bmp *BMP388) run() {
-	bmp.running = true
-	clock := time.NewTicker(100 * time.Millisecond)
-	for bmp.running {
-		for _ = range clock.C {
-			var p, _ = bmp.sensor.ReadPressure()
-			bmp.pressure = p
-			var t, _ = bmp.sensor.ReadTemperature()
-			bmp.temperature = t
-		}
 
+// run reads the chip every 0.1 s until Close, then puts it to sleep: only this
+// goroutine touches the chip. A failed read keeps the last values and their
+// time, so they go stale instead of looking current. The loop used to range
+// over the ticker for ever, past Close.
+func (bmp *BMP388) run() {
+	clock := time.NewTicker(100 * time.Millisecond)
+	defer clock.Stop()
+	for range clock.C {
+		if !bmp.running.Load() {
+			bmp.sensor.Config.Mode = bmp388.Sleep
+			_ = bmp.sensor.Configure(bmp.sensor.Config)
+			return
+		}
+		bmp.measure(time.Now())
 	}
 }
 
+// measure reads pressure and temperature once, at now.
+func (bmp *BMP388) measure(now time.Time) {
+	p, errP := bmp.sensor.ReadPressure()
+	t, errT := bmp.sensor.ReadTemperature()
+	if errP != nil || errT != nil {
+		return
+	}
+	bmp.fresh.mu.Lock()
+	bmp.pressure, bmp.temperature, bmp.fresh.at = p, t, now
+	bmp.fresh.mu.Unlock()
+}
+
+// latest returns the last values read, or ErrPressureStale when the chip has
+// not answered for BaroStaleAfter.
+func (bmp *BMP388) latest() (press, temp float64, err error) {
+	if !bmp.running.Load() {
+		return 0, 0, bmp388.ErrNotConnected
+	}
+	if bmp.fresh.stale(time.Now(), BaroStaleAfter) {
+		return 0, 0, ErrPressureStale
+	}
+	bmp.fresh.mu.Lock()
+	defer bmp.fresh.mu.Unlock()
+	return bmp.pressure, bmp.temperature, nil
+}
+
+// Close stops the read loop, which puts the chip to sleep within 0.1 s.
 func (bmp *BMP388) Close() {
-	bmp.running = false
-	bmp.sensor.Config.Mode = bmp388.Sleep
-	_ = bmp.sensor.Configure(bmp.sensor.Config)
+	bmp.running.Store(false)
 }
 
 // Temperature returns the current temperature in degrees C measured by the BMP280
 func (bmp *BMP388) Temperature() (float64, error) {
-	if !bmp.running {
-		return 0, bmp388.ErrNotConnected
-	}
-
-	return bmp.temperature, nil
+	_, t, err := bmp.latest()
+	return t, err
 }
 
 func (bmp *BMP388) Pressure() (float64, error) {
-	if !bmp.running {
-		return 0, bmp388.ErrNotConnected
-	}
-	return bmp.pressure, nil
+	p, _, err := bmp.latest()
+	return p, err
 }

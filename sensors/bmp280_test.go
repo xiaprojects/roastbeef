@@ -35,6 +35,7 @@ import (
 	"errors"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/xiaprojects/goflying/bmp280"
 )
@@ -63,12 +64,13 @@ func TestBMP280ResetReadingIsRejected(t *testing.T) {
 		t.Errorf("reset reading: Temperature() error %v, want ErrPressureSensorReset", err)
 	}
 
-	for _, d := range []bmp280.BMPData{
+	for i, d := range []bmp280.BMPData{
 		{Temperature: 25.08, Pressure: 1006.53},
 		{Temperature: temp, Pressure: 1006.53}, // a real 24.61 C day
 		{Temperature: 25.08, Pressure: press},
 	} {
-		bmp.data = &d
+		d.T = time.Duration(i+1) * time.Second // a new measurement each time
+		bmp.accept(&d, time.Now())
 		if p, err := bmp.Pressure(); err != nil || p != d.Pressure {
 			t.Errorf("reading %+v: Pressure() = %v, %v; want the reading", d, p, err)
 		}

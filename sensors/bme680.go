@@ -111,6 +111,8 @@ var errBME = errors.New("BME680 Error: BME680 is not running")
 // BME680 represents a BME680 sensor
 type BME680 struct {
 	running       bool
+	fresh         freshness     // when temperature and pressure were last read (RB-HLR-ALT-038)
+	staleAfter    time.Duration // how long they may go unread before they are stale
 	i2c           *embd.I2CBus
 	addr          byte
 	temperature   float64
@@ -197,8 +199,26 @@ func NewBME680(i2cbus *embd.I2CBus, freq time.Duration) (*BME680, error) {
 		return nil, fmt.Errorf("failed to configure sensor: %w", err)
 	}
 
+	b.staleAfter = bme680StaleAfter(freq)
 	go b.run(freq)
 	return b, nil
+}
+
+// bme680MeasureTime is how long performMeasurement waits for the forced-mode
+// measurement before it reads the result.
+const bme680MeasureTime = 250 * time.Millisecond
+
+// bme680StaleAfter is BaroStaleAfter, or three measurement cycles when they are
+// longer: a cycle is the ticker interval (freq, 2 s when 0) plus the wait.
+func bme680StaleAfter(freq time.Duration) time.Duration {
+	interval := 2 * time.Second
+	if freq > 0 {
+		interval = freq
+	}
+	if d := 3 * (interval + bme680MeasureTime); d > BaroStaleAfter {
+		return d
+	}
+	return BaroStaleAfter
 }
 
 func (b *BME680) readReg(reg byte, buf []byte) error {
@@ -507,7 +527,7 @@ func (b *BME680) compensateGas(adcGas int32, gasRange byte) float64 {
 func (b *BME680) performMeasurement() {
 	// Set forced mode
 	b.writeReg(BME680_REG_CTRL_MEAS, 0x8D) // Temp x8, Press x4, Forced mode
-	time.Sleep(250 * time.Millisecond)
+	time.Sleep(bme680MeasureTime)
 
 	// Read temperature
 	buf := make([]byte, 3)
@@ -523,6 +543,9 @@ func (b *BME680) performMeasurement() {
 	}
 	adcPress := int32(buf[0])<<12 | int32(buf[1])<<4 | int32(buf[2])>>4
 	b.pressure = b.compensatePressure(adcPress)
+	// Temperature and pressure are new: a failed read before this point keeps
+	// the old ones, and their time.
+	b.fresh.mark(time.Now())
 
 	// Read humidity
 	buf2 := make([]byte, 2)
@@ -575,26 +598,38 @@ func (b *BME680) run(freq time.Duration) {
 
 // Temperature returns the current temperature in degrees C
 func (b *BME680) Temperature() (float64, error) {
-	if !b.running {
-		return 0, errBME
+	if err := b.check(); err != nil {
+		return 0, err
 	}
 	return b.temperature, nil
 }
 
 // Pressure returns the current pressure in hPa
 func (b *BME680) Pressure() (float64, error) {
-	if !b.running {
-		return 0, errBME
+	if err := b.check(); err != nil {
+		return 0, err
 	}
 	return b.pressure, nil
 }
 
 // Humidity returns the current relative humidity in %
 func (b *BME680) Humidity() (float64, error) {
-	if !b.running {
-		return 0, errBME
+	if err := b.check(); err != nil {
+		return 0, err
 	}
 	return b.humidity, nil
+}
+
+// check returns errBME when the sensor is closed, and ErrPressureStale when it
+// has not measured for staleAfter (RB-HLR-ALT-038).
+func (b *BME680) check() error {
+	if !b.running {
+		return errBME
+	}
+	if b.fresh.stale(time.Now(), b.staleAfter) {
+		return ErrPressureStale
+	}
+	return nil
 }
 
 // GasResistance returns the current gas resistance in Ohms

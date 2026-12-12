@@ -25,6 +25,11 @@ type BMP280 struct {
 	data    *bmp280.BMPData
 	running bool
 
+	// fresh is when the driver's measurement time (BMPData.T) last moved: the
+	// driver keeps handing out its last values while the chip does not answer.
+	fresh freshness
+	lastT time.Duration
+
 	// The compensated temperature and pressure of the raw 0x80000 the chip's data
 	// registers hold after a power-on or brown-out reset: it then sits in sleep mode
 	// with its configuration lost and returns that value until it is set up again.
@@ -125,31 +130,54 @@ func (bmp *BMP280) run() {
 	clock := time.NewTicker(100 * time.Millisecond)
 	for bmp.running {
 		<-clock.C
-		bmp.data = <-bmp.sensor.C
+		bmp.accept(<-bmp.sensor.C, time.Now())
 	}
+}
+
+// accept takes a sample from the driver, read at now. It is fresh only when its
+// measurement time moved: a negative time is the driver's "nothing read yet".
+func (bmp *BMP280) accept(d *bmp280.BMPData, now time.Time) {
+	if d != nil && d.T > 0 && d.T != bmp.lastT {
+		bmp.lastT = d.T
+		bmp.fresh.mark(now)
+	}
+	bmp.data = d
+}
+
+// current returns the latest sample, or an error when there is none, when it
+// is the chip's reset value, or when the chip has not measured for
+// BaroStaleAfter (RB-HLR-ALT-038).
+func (bmp *BMP280) current() (*bmp280.BMPData, error) {
+	if !bmp.running {
+		return nil, errBMP
+	}
+	d := bmp.data
+	if bmp.isReset(d) {
+		return nil, ErrPressureSensorReset
+	}
+	if d == nil || bmp.fresh.stale(time.Now(), BaroStaleAfter) {
+		return nil, ErrPressureStale
+	}
+	return d, nil
 }
 
 // Temperature returns the current temperature in degrees C measured by the BMP280
 func (bmp *BMP280) Temperature() (float64, error) {
-	if !bmp.running {
-		return 0, errBMP
-	}
-	d := bmp.data
-	if bmp.isReset(d) {
-		return 0, ErrPressureSensorReset
+	d, err := bmp.current()
+	if err != nil {
+		return 0, err
 	}
 	return d.Temperature, nil
 }
 
 // Pressure returns the current pressure in mbar measured by the BMP280
 func (bmp *BMP280) Pressure() (float64, error) {
-	if !bmp.running {
-		return 0, errBMP
-	}
-	d := bmp.data
-	if bmp.isReset(d) {
+	d, err := bmp.current()
+	if err == ErrPressureSensorReset {
 		go bmp.rearm()
-		return 0, ErrPressureSensorReset
+	}
+	if err != nil {
+		return 0, err
 	}
 	return d.Pressure, nil
 }
@@ -170,9 +198,9 @@ func (bmp *BMP280) Humidity() (float64, error) {
 	if !bmp.HasHumidity() {
 		return 0, errNoHumidity
 	}
-	d := bmp.data
-	if bmp.isReset(d) {
-		return 0, ErrPressureSensorReset
+	d, err := bmp.current()
+	if err != nil {
+		return 0, err
 	}
 	return d.Humidity, nil
 }
