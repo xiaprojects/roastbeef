@@ -157,3 +157,7 @@ Engagement happens on the ground; in the air the job is low workload and trust.
 
 Never call a practice score a check ride; practice modes silent below the pattern altitude and on
 takeoff and landing.
+
+## 6. Improvement from the 2026-12-12 flights (owner)
+
+Moved to [flight-20261212/02-ils-autopilot-external-source.md](flight-20261212/02-ils-autopilot-external-source.md).

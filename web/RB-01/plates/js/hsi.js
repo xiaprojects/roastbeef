@@ -124,6 +124,9 @@ function hsiNavFromAutopilot(last, situation, now, obsOffset) {
     }
     const status = last ? last.status : null;
     if (!status) return nav;
+    // An external device's $GPRMB (UDP NMEA forwarder), passed through to the G5 and the
+    // autopilot: the same solution, from EasyVFR instead of RB's own route
+    if (status.External === true) nav.source = "EXT";
     nav.ageS = (now - last.at) / 1000;
     if (!(now - last.at <= HSI_NAV_STALE_MS)) {
         nav.flag = "NAV ---";

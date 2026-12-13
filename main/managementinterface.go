@@ -987,6 +987,7 @@ func handleAutopilotPost(w http.ResponseWriter, r *http.Request) {
 	} else {
 		autopilot.waypointsDataMutex.Lock()
 		autopilot.waypointsData = msg
+		autopilot.namesFromExternal = false // a route of the pilot's: names may hold commas
 		autopilot.waypointsDataMutex.Unlock()
 	}
 

@@ -100,6 +100,10 @@ re-verify before acting.
   limit alerts on the existing alert system, owner's decisions of 2026-12-09: Piper voices
   per alert row, every callout an rbvoice rule (BANK, OVERSPEED, LOWSPEED, ALTSEL) with its
   probes in `main/ems.go`, spoken once on entering a colour, not in the EMS table.
+- **[tech-debt/flight-20261212/](tech-debt/flight-20261212/README.md)** — ten improvements
+  from the 2026-12-12 flights on RB-02/EFIS attitude: one speaker per alert, ILS on an
+  external source, EFIS heading used while wrong, RB-02 cross-check and return, feed gaps,
+  source alert texts, port-4 VOR dongle, FLARM inputs, terrain phase, log hygiene.
 - **[tech-debt/daemon-alert-speaker.md](tech-debt/daemon-alert-speaker.md)** — the Pi's own
   alert speaker (`Audio_Enabled`): always English, ignores the display flags, no queue; left
   as it is.

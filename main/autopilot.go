@@ -100,6 +100,9 @@ const (
 	AUTOPILOT_XTRK_MAX_NM = 9.99
 	METERS_TO_NM          = 0.000539956803
 	EARTH_RADIUS_METERS   = 6371008.8 // mean radius, as common.Distance uses
+	// An external $GPRMB (UDP NMEA forwarder, autopilotudp.go) steers for this
+	// long after it arrives. The sender is 1 Hz; 3 s is the HSI's stale timeout.
+	AUTOPILOT_EXTERNAL_TIMEOUT = 3 * time.Second
 )
 
 type GPRMBData struct {
@@ -133,6 +136,11 @@ type AutopilotStatus struct {
 	Active           bool
 	To               Waypoint
 	GPRMB            GPRMBData
+	// The solution comes from an external device ($GPRMB over the UDP NMEA
+	// forwarder): the HSI shows it, and this autopilot writes no sentences of
+	// its own until the external source has been silent for
+	// AUTOPILOT_EXTERNAL_TIMEOUT.
+	External         bool
 	// TODO: Future feature, inject the start location for pre-calculation
 	/*
 	Lat              float32
@@ -152,6 +160,13 @@ type AutopilotStratuxPlugin struct {
 	legOriginLat   float64
 	legOriginLon   float64
 	legOriginValid bool
+	// When the last external $GPRMB arrived, under waypointsDataMutex.
+	externalAt time.Time
+	// The waypoint list came from an external $GPRMB, so each Cmt is a
+	// waypoint ID the external device sent (SANSEPOLCRO): after a take-over
+	// the internal sentences name the waypoints with it instead of 001/002.
+	// Cleared when the list is replaced (POST /autopilot). Under the mutex.
+	namesFromExternal bool
 }
 
 var autopilot = AutopilotStratuxPlugin{}
@@ -170,52 +185,146 @@ func (autopilotInstance *AutopilotStratuxPlugin) InitFunc() bool {
 func (autopilotInstance *AutopilotStratuxPlugin) autopilot() {
 	time.Sleep(1 * time.Second)
 	for autopilotInstance.requestToExit == false {
-		if globalSettings.Autopilot_Enabled == true {
-			if autopilotInstance.status.Active == true {
-				if isGPSValid() {
-					// Work on a copy of the waypoints and wait for events
-					autopilotInstance.waypointsDataMutex.Lock()
-					var waypointsDataCopy = autopilotInstance.waypointsData
-					autopilotInstance.waypointsDataMutex.Unlock()
-					gprmb := autopilotInstance.autopilotRoutine(waypointsDataCopy)
-					autopilotInstance.status.GPRMB = gprmb
-					nmeaGPRMB := makeGPRMBString(gprmb)
-					log.Print(nmeaGPRMB)
-					// NMEA Serial output for $GPRMB Autopilot feature
-					sendNetFLARM(nmeaGPRMB,time.Second, 0)
-
-					// Added CDI
-					nmeaGPAPB := makeGPAPBString(gprmb)
-					log.Print(nmeaGPAPB)
-					// NMEA Serial output for $GPRMB Autopilot feature
-					sendNetFLARM(nmeaGPAPB,time.Second, 0)
-
-					// The leg course, so the receiver can set its course
-					// pointer from the line instead of from the bearing to
-					// the waypoint.
-					nmeaGPBOD := makeGPBODString(gprmb)
-					log.Print(nmeaGPBOD)
-					sendNetFLARM(nmeaGPBOD,time.Second, 0)
-
-					// The deviation on its own, for receivers that take it
-					// only from $GPXTE.
-					nmeaGPXTE := makeGPXTEString(gprmb)
-					log.Print(nmeaGPXTE)
-					sendNetFLARM(nmeaGPXTE,time.Second, 0)
-
-					// Vertical: baro vertical speed always, and the advisory
-					// descent profile when it is armed and trusted. This is the
-					// only sentence here that carries vertical guidance - plain
-					// NMEA 0183 has no VNAV deviation of its own.
-					nmeaPGRMH := makePGRMHString(pgrmhFromSolution(gprmb))
-					log.Print(nmeaPGRMH)
-					sendNetFLARM(nmeaPGRMH,time.Second, 0)
-				}
-			}
-			autopilotUpdate.SendJSON(autopilotInstance.status)
-		}
+		autopilotInstance.autopilotStep(time.Now())
 		time.Sleep(1 * time.Second)
 	}
+}
+
+/*
+	Ends an external source that has gone silent and says who steers now.
+
+	external: an external $GPRMB is live; this autopilot computes nothing and
+	writes nothing, the external sentences are passed through (autopilotudp.go).
+	When it goes silent the internal autopilot takes over its destination (a
+	direct-to from where the last external sentence found the aircraft) if the
+	internal autopilot is enabled; otherwise it disengages, so the HSI parks
+	instead of showing the last external solution for ever. Either way the
+	pilot gets an EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST alert saying which.
+*/
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotExternalCheck(now time.Time) (active bool, external bool) {
+	autopilotInstance.waypointsDataMutex.Lock()
+	lost := false
+	if autopilotInstance.status.External && now.Sub(autopilotInstance.externalAt) > AUTOPILOT_EXTERNAL_TIMEOUT {
+		lost = true
+		autopilotInstance.status.External = false
+		if globalSettings.Autopilot_Enabled == false {
+			autopilotInstance.status.Active = false
+		}
+	}
+	active, external = autopilotInstance.status.Active, autopilotInstance.status.External
+	to := autopilotInstance.status.To.Cmt
+	autopilotInstance.waypointsDataMutex.Unlock()
+	if lost {
+		// Tell the pilot, with what happens next: the needle now comes from RB, or is gone
+		title := "External nav lost: autopilot off"
+		if active {
+			title = fmt.Sprintf("External nav lost: RB direct to %s", to)
+		}
+		log.Printf("autopilot: external $GPRMB silent for %s: %s\n", AUTOPILOT_EXTERNAL_TIMEOUT, title)
+		alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST, Title: title, Timestamp: time.Now()})
+	}
+	return active, external
+}
+
+// One pass of the loop, once a second: compute and write the internal
+// solution unless an external source steers, then broadcast the status the
+// HSI draws. An external source is broadcast even with the internal
+// autopilot disabled: it has its own setting, AutopilotUdp_Enabled.
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotStep(now time.Time) {
+	active, external := autopilotInstance.autopilotExternalCheck(now)
+	if globalSettings.Autopilot_Enabled == false && external == false {
+		return
+	}
+	if active == true && external == false && isGPSValid() {
+		// Work on a copy of the waypoints and wait for events
+		autopilotInstance.waypointsDataMutex.Lock()
+		var waypointsDataCopy = autopilotInstance.waypointsData
+		useNames := autopilotInstance.namesFromExternal
+		autopilotInstance.waypointsDataMutex.Unlock()
+		gprmb := autopilotInstance.autopilotRoutine(waypointsDataCopy)
+		if useNames {
+			gprmb.WaypointStart = nmeaWaypointId(waypointsDataCopy, nearestIndexOf(waypointsDataCopy, gprmb)-1, gprmb.WaypointStart)
+			gprmb.WaypointDest = nmeaWaypointId(waypointsDataCopy, nearestIndexOf(waypointsDataCopy, gprmb), gprmb.WaypointDest)
+		}
+		autopilotInstance.waypointsDataMutex.Lock()
+		// An external sentence may have arrived meanwhile: it wins
+		external = autopilotInstance.status.External
+		if external == false {
+			autopilotInstance.status.GPRMB = gprmb
+		}
+		autopilotInstance.waypointsDataMutex.Unlock()
+		if external == false {
+			autopilotWriteSentences(gprmb)
+		}
+	}
+	autopilotInstance.waypointsDataMutex.Lock()
+	status := autopilotInstance.status
+	autopilotInstance.waypointsDataMutex.Unlock()
+	autopilotUpdate.SendJSON(status)
+}
+
+// Index of the waypoint the solution steers to, -1 if none: the routine
+// numbers it in WaypointDest from 001.
+func nearestIndexOf(waypoints []Waypoint, gprmb GPRMBData) int {
+	n, err := strconv.Atoi(gprmb.WaypointDest)
+	if err != nil || n < 1 || n > len(waypoints) {
+		return -1
+	}
+	return n - 1
+}
+
+// The name of waypoint i as an NMEA waypoint ID, or fallback when there is
+// none or it cannot go in a field: printable ASCII without the NMEA
+// delimiters , * $ ! \ ^ ~ and without spaces at the ends.
+func nmeaWaypointId(waypoints []Waypoint, i int, fallback string) string {
+	if i < 0 || i >= len(waypoints) {
+		return fallback
+	}
+	id := strings.TrimSpace(waypoints[i].Cmt)
+	if id == "" || strings.ContainsAny(id, ",*$!\\^~") {
+		return fallback
+	}
+	for _, c := range id {
+		if c < 0x20 || c > 0x7e {
+			return fallback
+		}
+	}
+	return id
+}
+
+// The internal autopilot's sentences, to the NMEA serial and network outputs.
+func autopilotWriteSentences(gprmb GPRMBData) {
+	nmeaGPRMB := makeGPRMBString(gprmb)
+	log.Print(nmeaGPRMB)
+	// NMEA Serial output for $GPRMB Autopilot feature
+	sendNetFLARM(nmeaGPRMB,time.Second, 0)
+
+	// Added CDI
+	nmeaGPAPB := makeGPAPBString(gprmb)
+	log.Print(nmeaGPAPB)
+	// NMEA Serial output for $GPRMB Autopilot feature
+	sendNetFLARM(nmeaGPAPB,time.Second, 0)
+
+	// The leg course, so the receiver can set its course
+	// pointer from the line instead of from the bearing to
+	// the waypoint.
+	nmeaGPBOD := makeGPBODString(gprmb)
+	log.Print(nmeaGPBOD)
+	sendNetFLARM(nmeaGPBOD,time.Second, 0)
+
+	// The deviation on its own, for receivers that take it
+	// only from $GPXTE.
+	nmeaGPXTE := makeGPXTEString(gprmb)
+	log.Print(nmeaGPXTE)
+	sendNetFLARM(nmeaGPXTE,time.Second, 0)
+
+	// Vertical: baro vertical speed always, and the advisory
+	// descent profile when it is armed and trusted. This is the
+	// only sentence here that carries vertical guidance - plain
+	// NMEA 0183 has no VNAV deviation of its own.
+	nmeaPGRMH := makePGRMHString(pgrmhFromSolution(gprmb))
+	log.Print(nmeaPGRMH)
+	sendNetFLARM(nmeaPGRMH,time.Second, 0)
 }
 
 func (autopilotInstance *AutopilotStratuxPlugin) autopilotEventAbeamPoint(waypointIndex int) {
@@ -823,7 +932,9 @@ func makeGPRMBString(data GPRMBData) string {
 	min = (lng - deg) * 60
 	lng = deg*100 + min
 
-	XTRKDistance := data.XTRKDistance
+	// Unsigned field, the side is in Steer: math.Abs also turns -0 into 0,
+	// which %.2f would print as "-0.00" on the leg's origin (every take-over)
+	XTRKDistance := math.Abs(data.XTRKDistance)
 	if XTRKDistance > AUTOPILOT_XTRK_MAX_NM {
 		XTRKDistance = AUTOPILOT_XTRK_MAX_NM
 	}
@@ -858,7 +969,9 @@ func makeGPRMBString(data GPRMBData) string {
 	CDI Information  (Used by Autopilot)
 */
 func makeGPAPBString(data GPRMBData) string {
-	XTRKDistance := data.XTRKDistance
+	// Unsigned field, the side is in Steer: math.Abs also turns -0 into 0,
+	// which %.2f would print as "-0.00" on the leg's origin (every take-over)
+	XTRKDistance := math.Abs(data.XTRKDistance)
 	if XTRKDistance > AUTOPILOT_XTRK_MAX_NM {
 		XTRKDistance = AUTOPILOT_XTRK_MAX_NM
 	}
@@ -918,7 +1031,9 @@ func makeGPBODString(data GPRMBData) string {
 	from here, and it costs one short sentence a second to cover them.
 */
 func makeGPXTEString(data GPRMBData) string {
-	XTRKDistance := data.XTRKDistance
+	// Unsigned field, the side is in Steer: math.Abs also turns -0 into 0,
+	// which %.2f would print as "-0.00" on the leg's origin (every take-over)
+	XTRKDistance := math.Abs(data.XTRKDistance)
 	if XTRKDistance > AUTOPILOT_XTRK_MAX_NM {
 		XTRKDistance = AUTOPILOT_XTRK_MAX_NM
 	}

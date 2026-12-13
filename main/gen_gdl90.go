@@ -1376,7 +1376,7 @@ type status struct {
 	// Terrain function (main/terrain.go), docs/http-api.md
 	Terrain_State                              string  // OFF, CLEAR, CAUTION, WARNING, UNAVAILABLE
 	Terrain_Reason                             string  // why UNAVAILABLE: NO_FIX, POOR_FIX, NO_RATE, OFF_GRID, GRID_BAD
-	Terrain_Phase                              string  // CRUISE, TAKEOFF, LANDING; empty if not classified
+	Terrain_Phase                              string  // GROUND, CRUISE, TAKEOFF, LANDING; empty if not classified
 	Terrain_Suppressed                         bool    // near a field: no alert, the evaluation goes on
 	Terrain_ClearanceFt                        int     // lowest predicted height above terrain in the next 60 s, 0 if not evaluated
 	Terrain_TimeToThreatS                      int     // seconds to where the alert condition first holds

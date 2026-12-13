@@ -79,6 +79,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"strconv"
 	"strings"
@@ -298,12 +299,50 @@ func (autopilotInstance *AutopilotUDPStratuxPlugin) InitFunc() bool {
 	return true
 }
 
+/*
+	The course of the external leg, degrees true, from $GPRMB alone.
+
+	$GPRMB carries no leg course, and the HSI needs one (the course pointer, and
+	the CDI about that line). With the aircraft at distNM from the waypoint,
+	bearing brg to it and xtkNM off the course line through it, the line's
+	course is brg + asin(sin(xtk/R) / sin(dist/R)), with xtk + right of course
+	(steer L). This keeps to the one true-referenced sentence: $GPAPB has the
+	leg course too, but senders mark true bearings M in it (EasyVFR does).
+	Where the ratio cannot be resolved (at the waypoint) the bearing stands in.
+*/
+func legCourseFromGPRMB(xtkNM float64, steer string, distNM float64, brg float64) float64 {
+	xtk := math.Abs(xtkNM)
+	if steer == GPRMB_STEER_RIGHT {
+		xtk = -xtk // left of course
+	}
+	ratio := 0.0
+	if s := math.Sin(distNM / METERS_TO_NM / EARTH_RADIUS_METERS); s > 1e-9 {
+		ratio = math.Sin(xtk/METERS_TO_NM/EARTH_RADIUS_METERS) / s
+	}
+	course := brg
+	if ratio >= -1 && ratio <= 1 {
+		course = brg + math.Asin(ratio)*180/math.Pi
+	}
+	return math.Mod(course+360, 360)
+}
+
+/*
+	An external $GPRMB engages the internal autopilot on the external
+	destination, marked External: the status is broadcast for the HSI, and the
+	internal autopilot writes nothing while the sentences keep coming (they are
+	passed through as received). autopilotExternalCheck in autopilot.go ends
+	the external source after AUTOPILOT_EXTERNAL_TIMEOUT of silence.
+	Nothing here depends on the attitude source or a heading.
+*/
 func parseAndManageGPRMB(nmeaSentence string) {
 	gprmb, error := ParseGPRMB(nmeaSentence)
 	if error == nil {
-		// Stop internal AP
+		gprmb.LegCourse = legCourseFromGPRMB(gprmb.XTRKDistance, gprmb.Steer, gprmb.Distance, gprmb.TrueBearing)
+		gprmb.IsLastWaypoint = true // no plan is received, only the active waypoint
 		autopilot.waypointsDataMutex.Lock()
-		autopilot.status.Active = false
+		autopilot.status.Active = true
+		autopilot.status.External = true
+		autopilot.externalAt = time.Now()
 		// Store current waypath to be ready to switch on internal AP in case of timeout
 		var msg []Waypoint
 		To := Waypoint{Lat: gprmb.Lat, Lon: gprmb.Lon, Ele: int32(mySituation.GPSAltitudeMSL), Status: WAYPOINT_STATUS_TARGET, Cmt: gprmb.WaypointDest}
@@ -312,6 +351,7 @@ func parseAndManageGPRMB(nmeaSentence string) {
 		msg = append(msg, From)
 		msg = append(msg, To)
 		autopilot.waypointsData = msg
+		autopilot.namesFromExternal = true
 		// Store last status
 		autopilot.status.GPRMB = *gprmb
 		autopilot.status.To = To

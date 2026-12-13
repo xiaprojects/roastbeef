@@ -40,9 +40,9 @@ HSI = "document.querySelector('[ui-view] #hsi')"
 SCOPE = "angular.element(%s).scope()" % HSI
 
 
-def status(xtk=0.0, steer="L", active=True, bearing=LEG, leg=LEG, dist=12.0, vnav=None, cmt="LIRP"):
+def status(xtk=0.0, steer="L", active=True, bearing=LEG, leg=LEG, dist=12.0, vnav=None, cmt="LIRP", external=False):
     """An /autopilot status as main/autopilot.go sends it."""
-    return {"Active": active,
+    return {"Active": active, "External": external,
             "To": {"Lat": 43.68, "Lon": 10.39, "Ele": 0, "Status": 1, "Cmt": cmt},
             "GPRMB": {"Status": "A" if active else "V", "XTRKDistance": xtk, "Steer": steer,
                       "WaypointStart": "000", "WaypointDest": "001", "Lat": 43.68, "Lon": 10.39,
@@ -184,6 +184,12 @@ def instrument_checks(d, res, label, knob_step):
     g = geometry(d)
     res.check(g["source"] == "GPS" and g["mode"] == "TRK UP" and g["scale"] == "±2 NM" and g["obs"] == "",
               "%s Z5 GPS, TRK UP and the scale on the instrument" % label, (g["source"], g["mode"], g["scale"]))
+    # An external $GPRMB (UDP NMEA forwarder, flight-20261212 item 2): drawn the same way,
+    # source EXT; nothing about a heading or the attitude source is needed
+    push(d, xtk=1.0, steer="L", external=True)
+    g = geometry(d)
+    res.check(g["source"] == "EXT" and g["flag"] == "" and abs(dots(g, "cdi") + 1.5) < 0.05 and g["arrow"],
+              "%s external guidance: needle and pointer drawn, source EXT" % label, (g["source"], g["flag"], dots(g, "cdi")))
     # Z6: the knob (the autopilot plate needs a TAP on the HSI stop first)
     knob_step(d)
     push(d)

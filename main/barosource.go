@@ -37,7 +37,8 @@ const (
 	// altitude less than this ago (it is read at 10 Hz).
 	baroInternalTimeout = time.Second
 	// baroSerialTimeout: RB-SERIAL is healthy while the last valid $RBAIR is younger than
-	// this. The RB-02 sends it at 10 Hz with each $RBATT.
+	// this. The RB-02 sends it at 2 Hz (rb-esp 1.7.4; 10 Hz before), so up to three
+	// can be lost in a row.
 	baroSerialTimeout = 2 * time.Second
 	// baroNetworkTimeout: NETWORK is healthy while the EFIS air-data counter
 	// (airdata_counter_ms) changed less than this ago. mag-can-bridge posts at 1 Hz:
