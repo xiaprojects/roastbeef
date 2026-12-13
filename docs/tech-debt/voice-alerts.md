@@ -37,7 +37,7 @@ this plan (see "Not in this plan").
 | Per-rule rows | `EMSRule.alertTypeFor` | A rule uses the row `EVENT_TYPE_<RULE>_<COLOR>` when the mapping has one (found by name), else the generic `EVENT_TYPE_EMS_RULE_YELLOW` / `_RED` |
 | Internal probes | `ems.publishInternal` / `withdrawInternal` | The daemon publishes values of its own (air quality, icing) the way a sender posts them. Withdrawing a probe closes its rule's alert |
 | Daemon playback | `main/alerts.go` `pushEvent` | `aplay <Audio_SoundsDir>/<Sound>.wav`, always from the `en-US` row. `Audio_Enabled` is off by default |
-| Display playback | `web/RB-01/services/servicealerts.js` `raiseAlert` | `sounds/<Sound>.mp3` from the row in the browser's language, `en-US` if that language has none; gated by `Display_Audio_Alerts_Enabled`; one `audioproxy` element, so a new sound cuts the one playing |
+| Display playback | `web/RB-01/services/servicealerts.js` `raiseAlert` | `sounds/<Sound>.mp3` from the row in the browser's language, `en-US` if that language has none; gated by `Display_Audio_Alerts_Enabled`; an alert with a `Tts` plays no sound unless `Display_Audio_Alerts_WithTts_Enabled` (off by default, RB-HLR-ALR-350); one `audioproxy` element, so a new sound cuts the one playing |
 | Display flags | `SWITCHBOARD_DISPLAY_TOGGLES` in `switchboard.js` and the settings page (built 2026-12-02) | `AUDIO_STATUS_UNUSUALATTITUDE`, `AUDIO_STATUS_AGL`, `AUDIO_STATUS_AIRCRAFTLIMITS`, default on. Nothing reads them yet |
 | Recorded voices | `web/RB-01/sounds/` | Terrain, autopilot, GPS, system and generic EMS voices; Italian terrain voices with the `_IT` suffix. WAV 16 bit mono 48 kHz, MP3 64 kbps mono 48 kHz |
 | rbvoice TTS | `../rbvoice`, Piper | `en_GB-alan-medium`, `it_IT-paola-medium` (also fr, es, de); spoken probe names in `answers` of `rbvoice-cases.<lang>.json` ("exhaust one", "primo cilindro") |
@@ -241,3 +241,7 @@ the pilot a way to set the altitude.
 - The licence of each Piper voice model (`en_GB-alan-medium`, `it_IT-paola-medium`).
 - `ALTSEL` bands: 200 ft deviation with 50 ft hysteresis is from `spoken-callouts.md`; confirm
   them in flight.
+
+## Improvement from the 2026-12-12 flights (owner)
+
+Moved to [flight-20261212/01-alert-single-speaker.md](flight-20261212/01-alert-single-speaker.md).

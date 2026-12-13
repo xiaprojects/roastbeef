@@ -80,7 +80,8 @@ const (
 	TERRAIN_DESCENDING_FPM            = -200.0 // TER-130
 	TERRAIN_PHASE_RANGE_NM            = 5.0    // takeoff and landing, see terrainClearanceFt()
 	TERRAIN_PHASE_HEIGHT_FT           = 1000.0
-	TERRAIN_FIELD_RANGE_NM            = 2.0 // TER-200: no alert near a field
+	TERRAIN_PHASE_HOLD                = 10 * time.Second // a new phase is taken once its condition held this long
+	TERRAIN_FIELD_RANGE_NM            = 2.0              // TER-200: no alert near a field
 	TERRAIN_FIELD_HEIGHT_FT           = 500.0
 	TERRAIN_CONFIRMATIONS             = 2                // TER-160: consecutive evaluations
 	TERRAIN_SLOPE_SAMPLES             = 6                // TER-050: fixes of the GPS rate, 5 s at 1 Hz
@@ -110,6 +111,7 @@ const (
 
 // globalStatus.Terrain_Phase
 const (
+	TERRAIN_PHASE_GROUND  = "GROUND" // below the minimum ground speed: nothing is evaluated
 	TERRAIN_PHASE_CRUISE  = "CRUISE"
 	TERRAIN_PHASE_TAKEOFF = "TAKEOFF"
 	TERRAIN_PHASE_LANDING = "LANDING"
@@ -195,9 +197,11 @@ type TerrainStratuxPlugin struct {
 	window             *terrainWindow // nil until the first cut, dropped while the function is off
 	failedAt           time.Time      // the last read that failed
 	samples            []terrainSample
-	lastRangeNM        float64 // to the nearest field, at the last evaluation
-	cautions, warnings int     // consecutive evaluations in which the condition held
-	flying             bool    // at or above terrainMinGroundSpeedKt() at the last fix
+	phase              string    // the flight phase, empty until the first classification
+	nextPhase          string    // the phase the last evaluation called for
+	nextPhaseSince     time.Time // since when it has called for nextPhase
+	cautions, warnings int       // consecutive evaluations in which the condition held
+	flying             bool      // at or above terrainMinGroundSpeedKt() at the last fix
 	alerts             [terrainAlertKinds]terrainAlert
 	unavailableTold    bool // the unavailable alert was raised in this flight
 }
@@ -250,6 +254,7 @@ func (terrainInstance *TerrainStratuxPlugin) evaluate(now time.Time) {
 		terrainInstance.window, terrainInstance.samples = nil, nil
 		terrainInstance.cautions, terrainInstance.warnings = 0, 0
 		terrainInstance.flying = false
+		terrainInstance.phase, terrainInstance.nextPhase = "", ""
 		terrainInstance.announce(terrainNoAlert, now)
 		terrainPublish(terrainReport{state: TERRAIN_STATE_OFF})
 		return
@@ -285,7 +290,7 @@ func (terrainInstance *TerrainStratuxPlugin) assess(now time.Time) terrainReport
 	if window == nil {
 		return terrainInstance.unavailable(TERRAIN_GRID_BAD)
 	}
-	report := terrainInstance.predict(window, in)
+	report := terrainInstance.predict(window, in, now)
 	if elevation, ok := window.elevation(in.lat, in.lon); ok {
 		report.aglFt, report.aglValid = in.altitudeFt-float64(elevation)*TERRAIN_FEET_PER_METER, true
 	}
@@ -293,9 +298,9 @@ func (terrainInstance *TerrainStratuxPlugin) assess(now time.Time) terrainReport
 }
 
 // predict classifies the phase and walks the predicted path, with the confirmations
-func (terrainInstance *TerrainStratuxPlugin) predict(window *terrainWindow, in terrainInput) terrainReport {
+func (terrainInstance *TerrainStratuxPlugin) predict(window *terrainWindow, in terrainInput, now time.Time) terrainReport {
 	report := terrainReport{state: TERRAIN_STATE_CLEAR}
-	report.phase, report.suppressed = terrainInstance.classify(window, in)
+	report.phase, report.suppressed = terrainInstance.classify(window, in, now)
 	if !terrainInstance.flying {
 		terrainInstance.cautions, terrainInstance.warnings = 0, 0
 		// Landed: slow at a field. Slow elsewhere is the top of a vertical figure
@@ -420,23 +425,41 @@ func (terrainInstance *TerrainStratuxPlugin) gpsVerticalRate() (float64, bool) {
 }
 
 // classify is the flight phase (TER-120) and whether the field box holds (TER-200).
-// Takeoff and landing are within TERRAIN_PHASE_RANGE_NM of the nearest field and below
-// TERRAIN_PHASE_HEIGHT_FT above it, with the range growing or not; anything else is cruise.
-func (terrainInstance *TerrainStratuxPlugin) classify(window *terrainWindow, in terrainInput) (phase string, suppressed bool) {
+// The phase follows the flight rather than each fix, so that it does not flap
+// (docs/tech-debt/flight-20261212/09-terrain-phase-flapping.md):
+//   - GROUND below the minimum ground speed, where nothing is evaluated (TER-020)
+//   - CRUISE outside the traffic box: farther than TERRAIN_PHASE_RANGE_NM from the
+//     nearest field, or TERRAIN_PHASE_HEIGHT_FT or more above it
+//   - TAKEOFF in the box after GROUND, until the aircraft leaves the box
+//   - LANDING in the box after CRUISE, or at the first classification
+//
+// A new phase is taken once it has been called for on every evaluation for
+// TERRAIN_PHASE_HOLD, except the first and the one after GROUND, taken at once so that the
+// takeoff clearance applies from the first evaluation in the air.
+func (terrainInstance *TerrainStratuxPlugin) classify(window *terrainWindow, in terrainInput, now time.Time) (phase string, suppressed bool) {
 	field, rangeNM, ok := window.nearestField(in.lat, in.lon)
-	if !ok {
-		return TERRAIN_PHASE_CRUISE, false
-	}
 	heightFt := in.altitudeFt - field.elevationFt
-	phase = TERRAIN_PHASE_CRUISE
-	if rangeNM <= TERRAIN_PHASE_RANGE_NM && heightFt < TERRAIN_PHASE_HEIGHT_FT {
-		phase = TERRAIN_PHASE_LANDING
-		if rangeNM > terrainInstance.lastRangeNM {
-			phase = TERRAIN_PHASE_TAKEOFF
-		}
+	inBox := ok && rangeNM <= TERRAIN_PHASE_RANGE_NM && heightFt < TERRAIN_PHASE_HEIGHT_FT
+	suppressed = ok && rangeNM <= TERRAIN_FIELD_RANGE_NM && heightFt < TERRAIN_FIELD_HEIGHT_FT
+
+	current := terrainInstance.phase
+	want := TERRAIN_PHASE_LANDING
+	switch {
+	case !terrainInstance.flying:
+		want = TERRAIN_PHASE_GROUND
+	case !inBox:
+		want = TERRAIN_PHASE_CRUISE
+	case current == TERRAIN_PHASE_GROUND || current == TERRAIN_PHASE_TAKEOFF:
+		want = TERRAIN_PHASE_TAKEOFF
 	}
-	terrainInstance.lastRangeNM = rangeNM
-	return phase, rangeNM <= TERRAIN_FIELD_RANGE_NM && heightFt < TERRAIN_FIELD_HEIGHT_FT
+	if want != terrainInstance.nextPhase {
+		terrainInstance.nextPhase, terrainInstance.nextPhaseSince = want, now
+	}
+	atOnce := current == "" || (current == TERRAIN_PHASE_GROUND && want != TERRAIN_PHASE_GROUND)
+	if want != current && (atOnce || now.Sub(terrainInstance.nextPhaseSince) >= TERRAIN_PHASE_HOLD) {
+		terrainInstance.phase = want
+	}
+	return terrainInstance.phase, suppressed
 }
 
 // terrainClearanceFt is the required terrain clearance of a phase: TSO-C151c Class C,

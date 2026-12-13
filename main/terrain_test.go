@@ -446,21 +446,77 @@ func TestTerrainNearAFieldAlertsAreSuppressed(t *testing.T) {
 			t.Errorf("field %s: %d alerts in the field box, want none", field, n)
 		}
 	}
-	// Approaching the field below 1000 ft above it is landing, leaving it is takeoff
-	r := newTerrainRig(t, flat, `[{"Lat": 43.05, "Lon": 12, "Ele": 0}]`)
-	r.fly(43, 12, 900, 90, 0, 0)
-	r.fly(43.001, 12, 900, 90, 0, 0)
-	if globalStatus.Terrain_Phase != TERRAIN_PHASE_LANDING {
-		t.Errorf("phase %q closing in on the field, want LANDING", globalStatus.Terrain_Phase)
+}
+
+// TER-120: the phase follows the flight. Parked it is GROUND, however the fix wanders.
+// From the ground, the box around the field (5 NM, below 1000 ft above it) is TAKEOFF
+// at once, whichever way the aircraft flies, until it leaves the box; out of the box is
+// CRUISE, and back in from cruise is LANDING. Every change but the one off the ground
+// waits until it has held for 10 s, so a short dip below the minimum speed or across the
+// box's edge changes nothing.
+func TestTerrainPhaseFollowsTheFlight(t *testing.T) {
+	r := newTerrainRig(t, flat, `[{"Lat": 43, "Lon": 12, "Ele": 0}]`)
+	want := func(phase, when string) {
+		t.Helper()
+		if globalStatus.Terrain_Phase != phase {
+			t.Fatalf("phase %q %s, want %q", globalStatus.Terrain_Phase, when, phase)
+		}
 	}
-	r.fly(42.999, 12, 900, 90, 180, 0)
-	if globalStatus.Terrain_Phase != TERRAIN_PHASE_TAKEOFF {
-		t.Errorf("phase %q leaving the field, want TAKEOFF", globalStatus.Terrain_Phase)
+	const hold = 10 // s, TERRAIN_PHASE_HOLD
+	// Parked, the fix wandering 10 m to and from the field and 100 ft up and down
+	for i := 0; i < 30; i++ {
+		r.fly(43+float64(i%2)*0.0001, 12, float64(i%2)*100, 1, 0, 0)
+		want(TERRAIN_PHASE_GROUND, fmt.Sprintf("parked, fix %d", i))
 	}
-	r.fly(42.999, 12, 1100, 90, 180, 0)
-	if globalStatus.Terrain_Phase != TERRAIN_PHASE_CRUISE {
-		t.Errorf("phase %q 1100 ft above the field, want CRUISE", globalStatus.Terrain_Phase)
+	// Off the ground: takeoff at once, flying away and back towards the field
+	r.fly(43.001, 12, 50, 60, 0, 0)
+	want(TERRAIN_PHASE_TAKEOFF, "at the first fix in the air")
+	for i := 0; i < 30; i++ {
+		r.fly(43.02-float64(i)*0.0005, 12, 800, 90, 180, 0)
 	}
+	want(TERRAIN_PHASE_TAKEOFF, "closing in on the field after the takeoff")
+	// The top of a vertical figure, slow for 5 s, is not the ground
+	for i := 0; i < 5; i++ {
+		r.fly(43.01, 12, 900, 30, 0, 0)
+	}
+	r.fly(43.01, 12, 900, 90, 0, 0)
+	want(TERRAIN_PHASE_TAKEOFF, "after 5 s below the minimum speed")
+	// Out of the box: cruise once it held for 10 s, not before
+	for i := 0; i < hold; i++ {
+		r.fly(43.01, 12, 1100, 90, 0, 0)
+		want(TERRAIN_PHASE_TAKEOFF, fmt.Sprintf("%d s above 1000 ft", i+1))
+	}
+	r.fly(43.01, 12, 1100, 90, 0, 0)
+	want(TERRAIN_PHASE_CRUISE, "held above 1000 ft")
+	// Across the edge and back within 10 s, as in aerobatics: still cruise
+	for i := 0; i < 5; i++ {
+		r.fly(43.01, 12, 950, 90, 0, 0)
+	}
+	r.fly(43.01, 12, 1100, 90, 0, 0)
+	want(TERRAIN_PHASE_CRUISE, "after 5 s below 1000 ft")
+	// Back into the box from cruise is landing, flying away from the field too
+	for i := 0; i <= hold; i++ {
+		r.fly(43.01+float64(i)*0.0005, 12, 900, 90, 0, 0)
+	}
+	want(TERRAIN_PHASE_LANDING, "held in the box after cruise, range growing")
+	// Landed: the ground once slow for 10 s
+	for i := 0; i < hold; i++ {
+		r.fly(43, 12, 10, 20, 0, 0)
+		want(TERRAIN_PHASE_LANDING, fmt.Sprintf("%d s on the rollout", i+1))
+	}
+	r.fly(43, 12, 10, 20, 0, 0)
+	want(TERRAIN_PHASE_GROUND, "slow for 10 s at the field")
+	// A restart in the air, in the box, starts in landing: the higher clearance
+	r = newTerrainRig(t, flat, `[{"Lat": 43, "Lon": 12, "Ele": 0}]`)
+	r.fly(43.02, 12, 800, 90, 0, 0)
+	want(TERRAIN_PHASE_LANDING, "at the first fix, in the air in the box")
+	// Switching the function off forgets the phase
+	globalSettings.Terrain_Enabled = false
+	r.fly(43.02, 12, 800, 90, 0, 0)
+	want("", "with the function off")
+	globalSettings.Terrain_Enabled = true
+	r.fly(43.02, 12, 1500, 90, 0, 0)
+	want(TERRAIN_PHASE_CRUISE, "at the first fix after switching on, out of the box")
 }
 
 // TSO-C151c Class C, Tables A, B and E: the descending heights at which the warning and

@@ -146,9 +146,10 @@ function AlertsService($scope, $http) {
      * @param {*} alertType - Enumerate to fetch the Audio to be played
      * @param {*} alertTitle - Title of the balloon to be displayed
      * @param {*} newUrl - Future implemetantion, if any redirect the user to the scree, useful for EMS and Dangerous things
+     * @param {*} tts - The alert's Tts, the text a voice client (rbvoice) speaks; "" or absent: nobody speaks it
      */
-    $scope.pushAlert = function (alertType, alertTitle, newUrl) {
-        raiseAlert(alertMappingRow(alertType), alertTitle, false);
+    $scope.pushAlert = function (alertType, alertTitle, newUrl, tts) {
+        raiseAlert(alertMappingRow(alertType), alertTitle, false, tts);
 
         // Goto Page
         if(newUrl !== undefined && newUrl.length>0){
@@ -157,18 +158,36 @@ function AlertsService($scope, $http) {
     }
 
     /**
+     * alertSoundWanted: this browser plays the alert's sound
+     * One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md): an alert
+     * with a Tts is spoken by rbvoice, so its sound is played only if this browser also asks for
+     * it with Display_Audio_Alerts_WithTts_Enabled (off by default)
+     * @param {*} tts - The alert's Tts, "" or absent when nobody speaks it
+     */
+    function alertSoundWanted(tts) {
+        if (localDisplayGetFlag("Display_Audio_Alerts_Enabled") != "true") {
+            return false;
+        }
+        if (typeof tts === "string" && tts.length > 0) {
+            return localDisplayGetFlag("Display_Audio_Alerts_WithTts_Enabled") == "true";
+        }
+        return true;
+    }
+
+    /**
      * raiseAlert: sound, bell and balloon of one alert
      * @param {*} row - Row of the mapping, undefined if the event type is unknown
      * @param {*} alertTitle - Title of the balloon to be displayed
      * @param {*} sticky - True: the balloon stays, see showAlertBalloon
+     * @param {*} tts - The alert's Tts: when not empty rbvoice speaks the alert, see alertSoundWanted
      */
-    function raiseAlert(row, alertTitle, sticky) {
+    function raiseAlert(row, alertTitle, sticky, tts) {
         if (row !== undefined && row.Sound !== undefined && row.Sound.length > 0) {
             // AudioProxy HTML Item is in index.html
 
             if (document.getElementById("audioproxy") === undefined 
             || document.getElementById("audioproxy") === false
-            || localDisplayGetFlag("Display_Audio_Alerts_Enabled") != "true"
+            || !alertSoundWanted(tts)
             || document.getElementById("audioproxy") == null){
                 // DOM is not ready or Audio in not enabled on the browser (ex.:Round display)
             }
@@ -271,7 +290,7 @@ function AlertsService($scope, $http) {
             }
             else if (known !== undefined && state.active
                 && now - known.clearedAt >= ALERT_REPLAY_CLEAR_SECONDS * 1000) {
-                $scope.pushAlert(alert.Type, alert.Title, "");
+                $scope.pushAlert(alert.Type, alert.Title, "", alert.Tts);
             }
             states[alert.Id] = state;
         });
@@ -339,7 +358,7 @@ function AlertsService($scope, $http) {
             if (($scope === undefined) || ($scope === null))
                 return; // we are getting called once after clicking away from the page
             var k = JSON.parse(msg.data);
-            $scope.pushAlert(k.Type, k.Title, "");
+            $scope.pushAlert(k.Type, k.Title, "", k.Tts);
             // Angular UI Updated, due to background WebSocket
             $scope.$apply()
         };

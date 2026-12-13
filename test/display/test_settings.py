@@ -58,7 +58,7 @@ SWITCH_FIELDS = {"Name": str, "Type": int, "Uri": str}
 # The display's own audio flags, in localStorage (Display_Audio_*), as the
 # services and the Switchboard's display toggles read them.
 AUDIO_FLAGS = ["Display_Audio_Enabled", "Display_Audio_GLoad_Enabled", "Display_Audio_Alerts_Enabled",
-               "Display_Audio_UnusualAttitude_Enabled", "Display_Audio_Agl_Enabled",
+               "Display_Audio_Alerts_WithTts_Enabled", "Display_Audio_UnusualAttitude_Enabled", "Display_Audio_Agl_Enabled",
                "Display_Audio_AircraftLimits_Enabled"]
 # The spoken callout flags are on until turned off: a key never written reads as on.
 AUDIO_DEFAULT_ON = {"Display_Audio_UnusualAttitude_Enabled", "Display_Audio_Agl_Enabled",

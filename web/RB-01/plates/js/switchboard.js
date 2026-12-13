@@ -59,6 +59,7 @@ const SWITCHBOARD_DISPLAY_TOGGLES = {
   "AUDIO_STATUS": { key: "Display_Audio_Enabled", defaultOn: false },
   "AUDIO_STATUS_GMETER": { key: "Display_Audio_GLoad_Enabled", defaultOn: false },
   "AUDIO_STATUS_ALARMS": { key: "Display_Audio_Alerts_Enabled", defaultOn: false },
+  "AUDIO_STATUS_ALARMS_TTS": { key: "Display_Audio_Alerts_WithTts_Enabled", defaultOn: false },
   "AUDIO_STATUS_UNUSUALATTITUDE": { key: "Display_Audio_UnusualAttitude_Enabled", defaultOn: true },
   "AUDIO_STATUS_AGL": { key: "Display_Audio_Agl_Enabled", defaultOn: true },
   "AUDIO_STATUS_AIRCRAFTLIMITS": { key: "Display_Audio_AircraftLimits_Enabled", defaultOn: true }

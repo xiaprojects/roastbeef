@@ -1095,6 +1095,10 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             hint: "beeps with the G load on every page, needs the Beeper" },
         { key: "Display_Audio_Alerts_Enabled", toggle: "AUDIO_STATUS_ALARMS", label: "Alert Sounds",
             hint: "the sound of each alert (alertsMapping.json)" },
+        // One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md):
+        // off, an alert rbvoice speaks (Tts not empty) plays no sound here
+        { key: "Display_Audio_Alerts_WithTts_Enabled", toggle: "AUDIO_STATUS_ALARMS_TTS", label: "Alert Sounds with Voice",
+            hint: "also the sound of an alert rbvoice speaks, needs Alert Sounds" },
         // The spoken callouts (docs/tech-debt/spoken-callouts.md): on until turned
         // off, a flag never written reads as on (defaultOn, as the Switchboard)
         { key: "Display_Audio_UnusualAttitude_Enabled", toggle: "AUDIO_STATUS_UNUSUALATTITUDE", label: "Unusual Attitude",

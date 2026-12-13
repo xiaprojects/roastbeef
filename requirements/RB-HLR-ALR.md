@@ -18,7 +18,7 @@ Recovered from `main/alerts.go` (`pushEvent()`, `pushEventByIdent()`, `InitFunc(
 DO-178C §12.1.4. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
-**Read this before the rest of the file.** Nine of these 34 requirements are in
+**Read this before the rest of the file.** Nine of these 35 requirements are in
 `untraced.txt`, and not one of them is there because nobody has got round to the test:
 each is a requirement the equipment does **not** meet today. The alert function was
 written as a convenience feature — a notification bell and a sound — and these
@@ -368,6 +368,30 @@ nothing reads the result of `aplay`, so
 `sounds-dir`, cleared when a folder is accepted. The report is on the folder and not on each
 file: a folder that lacks one sound stays silent for that alert, and RB-HLR-ALR-080 checks
 the default folder only.
+
+### RB-HLR-ALR-350 — An alert the voice speaks has one speaker on the display
+
+**The display shall not play the sound of an alert whose text to speak is not empty, unless
+that display is set to play it as well; it shall play the sound of an alert with no text to
+speak as RB-HLR-ALR-170 and its own alert sound setting say.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/services/servicealerts.js` `alertSoundWanted()`, `raiseAlert()`;
+  the browser flag `Display_Audio_Alerts_WithTts_Enabled`, off by default, Settings › Audio
+  "Alert Sounds with Voice" and the Switchboard toggle `AUDIO_STATUS_ALARMS_TTS`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a design decision after the flight of 2026-12-12
+([`../docs/tech-debt/flight-20261212/01-alert-single-speaker.md`](../docs/tech-debt/flight-20261212/01-alert-single-speaker.md)),
+where rbvoice spoke an alert while the display played the same alert's sound and the two
+overlapped. The alert's `Tts` is what a voice client speaks, empty with `Alerts_Tts` off, so
+the display stays silent only for an alert a voice will speak. The bell and the balloon are
+not affected. The flag needs the display's own alert sound setting
+(`Display_Audio_Alerts_Enabled`) on as well. The same rule holds for an alarm the display
+replays (RB-HLR-ALR-330), with the `Tts` the list carries. A voice client that is installed
+but not running leaves such an alert silent on the aircraft's audio: that is the case the
+flag is for.
 
 ### RB-HLR-ALR-190 — The aural annunciation does not require the pilot to touch the display
 

@@ -314,6 +314,75 @@ def check_alert_replay(res, label, width, height):
         res.check(not errs, "%s replay no JS errors" % label, errs[:1])
 
 
+# Covers: RB-HLR-ALR-350
+def check_alert_tts_sound(res, label, width, height):
+    """One speaker per alert: an alert rbvoice speaks (Tts not empty) plays its sound in this
+    browser only with Display_Audio_Alerts_WithTts_Enabled, off by default."""
+    oil = listed(15000000, EMS_RED, "OILAVG red 125", active=True, seconds=10)
+
+    with Display(window="%d,%d" % (width, height)) as d:
+        d.srv.rest["/getAlerts"] = [dict(oil, Tts="Pericolo")]
+        boot(d, width, height)
+        d.show("attitude", "#attitude-rollpitch", timeout=20)
+
+        def sound(frame):
+            clear(d)
+            d.page.eval("document.getElementById('audioproxy').removeAttribute('src')")
+            d.srv.push("/alerts", dict({"Type": EMS_RED, "Title": "OILAVG red 125",
+                                        "Timestamp": "2026-11-04T10:00:00Z"}, **frame))
+            d.page.pump(0.3)
+            b = balloon(d)
+            src = d.page.eval("document.getElementById('audioproxy').getAttribute('src')")
+            return b is not None and b["text"] == "OILAVG red 125", src
+
+        def flags(alerts, with_tts):
+            for key, value in (("Display_Audio_Alerts_Enabled", alerts),
+                               ("Display_Audio_Alerts_WithTts_Enabled", with_tts)):
+                if value is None:
+                    d.page.eval("localStorage.removeItem('%s')" % key)
+                else:
+                    d.page.eval("localStorage.setItem('%s', '%s')" % (key, value))
+
+        red = "sounds/EVENT_TYPE_EMS_RULE_RED.mp3"
+        flags("true", None)
+        shown, src = sound({"Tts": "Pericolo"})
+        res.check(shown and src is None,
+                  "%s with Tts, flag never written: balloon, no sound" % label, (shown, src))
+        flags("true", "false")
+        shown, src = sound({"Tts": "Pericolo"})
+        res.check(shown and src is None, "%s with Tts, flag off: balloon, no sound" % label, (shown, src))
+        shown, src = sound({"Tts": ""})
+        res.check(shown and src == red, "%s empty Tts: the sound plays" % label, (shown, src))
+        shown, src = sound({})
+        res.check(shown and src == red, "%s no Tts (older daemon): the sound plays" % label, (shown, src))
+        flags("true", "true")
+        shown, src = sound({"Tts": "Pericolo"})
+        res.check(shown and src == red, "%s with Tts, flag on: the sound plays too" % label, (shown, src))
+        flags("false", "true")
+        shown, src = sound({"Tts": "Pericolo"})
+        res.check(shown and src is None,
+                  "%s flag on but Alert Sounds off: no sound" % label, (shown, src))
+
+        # The replay of an alert that comes back follows the same rule
+        flags("true", None)
+        clear(d)
+        d.page.eval("ALERT_REPLAY_CLEAR_SECONDS = 1")
+        d.srv.set_rest("/getAlerts", [dict(oil, Tts="Pericolo", Active=False)])
+        poll(d)
+        poll(d)
+        poll(d)
+        d.page.eval("document.getElementById('audioproxy').removeAttribute('src')")
+        d.srv.set_rest("/getAlerts", [dict(oil, Tts="Pericolo")])
+        poll(d)
+        b = balloon(d)
+        src = d.page.eval("document.getElementById('audioproxy').getAttribute('src')")
+        res.check(b is not None and src is None,
+                  "%s a replayed alert with Tts: balloon, no sound" % label, (b and b["text"], src))
+
+        errs = d.js_errors()
+        res.check(not errs, "%s tts sound no JS errors" % label, errs[:1])
+
+
 def main():
     res = Result()
     for label, width, height in PANELS:
@@ -321,6 +390,7 @@ def main():
         run_panel(res, label, width, height)
         check_alert_list(res, label, width, height)
         check_alert_replay(res, label, width, height)
+        check_alert_tts_sound(res, label, width, height)
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0
 

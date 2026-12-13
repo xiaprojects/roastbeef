@@ -70,7 +70,7 @@ once a second:
 | --- | --- |
 | `Terrain_State` | `OFF`, `CLEAR`, `CAUTION`, `WARNING`, `UNAVAILABLE`. `CLEAR` on the ground with a fix. |
 | `Terrain_Reason` | Why `UNAVAILABLE`: `NO_FIX`, `POOR_FIX`, `NO_RATE`, `OFF_GRID`, `GRID_BAD` (grid or airfield list unreadable) |
-| `Terrain_Phase` | `CRUISE`, `TAKEOFF`, `LANDING`, or empty if not classified |
+| `Terrain_Phase` | `GROUND`, `CRUISE`, `TAKEOFF`, `LANDING` (see Flight phases), or empty if not classified: function off, or no usable fix since it started |
 | `Terrain_Suppressed` | Inside the field box (2 NM, 500 ft): no alert, but the evaluation goes on |
 | `Terrain_ClearanceFt` | Lowest predicted height above the terrain in the next 60 s; 0 if not evaluated (on the ground, `OFF`, `UNAVAILABLE`) |
 | `Terrain_TimeToThreatS`, `Terrain_ThreatLat`, `Terrain_ThreatLon`, `Terrain_ThreatElevationFt` | Where the alert condition first holds on the path, the warning's if any; 0 when it does not hold |
@@ -83,6 +83,7 @@ once a second:
 | TER-040: the baro rate while `isTempPressValid()` | The baro rate only from the internal sensor or an OGN tracker, otherwise the GPS slope (TER-050) | The `$PGRMZ` and ADS-B estimate sources refresh the altitude but leave `BaroVerticalSpeed` as it was. As written, the requirement would take a frozen rate and miss a descent without any sign. A daemon without a baro switches to the ADS-B estimate about 2 min into a replay. |
 | TER-090: the track rate | Taken from the last two GPS fixes | `GPSTurnRate` is computed only while no IMU is connected. It reads 0 in all 1227 rows of the 2026-06-14 11:22 flight. |
 | TER-110: a corridor around the path | The cell under each path point, no corridor | This is the replay's proposed logic. The corridor width is an open question for the alerting grid. |
+| TER-120: phase on every evaluation, takeoff and landing by the range trend | The phase follows the flight: `TAKEOFF` in the box after the ground, `LANDING` in the box after cruise, a `GROUND` phase, and every change but the one off the ground held 10 s (`TERRAIN_PHASE_HOLD`) | The range trend flapped: on the 2026-12-12 logs it changed between `LANDING` and `TAKEOFF` while parked (GPS jitter) and with every turn in the circuit or in aerobatics. A mirror of the new rule on the four logs gave 9, 7, 5 and 1 changes where the trend gave 108, 56, 60 and 299, no phase shorter than 10 s in the air. See [flight-20261212/09](flight-20261212/09-terrain-phase-flapping.md). |
 | TER-020: setting `Terrain_MinGroundSpeedKt`, default 45 | Setting `Terrain_Alerts_MinSpeedKmh`, in km/h. Below 1, the default, the constant `TERRAIN_MIN_GROUND_SPEED_KT`, 45 kt | The owner chose the name and the unit on 2026-11-08. A default of 0 keeps 45 kt exact, where 83 km/h would be 44.8 kt. |
 | Delivery step 2: the reader's step fixed at 0.01° | A grid whose rows, with the last row on `end.lat`, are spaced like its columns is read at that step | This puts the Europe grid on 0.01° without editing the file, and leaves other grids on the browser's step, for example the worldwide sample that `elevations.json` holds at HEAD. The map and the synthetic view still draw the rows up to one cell north at the Alps. |
 | Unavailable: "once, if it happens in flight" | Once per flight. Later episodes reopen the same alert with no sound. A flight ends below 45 kt within 2 NM and 500 ft of a field | Below 45 kt on its own also happens at the top of a vertical figure. In the 2026-06-14 10:19 flight that rule alone gave three announcements in 100 s. |
@@ -113,7 +114,7 @@ real daemon. With `Terrain_Enabled` off (default on since 2026-11-24) it reports
 
 ### Verification
 
-- **Unit tests.** `main/terrain_test.go` holds 19 tests, run by `make check` on a synthetic
+- **Unit tests.** `main/terrain_test.go` holds 20 tests, run by `make check` on a synthetic
   grid. They cover two-in-a-row confirmation, the warning replacing the caution, one alert
   per episode, reopening within 10 s and both settings. They also cover the minimum speed
   setting: 45 kt below 1 km/h, at 180 km/h nothing evaluated at 97 kt and a warning at
@@ -122,7 +123,9 @@ real daemon. With `Terrain_Enabled` off (default on since 2026-11-24) it reports
   and with the path off the grid. It is lost with no fix, a poor fix, no grid, off the grid
   and with the function off. Four breaks of it each failed: lost while unavailable, lost
   on the ground, a stale value kept, metres read as feet. Also the default minimum speed, the field
-  box and the phases, and the TSO Tables A, B and E at 100, 150 and 200 kt. Also climbs
+  box and the phases (`GROUND` while parked on a wandering fix, `TAKEOFF` after the ground
+  whichever way the aircraft flies, `LANDING` after cruise, the 10 s hold; a hold of 0, no
+  `GROUND`, no takeoff at once and no takeoff after the ground each failed), and the TSO Tables A, B and E at 100, 150 and 200 kt. Also climbs
   counted as level, the turn and its 6°/s limit, the rate sources, the five unavailable
   reasons and "once per flight". The window tests check the browser's numbers, the re-cut,
   the retry and the Europe step. Six deliberate breaks of the code each failed at least one
@@ -281,6 +284,21 @@ Required terrain clearance depends on the phase, using the TSO's Class C definit
 | Cruise | Anything that is not takeoff or landing | 250 | 200 |
 | Takeoff | Within 5 NM of the nearest field, range increasing, below 1000 ft above it | 100 | 100 |
 | Landing | Within 5 NM of the nearest field, range decreasing, below 1000 ft above it | 150 | 100 |
+
+Built (2026-12-12), the phase follows the flight rather than the range trend of each fix.
+The box is the same 5 NM and 1000 ft:
+
+| Phase | Taken when | Clearance |
+| --- | --- | --- |
+| `GROUND` | Below the minimum ground speed (TER-020) | None, nothing is evaluated |
+| `TAKEOFF` | Flying in the box after `GROUND`, until the aircraft leaves the box | Takeoff |
+| `CRUISE` | Flying out of the box | Cruise |
+| `LANDING` | Flying in the box after `CRUISE`, or at the first classification (a restart in the air) | Landing |
+
+A new phase is taken once every evaluation has called for it for 10 s. Leaving `GROUND`,
+and the first classification, are taken at once, so the takeoff clearance applies from the
+first evaluation in the air. A slow top of a vertical figure, or a dip across the box's edge,
+shorter than 10 s changes nothing. While a change waits, the clearance is the current phase's.
 
 The TSO sets the 1000 ft height. It leaves the traffic area undefined, so 5 NM is taken from its statement that aeroplanes routinely fly the pattern within 5 NM of the airport.
 

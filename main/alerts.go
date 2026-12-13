@@ -61,8 +61,10 @@ const (
 	EVENT_TYPE_SYSTEM_DANGER_AIRSPEED    = 27 // airspeed-sensor-read
 	EVENT_TYPE_SYSTEM_DANGER_HEADING     = 28 // mag-sensor-read
 	EVENT_TYPE_SYSTEM_DANGER_TRAFFIC     = 29 // flarm-feed
+	// The external $GPRMB (UDP NMEA forwarder) went silent: main/autopilot.go autopilotExternalCheck
+	EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST   = 30
 	// The defined types when the mapping did not load: keep it one past the last constant
-	EVENT_TYPE_COUNT = EVENT_TYPE_SYSTEM_DANGER_TRAFFIC + 1
+	EVENT_TYPE_COUNT = EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST + 1
 )
 
 // Maximum events in the list
