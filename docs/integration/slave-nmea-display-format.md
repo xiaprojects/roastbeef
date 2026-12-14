@@ -60,7 +60,7 @@ briefly between sentences, and the horizon moves once a second. An RB-02 master 
 ## 2. `$RBATT` — attitude
 
 ```
-$RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,,,,,,<turn rate>*hh<CR><LF>
+$RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,<mx>,<my>,<mz>,<compass>,,<turn rate>*hh<CR><LF>
 ```
 
 | # | Field | From | Unit, sign | Format |
@@ -72,8 +72,22 @@ $RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,,,,,,<turn rate>*hh
 | 5 | accel y | G·sin(slip) | g, lateral: the display draws the ball at −y, and `AHRSSlipSkid` is + ball left | `%.3f` |
 | 6 | accel z | 0 | g | `%.3f` |
 | 7–9 | gyro x y z | 0 | deg/s: RB-09 reads none | `%.2f` |
-| 10–17 | GPS acceleration, magnetometer, compass, filter beta | — | optional, RB-09 uses none | empty |
+| 10–12 | GPS acceleration x y z | — | optional, RB-09 uses none | empty |
+| 13–15 | magnetometer x y z | `MagBody` | µT, body frame: X forward (nose), Y right wing, Z down. The calibrated direction scaled to the local field (`MagField`, else the dipole model at the fix, else 50 µT), so the magnitude is nominal and only the direction carries information. **Empty while `MagBody.Valid` is false** (no calibration, no alignment, sample rejected, sensor gone) | `%.2f` |
+| 16 | compass | `AHRSMagHeading` | deg magnetic, 0 … 360, tilt compensated, the heading `Offset` applied. **Empty while it is Invalid** | `%.2f` |
+| 17 | filter beta | — | optional, RB-09 uses none | empty |
 | 18 | turn rate | −`AHRSTurnRate` | deg/s, the rate of change of the yaw field: **negative turning right**. RB-09 draws its turn needle from it, and differentiates the yaw when it is absent. Empty while the turn rate is unknown or beyond ±2048 | `%.2f` |
+
+Fields 13–16 were filled on 2026-12-14 (before, empty). They come from RB-01's own
+magnetometer whatever attitude source is in use, and they are never `0` for "unknown": a 0 in
+field 16 would read as north. RB-09 parses them (`RB09_Slave.c`, `slave->mag`,
+`slave->compass`) and draws nothing from them; an empty field there reads 0 with its present
+bit clear. RB-01's own `parseRBATT` (the `RB-SERIAL` reader) takes field 16 as the heading of
+that source, magnetic, and fields 13–15 as a vector it parses but does not publish (`MagBody`
+stays the internal sensor's). A vector of three numbers that are all 0 is the placeholder of
+RB-02 firmware before the compass port: it is absent, and a `0` compass with it is absent too,
+not north. The RB-02 side is
+`../rb-esp/docs/tech-debt/rb02-rbatt-mag-fields.md`.
 
 Field 18 was added on 2026-12-07 (rb-esp, the RB-02 sends `AttitudeYawDegreePerSecond`
 there). Parsers accept 17 or 18 fields: a missing, empty or out-of-range field 18 means
@@ -141,9 +155,13 @@ From `main/slavenmeadisplay_test.go`. Roll −12.34°, pitch 5.67°, heading 271
 $RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*57
 $RBATT,-12.34,5.67,3276.70,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*4C
 $RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,*4E
+$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*74
+$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,,,3.04*62
 $RBAIR,26.8154,29.92124,,500,185.2,,*48
 $RBAIR,26.8154,29.97292,,500,185.2,,*43
 ```
 
 Turn rate −3.04 °/s (a left turn, so +3.04 in field 18). The second line has the heading
-unknown, the third the turn rate unknown, and the last has QNH 1015 hPa.
+unknown, the third the turn rate unknown. The first three have no magnetometer; the fourth has
+the vector (21.5, −1.25, 40.75) µT and magnetic heading 268.4°, the fifth the same vector with
+the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.

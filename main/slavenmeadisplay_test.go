@@ -10,6 +10,7 @@
 package main
 
 import (
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -28,14 +29,16 @@ func slaveNMEADisplayState(t *testing.T) {
 	t.Cleanup(func() { addonsBridge.bridgeDataMutex, addonsBridge.bridgeFloatData = mu, data })
 	addonsBridge.bridgeDataMutex = &sync.Mutex{}
 	mySituation.muAttitude, mySituation.muBaro = &sync.Mutex{}, &sync.Mutex{}
-	saved := activeAttitudeSource
-	t.Cleanup(func() { activeAttitudeSource = saved })
+	saved, magMu := activeAttitudeSource, MagnetometerDataMutex
+	t.Cleanup(func() { activeAttitudeSource, MagnetometerDataMutex = saved, magMu })
+	MagnetometerDataMutex = &sync.Mutex{} // created in main()
 }
 
 // slaveNMEADisplayAttitude gives ownship a current IMU attitude: roll -12.34,
-// pitch 5.67, heading 271.5, slip 1.2 (ball left) and 1.234 g.
+// pitch 5.67, heading 271.5, slip 1.2 (ball left) and 1.234 g, and no magnetometer.
 func slaveNMEADisplayAttitude() {
 	attitudeAt(-12.34, 5.67, 271.5)
+	mySituation.AHRSMagHeading, mySituation.MagBody = ahrs.Invalid, MagBodyData{}
 	globalSettings.IMU_Sensor_Enabled, globalStatus.IMUConnected = true, true
 	activeAttitudeSource = ATT_SRC_INTERNAL
 }
@@ -131,6 +134,41 @@ func TestSlaveNMEADisplayAttitude(t *testing.T) {
 	globalSettings.IMU_Sensor_Enabled = false
 	activeAttitudeSource = ATT_SRC_NONE
 	check("IMU disabled, no source: the attitude is GPS-derived", "")
+}
+
+// Fields 13-15 carry the calibrated magnetometer vector (MagBody, uT, body frame)
+// and field 16 the magnetic heading (AHRSMagHeading, 0 to 360), each empty, never 0,
+// while unknown: a 0 heading would read as north. The attitude goes out either way.
+// Covers: RB-HLR-ATT-220
+func TestSlaveNMEADisplayMagnetometer(t *testing.T) {
+	slaveNMEADisplayState(t)
+	check := func(what, want string) {
+		t.Helper()
+		checkSentence(t, what, want, slaveNMEADisplay.makeRBATTString)
+	}
+	withMag := func(heading float64, body MagBodyData) {
+		slaveNMEADisplayAttitude()
+		mySituation.AHRSMagHeading, mySituation.MagBody = heading, body
+	}
+	good := MagBodyData{X: 21.5, Y: -1.25, Z: 40.75, Valid: true}
+
+	withMag(268.4, good)
+	check("vector and heading", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*74")
+	withMag(ahrs.Invalid, good)
+	check("heading Invalid", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,,,3.04*62")
+	withMag(268.4, MagBodyData{X: 21.5, Y: -1.25, Z: 40.75})
+	check("vector not Valid", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,268.40,,3.04*41")
+	withMag(0, good)
+	check("heading north", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,0.00,,3.04*7C")
+	withMag(-0.5, good)
+	check("heading below 0 wraps", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,359.50,,3.04*76")
+	withMag(math.NaN(), MagBodyData{X: math.Inf(1), Y: -1.25, Z: 40.75, Valid: true})
+	check("NaN and Inf", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*57")
+
+	// The magnetometer fields never hold the attitude back.
+	withMag(268.4, good)
+	mySituation.AHRSRoll = ahrs.Invalid
+	check("roll Invalid with a compass", "")
 }
 
 // $RBAIR carries the static pressure behind the pressure altitude and the QNH the

@@ -1,0 +1,36 @@
+package main
+
+import (
+	"encoding/csv"
+	"fmt"
+	"math"
+	"os"
+	"strconv"
+
+	"github.com/xiaprojects/roastbeef/common"
+)
+
+func main() {
+	sq := [4]float64{0.0017443828376621892, 0.1410163476163578, -0.021229200554718518, 0.9897780902188459}
+	ax, _ := common.MagAxisMappingToQuaternion(
+		[3]float64{-0.036263, 0.999255, -0.013197},
+		[3]float64{-0.999229, -0.036058, 0.015516},
+		[3]float64{0.015029, 0.01375, 0.999793})
+	q := common.QuaternionUnit(common.QuaternionProduct(sq, ax))
+	fmt.Fprintf(os.Stderr, "magQuat %v\n", q)
+	r := csv.NewReader(os.Stdin)
+	recs, _ := r.ReadAll()
+	w := csv.NewWriter(os.Stdout)
+	recs[0] = append(recs[0], "ref_heading_deg")
+	w.Write(recs[0])
+	var sum, n, max float64
+	for _, rec := range recs[1:] {
+		f := func(i int) float64 { v, _ := strconv.ParseFloat(rec[i], 64); return v }
+		h := common.HeadingFromMagQ(f(1), f(2), f(3), f(4), f(5), -487, 349, -310, 683, -637, 377, -4, q, true, 1, math.NaN())
+		d := math.Abs(common.HeadingDiffDeg(h, f(6)))
+		sum += d; n++; if d > max { max = d }
+		w.Write(append(rec, strconv.FormatFloat(h, 'f', 2, 64)))
+	}
+	w.Flush()
+	fmt.Fprintf(os.Stderr, "mean |ref-rb01| %.2f max %.2f n %v\n", sum/n, max, n)
+}

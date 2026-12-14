@@ -324,7 +324,8 @@ computed value is the invalid sentinel, independently of the other fields.**
 
 - **Parent:** RB-SYS-ATT-060
 - **Source:** `main/gps.go` `makeAHRSGDL90Report()`, `isAHRSInvalidValue()`; `main/slavenmeadisplay.go`
-  `makeRBATTString()`, whose yaw field carries the sentinel itself
+  `makeRBATTString()`, whose yaw field carries the sentinel itself and whose magnetometer
+  and compass fields (13–16) go empty
 - **Verification:** test
 - **Derived:** no
 
@@ -720,7 +721,10 @@ checksum, at least 9 data fields, a number in each of roll, pitch, yaw and the t
 accelerations, |roll| <= 180 deg, |pitch| <= 90 deg and each acceleration within 16 g, and
 shall reject the whole sentence when any of those fails. Field 18, the turn rate, is
 optional: missing, empty, not a number or beyond ±2048 deg/s, it is absent and the rest of
-the sentence still counts. Fields after the 18th are ignored.**
+the sentence still counts. Fields 13–15, the magnetometer, and 16, the compass, are optional
+the same way: the vector present only as three numbers within ±9 999 999 µT, not all 0, the
+compass only as a number from 0 to 360 and not 0 with an all-0 vector. Fields after the 18th
+are ignored.**
 
 - **Parent:** none
 - **Source:** `main/attitudesource.go` `parseRBATT()`, `handleAttitudeSerialLine()`
@@ -729,9 +733,11 @@ the sentence still counts. Fields after the 18th are ignored.**
 
 Derived: the limits are the RB-09 ranges (rb-esp `RB09_RBATT_RANGE`). Roll and pitch are
 taken with no change of sign (+ right wing down, + nose up, checked on the bench on
-2026-12-07), the load factor from `ax` and the slip from `atan2(ay, ax)`. The heading of an
-RB-02 is published as not available: its yaw has no reference
-(`../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`). The turn rate is minus field 18
+2026-12-07), the load factor from `ax` and the slip from `atan2(ay, ax)`. The heading is the
+compass of field 16, magnetic, and not available without one; the yaw, field 3, is never
+used: it has no reference (`../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`). RB-02
+firmware before the compass port sends `0.00` in fields 13–16, which would read as north;
+the all-0 rule keeps it out. The vector is parsed and not published. The turn rate is minus field 18
 (the rate of the yaw, which grows turning left; `AHRSTurnRate` is + turning right), and not
 available when field 18 is absent (older senders, 17 fields).
 

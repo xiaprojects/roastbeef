@@ -89,7 +89,14 @@ next to the ones the EMS senders post to `/setEMS`: `airquality_aqi`, `airqualit
 (rounded to 10 ppm) and `airquality_tvoc` (10 ppb). The cabin humidity is not an EMS probe:
 it stays in `BaroHumidity`, which the icing loop below reads for its own probes. They are in `GET /getEMS` for rbvoice, in the flight log `ems`
 table, and evaluated by the rules of `settings/rbvoice-aircraft-rules.json`
-(`publishInternal()`, `main/ems.go`). Shipped rules:
+(`publishInternal()`, `main/ems.go`). 
+A **new** ENS160 first reports `start-up` instead of `warm-up`, and the gauges stay blank
+until it ends. Nothing ends it but continuous running in standard mode: on the bench on
+2026-12-14 a new chip switched to `normal` 71 minutes after the daemon started it, with no
+reset in between. A daemon restart, a reboot or a sensor drop resets the chip, so leave a new
+board running for well over an hour on its first boot.
+
+Shipped rules:
 
 | Rule | Probe | Green | Yellow | Red | Alert |
 |---|---|---|---|---|---|

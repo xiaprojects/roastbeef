@@ -222,6 +222,47 @@ func TestParseRBATT(t *testing.T) {
 		}
 	}
 
+	// Fields 13-16, magnetometer and compass. The RB-02's 0.00 placeholder in all four
+	// (the owner's lines above) gives neither; a 0 compass with a real or an empty vector
+	// is north. Each is optional: missing, empty, out of range or not a number, it is
+	// absent and the rest of the sentence still counts.
+	const att = "RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,"
+	for _, c := range []struct {
+		what, line         string
+		hasMag, hasCompass bool
+		mag                [3]float64
+		compass            float64
+	}{
+		{"RB-01 vector and heading", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*74", true, true, [3]float64{21.5, -1.25, 40.75}, 268.4},
+		{"RB-01 heading Invalid", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,,,3.04*62", true, false, [3]float64{21.5, -1.25, 40.75}, 0},
+		{"RB-01 vector not valid", "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,268.40,,3.04*41", false, true, [3]float64{}, 268.4},
+		{"placeholder zeros", cs(att + "0.00,0.00,0.00,0.00,0.96,-3.00"), false, false, [3]float64{}, 0},
+		{"north with a vector", cs(att + "21.50,0.00,40.75,0.00,,3.04"), true, true, [3]float64{21.5, 0, 40.75}, 0},
+		{"north without a vector", cs(att + ",,,0.00,,3.04"), false, true, [3]float64{}, 0},
+		{"zero vector, real heading", cs(att + "0,0,0,90,,3.04"), false, true, [3]float64{}, 90},
+		{"360 reads 0", cs(att + ",,,360,,3.04"), false, true, [3]float64{}, 0},
+		{"compass negative", cs(att + ",,,-0.5,,3.04"), false, false, [3]float64{}, 0},
+		{"compass past 360", cs(att + ",,,360.01,,3.04"), false, false, [3]float64{}, 0},
+		{"compass not a number", cs(att + ",,,NaN,,3.04"), false, false, [3]float64{}, 0},
+		{"one axis empty", cs(att + "21.5,,40.75,268.4,,3.04"), false, true, [3]float64{}, 268.4},
+		{"one axis Inf", cs(att + "21.5,Inf,40.75,,,3.04"), false, false, [3]float64{}, 0},
+		{"one axis past 7 digits", cs(att + "21.5,10000000,40.75,,,3.04"), false, false, [3]float64{}, 0},
+		{"sentence ends at 15", cs(att + "21.5,-1.25,40.75"), true, false, [3]float64{21.5, -1.25, 40.75}, 0},
+		{"sentence ends at 9", cs("RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00"), false, false, [3]float64{}, 0},
+	} {
+		s, ok := parse(c.line)
+		if !ok || s.roll != -12.34 || s.hasMag != c.hasMag || s.mag != c.mag || s.hasCompass != c.hasCompass || s.compass != c.compass {
+			t.Errorf("%s: %q gives %+v, %v; want mag %v %v, compass %v %v", c.what, c.line, s, ok, c.hasMag, c.mag, c.hasCompass, c.compass)
+		}
+	}
+	slaveNMEADisplayAttitude()
+	mySituation.AHRSMagHeading, mySituation.MagBody = 268.4, MagBodyData{X: 21.5, Y: -1.25, Z: 40.75, Valid: true}
+	made, ok = slaveNMEADisplay.makeRBATTString()
+	if s, parsed := parse(strings.TrimSpace(made)); !ok || !parsed || !s.hasCompass || s.compass != 268.4 ||
+		!s.hasMag || s.mag != [3]float64{21.5, -1.25, 40.75} {
+		t.Errorf("round trip of makeRBATTString with a compass %q: %+v, %v", made, s, parsed)
+	}
+
 	// Rejected.
 	for _, c := range []struct{ what, line string }{
 		{"bad checksum", "$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*63"},
@@ -250,9 +291,9 @@ func TestParseRBATT(t *testing.T) {
 // The reader takes what a read gives it: several sentences in a line, and ESP log text
 // glued in front of one. Anything without a valid checksum is dropped silently. Only
 // while RB-SERIAL is the source do the sentences write the attitude: roll and pitch as
-// sent (pitch + nose up), G = ax, slip = atan2(ay, ax), heading Invalid, turn rate
-// minus field 18 (the yaw grows turning left), Invalid from a 17-field sentence;
-// otherwise they only prove the source alive.
+// sent (pitch + nose up), G = ax, slip = atan2(ay, ax), heading the compass of field 16
+// and Invalid without it (never the yaw), turn rate minus field 18 (the yaw grows turning
+// left), Invalid from a 17-field sentence; otherwise they only prove the source alive.
 // Covers: RB-HLR-ATT-390, RB-HLR-ATT-430
 func TestAttitudeSerialLine(t *testing.T) {
 	if !inChild(t) {
@@ -309,6 +350,25 @@ func TestAttitudeSerialLine(t *testing.T) {
 	handleAttitudeSerialLine(bench, t1)
 	if mySituation.AHRSTurnRate != ahrs.Invalid {
 		t.Errorf("17 fields after 18: turn rate %v; want Invalid", mySituation.AHRSTurnRate)
+	}
+
+	// Field 16, the sender's compass, is the heading; the next sentence without one puts
+	// it back to Invalid, not the last one. The vector does not touch MagBody.
+	MagnetometerDataMutex.Lock()
+	body := mySituation.MagBody
+	MagnetometerDataMutex.Unlock()
+	handleAttitudeSerialLine("$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*74", t1)
+	if mySituation.AHRSGyroHeading != 268.4 || mySituation.AHRSRoll != -12.34 {
+		t.Errorf("compass 268.4: heading %v, roll %v; want 268.4, -12.34", mySituation.AHRSGyroHeading, mySituation.AHRSRoll)
+	}
+	MagnetometerDataMutex.Lock()
+	if mySituation.MagBody != body {
+		t.Errorf("MagBody %+v; want the internal sensor's %+v untouched", mySituation.MagBody, body)
+	}
+	MagnetometerDataMutex.Unlock()
+	handleAttitudeSerialLine("$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,,,3.04*62", t1)
+	if mySituation.AHRSGyroHeading != ahrs.Invalid {
+		t.Errorf("compass empty after one: heading %v; want Invalid", mySituation.AHRSGyroHeading)
 	}
 }
 

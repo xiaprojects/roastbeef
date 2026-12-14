@@ -225,6 +225,9 @@ exactly as it is. Change only the write:
     in `../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`, and the owner will handle
     it in a separate session. When the firmware sends a referenced heading, or `3276.70`
     for none, this line becomes "yaw → heading unless out of −360…360";
+    **2026-12-14:** the heading is field 16, the RB-02 compass, when present (0…360, not
+    the all-zero placeholder of fields 13–16 that firmware before the compass port sends),
+    and `ahrs.Invalid` otherwise. Field 3 is still not used;
   - `AHRSTurnRate = −field 18` (`AttitudeYawDegreePerSecond`, the rate of the yaw, which
     grows turning left), `ahrs.Invalid` when field 18 is absent;
   - G min/max: factor the four lines of the internal path into a helper
@@ -362,7 +365,7 @@ Leave everything uncommitted. The owner reviews and commits.
 | 5 | Source label on the attitude plate | No UI changes |
 | — | Frozen network data | Not handled today. Note opened in mag-can-bridge |
 | — | EFIS `heading_deg` as backup heading | Used. The external device may have an independent compass |
-| — | RB-02 yaw unreferenced | Heading Invalid from RB-SERIAL. Note opened in rb-esp, separate session |
+| — | RB-02 yaw unreferenced | Heading Invalid from RB-SERIAL. Note opened in rb-esp, separate session. Since 2026-12-14 the heading is the RB-02 compass, `$RBATT` field 16, when the sentence carries one; the yaw is still never used |
 | — | RB-02 port also an RB-01 output | Allowed: the RB-02 build ignores the loopback. Loopback only with an RB-09, documented |
 
 ## 11. Implementation notes, 2026-12-07

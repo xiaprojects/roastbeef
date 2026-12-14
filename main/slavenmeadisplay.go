@@ -61,7 +61,14 @@ $RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04*hh
   angle, x normal and y lateral (the display draws the ball at -y), so its G
   meter reads AHRSGLoad
 - 0.00, 0.00, 0.00 = gyro: the display reads none
-- GPS acceleration, magnetometer, compass and filter beta stay empty
+- GPS acceleration (fields 10-12) and filter beta (17) stay empty
+- fields 13-15 = MagBody x y z in uT, body frame (X forward, Y right wing,
+  Z down), after RB-01's magnetometer calibration; empty while MagBody is not
+  Valid
+- field 16 = AHRSMagHeading, the magnetic heading in degrees 0 to 360; empty
+  while it is Invalid. RB-09 reads neither: they are for a reader that wants
+  the compass. Both are the internal magnetometer's whatever attitude source is
+  in use
 - 3.04 = turn rate in deg/s, minus AHRSTurnRate: the rate of change of the yaw
   field, so negative turning right, as the RB-02 sends it. Empty while the turn
   rate is unknown; the display then differentiates the yaw itself
@@ -150,7 +157,12 @@ func (slaveInstance *SlaveNMEADisplayStratuxPlugin) makeRBATTString() (string, b
 	current := isAHRSValid()
 	roll, pitch, yaw := mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSGyroHeading
 	slip, g, turn := mySituation.AHRSSlipSkid, mySituation.AHRSGLoad, mySituation.AHRSTurnRate
+	magHeading := mySituation.AHRSMagHeading
 	mySituation.muAttitude.Unlock()
+	// Taken after muAttitude: the sensor loop nests MagnetometerDataMutex inside it.
+	MagnetometerDataMutex.Lock()
+	magBody := mySituation.MagBody
+	MagnetometerDataMutex.Unlock()
 	if !current || isAHRSInvalidValue(roll) || isAHRSInvalidValue(pitch) || isAHRSInvalidValue(slip) || isAHRSInvalidValue(g) {
 		return "", false
 	}
@@ -167,11 +179,31 @@ func (slaveInstance *SlaveNMEADisplayStratuxPlugin) makeRBATTString() (string, b
 	if !isAHRSInvalidValue(turn) && math.Abs(turn) <= rbattTurnRateLimit {
 		rate = fmt.Sprintf("%.2f", -turn)
 	}
-	msg := fmt.Sprintf("$RBATT,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,,,,,,,,,%s",
+	// Fields 13-15 and 16: empty, never 0, while unknown: a 0 heading reads as north.
+	mag := ",,"
+	if magBody.Valid && rbattMagFinite(magBody.X, magBody.Y, magBody.Z) {
+		mag = fmt.Sprintf("%.2f,%.2f,%.2f", magBody.X, magBody.Y, magBody.Z)
+	}
+	compass := ""
+	if !isAHRSInvalidValue(magHeading) && rbattMagFinite(magHeading) {
+		compass = fmt.Sprintf("%.2f", math.Mod(math.Mod(magHeading, 360)+360, 360))
+	}
+	msg := fmt.Sprintf("$RBATT,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,,,,%s,%s,,%s",
 		roll, pitch, yaw,
 		g*math.Cos(ball), g*math.Sin(ball), 0.0,
-		0.0, 0.0, 0.0, rate)
+		0.0, 0.0, 0.0, mag, compass, rate)
 	return appendNmeaChecksum(msg) + "\r\n", true
+}
+
+// rbattMagFinite is false when any value is NaN or infinite, or too large for the
+// format's 7 integer digits.
+func rbattMagFinite(v ...float64) bool {
+	for _, f := range v {
+		if math.IsNaN(f) || math.Abs(f) >= 1e7 {
+			return false
+		}
+	}
+	return true
 }
 
 // makeRBAIRString is the $RBAIR of the current air data. Nothing without a

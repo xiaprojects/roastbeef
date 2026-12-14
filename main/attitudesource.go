@@ -298,12 +298,23 @@ func writeNetworkAttitude(now time.Time) {
 // rbattSample is one $RBATT that passed the parser: roll and pitch in degrees (pitch +
 // nose up, roll + right wing down), the yaw in degrees, the acceleration in g. turnRate
 // is field 18, the rate of change of the yaw in deg/s (so negative turning right), and
-// hasTurnRate says whether the sender gave one: older senders stop at 17 fields.
+// hasTurnRate says whether the sender gave one: older senders stop at 17 fields. mag is
+// fields 13-15, the magnetometer in uT in the body frame (X forward, Y right wing, Z
+// down), compass is field 16, the magnetic heading in degrees [0, 360); hasMag and
+// hasCompass say whether the sender gave them.
 type rbattSample struct {
 	roll, pitch, yaw, ax, ay, az float64
 	turnRate                     float64
 	hasTurnRate                  bool
+	mag                          [3]float64
+	hasMag                       bool
+	compass                      float64
+	hasCompass                   bool
 }
+
+// rbattMagLimit is the largest magnetometer value the fields may carry, uT: the format's
+// 7 integer digits (rb-esp RB09_RBATT_RANGE).
+const rbattMagLimit = 9999999
 
 // rbattTurnRateLimit is the largest turn rate the field may carry, deg/s (rb-esp: the
 // range of the gyro fields).
@@ -320,6 +331,12 @@ const rbattLimit = 16
 // sentence. Field 18, the turn rate, is optional: missing, empty, not a number or beyond
 // +-2048 deg/s it is absent, and the rest of the sentence still counts. Fields after the
 // 18th are ignored, so a sender can add more.
+//
+// Fields 13-16 are optional in the same way. The vector is present only with all three
+// numbers within +-9999999 uT and not all 0; the compass only as a number from 0 to 360
+// (360 reads 0). RB-02 firmware before the compass port sends 0.00 in all four: that
+// block is a placeholder, not a heading north, so a compass of 0 is absent when fields
+// 13-15 are all 0, and north when they are empty or a real vector.
 //
 // Requirement: RB-HLR-ATT-430
 func parseRBATT(fields []string) (rbattSample, bool) {
@@ -345,6 +362,23 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 			s.turnRate, s.hasTurnRate = f, true
 		}
 	}
+	num := func(i int) (float64, bool) {
+		if len(fields) <= i {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(strings.TrimSpace(fields[i]), 64)
+		return f, err == nil && math.Abs(f) <= rbattMagLimit // NaN and Inf fail the comparison
+	}
+	mx, okx := num(13)
+	my, oky := num(14)
+	mz, okz := num(15)
+	zeros := okx && oky && okz && mx == 0 && my == 0 && mz == 0
+	if okx && oky && okz && !zeros {
+		s.mag, s.hasMag = [3]float64{mx, my, mz}, true
+	}
+	if c, ok := num(16); ok && c >= 0 && c <= 360 && !(c == 0 && zeros) {
+		s.compass, s.hasCompass = math.Mod(c, 360), true
+	}
 	return s, true
 }
 
@@ -352,9 +386,11 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 // attitude fields are written only while RB-SERIAL is the active source: roll and pitch
 // with no sign change (bench, 2026-12-07: pitch + nose up), G = ax (the normal axis, as
 // RB-01 encodes it), slip = atan2(ay, ax) (the inverse of makeRBATTString, ay = G sin
-// slip, slip + ball left). The heading is Invalid: the RB-02 yaw comes from a 6-axis
-// filter with no magnetometer or GPS reference, so it drifts
-// (../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md). The turn rate is field 18
+// slip, slip + ball left). The heading is the compass, field 16, the sender's magnetic
+// heading, and Invalid without one. The yaw, field 3, is never the heading: the RB-02 yaw
+// comes from a 6-axis filter with no magnetometer or GPS reference, so it drifts
+// (../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md). The magnetometer vector is not
+// published: MagBody stays the internal sensor's. The turn rate is field 18
 // negated: it is the rate of the yaw, which grows turning left, and AHRSTurnRate is +
 // turning right. A rate is good even though the yaw drifts. Without field 18 (older
 // senders) the turn rate stays Invalid, as before.
@@ -366,11 +402,15 @@ func applyRBATT(s rbattSample, now time.Time) {
 	if s.hasTurnRate {
 		turn = -s.turnRate
 	}
+	heading := float64(ahrs.Invalid)
+	if s.hasCompass {
+		heading = s.compass
+	}
 	mySituation.muAttitude.Lock()
 	attitudeSerialTime = now
 	active := attitudeSourceIs(ATT_SRC_RBSERIAL)
 	if active {
-		publishAttitudeLocked(s.roll, s.pitch, ahrs.Invalid, slip, turn, s.ax, now)
+		publishAttitudeLocked(s.roll, s.pitch, heading, slip, turn, s.ax, now)
 	}
 	mySituation.muAttitude.Unlock()
 	if active {
