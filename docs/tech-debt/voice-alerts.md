@@ -98,6 +98,8 @@ instead of the generic beep. The Italian texts reuse rbvoice's words ("cilindro"
 
 ### Step 3: the display speaks the callouts by flag
 
+**Built 2026-12-15 for the radar altimeter callouts** (RB-HLR-ALR-370, [radar-altimeter.md](radar-altimeter.md) step 2a): `Group` in `EventHolder` and `raiseAlert()`, no balloon for a grouped row. The daemon's `aplay` still plays grouped rows. Step 1's script exists as `tools/voices/make_alert_voices.py`.
+
 - A callout row carries `"Group"` with the name of its Switchboard toggle. `raiseAlert()` looks
   it up in `SWITCHBOARD_DISPLAY_TOGGLES`. If that display's flag is off (it defaults to on),
   the display plays no sound and shows no balloon.

@@ -79,6 +79,12 @@ type EventHolder struct {
 	Id    string
 	Icon  string
 	Sound string
+	// The Switchboard display toggle that gates the row's sound on a display, "" for none:
+	// a callout. Read by the display (servicealerts.js raiseAlert), RB-HLR-ALR-370
+	Group string
+	// A callout that means something only as it is spoken: broadcast, played and logged,
+	// never kept in the alert list. RB-HLR-ALR-360
+	Transient bool
 }
 
 // Alerts Mapping
@@ -308,11 +314,16 @@ func (alertsInstance *AlertsStratuxPlugin) pushEvent(event Alert) int {
 		return -1
 	}
 	event.Tts = alertTts(event)
+	transient := alertTypeTransient(event.Type)
 	// Queue the Alert
 	alertsInstance.alertsDataMutex.Lock()
 	event.Id = alertsInstance.newEventId(event.Timestamp)
 	event.TimestampEnd = event.Timestamp
-	alertsInstance.alertsData = append(alertsInstance.alertsData, event)
+	// A transient row (a callout) is never listed: it would push real alerts out of the
+	// list (RB-HLR-ALR-360). It keeps its Id, the flight log and the display still see it
+	if !transient {
+		alertsInstance.alertsData = append(alertsInstance.alertsData, event)
+	}
 	// The list is in the order raised: past EVENT_MAX_QUEUE the oldest go, active or not
 	// (RB-HLR-ALR-220). An update of a dropped alert finds nothing and returns -1
 	if count := len(alertsInstance.alertsData); count > EVENT_MAX_QUEUE {
@@ -323,7 +334,9 @@ func (alertsInstance *AlertsStratuxPlugin) pushEvent(event Alert) int {
 	logAlertEvent(ALERT_LOG_RAISE, event)
 	// Dispatch event on web interface, if any
 	alertUpdate.SendJSON(event)
-	notifyAlertsListChanged()
+	if !transient {
+		notifyAlertsListChanged()
+	}
 	// Play audio locally on RPI, if enabled
 	if globalSettings.Audio_Enabled == true {
 		if len(EventLanguages[ALERT_DEFAULT_LANGUAGE]) > event.Type {
@@ -361,6 +374,12 @@ func alertTypeByName(name string) int {
 		}
 	}
 	return -1
+}
+
+// alertTypeTransient is true for a row of the loaded mapping marked Transient (RB-HLR-ALR-360)
+func alertTypeTransient(alertType int) bool {
+	rows := EventLanguages[ALERT_DEFAULT_LANGUAGE]
+	return alertType >= 0 && alertType < len(rows) && rows[alertType].Transient
 }
 
 func alertTypeDefined(alertType int) bool {

@@ -3997,23 +3997,6 @@
   },
   {
     "type": "small_airport",
-    "name": "Molinella Airfield",
-    "gps_code": "IT-0315",
-    "freq": "",
-    "Lat": 43.122501,
-    "Lon": 12.206919,
-    "Ele": 240.8,
-    "local_code": "PGMAC",
-    "ident": "IT-0315",
-    "iso_country": "IT",
-    "length_ft": 1640,
-    "width_ft": 66,
-    "QFU": "22",
-    "heading": 220,
-    "surface": "grass"
-  },
-  {
-    "type": "small_airport",
     "name": "Fant Air Club Airfield",
     "gps_code": "IT-0317",
     "freq": "",

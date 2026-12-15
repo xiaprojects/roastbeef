@@ -753,3 +753,67 @@ func TestTheAlertJSONAlwaysHasTts(t *testing.T) {
 		}
 	}
 }
+
+// A transient row (a callout) is sent to the display, written to the flight log and
+// returns its Id, but is never kept in the alert list, so a landing's "fifty, forty..."
+// cannot push real alerts out of the 100 places of RB-HLR-ALR-220. An ordinary row next to
+// it is listed as before.
+// Covers: RB-HLR-ALR-360
+func TestATransientAlertIsSentAndLoggedButNotListed(t *testing.T) {
+	withAlerts(t)
+	ch := withFlightLog(t, true)
+	EventLanguages = map[string][]EventHolder{ALERT_DEFAULT_LANGUAGE: {
+		{Id: "EVENT_TYPE_TIMER", Text: "Timer fired"},
+		{Id: "EVENT_TYPE_RALT_40", Text: "Forty", Group: "AUDIO_STATUS_AGL", Transient: true},
+	}}
+	const callouts = 6 // the test broadcaster holds 8 frames, the log channel 64 rows
+	for i := 0; i < callouts; i++ {
+		if id := alerts.pushEvent(Alert{Type: 1, Timestamp: time.Now()}.withTts("")); id == -1 {
+			t.Fatalf("callout %d not raised", i)
+		}
+	}
+	if got := queued(); len(got) != 0 {
+		t.Fatalf("%d callouts kept in the list, want none", len(got))
+	}
+	if got := sent(t); len(got) != callouts {
+		t.Errorf("the display was sent %d callouts, want %d", len(got), callouts)
+	}
+	if rows := alertRows(t, ch); len(rows) != callouts {
+		t.Errorf("%d callouts written to the flight log, want %d", len(rows), callouts)
+	}
+	alerts.pushEvent(Alert{Type: 0, Timestamp: time.Now()})
+	if got := queued(); len(got) != 1 || got[0].Type != 0 {
+		t.Errorf("an ordinary alert after the callouts: list %+v, want it alone", got)
+	}
+}
+
+// Every row with a Group names a Switchboard display toggle that exists, and a row's Group and
+// Transient are the same in every language: the display picks the row of its own language, the
+// daemon the en-US one, and the two must agree on what a callout is.
+// Covers: RB-HLR-ALR-370
+func TestEveryCalloutRowNamesAKnownDisplayFlagInEveryLanguage(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "web", "RB-01", "plates", "js", "switchboard.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	langs := mapping(t)
+	en := langs[ALERT_DEFAULT_LANGUAGE]
+	grouped := 0
+	for lang, rows := range langs {
+		for i, row := range rows {
+			if row.Group != "" {
+				grouped++
+				if !strings.Contains(string(src), `"`+row.Group+`": { key:`) {
+					t.Errorf("%s row %d (%s): Group %q is not a toggle of SWITCHBOARD_DISPLAY_TOGGLES", lang, i, row.Id, row.Group)
+				}
+			}
+			if i < len(en) && (row.Group != en[i].Group || row.Transient != en[i].Transient) {
+				t.Errorf("%s row %d (%s): Group %q Transient %v, en-US has %q %v", lang, i, row.Id,
+					row.Group, row.Transient, en[i].Group, en[i].Transient)
+			}
+		}
+	}
+	if grouped == 0 {
+		t.Error("no grouped row in the mapping: the radar altimeter callouts are missing")
+	}
+}

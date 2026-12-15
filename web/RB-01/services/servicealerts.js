@@ -175,27 +175,56 @@ function AlertsService($scope, $http) {
     }
 
     /**
+     * alertGroupWanted: a grouped row (a callout) is wanted on this display
+     * The row's Group names a Switchboard display toggle (SWITCHBOARD_DISPLAY_TOGGLES in
+     * switchboard.js), a missing key reads as on. A row without Group is always wanted.
+     * RB-HLR-ALR-370, docs/tech-debt/radar-altimeter.md step 2a
+     * @param {*} row - Row of the mapping
+     */
+    function alertGroupWanted(row) {
+        if (row === undefined || typeof row.Group !== "string" || row.Group.length == 0) {
+            return true;
+        }
+        if (typeof SWITCHBOARD_DISPLAY_TOGGLES === "undefined" || SWITCHBOARD_DISPLAY_TOGGLES[row.Group] === undefined) {
+            return localDisplayGetFlag(row.Group) != "false";
+        }
+        return localDisplayGetFlag(SWITCHBOARD_DISPLAY_TOGGLES[row.Group].key) != "false";
+    }
+
+    var playingUngrouped = false; // the audioproxy plays the sound of an alert with no Group
+
+    /**
      * raiseAlert: sound, bell and balloon of one alert
+     * A grouped row (a callout, RB-HLR-ALR-370) plays only while its display flag is on, never
+     * cuts the sound of an alert with no Group, lights no bell and shows no balloon
      * @param {*} row - Row of the mapping, undefined if the event type is unknown
      * @param {*} alertTitle - Title of the balloon to be displayed
      * @param {*} sticky - True: the balloon stays, see showAlertBalloon
      * @param {*} tts - The alert's Tts: when not empty rbvoice speaks the alert, see alertSoundWanted
      */
     function raiseAlert(row, alertTitle, sticky, tts) {
+        var grouped = row !== undefined && typeof row.Group === "string" && row.Group.length > 0;
         if (row !== undefined && row.Sound !== undefined && row.Sound.length > 0) {
             // AudioProxy HTML Item is in index.html
-
-            if (document.getElementById("audioproxy") === undefined 
-            || document.getElementById("audioproxy") === false
+            var proxy = document.getElementById("audioproxy");
+            if (proxy === undefined
+            || proxy === false
+            || proxy == null
             || !alertSoundWanted(tts)
-            || document.getElementById("audioproxy") == null){
-                // DOM is not ready or Audio in not enabled on the browser (ex.:Round display)
+            || !alertGroupWanted(row)
+            || (grouped && playingUngrouped && !proxy.paused && !proxy.ended)){
+                // DOM is not ready, Audio in not enabled on the browser (ex.:Round display),
+                // the callout is off here, or a callout would cut an alarm
             }
             else {
-            document.getElementById("audioproxy").autoplay = true;
-            document.getElementById("audioproxy").src = "sounds/" + row.Sound + ".mp3";
-            document.getElementById("audioproxy").load();
+            playingUngrouped = !grouped;
+            proxy.autoplay = true;
+            proxy.src = "sounds/" + row.Sound + ".mp3";
+            proxy.load();
             }
+        }
+        if (grouped) {
+            return;
         }
         // Turn on the bell
         $scope.alarmIsLit = true;

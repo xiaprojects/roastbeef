@@ -393,6 +393,45 @@ replays (RB-HLR-ALR-330), with the `Tts` the list carries. A voice client that i
 but not running leaves such an alert silent on the aircraft's audio: that is the case the
 flag is for.
 
+### RB-HLR-ALR-360 — A callout is annunciated but not retained
+
+**The system shall annunciate an alert of a type marked transient and write it to the flight
+log, and shall not retain it in the alert list.**
+
+- **Parent:** none
+- **Source:** `main/alerts.go` `pushEvent()`, `alertTypeTransient()`; the mapping row field
+  `Transient`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a design decision for the radar altimeter callouts
+([`../docs/tech-debt/radar-altimeter.md`](../docs/tech-debt/radar-altimeter.md), step 2b).
+One landing raises seven height callouts, and RB-HLR-ALR-220 keeps 100 alerts: ten circuits
+would push an engine alarm out of the list. A callout means something only as it is spoken,
+so it goes to the display and to the Pi's speaker, is written to the flight log, and has an
+Id, but it is not listed, not sent on the list socket and not replayed (RB-HLR-ALR-330).
+
+### RB-HLR-ALR-370 — A callout follows its display flag and never covers an alarm
+
+**On a display, the system shall play the sound of an alert whose type names a group only
+while that display's flag for the group is on, a flag never set reading as on; it shall not
+light the alert indication nor show a balloon for it, and shall not interrupt the sound of
+an alert whose type names no group.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/services/servicealerts.js` `raiseAlert()`, `alertGroupWanted()`;
+  the mapping row field `Group`, naming a toggle of `SWITCHBOARD_DISPLAY_TOGGLES`
+  (`web/RB-01/plates/js/switchboard.js`), such as `AUDIO_STATUS_AGL` ("Altitude Callouts")
+- **Verification:** test
+- **Derived:** yes
+
+Derived: [`../docs/tech-debt/voice-alerts.md`](../docs/tech-debt/voice-alerts.md) step 3,
+built for the radar altimeter callouts. The display's alert sound setting
+(`Display_Audio_Alerts_Enabled`) and RB-HLR-ALR-350 still apply first. An alert with no
+group still interrupts a callout: "terrain, pull up" is never held back by "forty". The
+daemon's own speaker (`Audio_Enabled`) does not read the display flags
+([`../docs/tech-debt/daemon-alert-speaker.md`](../docs/tech-debt/daemon-alert-speaker.md)).
+
 ### RB-HLR-ALR-190 — The aural annunciation does not require the pilot to touch the display
 
 **The system shall play the aural annunciation for an alert without requiring any prior

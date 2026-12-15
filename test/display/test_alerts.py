@@ -383,6 +383,69 @@ def check_alert_tts_sound(res, label, width, height):
         res.check(not errs, "%s tts sound no JS errors" % label, errs[:1])
 
 
+# Covers: RB-HLR-ALR-370
+def check_callout_group(res, label, width, height):
+    """A grouped row (a radar altimeter callout) plays only while the display's flag for its group
+    is on, a missing flag reading as on; it lights no bell, shows no balloon, and does not cut
+    the sound of an alert with no group. An alert with no group still cuts a callout."""
+    with Display(window="%d,%d" % (width, height)) as d:
+        boot(d, width, height)
+        d.show("attitude", "#attitude-rollpitch", timeout=20)
+        forty = d.page.eval("angular.element(document.body).scope().alertsMapping['en-US']"
+                            ".findIndex(r => r.Id == 'EVENT_TYPE_RALT_40')")
+        res.check(forty > 0, "%s the mapping has EVENT_TYPE_RALT_40" % label, forty)
+        callout = "sounds/EVENT_TYPE_RALT_40.mp3"
+        red = "sounds/EVENT_TYPE_EMS_RULE_RED.mp3"
+
+        def raise_(kind, tts=""):
+            d.srv.push("/alerts", {"Type": kind, "Title": "", "Tts": tts,
+                                   "Timestamp": "2026-11-04T10:00:00Z"})
+            d.page.pump(0.3)
+
+        def state():
+            return (d.page.eval("document.getElementById('audioproxy').getAttribute('src')"),
+                    d.page.eval("angular.element(document.body).scope().alarmIsLit === true"),
+                    balloon(d) is not None)
+
+        def reset():
+            clear(d)
+            d.page.eval("document.getElementById('audioproxy').pause();"
+                        "document.getElementById('audioproxy').removeAttribute('src');"
+                        "angular.element(document.body).scope().alarmIsLit = false")
+
+        d.page.eval("localStorage.setItem('Display_Audio_Alerts_Enabled', 'true')")
+        d.page.eval("localStorage.removeItem('Display_Audio_Agl_Enabled')")
+        reset()
+        raise_(forty)
+        src, lit, shown = state()
+        res.check(src == callout and not lit and not shown,
+                  "%s callout, flag never written: sound, no bell, no balloon" % label, (src, lit, shown))
+        d.page.eval("localStorage.setItem('Display_Audio_Agl_Enabled', 'false')")
+        reset()
+        raise_(forty)
+        src, lit, shown = state()
+        res.check(src is None and not lit and not shown,
+                  "%s callout, flag off: silent" % label, (src, lit, shown))
+        d.page.eval("localStorage.setItem('Display_Audio_Agl_Enabled', 'true')")
+        reset()
+        raise_(EMS_RED)
+        # Headless Chromium has no audio output, so the alarm is made to look as if it plays on
+        d.page.eval("(p => { Object.defineProperty(p, 'paused', {get: () => false, configurable: true});"
+                    " Object.defineProperty(p, 'ended', {get: () => false, configurable: true}); })"
+                    "(document.getElementById('audioproxy'))")
+        raise_(forty)
+        src, lit, shown = state()
+        res.check(src == red, "%s a callout does not cut an alarm that is playing" % label, src)
+        d.page.eval("(p => { delete p.paused; delete p.ended; })(document.getElementById('audioproxy'))")
+        reset()
+        raise_(forty)
+        raise_(EMS_RED)
+        src, lit, shown = state()
+        res.check(src == red and lit and shown, "%s an alarm cuts a callout" % label, (src, lit, shown))
+        errs = d.js_errors()
+        res.check(not errs, "%s callout group no JS errors" % label, errs[:1])
+
+
 def main():
     res = Result()
     for label, width, height in PANELS:
@@ -391,6 +454,7 @@ def main():
         check_alert_list(res, label, width, height)
         check_alert_replay(res, label, width, height)
         check_alert_tts_sound(res, label, width, height)
+        check_callout_group(res, label, width, height)
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0
 

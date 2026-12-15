@@ -265,6 +265,8 @@ Today only the alerts raised by an engine rule and "EMS data lost" have a condit
 #### `ws://…/alerts`
 One alert, with the fields above, each time an alert is raised. Nothing is sent when an alert changes: a client sounds an alarm for every frame, so a client that wants the state reads `/getAlerts`.
 
+**Callouts.** A mapping row with `"Transient": true` (the radar altimeter heights `EVENT_TYPE_RALT_500` … `_10` and `_MINIMUMS`) is raised like any other: it has an `Id`, is sent here, played on the Pi and written to the flight log, but it never enters `/getAlerts` (RB-HLR-ALR-360). A row with `"Group": "<toggle>"` plays on a display only while that display's Switchboard flag is on (`AUDIO_STATUS_AGL` is Settings › Audio "Altitude Callouts", on when never set), lights no bell, shows no balloon and never cuts the sound of an alert without a group (RB-HLR-ALR-370). A producer that wants the recorded voice and not rbvoice sends `"Tts": ""`: an absent `Tts` takes the row's `Text`, which rbvoice speaks and the display then leaves silent (RB-HLR-ALR-350). Find a type by its `Id` in `/settings/alertsMapping.json` (`en-US`), never by number: rows are appended as features are added. Plan: [tech-debt/radar-altimeter.md](tech-debt/radar-altimeter.md).
+
 ---
 
 ### Weather (METAR / TAF)
