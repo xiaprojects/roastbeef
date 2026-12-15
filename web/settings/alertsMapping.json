@@ -179,6 +179,90 @@
       "Id": "EVENT_TYPE_SYSTEM_DANGER_TRAFFIC",
       "Icon": "danger",
       "Sound": "danger"
+    },
+    {
+      "Text": "External navigation lost",
+      "Id": "EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST",
+      "Icon": "warning",
+      "Sound": "generic_warning"
+    },
+    {
+      "Text": "Five hundred",
+      "Id": "EVENT_TYPE_RALT_500",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_500",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Two hundred",
+      "Id": "EVENT_TYPE_RALT_200",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_200",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "One hundred",
+      "Id": "EVENT_TYPE_RALT_100",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_100",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Fifty",
+      "Id": "EVENT_TYPE_RALT_50",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_50",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Forty",
+      "Id": "EVENT_TYPE_RALT_40",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_40",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Thirty",
+      "Id": "EVENT_TYPE_RALT_30",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_30",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Twenty",
+      "Id": "EVENT_TYPE_RALT_20",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_20",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Ten",
+      "Id": "EVENT_TYPE_RALT_10",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_10",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Minimums",
+      "Id": "EVENT_TYPE_RALT_MINIMUMS",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_MINIMUMS",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Radar altimeter failed",
+      "Id": "EVENT_TYPE_RALT_FAIL",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_RALT_FAIL"
     }
   ],
   "it-IT": [
@@ -361,6 +445,90 @@
       "Id": "EVENT_TYPE_SYSTEM_DANGER_TRAFFIC",
       "Icon": "danger",
       "Sound": "danger"
+    },
+    {
+      "Text": "Navigazione esterna persa",
+      "Id": "EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST",
+      "Icon": "warning",
+      "Sound": "generic_warning"
+    },
+    {
+      "Text": "Cinquecento",
+      "Id": "EVENT_TYPE_RALT_500",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_500_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Duecento",
+      "Id": "EVENT_TYPE_RALT_200",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_200_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Cento",
+      "Id": "EVENT_TYPE_RALT_100",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_100_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Cinquanta",
+      "Id": "EVENT_TYPE_RALT_50",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_50_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Quaranta",
+      "Id": "EVENT_TYPE_RALT_40",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_40_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Trenta",
+      "Id": "EVENT_TYPE_RALT_30",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_30_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Venti",
+      "Id": "EVENT_TYPE_RALT_20",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_20_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Dieci",
+      "Id": "EVENT_TYPE_RALT_10",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_10_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Minimi",
+      "Id": "EVENT_TYPE_RALT_MINIMUMS",
+      "Icon": "info",
+      "Sound": "EVENT_TYPE_RALT_MINIMUMS_IT",
+      "Group": "AUDIO_STATUS_AGL",
+      "Transient": true
+    },
+    {
+      "Text": "Radioaltimetro guasto",
+      "Id": "EVENT_TYPE_RALT_FAIL",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_RALT_FAIL_IT"
     }
   ]
 }
