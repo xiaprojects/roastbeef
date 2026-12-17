@@ -983,6 +983,20 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             }
         }
 
+        // Airfield and traffic names are solid text meshes that read correctly only
+        // from their +Z side: from the other side they show mirrored (a southbound
+        // final saw LIQN backwards). Each frame every label turns about the vertical
+        // to face the camera, so it stays upright in the world and readable from
+        // any direction.
+        faceLabelsToCamera(items) {
+            const cam = this.camera.position;
+            for (const item of items) {
+                const label = item.referenceLabel;
+                if (label == null) continue;
+                label.rotation.set(0, Math.atan2(cam.x - label.position.x, cam.z - label.position.z), 0);
+            }
+        }
+
         // The sun stays at relativeAzimuth from the heading (front left by default),
         // elevation degrees up, so the relief is lit the same way on every heading.
         // It sits over the point the camera looks at, which the shadow box covers.
@@ -2243,6 +2257,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
         }
 
         rendering.updateSun(item.direction || 0);
+        rendering.faceLabelsToCamera(resources.items);
         rendering.renderer.render(rendering.scene, rendering.camera);
     }
 
