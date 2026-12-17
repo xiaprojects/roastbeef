@@ -591,6 +591,67 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
                                        ALTITUDE_TAPE_CQMIN_PER_FT, ALTITUDE_TREND_BLANK);
   }
 
+  // Selected altitude (the altitude bug, docs/tech-debt/voice-alerts.md step 4b): a
+  // magenta bug on the altitude tape, parked at the end of the tape while the altitude
+  // is off its scale, and its value above the tape. 0 is off. It is kept by
+  // servicesituation.js on the daemon's bridge (selected_altitude_ft), where the ALTSEL
+  // callout reads it, so every display shows the same one.
+  //   knob: PREV / NEXT -100 / +100 ft, TAP set to the present altitude, or off
+  //   touch: - and + beside the value, the value itself as TAP
+  $scope.SelAlt = { "set": false, "value": 0, "text": "----", "top": "50%", "parked": false };
+  function updateSelectedAltitude(situation) {
+    placeSelectedAltitude(situation.SelectedAltitudeFt > 0 ? situation.SelectedAltitudeFt : 0);
+  }
+  // A press shows at once, without waiting for the next situation frame
+  function placeSelectedAltitude(value) {
+    const offset = (value - $scope.Altimeter.altitude) * ALTITUDE_TAPE_CQMIN_PER_FT;
+    const shown = Math.max(-SELALT_BUG_MAX_CQMIN, Math.min(SELALT_BUG_MAX_CQMIN, offset));
+    $scope.SelAlt = {
+      "set": value > 0,
+      "value": value,
+      "text": value > 0 ? String(value) : "----",
+      "top": "calc(50% - " + shown.toFixed(2) + "cqmin)",
+      "parked": shown != offset
+    };
+  }
+  function selectedAltitudeSet(value) {
+    placeSelectedAltitude(value);
+    dispatchEvent(new CustomEvent("SituationUpdatedByPilot", { detail: { SelectedAltitudeFt: value } }));
+  }
+  // A step from off starts from the present altitude; 100 ft steps on the hundreds
+  $scope.selAltStep = (direction) => {
+    if(!$scope.SelAlt.set && !$scope.Altimeter.valid) {
+      return; // nothing to start from
+    }
+    const base = $scope.SelAlt.set ? $scope.SelAlt.value : selectedAltitudeRound($scope.Altimeter.altitude);
+    const value = selectedAltitudeRound(base) + direction * SELALT_STEP_FT;
+    selectedAltitudeSet(Math.max(SELALT_MIN_FT, Math.min(SELALT_MAX_FT, value)));
+  };
+  // TAP: on, at the present altitude, or off; with no altitude it stays off
+  $scope.selAltTap = () => {
+    if($scope.SelAlt.set) {
+      selectedAltitudeSet(0);
+    }
+    else if($scope.Altimeter.valid) {
+      selectedAltitudeSet(Math.max(SELALT_MIN_FT, Math.min(SELALT_MAX_FT, selectedAltitudeRound($scope.Altimeter.altitude))));
+    }
+  };
+  // The knob reaches only the routed plate (SixPackInstrument), never a copy
+  // inside the sixpack or the synthetic view
+  $scope.knob = (key) => {
+    switch (key) {
+      case KEYPAD_MAPPING_PREV:
+        $scope.selAltStep(-1);
+        break;
+      case KEYPAD_MAPPING_NEXT:
+        $scope.selAltStep(1);
+        break;
+      case KEYPAD_MAPPING_TAP:
+        $scope.selAltTap();
+        break;
+    }
+  };
+
   if($scope.$parent.hasOwnProperty("$parent")
     && $scope.$parent.$parent.hasOwnProperty("instruments")) {
     $scope.Attitude.standalone = false;
@@ -644,6 +705,7 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
       updateFlightPathMarker(situation);
       updateSpeedTrend(situation);
       updateAltitudeTrend(situation);
+      updateSelectedAltitude(situation);
     }
   };
   if(window.situation !== undefined) {
@@ -939,6 +1001,15 @@ const SPEED_TREND_BLANK = 2;      // pilot units in six seconds
 // The altitude vector is the vertical speed over six seconds, blanked where the
 // attitude plate's VSI digits are (VSI_DIGITS_FROM, 100 fpm): 10 ft in six seconds
 const ALTITUDE_TREND_BLANK = 100 * TREND_SECONDS / 60;
+// Selected altitude: the bug parks this far from the pointer line, the ends of the
+// visible tape (the VSI strip, 18 % to 82 %); the pilot sets it in 100 ft steps
+const SELALT_BUG_MAX_CQMIN = 30;
+const SELALT_STEP_FT = 100;
+const SELALT_MIN_FT = 100;
+const SELALT_MAX_FT = 30000;
+function selectedAltitudeRound(feet) {
+  return Math.round(feet / SELALT_STEP_FT) * SELALT_STEP_FT;
+}
 function trendVector(change, cqminPerUnit, blank) {
   if(!isFinite(change) || Math.abs(change) < blank) {
     return { "valid": false, "top": "50%", "height": "0cqmin", "pegged": false, "up": true };

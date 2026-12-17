@@ -147,6 +147,17 @@
             <div class="attitude-trend attitude-altitude-trend" ng-if="Attitude.standalone==true && AltitudeTrend.valid==true"
                  ng-class="{'attitude-trend-pegged': AltitudeTrend.pegged==true, 'attitude-trend-down': AltitudeTrend.up==false}"
                  style="top: {{AltitudeTrend.top}};height: {{AltitudeTrend.height}};"></div>
+            <!-- Selected altitude: the magenta bug on the outer edge of the altitude
+                 tape, hollow while parked at an end of the tape, and the value above
+                 the tape with - and + beside it. Above 35 % of the height, clear of the
+                 east navigation FAB (35 to 60 %), and inside the round panel's circle. -->
+            <div class="attitude-selalt-bug" ng-if="Attitude.standalone==true && SelAlt.set==true && Altimeter.valid==true"
+                 ng-class="{'attitude-selalt-bug-parked': SelAlt.parked==true}" style="top: {{SelAlt.top}};"></div>
+            <div class="attitude-selalt" ng-if="Attitude.standalone==true">
+              <div class="attitude-selalt-step" id="attitude-selalt-down" ng-click="selAltStep(-1)">&minus;</div>
+              <div class="attitude-selalt-value" id="attitude-selalt-value" ng-class="{'attitude-selalt-off': SelAlt.set==false}" ng-click="selAltTap()">{{SelAlt.text}}</div>
+              <div class="attitude-selalt-step" id="attitude-selalt-up" ng-click="selAltStep(1)">+</div>
+            </div>
             <div class="attitude-speed" ng-if="Attitude.standalone==true" ng-class="{'attitude-fail-text': gpsNoFix && Speed.sourceName == 'GS'}">
               {{Speed.speed}}
               <div class="attitude-speed-source">{{Speed.unit}}<br/>{{Speed.sourceName}}</div>

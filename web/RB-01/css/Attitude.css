@@ -893,6 +893,68 @@
     width: 0.8cqmin;
 }
 
+/* Selected altitude bug: a magenta notch on the outer edge of the altitude tape,
+   centred on its value (SelAlt.top); hollow when parked at an end of the tape */
+.attitude-selalt-bug {
+    position: absolute;
+    right: 0;
+    width: 2cqmin;
+    height: 5cqmin;
+    margin-top: -2.5cqmin;
+    box-sizing: border-box;
+    background-color: #ff00ff;
+    border: 0.5cqmin solid #ff00ff;
+    filter: drop-shadow(0 0 0.4cqmin #000000);
+    transition: top 0.3s ease-out;
+    pointer-events: none;
+}
+
+.attitude-selalt-bug-parked {
+    background-color: transparent;
+}
+
+/* Selected altitude row above the altitude tape: - value +. Its bottom stays above
+   35 % of the height, its right end clear of the east FAB (10 % of the width, at most
+   72 px) and inside the round panel's circle. */
+.attitude-selalt {
+    position: absolute;
+    right: 12%;
+    top: 27%;
+    height: 6.5cqmin;
+    display: flex;
+    align-items: stretch;
+    gap: 0.6cqmin;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-weight: bolder;
+}
+
+.attitude-selalt-value,
+.attitude-selalt-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #000000;
+    border-radius: 1cqmin;
+    color: #ff00ff;
+    cursor: pointer;
+}
+
+.attitude-selalt-value {
+    min-width: 13cqmin;
+    padding: 0 1cqmin;
+    font-size: 4.5cqmin;
+}
+
+.attitude-selalt-step {
+    width: 6.5cqmin;
+    font-size: 5cqmin;
+    color: #ffffff;
+}
+
+.attitude-selalt-off {
+    color: #8c8c8c;
+}
+
 /* Pegged: an arrowhead at the tip, the value is past the end of the vector */
 .attitude-trend-pegged::after {
     content: "";
