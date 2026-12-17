@@ -259,8 +259,9 @@ Every alert raised since the daemon started, oldest first, as an array.
 | `TimestampEnd` | When its condition was last seen. The same as `Timestamp` for a one-shot event. `TimestampEnd - Timestamp` is the overall duration, which counts the gaps of a condition that came back. |
 | `Active` | The condition has not been seen to go. It clears when an EMS update finds the rule out of that colour, not when the updates stop. Always false for a one-shot event. |
 | `ActiveSeconds` | Time actually spent in the condition, without those gaps |
+| `DaemonPlays` | The daemon plays the alert's sound on the aircraft's audio, so a display plays no sound for it (TER-500). True only for a terrain alert while `Audio_Enabled` is on, its row has a sound and the sounds folder is there; false for every other alert. Absent from an older daemon. |
 
-Today only the alerts raised by an engine rule and "EMS data lost" have a condition to follow. The times use the system clock, so a duration spanning a GPS clock step can be off.
+Today only the alerts raised by a rule and "EMS data lost" have a condition to follow. The rules include the callouts (`BANK`, `OVERSPEED`, `LOWSPEED`, `ALTSEL`, rows `EVENT_TYPE_<RULE>_<COLOUR>` with a `Group`), which read probes the daemon publishes once a second in flight (`main/callouts.go`): `attitude_bank`, `speed_kt`, `speed_low_kt` and `altitude_selected_dev_ft`. They are in `GET /getEMS` and the `/ems` socket like any probe, but not in the flight log's EMS table. `altitude_selected_dev_ft` is published only once the selected altitude is captured: the HMI's altitude bug posts it to `POST /bridge/float` as `{"selected_altitude_ft": <feet on the QNH>}`, 0 for off, and the daemon compares it with the baro altitude on the bridge's `qnh`. The times use the system clock, so a duration spanning a GPS clock step can be off.
 
 #### `ws://…/alerts`
 One alert, with the fields above, each time an alert is raised. Nothing is sent when an alert changes: a client sounds an alarm for every frame, so a client that wants the state reads `/getAlerts`.

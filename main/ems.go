@@ -86,6 +86,51 @@ type EMSRule struct {
 	// Alert false keeps the rule for rbvoice answers only, for a rule that would repeat
 	// the alert of another (an average next to the max of the same probes). Missing is true.
 	Alert *bool `json:"alert,omitempty"`
+	// Hysteresis: a rule leaves a colour for a less severe one only once the value is past
+	// that colour's band by this much; a more severe colour is still taken at its edge.
+	// Missing or 0 is no hysteresis, as for the engine rules (voice-alerts.md step 4).
+	Hysteresis float32 `json:"hysteresis,omitempty"`
+	// RepeatSeconds: the time before the same rule and colour may raise a new alert after
+	// leaving it. Missing or 0 is EMS_RULE_ALERT_INTERVAL (voice-alerts.md step 4).
+	RepeatSeconds float64 `json:"repeatSeconds,omitempty"`
+}
+
+// repeatInterval is the time before the rule raises a new alert of a colour it left:
+// repeatSeconds, or EMS_RULE_ALERT_INTERVAL without it
+func (rule EMSRule) repeatInterval() time.Duration {
+	if rule.RepeatSeconds > 0 {
+		return time.Duration(rule.RepeatSeconds * float64(time.Second))
+	}
+	return EMS_RULE_ALERT_INTERVAL
+}
+
+// ruleSeverity orders the colours, green the least severe
+func ruleSeverity(color string) int {
+	switch color {
+	case "red":
+		return 3
+	case "yellow":
+		return 2
+	case "green":
+		return 1
+	}
+	return 0
+}
+
+// ruleColorHeld is the colour of value for a rule that was old: ruleColor(), except that a
+// move to a less severe colour waits until value is past every band of old by the rule's
+// hysteresis. Without hysteresis it is ruleColor().
+func ruleColorHeld(rule EMSRule, value float32, old string) string {
+	color := ruleColor(rule, value)
+	if rule.Hysteresis <= 0 || color == "" || ruleSeverity(color) >= ruleSeverity(old) {
+		return color
+	}
+	for _, band := range rule.Colors {
+		if band.Color == old && value >= band.Min-rule.Hysteresis && value <= band.Max+rule.Hysteresis {
+			return old
+		}
+	}
+	return color
 }
 
 // alertTypeFor is the event type the rule raises in color, yellow or red: the
@@ -141,6 +186,7 @@ func (emsInstance *EMSStratuxPlugin) InitFunc() bool {
 	emsInstance.loadRules(STRATUX_WWW_DIR + "settings/" + EMS_RULES_JSON_NAME)
 	emsInstance.emsIsSendingData = true
 	go emsInstance.ListenerFunc()
+	go emsInstance.calloutsLoop()
 	return true
 }
 
@@ -283,8 +329,9 @@ func ruleColor(rule EMSRule, value float32) string {
 // updated, which moves its end. Leaving the color closes the alert, and green raises nothing.
 // A value outside every band neither confirms nor clears.
 // A rule with "alert": false is left to rbvoice and skipped here.
-// The same alert is not raised again within EMS_RULE_ALERT_INTERVAL: it is reopened with the same
-// Id, nothing is sent to the display and the display decides if to replay the alarm from Active.
+// The same alert is not raised again within the rule's repeatSeconds (EMS_RULE_ALERT_INTERVAL
+// without it): it is reopened with the same Id, nothing is sent to the display and the display
+// decides if to replay the alarm from Active. A rule's hysteresis holds a colour, see ruleColorHeld().
 // It takes emsDataMutex itself, do not call it with the mutex held. The alerts are pushed with the
 // mutex held, so that an Id is stored before the next frame reads it. alerts never takes it.
 func (emsInstance *EMSStratuxPlugin) validateRules() {
@@ -305,11 +352,11 @@ func (emsInstance *EMSStratuxPlugin) evaluateRules(only map[string]bool) {
 		if !ok {
 			continue
 		}
-		color := ruleColor(rule, value)
+		old := emsInstance.ruleColors[rule.Name]
+		color := ruleColorHeld(rule, value, old)
 		if color == "" {
 			continue
 		}
-		old := emsInstance.ruleColors[rule.Name]
 		emsInstance.ruleColors[rule.Name] = color
 		// The old color first: a rule never shows two active alerts
 		if color != old && (old == "yellow" || old == "red") {
@@ -319,7 +366,7 @@ func (emsInstance *EMSStratuxPlugin) evaluateRules(only map[string]bool) {
 			continue
 		}
 		ident := "ems-" + rule.Name + "-" + color
-		if color != old && time.Since(emsInstance.ruleAlertTimes[ident]) >= EMS_RULE_ALERT_INTERVAL {
+		if color != old && time.Since(emsInstance.ruleAlertTimes[ident]) >= rule.repeatInterval() {
 			emsInstance.ruleAlertTimes[ident] = time.Now()
 			alertType := rule.alertTypeFor(color)
 			emsInstance.ruleAlertIds[ident] = alerts.pushEventByIdent(ident, Alert{Type: alertType, Title: fmt.Sprintf("%s %s %.0f", rule.Name, color, value), Timestamp: time.Now(), Active: true})
@@ -348,10 +395,15 @@ func (emsInstance *EMSStratuxPlugin) checkFeed() {
 	}
 }
 
-// ruleInAlarm tells if any rule is yellow or red. Call it with emsDataMutex held.
+// ruleInAlarm tells if any rule is yellow or red, the callout rules left out: a bank angle
+// says nothing of the engine data. Call it with emsDataMutex held.
 func (emsInstance *EMSStratuxPlugin) ruleInAlarm() bool {
-	for _, color := range emsInstance.ruleColors {
-		if color == "yellow" || color == "red" {
+	callout := make(map[string]bool)
+	for _, rule := range emsInstance.rules {
+		callout[rule.Name] = ruleReadsOnlyCallouts(rule)
+	}
+	for name, color := range emsInstance.ruleColors {
+		if (color == "yellow" || color == "red") && !callout[name] {
 			return true
 		}
 	}
@@ -418,7 +470,9 @@ func (emsInstance *EMSStratuxPlugin) publishInternal(values map[string]float32) 
 		}
 		emsInstance.emsData[key] = v
 		changed = true
-		logEMS(EMSDataLogger{time.Now(), key, v})
+		if emsProbeLogged(key) {
+			logEMS(EMSDataLogger{time.Now(), key, v})
+		}
 		if !had || !wasReceived || emsInstance.emsDataMax[key] < v {
 			emsInstance.emsDataMax[key] = v
 		}

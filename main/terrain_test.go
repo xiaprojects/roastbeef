@@ -16,6 +16,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"math"
 	"net/http/httptest"
 	"os"
@@ -772,13 +773,132 @@ func TestTerrainUnavailableIsAnnouncedOnceInAFlight(t *testing.T) {
 	if n := unavailable(); n != 1 {
 		t.Fatalf("%d unavailable alerts after a slow moment in flight, want 1", n)
 	}
-	// Landed at the field: the next flight announces it again
-	r.fly(43, 12, 0, 10, 0, 0)
+	// Landed: on the ground (slow for 10 s, TERRAIN_PHASE_HOLD), the next flight announces it again
+	for i := 0; i <= 10; i++ {
+		r.fly(43, 12, 0, 10, 0, 0)
+	}
 	r.fly(43.1, 12, 3000, 120, 0, 0)
 	r.now = r.now.Add(time.Minute)
 	poor(120)
 	if n := unavailable(); n != 2 {
 		t.Fatalf("%d unavailable alerts after a landing and a new flight, want 2", n)
+	}
+}
+
+// B5 (rank 1 brief): a slow moment in the field box, a slow circuit, is not a landing and
+// does not re-arm the once-a-flight unavailable alert. Landed is the GROUND phase: slow for
+// TERRAIN_PHASE_HOLD.
+func TestTerrainASlowCircuitNearTheFieldIsNotALanding(t *testing.T) {
+	r := newTerrainRig(t, flat, `[{"Lat": 43, "Lon": 12, "Ele": 0}]`)
+	poor := func() {
+		r.fix(43.1, 12, 3000, 120, 0, 0)
+		mySituation.GPSVerticalAccuracy = 40
+		terrain.evaluate(r.now)
+	}
+	r.fly(43.1, 12, 3000, 120, 0, 0)
+	poor()
+	if n := len(terrainAlerts()); n != 1 {
+		t.Fatalf("%d alerts, want the unavailable alert", n)
+	}
+	// Within 2 NM and 500 ft of the field, below the minimum speed for 5 s
+	for i := 0; i < 5; i++ {
+		r.fly(43.005, 12, 400, 40, 0, 0)
+	}
+	r.fly(43.01, 12, 600, 90, 0, 0)
+	r.now = r.now.Add(time.Minute)
+	poor()
+	if got := terrainAlerts(); len(got) != 1 {
+		t.Fatalf("alerts %+v after a slow circuit, want the one unavailable alert of the flight", got)
+	}
+}
+
+// B3 (rank 1 brief): with no baro rate, the GPS slope needs TERRAIN_SLOPE_SAMPLES fixes.
+// While it fills, at a start or a restart in flight, the function reports NO_RATE and
+// announces nothing.
+func TestTerrainNoRateWhileTheSlopeFillsIsNotAnnounced(t *testing.T) {
+	r := newTerrainRig(t, flat, "[]")
+	for i := 0; i < TERRAIN_SLOPE_SAMPLES; i++ {
+		r.fix(43, 12, 3000, 120, 0, 0)
+		mySituation.BaroSourceType = BARO_TYPE_ADSBESTIMATE
+		terrain.evaluate(r.now)
+		if i < TERRAIN_SLOPE_SAMPLES-1 {
+			r.wantState(TERRAIN_STATE_UNAVAILABLE, TERRAIN_NO_RATE)
+		}
+	}
+	r.wantState(TERRAIN_STATE_CLEAR, "")
+	if got := terrainAlerts(); len(got) != 0 {
+		t.Fatalf("alerts %+v while the GPS slope filled, want none", got)
+	}
+	// A real loss in flight is still announced
+	r.fix(43, 12, 3000, 120, 0, 0)
+	mySituation.GPSVerticalAccuracy = 40
+	terrain.evaluate(r.now)
+	if got := terrainAlerts(); len(got) != 1 || got[0].Type != EVENT_TYPE_TERRAIN_UNAVAILABLE {
+		t.Fatalf("alerts %+v on a poor fix, want the unavailable alert", got)
+	}
+	// An unavailable alert already open stays open while the slope fills again
+	r.fix(43, 12, 3000, 120, 0, 0)
+	mySituation.BaroSourceType = BARO_TYPE_ADSBESTIMATE
+	terrain.evaluate(r.now)
+	r.wantState(TERRAIN_STATE_UNAVAILABLE, TERRAIN_NO_RATE)
+	if got := terrainAlerts(); len(got) != 1 || !got[0].Active {
+		t.Fatalf("alerts %+v, want the unavailable alert still open", got)
+	}
+}
+
+// B2 (rank 1 brief), TER-450: a warning that falls back to a caution, with no caution in
+// the last 10 s, goes on as a caution with no new sound: the caution is listed, not sent to
+// the display or a voice, and not played.
+func TestTerrainAWarningFallingBackToACautionMakesNoNewSound(t *testing.T) {
+	r := newTerrainRig(t, func(lat, lon float64) int16 { return cautionBand(lat, lon) + warningBand(lat, lon) }, "[]")
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.wantState(TERRAIN_STATE_WARNING, "")
+	if s := sent(t); len(s) != 1 || s[0].Type != EVENT_TYPE_TERRAIN_WARNING {
+		t.Fatalf("the display was sent %+v, want the warning", s)
+	}
+	// 0.01° south the warning band is beyond 30 s, the caution band still ahead
+	r.fly(terrainScenarioLat-0.01, 12, terrainScenarioFt, 120, 0, 0)
+	r.wantState(TERRAIN_STATE_CAUTION, "")
+	got := terrainAlerts()
+	if len(got) != 2 || got[0].Type != EVENT_TYPE_TERRAIN_WARNING || got[0].Active ||
+		got[1].Type != EVENT_TYPE_TERRAIN_CAUTION || !got[1].Active {
+		t.Fatalf("alerts %+v, want the warning closed and a caution open", got)
+	}
+	if got[1].Tts != "" {
+		t.Errorf("the caution after the warning has Tts %q, want silent", got[1].Tts)
+	}
+	if s := sent(t); len(s) != 0 {
+		t.Errorf("the display was sent %+v for the warning falling back, want nothing", s)
+	}
+	// The caution goes on as one alert, and a warning again is announced
+	r.fly(terrainScenarioLat-0.01, 12, terrainScenarioFt, 120, 0, 0)
+	if got := terrainAlerts(); len(got) != 2 || !got[1].Active {
+		t.Fatalf("alerts %+v, want the same caution going on", got)
+	}
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.wantState(TERRAIN_STATE_WARNING, "")
+	if s := sent(t); len(s) != 0 {
+		t.Errorf("the display was sent %+v for a warning back within 10 s, want nothing (TER-190)", s)
+	}
+}
+
+// B1 (rank 1 brief): in a -trace replay the alert function is not started. The evaluation
+// goes on into the status, and no alert is pushed: no "too early" in the log.
+func TestTerrainWithoutTheAlertFunctionReportsAndPushesNothing(t *testing.T) {
+	r := newTerrainRig(t, cautionBand, "[]")
+	alerts = AlertsStratuxPlugin{} // as in -trace mode: InitFunc never ran
+	var logged strings.Builder
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.fly(terrainScenarioLat, 12, terrainScenarioFt, 120, 0, 0)
+	r.wantState(TERRAIN_STATE_CAUTION, "")
+	r.fly(terrainScenarioLat, 12, 2000, 120, 0, 0)
+	r.wantState(TERRAIN_STATE_CLEAR, "")
+	if strings.Contains(logged.String(), "too early") {
+		t.Errorf("the log has %q, want no push without the alert function", logged.String())
 	}
 }
 

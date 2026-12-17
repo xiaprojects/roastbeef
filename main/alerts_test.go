@@ -817,3 +817,66 @@ func TestEveryCalloutRowNamesAKnownDisplayFlagInEveryLanguage(t *testing.T) {
 		t.Error("no grouped row in the mapping: the radar altimeter callouts are missing")
 	}
 }
+
+// TER-500 (rank 1 brief B6): a terrain alert tells the displays to keep silent while the
+// daemon plays it: Audio_Enabled on, a sound in its row and the sounds folder there. Any
+// other alert, or a terrain alert the daemon cannot play, is played by the displays as before.
+func TestTheDaemonAloneSoundsATerrainAlertWhileItPlaysSounds(t *testing.T) {
+	withAlerts(t)
+	soundsFolders(t)
+	globalSettings.Audio_SoundsDir = "RB-01/sounds"
+	for _, c := range []struct {
+		alertType int
+		sound     string
+		audio     bool
+		dir       string
+		want      bool
+	}{
+		{EVENT_TYPE_TERRAIN_CAUTION, "terrain_caution", true, "RB-01/sounds", true},
+		{EVENT_TYPE_TERRAIN_WARNING, "terrain_warning", true, "RB-01/sounds", true},
+		{EVENT_TYPE_TERRAIN_UNAVAILABLE, "terrain_unavailable", true, "RB-01/sounds", true},
+		{EVENT_TYPE_TERRAIN_WARNING, "terrain_warning", false, "RB-01/sounds", false},
+		{EVENT_TYPE_TERRAIN_WARNING, "", true, "RB-01/sounds", false},
+		{EVENT_TYPE_TERRAIN_WARNING, "terrain_warning", true, "nosuchfolder", false},
+		{EVENT_TYPE_EMS_RULE_RED, "danger", true, "RB-01/sounds", false},
+		{EVENT_TYPE_SYSTEM_DANGER, "danger", true, "RB-01/sounds", false},
+	} {
+		globalSettings.Audio_Enabled, globalSettings.Audio_SoundsDir = c.audio, c.dir
+		if got := alertDaemonPlays(c.alertType, c.sound); got != c.want {
+			t.Errorf("type %d sound %q Audio_Enabled %v folder %s: DaemonPlays %v, want %v", c.alertType, c.sound, c.audio, c.dir, got, c.want)
+		}
+	}
+	// On the list and on the socket, with Audio_Enabled off: false
+	globalSettings.Audio_Enabled = false
+	alerts.pushEvent(Alert{Type: EVENT_TYPE_TERRAIN_WARNING, Timestamp: time.Now(), Active: true})
+	raw, _ := json.Marshal(queued()[0])
+	if !strings.Contains(string(raw), `"DaemonPlays":false`) {
+		t.Errorf("%s: want the DaemonPlays key, false with Audio_Enabled off", raw)
+	}
+	if s := sent(t); len(s) != 1 || s[0].DaemonPlays {
+		t.Errorf("the display was sent %+v, want DaemonPlays false", s)
+	}
+}
+
+// A quiet alert (TER-450: a terrain warning going on as a caution) is listed and written to
+// the flight log, but not sent on /alerts, where every frame sounds, and it has no Tts.
+func TestAQuietAlertIsListedButNotSounded(t *testing.T) {
+	withAlerts(t)
+	ch := withFlightLog(t, true)
+	ttsMapping()
+	// Type 1 has a Text, which an ordinary alert would be given to speak
+	id := alerts.pushEvent(Alert{Type: 1, Title: "Terrain ahead", Timestamp: time.Now(), Active: true}.quiet())
+	got := queued()
+	if id == -1 || len(got) != 1 || got[0].Id != id || !got[0].Active || got[0].Tts != "" {
+		t.Fatalf("list %+v, Id %d: want the alert listed, active, with no Tts", got, id)
+	}
+	if s := sent(t); len(s) != 0 {
+		t.Errorf("the display was sent %+v, want nothing", s)
+	}
+	if rows := alertRows(t, ch); len(rows) != 1 {
+		t.Errorf("%d flight log rows, want the raise", len(rows))
+	}
+	if raw, _ := json.Marshal(got[0]); strings.Contains(string(raw), "silent") {
+		t.Errorf("%s leaks the internal flag", raw)
+	}
+}

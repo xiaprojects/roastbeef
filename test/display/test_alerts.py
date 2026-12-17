@@ -30,7 +30,7 @@ from plates import Display, Result
 PANELS = [("480x480", 480, 480), ("1280x800", 1280, 800)]
 
 # Event types of web/settings/alertsMapping.json, one per severity
-TIMER, EMS_YELLOW, EMS_RED = 2, 14, 15
+TIMER, EMS_YELLOW, EMS_RED, TERRAIN_WARNING = 2, 14, 15, 18
 LEVELS = [
     ("danger", EMS_RED, "OILAVG red 125", "rgb(196, 0, 0)", "rgb(255, 255, 255)"),
     ("warning", EMS_YELLOW, "CHTMAX yellow 190", "rgb(255, 196, 0)", "rgb(0, 0, 0)"),
@@ -383,6 +383,59 @@ def check_alert_tts_sound(res, label, width, height):
         res.check(not errs, "%s tts sound no JS errors" % label, errs[:1])
 
 
+def check_terrain_daemon_plays(res, label, width, height):
+    """TER-500 (rank 1 brief B6): a terrain alert the daemon plays on the aircraft's audio
+    (DaemonPlays true) shows its balloon here with no sound, so two speakers never play it out
+    of step; the replay of one that comes back too. DaemonPlays false or absent (an older
+    daemon, or Audio_Enabled off) plays as before."""
+    warning = listed(15000000, TERRAIN_WARNING, "Terrain ahead, pull up", active=True)
+
+    with Display(window="%d,%d" % (width, height)) as d:
+        d.srv.rest["/getAlerts"] = [dict(warning, Tts="", DaemonPlays=True)]
+        boot(d, width, height)
+        d.show("attitude", "#attitude-rollpitch", timeout=20)
+        d.page.eval("localStorage.setItem('Display_Audio_Alerts_Enabled', 'true')")
+
+        def sound(frame):
+            clear(d)
+            d.page.eval("document.getElementById('audioproxy').removeAttribute('src')")
+            d.srv.push("/alerts", dict({"Type": TERRAIN_WARNING, "Title": "Terrain ahead, pull up",
+                                        "Timestamp": "2026-11-04T10:00:00Z", "Tts": ""}, **frame))
+            d.page.pump(0.3)
+            b = balloon(d)
+            src = d.page.eval("document.getElementById('audioproxy').getAttribute('src')")
+            return b is not None and b["text"] == "Terrain ahead, pull up", src
+
+        pull_up = "sounds/EVENT_TYPE_TERRAIN_WARNING.mp3"
+        shown, src = sound({"DaemonPlays": True})
+        res.check(shown and src is None, "%s terrain, the daemon plays it: balloon, no sound" % label,
+                  (shown, src))
+        shown, src = sound({"DaemonPlays": False})
+        res.check(shown and src == pull_up, "%s terrain, the daemon does not play it: the sound plays" % label,
+                  (shown, src))
+        shown, src = sound({})
+        res.check(shown and src == pull_up, "%s terrain from an older daemon: the sound plays" % label,
+                  (shown, src))
+
+        # The replay of an alert that comes back follows the same rule
+        clear(d)
+        d.page.eval("ALERT_REPLAY_CLEAR_SECONDS = 1")
+        d.srv.set_rest("/getAlerts", [dict(warning, Tts="", DaemonPlays=True, Active=False)])
+        poll(d)
+        poll(d)
+        poll(d)
+        d.page.eval("document.getElementById('audioproxy').removeAttribute('src')")
+        d.srv.set_rest("/getAlerts", [dict(warning, Tts="", DaemonPlays=True)])
+        poll(d)
+        b = balloon(d)
+        src = d.page.eval("document.getElementById('audioproxy').getAttribute('src')")
+        res.check(b is not None and src is None,
+                  "%s a replayed terrain alert the daemon plays: balloon, no sound" % label, (b and b["text"], src))
+
+        errs = d.js_errors()
+        res.check(not errs, "%s terrain daemon plays no JS errors" % label, errs[:1])
+
+
 # Covers: RB-HLR-ALR-370
 def check_callout_group(res, label, width, height):
     """A grouped row (a radar altimeter callout) plays only while the display's flag for its group
@@ -454,6 +507,7 @@ def main():
         check_alert_list(res, label, width, height)
         check_alert_replay(res, label, width, height)
         check_alert_tts_sound(res, label, width, height)
+        check_terrain_daemon_plays(res, label, width, height)
         check_callout_group(res, label, width, height)
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0

@@ -3,7 +3,9 @@
 Plan for rank 1 of the agreed priorities (`docs/product/competitor-features.md`, "Voice
 callouts wired to events, engine limit alerts included").
 
-**Status: plan, 2026-12-09, owner's decisions recorded. Nothing built.**
+**Status: plan, 2026-12-09, owner's decisions recorded. Step 3 built 2026-12-15, steps 4 and 4b
+built 2026-12-17 (uncommitted, not on the bench, not flown); the four rules are not in
+`../rbvoice` yet. Steps 1–2 for the engine rows still open. Built state: "Built 2026-12-17" below.**
 
 ## Owner's decisions (2026-12-09)
 
@@ -12,8 +14,9 @@ callouts wired to events, engine limit alerts included").
 2. **Rules only, a single source of truth.** Every callout is a rule in
    `rbvoice-aircraft-rules.json`. Its thresholds are written only there, the speed limits
    included, with no copy in `aircraft.json` and no test that compares the two.
-3. **Selected altitude is a rule too:** it has a name, `ALTSEL`, and its code goes in the same Go file as the other
-   rules, `main/ems.go`.
+3. **Selected altitude is a rule too:** it has a name, `ALTSEL`, and it is evaluated by the same rule code as the
+   other rules, `main/ems.go`. The callout probes themselves live in `main/callouts.go` (owner, 2026-12-17:
+   moved out of `ems.go` to keep it clean).
 4. **Piper voices**, the ones rbvoice uses.
 5. **Speak once, on entering a colour.** No repeat while the colour holds.
 6. **No EMS table:** the callout values are not written to the flight log's EMS table.
@@ -113,9 +116,9 @@ instead of the generic beep. The Italian texts reuse rbvoice's words ("cilindro"
 - `EventHolder` in `main/alerts.go` gets the `Group` field, so `/alerts/mapping` and the tests
   can see it.
 
-### Step 4: callout rules, all in `main/ems.go`
+### Step 4: callout rules, probes in `main/callouts.go`
 
-**Probes.** A 1 Hz loop in `main/ems.go`, next to the rule code (decision 3), publishes the
+**Probes.** A 1 Hz loop in `main/callouts.go`, feeding the rule code in `main/ems.go` (decision 3), publishes the
 callout probes through the internal-probe path and withdraws them when they stop applying. It
 holds no thresholds and raises no alerts. Every limit is in a rule (decision 2).
 
@@ -189,6 +192,24 @@ alert per rule and colour per `repeatSeconds` to the 100-entry alert list.
 "altitude deviation" / "scostamento di quota"). This goes to the rbvoice session, which
 builds it uncommitted and reports back.
 
+## Built 2026-12-17 (steps 4 and 4b)
+
+| What | Where | Checked by |
+|---|---|---|
+| Rule `hysteresis` and `repeatSeconds` | `main/ems.go` `ruleColorHeld`, `repeatInterval` (built before 2026-12-17) | `TestARuleHysteresisHoldsTheColourNearTheEdge`, `TestARuleRepeatSecondsReplacesTheFiveMinutes` |
+| 1 Hz callout probes `attitude_bank`, `speed_kt`, `speed_low_kt`, `altitude_selected_dev_ft`; airborne gate = terrain minimum ground speed; low speed from 300 ft AGL; ALTSEL capture 10 s within 200 ft, reset on a change | `main/callouts.go` `calloutState.compute`, `readCalloutInput`, `calloutsLoop` (started by the EMS) | `main/callouts_test.go` |
+| Not in the flight log's EMS table | `emsProbeLogged` in `publishInternal` | `TestTheCalloutProbesAreNotLoggedInTheEMSTable` |
+| A callout in alarm does not raise "EMS data lost" when an EMS sender stops | `ruleInAlarm` skips rules that read only callout probes | `TestACalloutInAlarmDoesNotRaiseEMSDataLost` |
+| Settings `Callouts_Enabled` (default on), `Callouts_SpeedSource` (`IAS`, `IAS_GPS`, `GPS`; default `IAS`) | `main/gen_gdl90.go`, `main/managementinterface.go`; RB-01 settings addon, Callouts panel | `TestTheCalloutSpeedFollowsTheSource`; `test_settings.py` unchanged green |
+| Six rows, types 41–46, both languages, with `Group`; 12 Piper voices (placeholders, provenance recorded) | `alertsMapping.json`, `web/RB-01/sounds/EVENT_TYPE_{BANK,OVERSPEED,LOWSPEED,ALTSEL}_*` | `TestTheCalloutRulesRaiseTheirOwnRows`, the mapping and sound tests |
+| Altitude bug: magenta bug on the attitude plate's altitude tape (parked hollow off scale), value row `− 3600 +` above the tape; knob PREV/NEXT ±100 ft, TAP on at present altitude / off; posted to the bridge as `selected_altitude_ft` 300 ms after the last step; read back from the bridge so every display shows the same | `SixPackInstruments.js` (attitude), `attitude.html`, `Attitude.css`, `servicesituation.js` | `test/display/test_selected_altitude.py` 38/38: knob, touch, bridge, six-pack inert, every control pressable at 5 panel sizes and on the 480 glass; `test_keypad.py` no longer lists attitude as inert |
+
+The four rules were added only to the local, git-ignored `web/settings/rbvoice-aircraft-rules.json`
+for the bench; CI fetches the file from rbvoice `main`, so the Go tests carry their own copy. On the
+round panel the value row covers the right end of the roll scale (owner to judge on the screenshot
+`test/display/shots/selected_altitude_480x480.png`). Not shown on the synthetic view's tapes or the
+six-pack altimeter.
+
 ## Not in this plan
 
 - **500 ft and 1000 ft AGL callouts.** They are crossings in one direction, remembered once
@@ -231,7 +252,7 @@ builds it uncommitted and reports back.
 | 1 | Voice script (Piper, rbvoice voices) | S | Python tool |
 | 2 | Engine limit voices: 15 new rows and 6 re-voiced, both languages; row test | S | data and one test |
 | 3 | Display speaks grouped rows by flag | S | `servicealerts.js`, `Group` in `alerts.go` |
-| 4 | Callout probes and rule fields in `ems.go`; 4 rules in rbvoice | M | `ems.go`, rbvoice rules |
+| 4 | Callout probes in `callouts.go`, rule fields in `ems.go`; 4 rules in rbvoice | M | `callouts.go`, `ems.go`, rbvoice rules |
 | 4b | Selected altitude bug on the tape, posted to `/bridge/float` | S–M | attitude and sixpack plates |
 
 Steps 1 and 2 alone give spoken engine limits. Step 4's `ALTSEL` stays silent until 4b gives

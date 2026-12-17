@@ -1,6 +1,7 @@
 # Competitor Feature Comparison and Implementation Priorities
 
-Status: 2026-10-31, with partner coverage and the agreed next features. Owner: xiaprojects.
+Status: 2026-10-31, with partner coverage and the agreed next features; RB-01 column and
+priorities re-checked against the tree on 2026-12-17. Owner: xiaprojects.
 The RB-01 column is checked against this repository; competitor cells come from the sources at
 the end, and cells marked **?** could not be confirmed. Re-check a competitor cell against that
 vendor's current pilot's guide before using it in marketing.
@@ -61,13 +62,14 @@ RB-01 does not build every gap itself. Each one falls to one of these:
 
 | Feature | G3X | SkyView | MGL | Kanardia | Stratux | RB-01 today | Covered by |
 |---|---|---|---|---|---|---|---|
-| Voice callouts (altitude, bank, speed arcs, engine limits) | ✓ | ✓ | ✓ | ? | ✗ | ◐ 68 Italian callout texts in `web/settings/alertsMapping.json`; five have an Id (`stall`, `speed_white`, `bank_angle_60`, …) and no code raises any of them. The English table has only system, timer, autopilot, radio and EMS-failure events | **RB-01** |
-| Engine limit alerts | ✓ | ✓ | ✓ | ? | ✗ | ◐ gauges colour their arcs; one alert, `EMS_GENERIC_FAILURE` | **RB-01** |
+| Voice callouts (altitude, bank, speed arcs, engine limits) | ✓ | ✓ | ✓ | ? | ✗ | ◐ engine limits are alerts (rbvoice rules in `main/ems.go`, icing in `main/icing.go`); rbvoice speaks every alert's `Tts`. Bank, overspeed, low speed and selected-altitude callouts built 2026-12-17 as rules, uncommitted, not flown; the four rules still to go into rbvoice (`docs/tech-debt/voice-alerts.md` step 4). The old Italian callout texts left `alertsMapping.json` in `ad26f670` | **RB-01** |
+| Engine limit alerts | ✓ | ✓ | ✓ | ? | ✗ | ✓ every alerting rbvoice rule raises a yellow or red alert (oil, EGT, CHT, spreads, RPM, battery, undervoltage, cabin air, icing); most still say the generic "engine parameter" text, own voices are step 2 of `voice-alerts.md` | **RB-01** |
 | Engine-out glide help (glide range ring, best field in reach) | ✓ Smart Glide, ring accounts for terrain | ? | ? | ? | ✗ | ◐ glide range on the map and the synthetic view, terrain and wind corrected; GLIDE list of airfields in reach, best arrival first, one-tap direct-to (`docs/glide-range.md`). No engine-out detection, no automatic activation | **RB-01** |
-| Spoken terrain alerts ("terrain ahead") | ✓ | ? | ✓ TAWS | ? | ✗ | ✗ terrain is coloured on synthetic vision and the 2D map, never announced | **RB-01** |
+| Spoken terrain alerts ("terrain ahead") | ✓ | ? | ✓ TAWS | ? | ✗ | ◐ `main/terrain.go` announces caution and warning along the predicted path, on by default since 2026-11-24, with recorded voices in English and Italian; flight phase hold uncommitted (2026-12-12). No status chip or manual inhibit yet (`docs/tech-debt/terrain-alerts.md`) | **RB-01** |
 | Flight path marker | ✓ | ✓ | ? | ? | ✗ | ✓ built 2026-12-09, not flight-checked: attitude plate (GPS flight path angle, drift from the magnetometer heading) and synthetic view (`docs/flight-path-marker.md`) | **RB-01** |
 | Airspeed and altitude trend vectors | ✓ | ✓ | ? | ? | ✗ | ✓ built 2026-12-09, not flight-checked: 6 s vectors on both tapes of the attitude plate, beside the turn-rate trend (`docs/flight-path-marker.md`) | **RB-01** |
-| Selected altitude bug and altitude alerting | ✓ | ✓ | ? | ? | ✗ | ✗ | **RB-01** |
+| Selected altitude bug and altitude alerting | ✓ | ✓ | ? | ? | ✗ | ◐ built 2026-12-17, uncommitted, not flown: bug on the attitude plate's altitude tape (knob and touch), `ALTSEL` callout after capture | **RB-01** |
+| Radar altimeter height callouts | ? | ? | ? | ? | ✗ | ◐ RB-01 side built 2026-12-15, uncommitted; addon in `../rb-radar-altimeter` (`docs/tech-debt/radar-altimeter.md`) | **RB-01** addon |
 | Fuel computer (flow, endurance, range ring) | ✓ | ✓ | ✓ | ? | ✗ | ✗ the EMS data has fuel level and pressure but no fuel flow | **RB-01** |
 | AOA indication and stall warning | ✓ | ✓ | ✓ | ? | ✗ | ✗ no AOA sensor; a "Stallo" callout text exists | **RB-01** (needs an AOA probe) |
 | Airspace alerts (proximity, penetration) | ✓ | ? | ? | ? | ✗ | ✗ | **Partner app** |
@@ -98,17 +100,20 @@ RB-01; **no new hardware**.
 
 | Rank | Feature | Why | Already in RB-01 | Work | Effort | Priority |
 |---|---|---|---|---|---|---|
-| 1 | **Voice callouts wired to events**, engine limit alerts included | Standard on G3X, SkyView and MGL. RB-01's alerts today are almost all system failures; none tell the pilot about the aircraft. Ranks 2 and 3 speak through it. | 68 Italian callout texts; `services/servicealerts.js`, `servicebuzzer.js`, `servicevoice.js`; all inputs (AGL from the terrain grid, bank, IAS vs arcs in `aircraft.json`, EMS limits in `ems.json`, traffic) | Trigger logic with hysteresis in `services/servicesituation.js` / `serviceems.js`; event Ids; English texts; a setting to mute each group | S | **P1** |
+| 1 | **Voice callouts wired to events**, engine limit alerts included | Standard on G3X, SkyView and MGL. Ranks 2 and 3 speak through it. | **Engine limits done** (rules in `main/ems.go`, icing); rule `hysteresis` / `repeatSeconds`, grouped rows gated by the Switchboard flags (2026-12-15). **Built 2026-12-17, uncommitted:** `BANK`, `OVERSPEED`, `LOWSPEED`, `ALTSEL` probes, rows and voices (`voice-alerts.md` step 4) | Open: the four rules in `../rbvoice` with I-RVDX's real limits, the flight test, own voices for the engine rows (steps 1–2), 500/1000 ft AGL callouts | S | **P1** |
 | 2 | **Engine-out glide help** | Garmin's headline safety feature (Smart Glide, a glide ring that accounts for terrain); none of the EU peers is confirmed to have it. | `db.airfields.json`, the elevations grid, `directToNearest`, wind estimator, `$GPRMB` guidance **Built 2026-11-23 to 2026-12-09, not flight-tested:** best-glide speed and ratio in `aircraft.json`; reach corrected for wind and terrain; glide ring on map and SV; "best field" list (Airfields plate, GLIDE); one-tap direct-to. **Open:** I-RVDX's real ratio and speed; engine-out detection to open the list by itself | M | **P1** |
-| 3 | **Spoken terrain alerts** | G3X and MGL (TAWS) announce terrain; RB-01 only colours it. | Elevations grid, SV TAWS colour logic, 2D overlay clearance logic | Forward-looking clearance check along the predicted path; "terrain ahead" / "pull up" through rank 1; inhibit near the destination field. Obstacle alerts stay with the partner app | M | **P1** |
+| 3 | **Spoken terrain alerts** | G3X and MGL (TAWS) announce terrain. | **Step 1 built** (`main/terrain.go`, on by default since 2026-11-24); flight phase hold and GROUND built 2026-12-12, uncommitted | Open: status chip, manual inhibit, threat display (TER-210…260, TER-490); flight check. Obstacle alerts stay with the partner app | M | **P1** |
 | 4 | Flight path marker | Standard on G3X and SkyView; the Oct 3 attitude gap list. | Drift angle, VS and GS | **Built 2026-12-09** on attitude and SV (RB-HLR-ATT-500…530); flight check open | S | P2 |
-| 5 | Selected altitude bug and altitude alerting | Standard; pairs with the QNH readout already shipped. | Autopilot target altitude | Bug on the altitude tape, ±200 ft alert through rank 1 | S | P2 |
+| 5 | Selected altitude bug and altitude alerting | Standard; pairs with the QNH readout already shipped. | Autopilot target altitude | **Built 2026-12-17** with rank 1, uncommitted: bug on the attitude plate's altitude tape posted as `selected_altitude_ft`, ±200 ft `ALTSEL` alert after capture. Open: synthetic view tapes | S | **P1** (moved up with rank 1) |
 | 6 | Airspeed and altitude trend vectors | Standard; same pattern as the turn-rate trend. | `SixPackInstruments.js` turn trend | **Built 2026-12-09**: two 6-second trend bars (RB-HLR-SPD-240, RB-HLR-ALT-210), also on the synthetic view since 2026-12-10 (RB-HLR-SPD-260, RB-HLR-ALT-230); flight check open | S | P2 |
 | 7 | Fuel computer | Every competitor with an EMS has one; range ring is a planning safety net. | Fuel level and pressure from the EMS | Fuel flow in `$RBEMS` (rb-ems-go, cross-repo), totaliser, endurance, range ring, fuel at destination | M | P2 |
 | 8 | AOA and stall warning | G3X, SkyView, MGL. | Differential pressure sensor path in `main/airspeed.go` | Needs an AOA probe and a second pressure port: hardware first | L | P3 |
 
 **Out of scope for now:** ADS-B Out and transponder control (a hardware product, not RB-01
 software work).
+
+**Next after the P1 ranks (2026-12-17):** flight checks of ranks 2, 4 and 6 and of the
+terrain phase hold, then rank 7, which starts with fuel flow in `$RBEMS` in rb-ems-go.
 
 **Not in this table:** internal quality work that is already under way, such as integrating
 the INS AHRS engine.

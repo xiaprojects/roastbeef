@@ -78,7 +78,11 @@ function SituationService($scope, $http) {
 
         $scope.situationByPilot = {
             QNH: 1013.25,
-            AutoQNH: true
+            AutoQNH: true,
+            // The altitude bug, feet on the altimeter's QNH; 0 = off. Not kept across
+            // a reboot, like the QNH (owner decision 2026-11-24), but kept when only
+            // this socket reconnects
+            SelectedAltitudeFt: $scope.situationByPilot ? $scope.situationByPilot.SelectedAltitudeFt : 0
         };
 
         function situationUpdatedByPilot(event) {
@@ -93,11 +97,38 @@ function SituationService($scope, $http) {
                 bridgeQNHAuto = 0;
                 bridgeQNHPublish($scope.situationByPilot.QNH);
             }
+            if (event.detail.hasOwnProperty("SelectedAltitudeFt")) {
+                bridgeSelectedAltitudePublish($scope.situationByPilot.SelectedAltitudeFt);
+            }
             // Trigger the update
             $scope.sendSituationTimer = 0;
         }
 
         addEventListener("SituationUpdatedByPilot", situationUpdatedByPilot);
+
+        // The selected altitude lives on the daemon's bridge, so every display shows
+        // the one the pilot set on any of them, and the ALTSEL callout reads it
+        // (main/ems.go). A display that starts, or a daemon that restarted, takes
+        // what the bridge holds; missing there is off.
+        function bridgeUpdated(event) {
+            var value = event.detail ? event.detail[BRIDGE_SELECTED_ALTITUDE_KEY] : undefined;
+            value = typeof value === "number" && isFinite(value) && value > 0 ? value : 0;
+            if (bridgeSelectedAltitudeTimer !== null) {
+                return; // our own change is on its way: do not step back to the old one
+            }
+            if (value !== $scope.situationByPilot.SelectedAltitudeFt) {
+                $scope.situationByPilot.SelectedAltitudeFt = value;
+                $scope.sendSituationTimer = 0;
+            }
+        }
+        addEventListener("BridgeUpdated", bridgeUpdated);
+        // The bridge socket sends only on a change: read what it holds now
+        $http.get(URL_BRIDGE_FLOAT_SET).then(function (response) {
+            if (response.data !== null && typeof response.data === "object") {
+                bridgeUpdated({ detail: response.data });
+            }
+        }, function (response) {
+        });
 
         $scope.sendSituationTimer = 0;
         $scope.sendSituationBusy = false;
@@ -166,6 +197,7 @@ function SituationService($scope, $http) {
                 // Speed source for the plates
                 situationSpeed(situation);
                 situation.AutoQNH = $scope.situationByPilot.AutoQNH;
+                situation.SelectedAltitudeFt = $scope.situationByPilot.SelectedAltitudeFt;
                 // RB-Addons: share the QNH in use with 3rd party addons
                 bridgeQNHPublish(situation.QNH);
 
@@ -307,6 +339,28 @@ function SituationService($scope, $http) {
                 if (bridgeQNHSent === qnh && bridgeQNHSentAuto === auto)
                     bridgeQNHSent = null;
             });
+    }
+
+    // The altitude bug on the bridge, as selected_altitude_ft (0 = off): the ALTSEL
+    // callout of main/ems.go reads it. A knob turned fast sends only where it stops.
+    var BRIDGE_SELECTED_ALTITUDE_KEY = "selected_altitude_ft";
+    var BRIDGE_SELECTED_ALTITUDE_DELAY = 300; // ms after the last step
+    var bridgeSelectedAltitudeTimer = null;
+
+    function bridgeSelectedAltitudePublish(value) {
+        if (bridgeSelectedAltitudeTimer !== null) {
+            clearTimeout(bridgeSelectedAltitudeTimer);
+        }
+        bridgeSelectedAltitudeTimer = setTimeout(function () {
+            var msg = {};
+            msg[BRIDGE_SELECTED_ALTITUDE_KEY] = value;
+            $http.post(URL_BRIDGE_FLOAT_SET, JSON.stringify(msg)).
+                then(function (response) {
+                    bridgeSelectedAltitudeTimer = null;
+                }, function (response) {
+                    bridgeSelectedAltitudeTimer = null;
+                });
+        }, BRIDGE_SELECTED_ALTITUDE_DELAY);
     }
 
     // Wind estimate, from windestimator.js (fed by onmessageTick):

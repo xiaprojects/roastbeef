@@ -278,6 +278,86 @@ func TestAValueOutsideEveryBandNeitherConfirmsNorClears(t *testing.T) {
 	}
 }
 
+// bankRule is a rule shaped like the BANK callout of voice-alerts.md: green to 45, yellow
+// 45 to 60, red from 60, with a hysteresis of 5 and a repeat of 30 s
+func bankRule() EMSRule {
+	return EMSRule{Name: "T", Algorithm: "max", ProbeNames: []string{"a"}, Colors: []EMSRuleColor{
+		{"green", 0, 45}, {"yellow", 45, 60}, {"red", 60, 181},
+	}, Hysteresis: 5, RepeatSeconds: 30}
+}
+
+// With a hysteresis, a value back inside a less severe band keeps the colour until it is
+// past the edge by the hysteresis: 45 to 44 stays yellow, 39 closes. A more severe colour
+// is taken at its edge. Without it the colour follows the bands, as for the engine rules.
+// voice-alerts.md step 4, rank 2 C3
+func TestARuleHysteresisHoldsTheColourNearTheEdge(t *testing.T) {
+	withEMS(t)
+	ems.rules = []EMSRule{bankRule()}
+	want := func(value float32, color string, alerts int, active bool) {
+		t.Helper()
+		emsFrame(value)
+		got := queued()
+		if ems.ruleColors["T"] != color || len(got) != alerts || got[len(got)-1].Active != active {
+			t.Fatalf("value %v: colour %q, alerts %+v; want %q, %d alerts, last active %v", value, ems.ruleColors["T"], got, color, alerts, active)
+		}
+	}
+	emsFrame(30)
+	want(45, "yellow", 1, true)
+	want(44, "yellow", 1, true)
+	want(40, "yellow", 1, true)
+	want(39, "green", 1, false)
+	// Into red at its edge, out of it only below 55
+	ems.ruleAlertTimes = map[string]time.Time{}
+	want(60, "red", 2, true)
+	want(56, "red", 2, true)
+	want(54, "yellow", 3, true)
+
+	// No hysteresis: the edge decides both ways
+	noHysteresis := bankRule()
+	noHysteresis.Hysteresis = 0
+	for _, c := range []struct {
+		rule      EMSRule
+		value     float32
+		old, want string
+	}{
+		{noHysteresis, 44, "yellow", "green"}, {noHysteresis, 59, "red", "yellow"}, {noHysteresis, 60, "yellow", "red"},
+		{testRule("max", "a"), 698, "yellow", "green"}, {testRule("max", "a"), 700, "red", "yellow"},
+		{testRule("max", "a"), 749, "yellow", "red"},
+	} {
+		if got := ruleColorHeld(c.rule, c.value, c.old); got != c.want {
+			t.Errorf("no hysteresis, %v from %s: %q, want %q", c.value, c.old, got, c.want)
+		}
+	}
+}
+
+// repeatSeconds replaces the 5 minutes before the same rule and colour raises a new
+// alert; a rule without it keeps the 5 minutes. voice-alerts.md step 4, rank 2 C3
+func TestARuleRepeatSecondsReplacesTheFiveMinutes(t *testing.T) {
+	if got := testRule("max", "a").repeatInterval(); got != 5*time.Minute {
+		t.Errorf("a rule without repeatSeconds waits %v, want 5 minutes", got)
+	}
+	if got := bankRule().repeatInterval(); got != 30*time.Second {
+		t.Errorf("repeatSeconds 30 waits %v, want 30 s", got)
+	}
+	withEMS(t)
+	ems.rules = []EMSRule{bankRule()}
+	emsFrame(30)
+	emsFrame(50)
+	emsFrame(30)
+	// Back in yellow within 30 s: the same alert reopened
+	emsFrame(50)
+	if got := queued(); len(got) != 1 || !got[0].Active {
+		t.Fatalf("back in yellow within 30 s: %+v, want the alert reopened", got)
+	}
+	emsFrame(30)
+	// 30 s later, a new alert: with the engine rules' 5 minutes it would still be reopened
+	ems.ruleAlertTimes["ems-T-yellow"] = time.Now().Add(-30 * time.Second)
+	emsFrame(50)
+	if got := queued(); len(got) != 2 || got[0].Active || !got[1].Active {
+		t.Fatalf("back in yellow after 30 s: %+v, want a new alert", got)
+	}
+}
+
 // postEMS is one POST /setEMS, through the real handler.
 func postEMS(t *testing.T, body string) {
 	t.Helper()

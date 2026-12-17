@@ -147,9 +147,10 @@ function AlertsService($scope, $http) {
      * @param {*} alertTitle - Title of the balloon to be displayed
      * @param {*} newUrl - Future implemetantion, if any redirect the user to the scree, useful for EMS and Dangerous things
      * @param {*} tts - The alert's Tts, the text a voice client (rbvoice) speaks; "" or absent: nobody speaks it
+     * @param {*} daemonPlays - The alert's DaemonPlays: true when the daemon plays its sound on the aircraft's audio
      */
-    $scope.pushAlert = function (alertType, alertTitle, newUrl, tts) {
-        raiseAlert(alertMappingRow(alertType), alertTitle, false, tts);
+    $scope.pushAlert = function (alertType, alertTitle, newUrl, tts, daemonPlays) {
+        raiseAlert(alertMappingRow(alertType), alertTitle, false, tts, daemonPlays);
 
         // Goto Page
         if(newUrl !== undefined && newUrl.length>0){
@@ -162,10 +163,13 @@ function AlertsService($scope, $http) {
      * One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md): an alert
      * with a Tts is spoken by rbvoice, so its sound is played only if this browser also asks for
      * it with Display_Audio_Alerts_WithTts_Enabled (off by default)
+     * A terrain alert the daemon plays on the aircraft's audio (DaemonPlays) is never played
+     * here, so that two speakers never play it out of step (TER-500)
      * @param {*} tts - The alert's Tts, "" or absent when nobody speaks it
+     * @param {*} daemonPlays - The alert's DaemonPlays, absent from an older daemon
      */
-    function alertSoundWanted(tts) {
-        if (localDisplayGetFlag("Display_Audio_Alerts_Enabled") != "true") {
+    function alertSoundWanted(tts, daemonPlays) {
+        if (localDisplayGetFlag("Display_Audio_Alerts_Enabled") != "true" || daemonPlays === true) {
             return false;
         }
         if (typeof tts === "string" && tts.length > 0) {
@@ -201,8 +205,9 @@ function AlertsService($scope, $http) {
      * @param {*} alertTitle - Title of the balloon to be displayed
      * @param {*} sticky - True: the balloon stays, see showAlertBalloon
      * @param {*} tts - The alert's Tts: when not empty rbvoice speaks the alert, see alertSoundWanted
+     * @param {*} daemonPlays - The alert's DaemonPlays: the daemon plays it, see alertSoundWanted
      */
-    function raiseAlert(row, alertTitle, sticky, tts) {
+    function raiseAlert(row, alertTitle, sticky, tts, daemonPlays) {
         var grouped = row !== undefined && typeof row.Group === "string" && row.Group.length > 0;
         if (row !== undefined && row.Sound !== undefined && row.Sound.length > 0) {
             // AudioProxy HTML Item is in index.html
@@ -210,7 +215,7 @@ function AlertsService($scope, $http) {
             if (proxy === undefined
             || proxy === false
             || proxy == null
-            || !alertSoundWanted(tts)
+            || !alertSoundWanted(tts, daemonPlays)
             || !alertGroupWanted(row)
             || (grouped && playingUngrouped && !proxy.paused && !proxy.ended)){
                 // DOM is not ready, Audio in not enabled on the browser (ex.:Round display),
@@ -319,7 +324,7 @@ function AlertsService($scope, $http) {
             }
             else if (known !== undefined && state.active
                 && now - known.clearedAt >= ALERT_REPLAY_CLEAR_SECONDS * 1000) {
-                $scope.pushAlert(alert.Type, alert.Title, "", alert.Tts);
+                $scope.pushAlert(alert.Type, alert.Title, "", alert.Tts, alert.DaemonPlays);
             }
             states[alert.Id] = state;
         });
@@ -387,7 +392,7 @@ function AlertsService($scope, $http) {
             if (($scope === undefined) || ($scope === null))
                 return; // we are getting called once after clicking away from the page
             var k = JSON.parse(msg.data);
-            $scope.pushAlert(k.Type, k.Title, "", k.Tts);
+            $scope.pushAlert(k.Type, k.Title, "", k.Tts, k.DaemonPlays);
             // Angular UI Updated, due to background WebSocket
             $scope.$apply()
         };

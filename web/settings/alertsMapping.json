@@ -263,6 +263,48 @@
       "Id": "EVENT_TYPE_RALT_FAIL",
       "Icon": "warning",
       "Sound": "EVENT_TYPE_RALT_FAIL"
+    },
+    {
+      "Text": "Bank angle",
+      "Id": "EVENT_TYPE_BANK_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_BANK_YELLOW",
+      "Group": "AUDIO_STATUS_UNUSUALATTITUDE"
+    },
+    {
+      "Text": "Bank angle, bank angle",
+      "Id": "EVENT_TYPE_BANK_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_BANK_RED",
+      "Group": "AUDIO_STATUS_UNUSUALATTITUDE"
+    },
+    {
+      "Text": "Caution, speed",
+      "Id": "EVENT_TYPE_OVERSPEED_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_OVERSPEED_YELLOW",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Overspeed",
+      "Id": "EVENT_TYPE_OVERSPEED_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_OVERSPEED_RED",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Low speed",
+      "Id": "EVENT_TYPE_LOWSPEED_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_LOWSPEED_RED",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Altitude",
+      "Id": "EVENT_TYPE_ALTSEL_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_ALTSEL_YELLOW",
+      "Group": "AUDIO_STATUS_AGL"
     }
   ],
   "it-IT": [
@@ -529,6 +571,48 @@
       "Id": "EVENT_TYPE_RALT_FAIL",
       "Icon": "warning",
       "Sound": "EVENT_TYPE_RALT_FAIL_IT"
+    },
+    {
+      "Text": "Inclinazione",
+      "Id": "EVENT_TYPE_BANK_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_BANK_YELLOW_IT",
+      "Group": "AUDIO_STATUS_UNUSUALATTITUDE"
+    },
+    {
+      "Text": "Inclinazione, inclinazione",
+      "Id": "EVENT_TYPE_BANK_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_BANK_RED_IT",
+      "Group": "AUDIO_STATUS_UNUSUALATTITUDE"
+    },
+    {
+      "Text": "Attenzione, velocità",
+      "Id": "EVENT_TYPE_OVERSPEED_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_OVERSPEED_YELLOW_IT",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Velocità eccessiva",
+      "Id": "EVENT_TYPE_OVERSPEED_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_OVERSPEED_RED_IT",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Velocità bassa",
+      "Id": "EVENT_TYPE_LOWSPEED_RED",
+      "Icon": "danger",
+      "Sound": "EVENT_TYPE_LOWSPEED_RED_IT",
+      "Group": "AUDIO_STATUS_AIRCRAFTLIMITS"
+    },
+    {
+      "Text": "Quota",
+      "Id": "EVENT_TYPE_ALTSEL_YELLOW",
+      "Icon": "warning",
+      "Sound": "EVENT_TYPE_ALTSEL_YELLOW_IT",
+      "Group": "AUDIO_STATUS_AGL"
     }
   ]
 }

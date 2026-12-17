@@ -146,12 +146,15 @@ var SETTINGS_CONF_TYPES = {
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "Ping_Enabled", "Pong_Enabled", "OGNI2CTXEnabled",
         "Camera_Enabled", "Audio_Enabled", "Alerts_Tts", "Autopilot_Enabled", "AutopilotUdp_Enabled",
         "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
-        "Terrain_Enabled", "Terrain_Alerts_Enabled"
+        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Callouts_Enabled"
     ],
     int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh", "AttitudeSerialInBaud"],
     float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset"],
-    string: ["OwnshipModeS", "WatchList", "GLimits", "AttitudeSerialInDevice"]
+    string: ["OwnshipModeS", "WatchList", "GLimits", "AttitudeSerialInDevice", "Callouts_SpeedSource"]
 };
+
+// Callouts_SpeedSource values, as calloutSpeedSourceValid in main/ems.go
+var CALLOUTS_SPEED_SOURCES = ["IAS", "IAS_GPS", "GPS"];
 
 // AirspeedScale bounds, as validAirspeedScale in main/airspeed.go
 var AIRSPEED_SCALE_MIN = 0.5;
@@ -850,7 +853,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         "PWMDutyMin", "Ping_Enabled", "Pong_Enabled",
         "OGNI2CTXEnabled", "Camera_Enabled", "Audio_Enabled", "Alerts_Tts", "Autopilot_Enabled", "AutopilotUdp_Enabled",
         "AutopilotUdp_Port", "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
-        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Terrain_Alerts_MinSpeedKmh"
+        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Terrain_Alerts_MinSpeedKmh",
+        "Callouts_Enabled", "Callouts_SpeedSource"
     ], {
         // The zero offset is measured by the daemon (Zero Airspeed below), never typed
         skip: ["AirspeedZeroOffset"],
@@ -858,6 +862,13 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             // A daemon older than the setting has no AirspeedScale: it means 1
             if (!(Number(db.AirspeedScale) > 0)) {
                 obj.AirspeedScale = 1;
+            }
+            // Nor the callouts: on, on the IAS, as the daemon's defaults
+            if (db.Callouts_Enabled === undefined) {
+                obj.Callouts_Enabled = true;
+            }
+            if (CALLOUTS_SPEED_SOURCES.indexOf(db.Callouts_SpeedSource) < 0) {
+                obj.Callouts_SpeedSource = "IAS";
             }
         },
         validate: function (obj) {
@@ -874,6 +885,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             // The daemon refuses a speed outside 0..500 km/h (managementinterface.go)
             if (obj.Terrain_Alerts_MinSpeedKmh < 0 || obj.Terrain_Alerts_MinSpeedKmh > TERRAIN_MIN_SPEED_MAX_KMH) {
                 return "Terrain minimum ground speed: 0 to " + TERRAIN_MIN_SPEED_MAX_KMH + " km/h (0 = 45 kt).";
+            }
+            if (CALLOUTS_SPEED_SOURCES.indexOf(obj.Callouts_SpeedSource) < 0) {
+                return "Callout speed: IAS, IAS then GPS, or GPS.";
             }
             return "";
         }

@@ -41,8 +41,9 @@ def nav_order():
 
 
 # Pages with nothing to operate: the knob must leave them alone
-# (docs/tech-debt/keypad-page-navigation.md 6.4). Every other route has its own test_keypad_*.py
-INERT = [("sixpack", None), ("speed", None), ("attitude", "#attitude-rollpitch"), ("turnslip", None),
+# (docs/tech-debt/keypad-page-navigation.md 6.4). Every other route has its own test_keypad_*.py;
+# attitude sets the selected altitude since 2026-12-17 (test_selected_altitude.py)
+INERT = [("sixpack", None), ("speed", None), ("turnslip", None),
          ("variometer", None), ("ems", None), ("emsegt", None)]
 
 

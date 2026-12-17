@@ -268,8 +268,13 @@ func (terrainInstance *TerrainStratuxPlugin) evaluate(now time.Time) {
 	case report.state == TERRAIN_STATE_CAUTION:
 		kind = terrainCaution
 	case report.state == TERRAIN_STATE_UNAVAILABLE && terrainInstance.flying:
-		// Announced in flight only: on the ground the status is enough
-		kind = terrainUnavailable
+		// Announced in flight only: on the ground the status is enough. While the GPS slope
+		// fills, at a start or after a lost fix, NO_RATE is not yet a rate, not a lost one:
+		// it announces nothing new, and keeps an unavailable alert that is open
+		filling := report.reason == TERRAIN_NO_RATE && len(terrainInstance.samples) < TERRAIN_SLOPE_SAMPLES
+		if !filling || terrainInstance.alerts[terrainUnavailable].open {
+			kind = terrainUnavailable
+		}
 	}
 	terrainInstance.announce(kind, now)
 	terrainPublish(report)
@@ -303,8 +308,9 @@ func (terrainInstance *TerrainStratuxPlugin) predict(window *terrainWindow, in t
 	report.phase, report.suppressed = terrainInstance.classify(window, in, now)
 	if !terrainInstance.flying {
 		terrainInstance.cautions, terrainInstance.warnings = 0, 0
-		// Landed: slow at a field. Slow elsewhere is the top of a vertical figure
-		if report.suppressed {
+		// Landed: the GROUND phase, slow for TERRAIN_PHASE_HOLD. A slow moment, the top of a
+		// vertical figure or a slow circuit near the field, is the same flight
+		if report.phase == TERRAIN_PHASE_GROUND {
 			terrainInstance.unavailableTold = false
 		}
 		return report
@@ -544,8 +550,14 @@ func (w *terrainWindow) nearestField(lat, lon float64) (nearest terrainField, ra
 // An open alert is updated, which moves its end (TER-450). One closed less than
 // TERRAIN_ALERT_REOPEN_INTERVAL ago is reopened with the same Id, and the display is not
 // told (TER-190); so is the unavailable alert after its first time in a flight, which is
-// announced once. Otherwise a new alert is raised, with its sound.
+// announced once. Otherwise a new alert is raised, with its sound, except a caution that
+// takes over from an open warning: the same episode going on, raised quiet (TER-450).
+// Without the alert function, in a -trace replay, nothing is pushed.
 func (terrainInstance *TerrainStratuxPlugin) announce(kind int, now time.Time) {
+	if !alerts.started() {
+		return
+	}
+	fallingBack := kind == terrainCaution && terrainInstance.alerts[terrainWarning].open
 	for k := range terrainInstance.alerts {
 		a := &terrainInstance.alerts[k]
 		if k != kind && a.open {
@@ -561,7 +573,11 @@ func (terrainInstance *TerrainStratuxPlugin) announce(kind int, now time.Time) {
 	if a.open || told || now.Sub(a.closed) < TERRAIN_ALERT_REOPEN_INTERVAL {
 		alerts.pushEvent(Alert{Id: a.id, Active: true})
 	} else {
-		a.id = alerts.pushEventByIdent(terrainAlertIdents[kind], Alert{Title: terrainAlertTitles[kind], Timestamp: now, Active: true})
+		event := Alert{Title: terrainAlertTitles[kind], Timestamp: now, Active: true}
+		if fallingBack {
+			event = event.quiet()
+		}
+		a.id = alerts.pushEventByIdent(terrainAlertIdents[kind], event)
 		terrainInstance.unavailableTold = terrainInstance.unavailableTold || kind == terrainUnavailable
 	}
 	a.open = true

@@ -970,6 +970,31 @@
                 </div>
             </div>
         </div>
+        <!-- Callouts: main/ems.go callout probes, stratux.conf Callouts_*; the limits are rules in rbvoice-aircraft-rules.json -->
+        <div class="panel-group col-sm-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">Callouts</div>
+                <div class="panel-body">
+                    <form name="CalloutsForm" novalidate>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Callouts<br /><small>bank, speed, selected altitude</small></label>
+                            <div class="col-xs-7"><ui-switch ng-model="hardware.Callouts_Enabled"></ui-switch></div>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="hardware.Callouts_Enabled">
+                            <label class="control-label col-xs-5">Speed Source<br /><small>for overspeed and low speed</small></label>
+                            <select class="col-xs-7 custom-select" ng-model="hardware.Callouts_SpeedSource">
+                                <option value="IAS">IAS</option>
+                                <option value="IAS_GPS">IAS, GPS without it</option>
+                                <option value="GPS">GPS ground speed</option>
+                            </select>
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">Spoken once on entering a band, in flight only (the terrain minimum
+                        ground speed). The limits are the BANK, OVERSPEED, LOWSPEED and ALTSEL rules. Each display mutes
+                        its own groups on the Audio flags. Applied at once, no restart.</div>
+                </div>
+            </div>
+        </div>
     </div>
     <!-- End Right Col -->
     <!-- Cloud: what rb-cloud.json holds; the token itself is never shown -->

@@ -2111,6 +2111,14 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						} else {
 							log.Printf("handleSettingsSetRequest:json: Terrain_Alerts_MinSpeedKmh %v refused, not 0 to %d km/h\n", val, TERRAIN_SPEED_SETTING_MAX_KMH)
 						}
+					case "Callouts_Enabled":
+						globalSettings.Callouts_Enabled = val.(bool)
+					case "Callouts_SpeedSource":
+						if s, ok := val.(string); ok && calloutSpeedSourceValid(s) {
+							globalSettings.Callouts_SpeedSource = s
+						} else {
+							log.Printf("handleSettingsSetRequest:json: Callouts_SpeedSource %v refused, not IAS, IAS_GPS or GPS\n", val)
+						}
 					case "Charts_Enabled":
 						globalSettings.Charts_Enabled = val.(bool)
 					case "Switches":

@@ -110,6 +110,20 @@ type Alert struct {
 	Tts string
 	// The producer set Tts, "" included: see alertTts(). Not in the JSON
 	ttsSet bool
+	// The daemon plays the alert's sound on the aircraft's audio, and a display keeps silent
+	// so that two speakers never play it out of step (TER-500). Set by pushEvent() on a new
+	// alert, see alertDaemonPlays()
+	DaemonPlays bool
+	// A new alert raised with no sound anywhere: listed and logged, not sent on /alerts,
+	// not played and with no Tts. Not in the JSON, see quiet()
+	silent bool
+}
+
+// quiet is the new alert raised with no sound: the episode of another alert going on under
+// a new type, as a terrain warning falling back to a caution (TER-450)
+func (a Alert) quiet() Alert {
+	a.silent = true
+	return a
 }
 
 // withTts is the alert with its text to speak set by the producer: "" keeps it silent
@@ -290,6 +304,16 @@ func (alertsInstance *AlertsStratuxPlugin) pushEventByIdent(ident string, event 
 }
 
 /*
+alerts.started().
+
+	The alert function has been started: InitFunc() ran. It does not in a -trace replay,
+	where a producer that pushes would only log "too early"
+*/
+func (alertsInstance *AlertsStratuxPlugin) started() bool {
+	return alertsInstance.alertsData != nil
+}
+
+/*
 alerts.pushEvent().
 
 	wide generic event api to pipe info,warning,danger
@@ -314,6 +338,11 @@ func (alertsInstance *AlertsStratuxPlugin) pushEvent(event Alert) int {
 		return -1
 	}
 	event.Tts = alertTts(event)
+	sound := alertSound(event.Type)
+	if event.silent {
+		event.Tts, sound = "", ""
+	}
+	event.DaemonPlays = alertDaemonPlays(event.Type, sound)
 	transient := alertTypeTransient(event.Type)
 	// Queue the Alert
 	alertsInstance.alertsDataMutex.Lock()
@@ -332,28 +361,45 @@ func (alertsInstance *AlertsStratuxPlugin) pushEvent(event Alert) int {
 	}
 	alertsInstance.alertsDataMutex.Unlock()
 	logAlertEvent(ALERT_LOG_RAISE, event)
-	// Dispatch event on web interface, if any
-	alertUpdate.SendJSON(event)
+	// Dispatch event on web interface, if any: every frame there is a new alert with its
+	// sound, so a silent one is only on the list
+	if !event.silent {
+		alertUpdate.SendJSON(event)
+	}
 	if !transient {
 		notifyAlertsListChanged()
 	}
 	// Play audio locally on RPI, if enabled
-	if globalSettings.Audio_Enabled == true {
-		if len(EventLanguages[ALERT_DEFAULT_LANGUAGE]) > event.Type {
-			item := EventLanguages[ALERT_DEFAULT_LANGUAGE][event.Type]
-			sound := item.Sound
-			if len(sound) > 0 {
-				// TODO: Migrate from Wav to Mp3
-				soundPath := soundFile(sound)
-				// TODO: Let's customisable the player command line
-				// TODO: Queue sounds in case of multiple events
-				cmd := exec.Command("/usr/bin/aplay", soundPath)
-				go startAndWaitCmd(cmd)
-			}
-		}
+	if globalSettings.Audio_Enabled == true && len(sound) > 0 {
+		// TODO: Migrate from Wav to Mp3
+		soundPath := soundFile(sound)
+		// TODO: Let's customisable the player command line
+		// TODO: Queue sounds in case of multiple events
+		cmd := exec.Command("/usr/bin/aplay", soundPath)
+		go startAndWaitCmd(cmd)
 	}
 	// Event pushed
 	return event.Id
+}
+
+// alertSound is the en-US mapping row Sound of the type, "" for none
+func alertSound(alertType int) string {
+	if rows := EventLanguages[ALERT_DEFAULT_LANGUAGE]; alertType >= 0 && alertType < len(rows) {
+		return rows[alertType].Sound
+	}
+	return ""
+}
+
+/*
+alertDaemonPlays().
+
+	The daemon plays the sound of a new alert of the type on the aircraft's audio and the
+	displays keep silent: a terrain alert, while Audio_Enabled is on, its row has a sound and
+	the sounds folder is there (TER-500). Every other alert is played by both, as before
+*/
+func alertDaemonPlays(alertType int, sound string) bool {
+	terrainType := alertType >= EVENT_TYPE_TERRAIN_CAUTION && alertType <= EVENT_TYPE_TERRAIN_UNAVAILABLE
+	return terrainType && globalSettings.Audio_Enabled && sound != "" && soundsDirExists(globalSettings.Audio_SoundsDir)
 }
 
 /*
