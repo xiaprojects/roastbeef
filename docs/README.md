@@ -126,6 +126,12 @@ re-verify before acting.
 - **[tech-debt/voice-switchboard-trim-flaps.md](tech-debt/voice-switchboard-trim-flaps.md)** —
   trim and flaps by voice through the switchboard: what must confirm and limit the action, and
   what is missing in rbvoice and here.
+- **[tech-debt/legacy-settings-trixie.md](tech-debt/legacy-settings-trixie.md)** — the legacy
+  Stratux settings that act on the operating system (Wi-Fi, updates, overlay, logs, fan): script
+  invoked, whether it works on Raspberry Pi OS Trixie, and the cost of migrating it.
+- **[tech-debt/legacy-settings-migration.md](tech-debt/legacy-settings-migration.md)** — the plan
+  to migrate them: `overlayctl` wrapper, NetworkManager, internet passthrough, static IPs, update
+  upload, with costs and acceptance checks.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 

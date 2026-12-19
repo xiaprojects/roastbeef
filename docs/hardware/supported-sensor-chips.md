@@ -29,7 +29,8 @@ Which chips are still to come, and why, is in
 ## AHRS / IMU chips
 
 Probed at **`0x68`**, then **`0x69`** (AD0/SDO high), for every chip below. The ICM-20948
-and the MPU family take `0x69` since goflying v1.2.1.
+and the MPU family take `0x69` since goflying v1.2.1. The QMI8658 has addresses of its own,
+`0x6B` and `0x6A`, probed last; no other chip is looked for there.
 
 | Chip | Board names | Gyro + accel | Magnetometer | Chip ID | Addresses | Driver |
 |---|---|---|---|---|---|---|
@@ -45,6 +46,7 @@ and the MPU family take `0x69` since goflying v1.2.1.
 | **ICM-42688-P** (TDK) *new* | ICM-42688-P breakouts | yes | none: standalone one if found | `0x47` in reg `0x75` | `0x68`, `0x69` | `sensors/icm42688.go` |
 | **BMI088** (Bosch) *new* | BMI088 breakouts | yes, two dies | none: standalone one if found | gyro `0x0F` in reg `0x00`, accel `0x1E` at `0x18`/`0x19` | gyro `0x68`, `0x69` | `sensors/bmi08x.go` |
 | **BMI055** (Bosch) *new* | BMI055 breakouts | yes, two dies | none: standalone one if found | gyro `0x0F`, accel `0xFA` at `0x18`/`0x19` | gyro `0x68`, `0x69` | `sensors/bmi08x.go` |
+| **QMI8658A / QMI8658C** (QST) *new 2026-12-19* | QMI8658 breakouts | yes | none: standalone one if found | `0x05` in reg `0x00`, revision `0x7x` (or `0x68`) in reg `0x01` | `0x6B` (SA0 low), `0x6A` (SA0 high or open) | `sensors/qmi8658.go` |
 | **GY-85** / **ITG-3200, ITG-3205** + **ADXL345** | GY-85, or separate boards | yes | the board's QMC5883P; without it a standalone one *(new)* | ITG `0x68`/`0x69` in reg `0x00`, ADXL345 `0xE5` | ITG `0x68`, `0x69`; ADXL345 `0x53`, `0x1D` *(new)* | `sensors/gy85.go` |
 
 ### Detection order
@@ -57,6 +59,10 @@ At each address, `0x68` then `0x69`:
 4. Reg `0x00` again, for IDs an MPU-6050 could also read there (it holds trim bits, not an
    ID): `0xD1` → BMI160; `0x0F` → BMI088/BMI055, confirmed by the accelerometer.
 5. Otherwise the log says `Could not identify IMU at 0x68. reg0x00=…, reg0x75=…`.
+
+Then, at `0x6B` and `0x6A`: QMI8658 only. `0x05` is a weak ID, and battery chargers (BQ25895)
+use `0x6B` too, so the revision register must fit before anything is written. An unknown
+revision is refused and logged with its value.
 
 New chip IDs are added after the existing ones, so hardware already in the field keeps
 its detection order. Drivers whose chip has two parts (GY-85, BMI08x) identify every part
@@ -157,6 +163,7 @@ scripted-bus tests only. A high star count does not make a chip proven in RB.
 | **BMI270** | ★★★★☆ | Current, low noise. Made for wearables, not vibration. The driver uploads an 8 KB configuration at every start, one more step that can fail. No magnetometer. | **bench 2026-12-14: working**; no flight record |
 | **ICM-20948** | ★★★☆☆ | Genuine TDK part, successor of the MPU-9250. Its magnetometer (AK09916) is in the IMU package, so the IMU has to go where the magnetometer is happy, away from panel currents and steel. That compromise usually costs both of them. | supported before 12-09; no flight record |
 | **BMX160** | ★★★☆☆ | BMI160 with a BMM150 inside: the same placement compromise as the ICM-20948. Hard to find. | gyro/accel older; magnetometer read path *new* (was a stub) |
+| **QMI8658A / QMI8658C** | ★★★☆☆ | Current, cheap and easy to buy. Low gyro noise on paper (about 13 mdps/√Hz), but wide factory tolerances (gyro offset ±10 °/s, accelerometer offset ±100 mg and gain ±6 %) and an accelerometer offset drift of ±1 mg/°C: calibrate the gyro and cage it warm. Made for consumer devices, no vibration rating. | *new 2026-12-19*: scripted bus only in RB-01. It is the on-board IMU of the RB-02, with its own driver |
 | **BMI160** | ★★★☆☆ | Decent older Bosch part, replaced by the BMI270. | *new*; **bench 2026-12-14: working** |
 | **BMI055** | ★★★☆☆ | Older two-die Bosch part. Same gyro family as the BMI088, but a 12-bit accelerometer. | *new*: scripted bus only |
 | **MPU-9250 / MPU-9255** | ★★☆☆☆ | End of life at TDK. Most boards sold today are clones or relabelled parts, which is why the driver has to accept the `0x70` and `0x75` IDs. | supported for years (Stratux heritage); **bench 2026-12-14: GY-91 working**; no RB flight record in the repo |

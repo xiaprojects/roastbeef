@@ -417,8 +417,9 @@ func tempAndPressureSender() {
 	//mySituation.BaroVerticalSpeed = 99999
 }
 
-// imuAddrs are the IMU addresses: AD0/SDO low, then high.
-var imuAddrs = []byte{0x68, 0x69}
+// imuAddrs are the IMU addresses: AD0/SDO low, then high, then the two of the
+// QMI8658, the only chip looked for there.
+var imuAddrs = []byte{0x68, 0x69, sensors.QMI8658_ADDR_SA0_LOW, sensors.QMI8658_ADDR_SA0_HIGH}
 
 func initIMU(i2cbus embd.I2CBus) (ok bool) {
 	for _, addr := range imuAddrs {
@@ -461,6 +462,16 @@ func detectIMU(i2cbus *embd.I2CBus, addr byte) (imu sensors.IMUReader, name stri
 			log.Printf("Error identifying IMU: %s\n", err.Error())
 		}
 		return nil, "", false
+	}
+
+	if addr == sensors.QMI8658_ADDR_SA0_LOW || addr == sensors.QMI8658_ADDR_SA0_HIGH {
+		imu, err := sensors.NewQMI8658(i2cbus, addr)
+		if err != nil {
+			log.Printf("Error initializing QMI8658: %s\n", err.Error())
+			return nil, "", false
+		}
+		log.Printf("QMI8658 detected at 0x%02x.\n", addr)
+		return imu, "QMI8658", false
 	}
 
 	if v == MPUREG_WHO_AM_I_VAL_BMI270 {

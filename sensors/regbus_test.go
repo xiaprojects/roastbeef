@@ -23,6 +23,8 @@ type regDev struct {
 	regs [256]byte
 	// onWrite runs after a register write is stored.
 	onWrite func(reg byte, val []byte)
+	// onReadReg runs before n registers are read from reg.
+	onReadReg func(reg byte, n int)
 	// onCmd handles a bare one-byte write (a command, or a register pointer).
 	onCmd func(cmd byte)
 	// onRead handles a bare read of n bytes (no register pointer).
@@ -74,6 +76,9 @@ func (b *regBus) ReadFromReg(addr, reg byte, value []byte) error {
 	d, err := b.dev(addr)
 	if err != nil {
 		return err
+	}
+	if d.onReadReg != nil {
+		d.onReadReg(reg, len(value))
 	}
 	for i := range value {
 		value[i] = d.regs[byte(int(reg)+i)]

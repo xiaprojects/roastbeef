@@ -49,6 +49,7 @@ var (
 	_ MagnetometerPresence = (*BMX160)(nil)
 	_ MagnetometerPresence = (*ICM42688)(nil)
 	_ MagnetometerPresence = (*BMI08x)(nil)
+	_ MagnetometerPresence = (*QMI8658)(nil)
 )
 
 // Every IMU driver in this package reports its die temperature.
@@ -56,6 +57,7 @@ var (
 	_ IMUTemperature = (*CompositeIMU)(nil)
 	_ IMUTemperature = (*ICM42688)(nil)
 	_ IMUTemperature = (*BMI08x)(nil)
+	_ IMUTemperature = (*QMI8658)(nil)
 	_ IMUTemperature = (*GY85)(nil)
 	_ IMUTemperature = (*BMI270)(nil)
 	_ IMUTemperature = (*BMX160)(nil)
