@@ -877,10 +877,11 @@ func handleMagnetometerPost(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		log.Printf("handleMagnetometerPost:error: %s\n", err.Error())
 	} else {
+		mySituation.muAttitude.Lock() // before MagnetometerDataMutex, as the sensor loop nests them
 		MagnetometerDataMutex.Lock()
 		mySituation.Magnetometer = msg
 
-				mySituation.AHRSMagHeading = HeadingFromMag(mySituation.AHRSPitch,
+				magHeading := HeadingFromMag(mySituation.AHRSPitch,
 					mySituation.AHRSRoll,
 					mySituation.Magnetometer.X,
 					mySituation.Magnetometer.Y,
@@ -890,10 +891,12 @@ func handleMagnetometerPost(w http.ResponseWriter, r *http.Request) {
 					mySituation.Magnetometer.MagMinZ,mySituation.Magnetometer.MagMaxZ,
 					mySituation.Magnetometer.Offset,
 					true, // must match sensorAttitudeSender(), or the preview lies
-					mySituation.AHRSMagHeading)
-				mySituation.Magnetometer.Heading = mySituation.AHRSMagHeading
+					internalMagHeading)
+				mySituation.Magnetometer.Heading = magHeading
+				setInternalHeadingLocked(magHeading, false, time.Time{})
 
 		MagnetometerDataMutex.Unlock()
+		mySituation.muAttitude.Unlock()
 	}
 
 	MagnetometerDataMutex.Lock()

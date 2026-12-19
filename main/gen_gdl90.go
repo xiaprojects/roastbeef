@@ -1369,7 +1369,7 @@ type status struct {
 	FLARM_In_receiving                         bool   // a valid $PFLAU/$PFLAA arrived from the FLARM serial-in device in the last 10 s
 	FLARM_In_targets                           uint16 // aircraft the FLARM reports receiving ($PFLAU <RX>, serial-in or GPS port; 0 after 10 s without it)
 	AttitudeSerialIn_connected                 bool   // RB-02 attitude serial-in device (AttitudeSerialInDevice) open
-	AttitudeSerialIn_receiving                 bool   // a valid $RBATT arrived in the last second, from the device or a $RBATT serial output port
+	AttitudeSerialIn_receiving                 bool   // a valid $RBATT, with roll and pitch or without, arrived in the last second, from the device or a $RBATT serial output port
 	GPS_solution                               string
 	GPS_detected_type                          uint
 	GPS_NetworkRemoteIp                        string // for NMEA via TCP from OGN tracker: display remote IP to configure the OGN tracker
@@ -1436,6 +1436,9 @@ type status struct {
 	EMS_AgeMs                                  int64           // since the last POST /setEMS frame
 	EMS_OAT_Received                           bool            // an EMS sender has posted outsidetemperature since start
 	Attitude_Active                            string          // the attitude source in use, "" for none (main/attitudesource.go)
+	Attitude_LoadSource                        string          // the source of the load factor and the slip, "" for none
+	Attitude_TurnSource                        string          // the source of the turn rate
+	Attitude_HeadingSource                     string          // the source of the magnetic heading: INTERNAL (a calibrated magnetometer), RB-SERIAL
 	Attitude_Healthy                           map[string]bool // INTERNAL, NETWORK, RB-SERIAL: working, listed in AttitudeSourcePriority or not
 	Attitude_InternalAgeMs                     int64           // since the internal AHRS engine's last valid attitude
 	// What a u-blox receiver reports about itself, for the RB-01 gnssdiag addon

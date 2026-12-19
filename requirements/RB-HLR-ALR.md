@@ -276,6 +276,7 @@ error is reported for the attitude, air-data, heading, traffic or engine functio
 | Function | Identifier | Event type | Raised when | Cleared when |
 |---|---|---|---|---|
 | Attitude | `imu-read` | `EVENT_TYPE_SYSTEM_DANGER_ATTITUDE` (26) | the IMU is given up on after 51 failed reads in a row | the first good read after it reconnects, or the IMU turned off |
+| Attitude, serial source | `attitude-serial-tilt` | `EVENT_TYPE_SYSTEM_DANGER_ATTITUDE` (26) | the `$RBATT` sentences arrive without roll and pitch for more than 3 s and no source has an attitude | roll and pitch, or another source's attitude, are back, or the sentences stop (`attitude-serial-feed` then speaks) |
 | Air data, airspeed | `airspeed-sensor-read` | `EVENT_TYPE_SYSTEM_DANGER_AIRSPEED` (27) | the pitot sensor is dropped (RB-HLR-SPD-070) | it reconnects |
 | Air data, barometer | `pressure-sensor-*`, `BaroBroken` | `EVENT_TYPE_SYSTEM_DANGER_BAROMETER` (4) | RB-HLR-ALR-110 | not cleared (RB-HLR-ALR-160) |
 | Heading | `mag-sensor-read` | `EVENT_TYPE_SYSTEM_DANGER_HEADING` (28) | 20 unusable magnetometer samples in a row (1 s), once it has given a usable one this run | the next usable sample |

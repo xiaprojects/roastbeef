@@ -707,7 +707,7 @@ second.
 ### RB-HLR-ATT-420 — No healthy source leaves no attitude standing
 
 **While no listed source is healthy the system shall publish the roll, pitch, headings,
-slip, rate of turn and load factor as not available.**
+slip, rate of turn and load factor as not available, except what RB-HLR-ATT-470 and -480 give a source of its own.**
 
 - **Parent:** RB-SYS-ATT-040
 - **Source:** `main/attitudesource.go` `attitudeSourceStep()`, `invalidateAttitudeLocked()`
@@ -719,7 +719,9 @@ slip, rate of turn and load factor as not available.**
 **The system shall accept an RB-SERIAL attitude only from a `$RBATT` sentence with a valid
 checksum, at least 9 data fields, a number in each of roll, pitch, yaw and the three
 accelerations, |roll| <= 180 deg, |pitch| <= 90 deg and each acceleration within 16 g, and
-shall reject the whole sentence when any of those fails. Field 18, the turn rate, is
+shall reject the whole sentence when any of those fails. Roll and pitch both empty are
+accepted as a sample without an attitude (RB-HLR-ATT-470), one of them alone is not; with them the
+yaw and the three accelerations may be empty too, all four, if fields 13–15 are present. Field 18, the turn rate, is
 optional: missing, empty, not a number or beyond ±2048 deg/s, it is absent and the rest of
 the sentence still counts. Fields 13–15, the magnetometer, and 16, the compass, are optional
 the same way: the vector present only as three numbers within ±9 999 999 µT, not all 0, the
@@ -733,8 +735,8 @@ are ignored.**
 
 Derived: the limits are the RB-09 ranges (rb-esp `RB09_RBATT_RANGE`). Roll and pitch are
 taken with no change of sign (+ right wing down, + nose up, checked on the bench on
-2026-12-07), the load factor from `ax` and the slip from `atan2(ay, ax)`. The heading is the
-compass of field 16, magnetic, and not available without one; the yaw, field 3, is never
+2026-12-07), the load factor from `ax` and the slip from `atan2(ay, ax)`. The heading is
+RB-HLR-ATT-480's; the yaw, field 3, is never
 used: it has no reference (`../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`). RB-02
 firmware before the compass port sends `0.00` in fields 13–16, which would read as north;
 the all-0 rule keeps it out. The vector is parsed and not published. The turn rate is minus field 18
@@ -788,6 +790,45 @@ of the attitude changes.**
 Derived (owner, 2026-12-07): the extremes are the aircraft's, not the source's. They are
 still blanked with the rest of the attitude while no source is healthy (RB-HLR-ATT-420), as
 they are when the IMU is given up on today.
+
+### RB-HLR-ATT-470 — Load factor, slip and turn rate have a source of their own
+
+**The system shall not count `RB-SERIAL` healthy as the source of the attitude while its last
+`$RBATT` has roll and pitch empty; and shall take the load factor and slip, and the turn rate,
+each from the source of the attitude if it supplies them and otherwise from the first other
+source of `AttitudeSourcePriority` that does, under the rules of RB-HLR-ATT-400 and -410.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `attitudeSourceStep()`, `applyRBATT()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (owner, 2026-12-19): an RB-11 remote sensor omits roll and pitch without a GNSS fix,
+because its horizon then shows level in a steady turn. What its accelerometer and gyro measure
+is still good, and `NETWORK` has no load factor. The consequence, accepted: the horizon and the
+load factor may come from different boxes, so `/status` names the source of each
+(`Attitude_LoadSource`, `Attitude_TurnSource`) and the sensors page shows them.
+
+### RB-HLR-ATT-480 — The remote magnetometer backs up the internal one
+
+**The system shall take the magnetic heading from the internal magnetometer while that gave one
+from a calibrated sample less than 1 s ago, and otherwise, with `RB-SERIAL` in
+`AttitudeSourcePriority`, from the last `$RBATT` less than 1 s old: its magnetic vector
+tilt-compensated with the roll and pitch in use; without a vector, its compass when it has roll
+and pitch; with no source of the attitude, its compass only after its turn rate has been below
+1 deg/s for 3 s. It shall return to the internal magnetometer under the rule of RB-HLR-ATT-410.**
+
+- **Parent:** none
+- **Source:** `main/attitudesource.go` `attitudeSourceStep()`, `serialHeadingLocked()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (owner, 2026-12-19): backup only until a flight comparison, then a setting may put the
+remote one first. The vector is compensated here because the sender's own compass is wrong in a
+turn when it has no GNSS. 1 deg/s is about 5 deg of bank at 100 kt; the two limits are a first
+choice, not yet checked in flight. The heading goes to `AHRSMagHeading`; before, the compass of
+`RB-SERIAL` went to `AHRSGyroHeading`, which the displays take as true. An internal magnetometer
+with no calibration is published as before while there is no remote one.
 
 ---
 

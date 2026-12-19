@@ -210,6 +210,7 @@ exactly as it is. Change only the write:
     number or beyond ±2048 °/s it is absent, and the sentence still counts. Fields after
     the 18th are ignored;
   - fields 1–6 (roll, pitch, yaw, ax, ay, az) must parse as numbers;
+  - **2026-12-19, RB-11:** roll and pitch, or fields 1–6, may be empty: section 13;
   - ranges: \|roll\| ≤ 180, \|pitch\| ≤ 90, \|ax\|, \|ay\|, \|az\| ≤ 16 g (the RB-09 ranges,
     rb-esp `RB09_RBATT_RANGE`). Any field out of range rejects the whole sentence.
 - When `attitudeSourceIs(ATT_SRC_RBSERIAL)`, under `muAttitude`:
@@ -424,3 +425,27 @@ requirements RB-HLR-ALT-240 to -270, tests in `main/barosource_test.go`. Not flo
   on the RB-SERIAL input would echo it back; the RB-02 does not.
 - The AHRS itself (`baroRateCurrent`) still takes the vertical speed only from the
   internal BMP.
+
+## 13. A source per function, 2026-12-19
+
+Owner, 2026-12-19, for the RB-11 remote sensor (`../rb-remote-sensor`), which may have no roll and
+pitch (no GNSS fix) or be a magnetometer only. Each function now has its own source, on the same
+selection (1 s to leave, 10 s to return). Requirements RB-HLR-ATT-470 and -480. Not on hardware,
+not flown.
+
+| Function | Order | Fields |
+|---|---|---|
+| Horizon | `AttitudeSourcePriority` | `AHRSRoll`, `AHRSPitch`, `AHRSGyroHeading`, `AHRSLastAttitudeTime` |
+| Load | the horizon's source, then the list; `NETWORK` has none | `AHRSGLoad`, `AHRSSlipSkid` |
+| Turn rate | the horizon's source, then the list | `AHRSTurnRate` |
+| Heading | internal magnetometer, then `RB-SERIAL` if listed | `AHRSMagHeading` |
+
+- The sources are in `/status`: `Attitude_Active`, `Attitude_LoadSource`, `Attitude_TurnSource`,
+  `Attitude_HeadingSource`.
+- `RB-SERIAL` gives no `AHRSGyroHeading` any more: its compass is magnetic and that field is true.
+  So `$RPYL`, GDL90 and X-Plane carry no heading while it is the horizon.
+- `attitude-serial-tilt`: sentences arrive without roll and pitch for 3 s and nobody has an attitude.
+- Decided against: an attitude computed here from the RB-11 accelerometer and gyro at 10 Hz. Send
+  it the GPS over USB instead; it has a build for that.
+- Open: a setting to put the remote magnetometer first, after a flight comparison; the 1 deg/s and
+  3 s wings-level limits.

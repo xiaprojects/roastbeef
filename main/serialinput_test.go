@@ -167,7 +167,7 @@ func TestSerialInputReaderDumpsAndParsesRBATT(t *testing.T) {
 		return
 	}
 	attitudeChildState(ATT_SRC_RBSERIAL)
-	activeAttitudeSource = ATT_SRC_RBSERIAL
+	setAttitudeSources(ATT_SRC_RBSERIAL)
 	master, slave := openPty(t)
 	path := filepath.Join(t.TempDir(), "sub", "serialout_nmea0.log")
 	os.MkdirAll(filepath.Dir(path), 0755)

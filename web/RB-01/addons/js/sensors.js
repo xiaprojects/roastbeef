@@ -323,6 +323,19 @@ function sensorsAttitude(set, st, sit) {
     if (active == "INTERNAL") a.Chip += ", " + engine + " engine";
     const out = [a];
 
+    // The load factor, turn rate and magnetic heading each have their own source
+    // (attitudeSourceStep, main/attitudesource.go). An older daemon does not say.
+    if (st.Attitude_LoadSource !== undefined) {
+        const f = sensorsLine("attfuncs", "Other sources", true);
+        f.Group = g;
+        const src = [st.Attitude_LoadSource, st.Attitude_TurnSource, st.Attitude_HeadingSource];
+        f.Reading = "G " + (src[0] || "none") + ", turn " + (src[1] || "none") + ", heading " + (src[2] || "none");
+        if (src.some(function (n) { return n && n != "INTERNAL"; })) { f.State = "warn"; f.Text = "BACKUP"; f.Reason = ""; }
+        else if (src.every(function (n) { return n; })) { f.State = "ok"; f.Text = "OK"; }
+        else { f.State = "warn"; f.Text = "PARTIAL"; }
+        out.push(f);
+    }
+
     SENSORS_ATT_SOURCES.forEach(function (l) {
         const pos = priority.indexOf(l.src);
         const listed = pos >= 0;
@@ -349,7 +362,7 @@ function sensorsAttitude(set, st, sit) {
                 s.Reason = "no valid attitude" + (s.AgeMs < 0 ? " since start" : "");
                 if (calibrating) { s.State = "warn"; s.Text = "CALIBRATING"; s.Reason = "the gyro is calibrating, keep still"; }
             } else if (l.src == "NETWORK") s.Reason = "no roll_deg and pitch_deg on /bridge/float";
-            else s.Reason = "no valid $RBATT";
+            else s.Reason = st.AttitudeSerialIn_receiving ? "$RBATT without roll and pitch: no GNSS fix on the sender" : "no valid $RBATT";
         }
         // The bridge keeps no receive time: a frozen EFIS looks healthy (owner, 2026-12-07).
         if (l.src == "NETWORK" && ok) s.Reading = "freshness not checked: the bridge keeps no time";

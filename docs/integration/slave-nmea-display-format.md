@@ -54,8 +54,8 @@ briefly between sentences, and the horizon moves once a second. An RB-02 master 
 |---|---|
 | Framing | `$` … `*hh\r\n`, `hh` = two uppercase hex digits, the XOR of every byte between `$` and `*`. **Mandatory**: RB-09 drops a sentence without it |
 | Numbers | optional `-`, digits, at most one `.`; no exponent, no `+`. At most 7 integer digits |
-| Empty field | not known. Only the optional fields may be empty: RB-09 drops a sentence with an empty mandatory field |
-| All or nothing | RB-09 uses a sentence whole or not at all, and has no status field. **A sentence that stops is the only "invalid"** |
+| Empty field | not known. Only the optional fields may be empty: RB-09 reads an empty field as **0** (rb-esp `2bb67c4`, `parse_sentence()`), so an empty roll and pitch would show level |
+| All or nothing | RB-09 drops a sentence only for its checksum or when no field is valid, and there is no status field. **A sentence that stops is the only "invalid"** |
 
 ## 2. `$RBATT` — attitude
 
@@ -82,12 +82,31 @@ Fields 13–16 were filled on 2026-12-14 (before, empty). They come from RB-01's
 magnetometer whatever attitude source is in use, and they are never `0` for "unknown": a 0 in
 field 16 would read as north. RB-09 parses them (`RB09_Slave.c`, `slave->mag`,
 `slave->compass`) and draws nothing from them; an empty field there reads 0 with its present
-bit clear. RB-01's own `parseRBATT` (the `RB-SERIAL` reader) takes field 16 as the heading of
-that source, magnetic, and fields 13–15 as a vector it parses but does not publish (`MagBody`
-stays the internal sensor's). A vector of three numbers that are all 0 is the placeholder of
+bit clear. RB-01's own `parseRBATT` (the `RB-SERIAL` reader) makes its backup
+heading from fields 13–15, or from field 16 without them (RB-HLR-ATT-480); it does not publish the
+vector (`MagBody` stays the internal sensor's). A vector of three numbers that are all 0 is the placeholder of
 RB-02 firmware before the compass port: it is absent, and a `0` compass with it is absent too,
 not north. The RB-02 side is
 `../rb-esp/docs/tech-debt/rb02-rbatt-mag-fields.md`.
+
+**Sentences without an attitude (RB-11, 2026-12-19).** RB-01 accepts these on its `RB-SERIAL`
+input and never sends them. **Never connect such a sender to an RB-09:** up to rb-esp `2bb67c4` it
+reads the empty roll and pitch as 0 and shows a level horizon (RB-11 `docs/PLAN.md` 7.5).
+
+| Fields 1, 2 | Fields 3–6 | Fields 13–15 | Meaning |
+|---|---|---|---|
+| empty | filled | optional | no roll and pitch, for example no GNSS fix: never a horizon (RB-HLR-ATT-470) |
+| empty | all empty | **filled** | a magnetometer on its own |
+| one of the two empty, or filled with any of 3–6 empty | | | rejected |
+
+```
+$RBATT,,,-171.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*6A
+$RBATT,,,,,,,,,,,,,21.50,-1.25,40.75,,,*64
+```
+
+RB-01 makes the remote heading from fields 13–15 and the roll and pitch it has in use
+(RB-HLR-ATT-480), not from field 16. **The vector must therefore carry every correction of the
+sender**, its heading offset included: what is applied to field 16 alone is lost.
 
 Field 18 was added on 2026-12-07 (rb-esp, the RB-02 sends `AttitudeYawDegreePerSecond`
 there). Parsers accept 17 or 18 fields: a missing, empty or out-of-range field 18 means

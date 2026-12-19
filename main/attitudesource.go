@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"github.com/xiaprojects/goflying/ahrs"
+	"github.com/xiaprojects/roastbeef/common"
 	"github.com/xiaprojects/serial"
 )
 
@@ -57,23 +58,54 @@ const (
 	attitudeReturnHold = 10 * time.Second
 	// attitudeSerialFeedTimeout: no valid $RBATT for this long raises attitude-serial-feed.
 	attitudeSerialFeedTimeout = 3 * time.Second
+	// attitudeWingsLevelTurn and attitudeWingsLevelTime: with no roll and pitch at all, the
+	// compass of a $RBATT is used only after its turn rate has stayed under this (deg/s)
+	// for this long. 1 deg/s is about 5 deg of bank at 100 kt.
+	attitudeWingsLevelTurn = 1.0
+	attitudeWingsLevelTime = 3 * time.Second
+	// serialHeadingAlpha smooths the heading made from a $RBATT vector: at 10 Hz the time
+	// constant SmoothHeadingAlpha gives the internal one at 20 Hz.
+	serialHeadingAlpha = 2 * SmoothHeadingAlpha
 	// attitudeSerialReconnect is the period between tries to open a missing device.
 	attitudeSerialReconnect = 4 * time.Second
 )
 
-// activeAttitudeSource is the source whose values are in mySituation.AHRS*, or
-// ATT_SRC_NONE. Guarded by mySituation.muAttitude, the lock every writer of those fields
-// holds, so the check and the write cannot race.
-var activeAttitudeSource string
+// activeAttitudeSource is the source of the horizon: roll, pitch, AHRSGyroHeading and
+// AHRSLastAttitudeTime, or ATT_SRC_NONE. The other functions have a source of their own
+// (RB-HLR-ATT-470): activeLoadSource for AHRSGLoad and AHRSSlipSkid, activeTurnSource for
+// AHRSTurnRate, activeHeadingSource for AHRSMagHeading. All guarded by
+// mySituation.muAttitude, the lock every writer of those fields holds, so the check and
+// the write cannot race.
+var activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource string
 
 // internalAttitudeTime is the stratux clock of the last valid attitude of the internal
 // AHRS engine, stamped by sensorAttitudeSender whichever source is active. Guarded by
 // mySituation.muAttitude.
 var internalAttitudeTime time.Time
 
-// attitudeSerialTime is the stratux clock of the last $RBATT that passed the parser.
+// attitudeSerialTime is the stratux clock of the last $RBATT that gave an attitude.
 // Guarded by mySituation.muAttitude.
 var attitudeSerialTime time.Time
+
+// attitudeSerialSample is the last $RBATT that passed the parser, with roll and pitch or
+// without, and attitudeSerialLineTime its stratux clock. attitudeSerialLevelSince is since
+// when its turn rate has been that of wings level, zero while it is not or is unknown.
+// Guarded by mySituation.muAttitude.
+var (
+	attitudeSerialSample     rbattSample
+	attitudeSerialLineTime   time.Time
+	attitudeSerialLevelSince time.Time
+)
+
+// internalMagHeading is the heading of the internal magnetometer, whichever is in use, and
+// internalMagHeadingTime the stratux clock of the last one from a usable, calibrated
+// sample. serialMagHeading is the smoothed one of the $RBATT vector. Guarded by
+// mySituation.muAttitude.
+var (
+	internalMagHeading     float64 = ahrs.Invalid
+	internalMagHeadingTime time.Time
+	serialMagHeading       float64 = ahrs.Invalid
+)
 
 // attitudeSourceIs reports whether src is the active source. The caller holds
 // mySituation.muAttitude.
@@ -94,7 +126,12 @@ func attitudeSourceNow() string {
 // aircraft, RB-HLR-ATT-380). With a backup in use it must not. The caller holds
 // mySituation.muAttitude.
 func internalOwnsAttitudeLocked() bool {
-	return activeAttitudeSource == ATT_SRC_INTERNAL || activeAttitudeSource == ATT_SRC_NONE
+	return internalOwns(activeAttitudeSource)
+}
+
+// internalOwns is internalOwnsAttitudeLocked for the source of any function.
+func internalOwns(src string) bool {
+	return src == ATT_SRC_INTERNAL || src == ATT_SRC_NONE
 }
 
 func knownAttitudeSource(name string) bool {
@@ -188,21 +225,68 @@ func updateGLoadExtremesLocked(g float64) {
 	}
 }
 
-// publishAttitudeLocked writes an attitude from a backup source into mySituation. The
-// internal sensor loop writes its own fields, as it always has. Magnetometer heading and
-// MagBody are the internal sensor's and stay out of it. The caller holds
+// publishAttitudeLocked writes the horizon of a backup source into mySituation. The
+// internal sensor loop writes its own fields, as it always has. The caller holds
 // mySituation.muAttitude and sends the reports after releasing it.
-func publishAttitudeLocked(roll, pitch, heading, slip, turn, g float64, now time.Time) {
+func publishAttitudeLocked(roll, pitch, heading float64, now time.Time) {
 	mySituation.AHRSRoll = roll
 	mySituation.AHRSPitch = pitch
 	mySituation.AHRSGyroHeading = heading
-	mySituation.AHRSSlipSkid = slip
-	mySituation.AHRSTurnRate = turn
-	mySituation.AHRSGLoad = g
-	if !isAHRSInvalidValue(g) {
-		updateGLoadExtremesLocked(g)
-	}
 	mySituation.AHRSLastAttitudeTime = now
+}
+
+// The fields of each function, marked not available. The caller holds
+// mySituation.muAttitude.
+func blankHorizonLocked() {
+	publishAttitudeLocked(ahrs.Invalid, ahrs.Invalid, ahrs.Invalid, time.Time{})
+}
+
+func blankLoadLocked() {
+	mySituation.AHRSGLoad = ahrs.Invalid
+	mySituation.AHRSSlipSkid = ahrs.Invalid
+}
+
+// resetGLoadExtremesLocked: the next load factor starts them again.
+func resetGLoadExtremesLocked() {
+	mySituation.AHRSGLoadMin = ahrs.Invalid
+	mySituation.AHRSGLoadMax = 0
+}
+
+// invalidateAttitudeLocked marks what the internal sensor supplies, or nobody does, as not
+// available: every function but those a backup is the source of. The caller holds
+// mySituation.muAttitude.
+func invalidateAttitudeLocked() {
+	if internalOwns(activeAttitudeSource) {
+		blankHorizonLocked()
+	}
+	if internalOwns(activeLoadSource) {
+		blankLoadLocked()
+		if internalOwns(activeAttitudeSource) {
+			resetGLoadExtremesLocked()
+		}
+	}
+	if internalOwns(activeTurnSource) {
+		mySituation.AHRSTurnRate = ahrs.Invalid
+	}
+	invalidateInternalHeadingLocked()
+}
+
+// setInternalHeadingLocked takes a heading of the internal magnetometer, published unless
+// a backup is the source of the heading. good: the sample was usable and calibrated. The
+// caller holds mySituation.muAttitude.
+func setInternalHeadingLocked(heading float64, good bool, now time.Time) {
+	internalMagHeading = heading
+	if good {
+		internalMagHeadingTime = now
+	}
+	if internalOwns(activeHeadingSource) {
+		mySituation.AHRSMagHeading = heading
+	}
+}
+
+func invalidateInternalHeadingLocked() {
+	setInternalHeadingLocked(ahrs.Invalid, false, time.Time{})
+	internalMagHeadingTime = time.Time{}
 }
 
 func sendAttitudeReports() {
@@ -257,7 +341,7 @@ func networkAttitudeNow() (networkAttitude, bool) {
 }
 
 // writeNetworkAttitude publishes the bridge's attitude, if NETWORK is the active source.
-// Slip and load factor are Invalid: the meaning and sign of accel_lat/vert/norm_mps2 are
+// Slip and load factor are never NETWORK's: the meaning and sign of accel_lat/vert/norm_mps2 are
 // not established. Fitted on 2026-12-07 against RB's own AHRSSlipSkid and AHRSGLoad in
 // test-data (20261017, 20261206), no clean fit came out: see
 // docs/tech-debt/attitude-source-priority.md section 4. An invalid field is better than a
@@ -272,7 +356,10 @@ func writeNetworkAttitude(now time.Time) {
 	mySituation.muAttitude.Lock()
 	active := attitudeSourceIs(ATT_SRC_NETWORK)
 	if active {
-		publishAttitudeLocked(a.roll, a.pitch, a.heading, ahrs.Invalid, a.turnRate, ahrs.Invalid, now)
+		publishAttitudeLocked(a.roll, a.pitch, a.heading, now)
+	}
+	if activeTurnSource == ATT_SRC_NETWORK {
+		mySituation.AHRSTurnRate = a.turnRate
 	}
 	mySituation.muAttitude.Unlock()
 	if active {
@@ -289,6 +376,10 @@ func writeNetworkAttitude(now time.Time) {
 // attitudeSerialManager and attitudeSerialReader are modelled on flarmSerialManager and
 // flarmSerialReader (gps.go).
 //
+// An RB-11 remote sensor (../rb-remote-sensor) sends the same sentence, with roll and
+// pitch both empty while it has no GNSS to compensate them with: without it the horizon
+// shows level in a steady turn.
+//
 // LOOPBACK: RB-01 sends its own $RBATT on its NMEA outputs for a slave display
 // (slavenmeadisplay.go). The RB-02 build ignores the loopback of its own sentences, so an
 // RB-02 on a port that is also an RB-01 output is fine. The loopback happens when an
@@ -301,9 +392,12 @@ func writeNetworkAttitude(now time.Time) {
 // hasTurnRate says whether the sender gave one: older senders stop at 17 fields. mag is
 // fields 13-15, the magnetometer in uT in the body frame (X forward, Y right wing, Z
 // down), compass is field 16, the magnetic heading in degrees [0, 360); hasMag and
-// hasCompass say whether the sender gave them.
+// hasCompass say whether the sender gave them. noTilt: roll and pitch were both empty, the
+// sender has no attitude, and the two are 0 here, not level. noAccel: the yaw and the
+// accelerations were empty too, a magnetometer on its own.
 type rbattSample struct {
 	roll, pitch, yaw, ax, ay, az float64
+	noTilt, noAccel              bool
 	turnRate                     float64
 	hasTurnRate                  bool
 	mag                          [3]float64
@@ -328,7 +422,10 @@ const rbattLimit = 16
 // fields (RB-01's own has 18 with 8 empty, the RB-02 sends 18 filled, older senders 17);
 // the first six, roll, pitch, yaw, ax, ay, az, must be numbers; |roll| <= 180, |pitch| <= 90
 // and the three accelerations within 16 g. Any of those out of range rejects the whole
-// sentence. Field 18, the turn rate, is optional: missing, empty, not a number or beyond
+// sentence. Roll and pitch may be empty, both or neither: both is a sender without an
+// attitude (noTilt), one alone is a broken sentence. Without them the yaw and the three
+// accelerations may be empty as well, all four, if the magnetometer vector is there
+// (noAccel). Field 18, the turn rate, is optional: missing, empty, not a number or beyond
 // +-2048 deg/s it is absent, and the rest of the sentence still counts. Fields after the
 // 18th are ignored, so a sender can add more.
 //
@@ -343,15 +440,23 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 	if len(fields) < 10 || fields[0] != "RBATT" {
 		return rbattSample{}, false
 	}
+	empty := func(from, to int) bool {
+		return strings.TrimSpace(strings.Join(fields[from:to+1], "")) == ""
+	}
+	noTilt := empty(1, 2)
+	noAccel := noTilt && empty(3, 6)
 	var v [6]float64
 	for i := range v {
+		if noAccel || noTilt && i < 2 {
+			continue
+		}
 		f, err := strconv.ParseFloat(strings.TrimSpace(fields[i+1]), 64)
 		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 			return rbattSample{}, false
 		}
 		v[i] = f
 	}
-	s := rbattSample{roll: v[0], pitch: v[1], yaw: v[2], ax: v[3], ay: v[4], az: v[5]}
+	s := rbattSample{roll: v[0], pitch: v[1], yaw: v[2], ax: v[3], ay: v[4], az: v[5], noTilt: noTilt, noAccel: noAccel}
 	if math.Abs(s.roll) > 180 || math.Abs(s.pitch) > 90 ||
 		math.Abs(s.ax) > rbattLimit || math.Abs(s.ay) > rbattLimit || math.Abs(s.az) > rbattLimit {
 		return rbattSample{}, false
@@ -379,43 +484,93 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 	if c, ok := num(16); ok && c >= 0 && c <= 360 && !(c == 0 && zeros) {
 		s.compass, s.hasCompass = math.Mod(c, 360), true
 	}
+	if s.noAccel && !s.hasMag {
+		return rbattSample{}, false // nothing in it
+	}
 	return s, true
 }
 
-// applyRBATT takes one parsed sample. It always counts as the source being alive; the
-// attitude fields are written only while RB-SERIAL is the active source: roll and pitch
-// with no sign change (bench, 2026-12-07: pitch + nose up), G = ax (the normal axis, as
-// RB-01 encodes it), slip = atan2(ay, ax) (the inverse of makeRBATTString, ay = G sin
-// slip, slip + ball left). The heading is the compass, field 16, the sender's magnetic
-// heading, and Invalid without one. The yaw, field 3, is never the heading: the RB-02 yaw
-// comes from a 6-axis filter with no magnetometer or GPS reference, so it drifts
-// (../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md). The magnetometer vector is not
-// published: MagBody stays the internal sensor's. The turn rate is field 18
-// negated: it is the rate of the yaw, which grows turning left, and AHRSTurnRate is +
-// turning right. A rate is good even though the yaw drifts. Without field 18 (older
-// senders) the turn rate stays Invalid, as before.
+// applyRBATT takes one parsed sample and writes the functions RB-SERIAL is the source of:
 //
-// Requirement: RB-HLR-ATT-390
+//   - the horizon, roll and pitch with no sign change (bench, 2026-12-07: pitch + nose up).
+//     A sample without them never makes RB-SERIAL healthy and ends its health at once
+//     (attitudeSourceHealth): the sender itself says it has no attitude, so the last one
+//     must not stand for the timeout. AHRSGyroHeading is Invalid: the yaw, field 3, comes
+//     from a 6-axis filter with no reference, so it drifts
+//     (../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md);
+//   - the load, G = ax (the normal axis, as RB-01 encodes it), slip = atan2(ay, ax) (the
+//     inverse of makeRBATTString, ay = G sin slip, slip + ball left);
+//   - the turn rate, field 18 negated: it is the rate of the yaw, which grows turning left,
+//     and AHRSTurnRate is + turning right. A rate is good even though the yaw drifts;
+//   - the magnetic heading, serialHeadingLocked.
+//
+// The magnetometer vector is not published: MagBody stays the internal sensor's.
+//
+// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-470, RB-HLR-ATT-480
 func applyRBATT(s rbattSample, now time.Time) {
-	slip := math.Atan2(s.ay, s.ax) * 180 / math.Pi
-	turn := float64(ahrs.Invalid)
-	if s.hasTurnRate {
-		turn = -s.turnRate
-	}
-	heading := float64(ahrs.Invalid)
-	if s.hasCompass {
-		heading = s.compass
-	}
 	mySituation.muAttitude.Lock()
-	attitudeSerialTime = now
-	active := attitudeSourceIs(ATT_SRC_RBSERIAL)
-	if active {
-		publishAttitudeLocked(s.roll, s.pitch, heading, slip, turn, s.ax, now)
+	level := s.hasTurnRate && math.Abs(s.turnRate) < attitudeWingsLevelTurn
+	if !level {
+		attitudeSerialLevelSince = time.Time{}
+	} else if attitudeSerialLevelSince.IsZero() || now.Sub(attitudeSerialLineTime) >= attitudeSerialTimeout {
+		attitudeSerialLevelSince = now
+	}
+	attitudeSerialSample, attitudeSerialLineTime = s, now
+	horizon := !s.noTilt && attitudeSourceIs(ATT_SRC_RBSERIAL)
+	if !s.noTilt {
+		attitudeSerialTime = now
+	}
+	if horizon {
+		publishAttitudeLocked(s.roll, s.pitch, ahrs.Invalid, now)
+	}
+	if activeLoadSource == ATT_SRC_RBSERIAL && !s.noAccel {
+		mySituation.AHRSGLoad = s.ax
+		mySituation.AHRSSlipSkid = math.Atan2(s.ay, s.ax) * 180 / math.Pi
+		updateGLoadExtremesLocked(s.ax)
+	}
+	if activeTurnSource == ATT_SRC_RBSERIAL {
+		mySituation.AHRSTurnRate = ahrs.Invalid
+		if s.hasTurnRate {
+			mySituation.AHRSTurnRate = -s.turnRate
+		}
+	}
+	if activeHeadingSource == ATT_SRC_RBSERIAL {
+		h, ok := serialHeadingLocked(now)
+		if !ok {
+			h = ahrs.Invalid
+		} else if s.hasMag && !isAHRSInvalidValue(serialMagHeading) {
+			h = common.NormalizeHeadingDeg(serialMagHeading + serialHeadingAlpha*common.HeadingDiffDeg(h, serialMagHeading))
+		}
+		serialMagHeading, mySituation.AHRSMagHeading = h, h
+	} else {
+		serialMagHeading = ahrs.Invalid
 	}
 	mySituation.muAttitude.Unlock()
-	if active {
+	if horizon {
 		sendAttitudeReports()
 	}
+}
+
+// serialHeadingLocked is the magnetic heading of the last $RBATT, unsmoothed, and whether
+// there is one. With a horizon, whichever source it is, RB-01 tilt-compensates the vector
+// with the roll and pitch in use: the sender's own compass is wrong in a turn when it has no
+// GNSS. Without a vector it is field 16 from a sender that has roll and pitch. With no
+// roll and pitch anywhere field 16 was compensated with an attitude the sender does not
+// trust, so it counts only with the wings level (attitudeWingsLevelTurn). The caller holds
+// mySituation.muAttitude.
+//
+// Requirement: RB-HLR-ATT-480
+func serialHeadingLocked(now time.Time) (float64, bool) {
+	s := &attitudeSerialSample
+	if attitudeSerialLineTime.IsZero() || now.Sub(attitudeSerialLineTime) >= attitudeSerialTimeout {
+		return 0, false
+	}
+	roll, pitch := mySituation.AHRSRoll, mySituation.AHRSPitch
+	if s.hasMag && activeAttitudeSource != ATT_SRC_NONE && !isAHRSInvalidValue(roll) && !isAHRSInvalidValue(pitch) {
+		return MagneticHeadingDeg(pitch, roll, s.mag[0], s.mag[1], s.mag[2]), true
+	}
+	level := !attitudeSerialLevelSince.IsZero() && now.Sub(attitudeSerialLevelSince) >= attitudeWingsLevelTime
+	return s.compass, s.hasCompass && (!s.noTilt || level)
 }
 
 // handleAttitudeSerialLine takes one line of the device: $RBATT feeds the attitude,
@@ -528,21 +683,34 @@ func attitudeSerialReader(port *serial.Port) {
 // device or a $RBATT serial output port, attitudeSerialInputs), is in the priority list
 // and no valid $RBATT has come for attitudeSerialFeedTimeout - counted from watchFrom, the
 // manager's start, when none has come at all - and clears it when one has (RB-HLR-ALR-150,
-// RB-HLR-ALR-160).
+// RB-HLR-ALR-160). attitude-serial-tilt is for a feed that is alive but has given no roll
+// and pitch for as long, and only while no source has an attitude: an RB-11 fitted without
+// GNSS next to a working IMU is not a failure.
 func attitudeSerialFeedCheck(watchFrom, now time.Time) {
 	inputs := attitudeSerialInputs()
 	if len(inputs) == 0 || !attitudeSourceListed(ATT_SRC_RBSERIAL) {
 		removeSingleSystemError("attitude-serial-feed")
+		removeSingleSystemError("attitude-serial-tilt")
 		return
 	}
 	mySituation.muAttitude.Lock()
-	last := attitudeSerialTime
+	last, tilt := attitudeSerialLineTime, attitudeSerialTime
+	noTilt := attitudeSerialSample.noTilt && activeAttitudeSource == ATT_SRC_NONE
 	mySituation.muAttitude.Unlock()
+	if tilt.Before(watchFrom) {
+		tilt = watchFrom
+	}
+	if noTilt && now.Sub(last) <= attitudeSerialFeedTimeout && now.Sub(tilt) > attitudeSerialFeedTimeout {
+		addSingleSystemErrorf("attitude-serial-tilt", "AHRS Error: no roll and pitch from %s (no GNSS fix, or no IMU): no attitude",
+			strings.Join(inputs, ", "))
+	} else {
+		removeSingleSystemError("attitude-serial-tilt")
+	}
 	if last.Before(watchFrom) {
 		last = watchFrom
 	}
 	if now.Sub(last) > attitudeSerialFeedTimeout {
-		addSingleSystemErrorf("attitude-serial-feed", "AHRS Error: no $RBATT from %s for %.0f s, RB-02 attitude lost",
+		addSingleSystemErrorf("attitude-serial-feed", "AHRS Error: no $RBATT from %s for %.0f s, serial attitude lost",
 			strings.Join(inputs, ", "), attitudeSerialFeedTimeout.Seconds())
 	} else {
 		removeSingleSystemError("attitude-serial-feed")
@@ -560,7 +728,7 @@ func attitudeSerialManager() {
 		<-timer.C
 		now := stratuxClock.Time
 		mySituation.muAttitude.Lock()
-		last := attitudeSerialTime
+		last := attitudeSerialLineTime
 		mySituation.muAttitude.Unlock()
 		globalStatus.AttitudeSerialIn_receiving = len(attitudeSerialInputs()) > 0 &&
 			!last.IsZero() && now.Sub(last) < attitudeSerialTimeout
@@ -601,9 +769,9 @@ func attitudeSourceHealth(priority []string, now time.Time) map[string]bool {
 			_, healthy[name] = networkAttitudeNow()
 		case ATT_SRC_RBSERIAL:
 			mySituation.muAttitude.Lock()
-			t := attitudeSerialTime
+			t, noTilt := attitudeSerialTime, attitudeSerialSample.noTilt
 			mySituation.muAttitude.Unlock()
-			healthy[name] = !t.IsZero() && now.Sub(t) < attitudeSerialTimeout
+			healthy[name] = !noTilt && !t.IsZero() && now.Sub(t) < attitudeSerialTimeout
 		}
 	}
 	return healthy
@@ -616,36 +784,100 @@ func attitudeSourceLabel(src string) string {
 	return src
 }
 
-// attitudeSourceStep is one tick of the manager. healthySince is the manager's own
-// memory, see selectAttitudeSource.
-//
-// On a change it publishes the source (AHRSSource), blanks every attitude field when
-// there is none (RB-HLR-ATT-380), and raises attitude-source while a backup, any source
-// other than the first of the list, is in use, clearing it when the first is back or when
-// there is none (the failed source's own alert, imu-read or attitude-serial-feed, then
-// speaks). The load-factor extremes are not reset (RB-HLR-ATT-460).
-//
-// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-420, RB-HLR-ATT-450, RB-HLR-ATT-460
-func attitudeSourceStep(healthySince map[string]time.Time, now time.Time) {
-	priority := normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
-	healthy := attitudeSourceHealth(priority, now)
-	for _, name := range priority {
+// attitudeHold is the manager's own memory: for each function, since when each of its
+// healthy sources has been so without a break.
+type attitudeHold map[string]map[string]time.Time
+
+// pick runs selectAttitudeSource for one function, with the memory of that function.
+func (hold attitudeHold) pick(function string, priority []string, healthy map[string]bool, current string, now time.Time) string {
+	since := hold[function]
+	if since == nil {
+		since = make(map[string]time.Time)
+		hold[function] = since
+	}
+	for name := range since {
 		if !healthy[name] {
-			delete(healthySince, name)
-		} else if _, ok := healthySince[name]; !ok {
-			healthySince[name] = now
+			delete(since, name)
 		}
 	}
+	for name, ok := range healthy {
+		if _, have := since[name]; ok && !have {
+			since[name] = now
+		}
+	}
+	return selectAttitudeSource(priority, healthy, current, since, now)
+}
+
+// attitudeSourceStep is one tick of the manager.
+//
+// The horizon first. On a change it publishes the source (AHRSSource), blanks the horizon
+// when there is none (RB-HLR-ATT-380), and raises attitude-source while a backup, any source
+// other than the first of the list, is in use, clearing it when the first is back or when
+// there is none (the failed source's own alert, imu-read or attitude-serial-*, then
+// speaks). The load-factor extremes are not reset by a change of source (RB-HLR-ATT-460).
+//
+// Then the load, the turn rate and the heading, each with the same rules on its own list:
+// for the first two the source of the horizon, then the others in their order; for the
+// heading the internal magnetometer, then RB-SERIAL if it is listed (owner, 2026-12-19).
+//
+// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-420, RB-HLR-ATT-450, RB-HLR-ATT-460, RB-HLR-ATT-470, RB-HLR-ATT-480
+func attitudeSourceStep(hold attitudeHold, now time.Time) {
+	priority := normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
+	healthy := attitudeSourceHealth(priority, now)
+	network, networkOK := networkAttitudeNow()
 
 	mySituation.muAttitude.Lock()
 	prev := activeAttitudeSource
-	next := selectAttitudeSource(priority, healthy, prev, healthySince, now)
+	next := hold.pick("horizon", priority, healthy, prev, now)
 	if next != prev {
 		activeAttitudeSource = next
 		mySituation.AHRSSource = next
 		if next == ATT_SRC_NONE {
-			invalidateAttitudeLocked()
+			blankHorizonLocked()
 		}
+	}
+
+	serial := attitudeSourceListed(ATT_SRC_RBSERIAL) && !attitudeSerialLineTime.IsZero() &&
+		now.Sub(attitudeSerialLineTime) < attitudeSerialTimeout
+	order := make([]string, 0, len(priority)+1)
+	if next != ATT_SRC_NONE {
+		order = append(order, next)
+	}
+	order = append(order, priority...) // selectAttitudeSource drops the duplicate
+
+	load := hold.pick("load", order, map[string]bool{
+		ATT_SRC_INTERNAL: healthy[ATT_SRC_INTERNAL],
+		ATT_SRC_RBSERIAL: serial && !attitudeSerialSample.noAccel,
+	}, activeLoadSource, now)
+	if load != activeLoadSource && load == ATT_SRC_NONE {
+		blankLoadLocked()
+	}
+	if (next != prev || load != activeLoadSource) && next == ATT_SRC_NONE && load == ATT_SRC_NONE {
+		resetGLoadExtremesLocked()
+	}
+	activeLoadSource = load
+
+	turn := hold.pick("turn", order, map[string]bool{
+		ATT_SRC_INTERNAL: healthy[ATT_SRC_INTERNAL],
+		ATT_SRC_NETWORK:  healthy[ATT_SRC_NETWORK] && networkOK && !isAHRSInvalidValue(network.turnRate),
+		ATT_SRC_RBSERIAL: serial && attitudeSerialSample.hasTurnRate,
+	}, activeTurnSource, now)
+	if turn != activeTurnSource && turn == ATT_SRC_NONE {
+		mySituation.AHRSTurnRate = ahrs.Invalid
+	}
+	activeTurnSource = turn
+
+	_, serialHeading := serialHeadingLocked(now)
+	heading := hold.pick("heading", []string{ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL}, map[string]bool{
+		ATT_SRC_INTERNAL: !internalMagHeadingTime.IsZero() && now.Sub(internalMagHeadingTime) < attitudeInternalTimeout,
+		ATT_SRC_RBSERIAL: serial && serialHeading,
+	}, activeHeadingSource, now)
+	if prevHeading := activeHeadingSource; heading != prevHeading {
+		activeHeadingSource = heading
+		if heading == ATT_SRC_NONE {
+			mySituation.AHRSMagHeading = ahrs.Invalid
+		}
+		log.Printf("AHRS Info: heading source %s -> %s\n", attitudeSourceLabel(prevHeading), attitudeSourceLabel(heading))
 	}
 	mySituation.muAttitude.Unlock()
 
@@ -656,7 +888,7 @@ func attitudeSourceStep(healthySince map[string]time.Time, now time.Time) {
 			addSingleSystemErrorf("attitude-source", "AHRS: %s lost, attitude from %s", priority[0], next)
 		}
 	}
-	if next == ATT_SRC_NETWORK {
+	if next == ATT_SRC_NETWORK || turn == ATT_SRC_NETWORK {
 		writeNetworkAttitude(now)
 	}
 }
@@ -664,9 +896,9 @@ func attitudeSourceStep(healthySince map[string]time.Time, now time.Time) {
 // attitudeSourceManager runs attitudeSourceStep at 10 Hz.
 func attitudeSourceManager() {
 	timer := time.NewTicker(attitudeSourceTick)
-	healthySince := make(map[string]time.Time)
+	hold := make(attitudeHold)
 	for {
 		<-timer.C
-		attitudeSourceStep(healthySince, stratuxClock.Time)
+		attitudeSourceStep(hold, stratuxClock.Time)
 	}
 }

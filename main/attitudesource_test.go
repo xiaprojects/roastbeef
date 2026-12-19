@@ -9,6 +9,7 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"net/http/httptest"
 	"strings"
@@ -26,9 +27,16 @@ func withAttitudeSource(t *testing.T, src string) {
 	if mySituation.muAttitude == nil {
 		mySituation.muAttitude = &sync.Mutex{}
 	}
-	saved := activeAttitudeSource
-	t.Cleanup(func() { activeAttitudeSource = saved })
-	activeAttitudeSource = src
+	att, load, turn, heading := activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource
+	t.Cleanup(func() {
+		activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource = att, load, turn, heading
+	})
+	setAttitudeSources(src)
+}
+
+// setAttitudeSources makes src the source of every function.
+func setAttitudeSources(src string) {
+	activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource = src, src, src, src
 }
 
 // attitudeChildState is the daemon state the writers and the manager need, for a test
@@ -39,7 +47,9 @@ func attitudeChildState(priority ...string) {
 	addonsBridge.bridgeDataMutex = &sync.Mutex{}
 	addonsBridge.bridgeFloatData = make(map[string]float32)
 	globalSettings = settings{AttitudeSourcePriority: priority, IMU_Sensor_Enabled: true, AHRSEngine: "simple", IMUMapping: [2]int{-1, 0}}
-	activeAttitudeSource, internalAttitudeTime, attitudeSerialTime = ATT_SRC_NONE, time.Time{}, time.Time{}
+	setAttitudeSources(ATT_SRC_NONE)
+	internalAttitudeTime, attitudeSerialTime, attitudeSerialLineTime = time.Time{}, time.Time{}, time.Time{}
+	attitudeSerialSample, attitudeSerialLevelSince, serialMagHeading = rbattSample{}, time.Time{}, ahrs.Invalid
 	invalidateAttitudeLocked()
 }
 
@@ -273,7 +283,14 @@ func TestParseRBATT(t *testing.T) {
 		{"ax out of range", cs("RBATT,1,2,3,16.1,0,0,0,0,0")},
 		{"ay out of range", cs("RBATT,1,2,3,1,-17,0,0,0,0")},
 		{"az out of range", cs("RBATT,1,2,3,1,0,99,0,0,0")},
-		{"a field empty", cs("RBATT,1,,3,1,0,0,0,0,0")},
+		{"pitch alone empty", cs("RBATT,1,,3,1,0,0,0,0,0")},
+		{"roll alone empty", cs("RBATT,,2,3,1,0,0,0,0,0")},
+		{"nothing at all", cs("RBATT,,,,,,,,,,,,,,,,,,")},
+		{"compass alone", cs("RBATT,,,,,,,,,,,,,,,90,,")},
+		{"vector, one acceleration missing", cs("RBATT,,,3,1,,0,,,,,,,21.5,-1.25,40.75,,,")},
+		{"roll and pitch without accelerations", cs("RBATT,1,2,,,,,,,,,,,21.5,-1.25,40.75,,,")},
+		{"no roll and pitch, yaw empty", cs("RBATT,,,,1,0,0,0,0,0")},
+		{"no roll and pitch, ax empty", cs("RBATT,,,3,,0,0,0,0,0")},
 		{"not a number", cs("RBATT,1,2,3,1,x,0,0,0,0")},
 		{"NaN", cs("RBATT,NaN,2,3,1,0,0,0,0,0")},
 		{"another sentence", cs("RBAIR,1,2,3,1,0,0,0,0,0")},
@@ -281,6 +298,15 @@ func TestParseRBATT(t *testing.T) {
 		if s, ok := parse(c.line); ok {
 			t.Errorf("%s: %q accepted as %+v", c.what, c.line, s)
 		}
+	}
+	// RB-11 without GNSS: roll and pitch both empty, everything else as sent.
+	if s, ok := parse(cs("RBATT,,,-171.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04")); !ok || !s.noTilt ||
+		s.yaw != -171.5 || s.ax != 1.234 || s.ay != 0.026 || s.compass != 268.4 || !s.hasMag || s.turnRate != 3.04 {
+		t.Errorf("no roll and pitch: %+v, %v", s, ok)
+	}
+	// A magnetometer on its own.
+	if s, ok := parse(cs("RBATT,,,,,,,,,,,,,21.50,-1.25,40.75,,,")); !ok || !s.noTilt || !s.noAccel || !s.hasMag || s.hasTurnRate {
+		t.Errorf("vector alone: %+v, %v", s, ok)
 	}
 	// The limits themselves are in.
 	if _, ok := parse(cs("RBATT,-180,90,0,16,-16,16,0,0,0")); !ok {
@@ -291,8 +317,8 @@ func TestParseRBATT(t *testing.T) {
 // The reader takes what a read gives it: several sentences in a line, and ESP log text
 // glued in front of one. Anything without a valid checksum is dropped silently. Only
 // while RB-SERIAL is the source do the sentences write the attitude: roll and pitch as
-// sent (pitch + nose up), G = ax, slip = atan2(ay, ax), heading the compass of field 16
-// and Invalid without it (never the yaw), turn rate minus field 18 (the yaw grows turning
+// sent (pitch + nose up), G = ax, slip = atan2(ay, ax), magnetic heading from the vector
+// and Invalid without it (the yaw is never a heading), turn rate minus field 18 (the yaw grows turning
 // left), Invalid from a 17-field sentence; otherwise they only prove the source alive.
 // Covers: RB-HLR-ATT-390, RB-HLR-ATT-430
 func TestAttitudeSerialLine(t *testing.T) {
@@ -310,7 +336,7 @@ func TestAttitudeSerialLine(t *testing.T) {
 		t.Errorf("not the source: stamped %v, pitch %v; want it stamped and the attitude untouched", attitudeSerialTime, mySituation.AHRSPitch)
 	}
 
-	activeAttitudeSource = ATT_SRC_RBSERIAL
+	setAttitudeSources(ATT_SRC_RBSERIAL)
 	t1 := t0.Add(time.Second)
 	handleAttitudeSerialLine("I (1234) rb02: tick"+bench+"\n garbage*00"+first[:40], t1) // a log line in front, a truncated one behind
 	mySituation.muAttitude.Lock()
@@ -352,23 +378,31 @@ func TestAttitudeSerialLine(t *testing.T) {
 		t.Errorf("17 fields after 18: turn rate %v; want Invalid", mySituation.AHRSTurnRate)
 	}
 
-	// Field 16, the sender's compass, is the heading; the next sentence without one puts
-	// it back to Invalid, not the last one. The vector does not touch MagBody.
+	// The vector of fields 13-15 with the roll and pitch in use is the magnetic heading;
+	// without one it is field 16, and Invalid without either, not the last one. None of it
+	// is the gyro heading, which is true. The vector does not touch MagBody.
 	MagnetometerDataMutex.Lock()
 	body := mySituation.MagBody
 	MagnetometerDataMutex.Unlock()
-	handleAttitudeSerialLine("$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,268.40,,3.04*74", t1)
-	if mySituation.AHRSGyroHeading != 268.4 || mySituation.AHRSRoll != -12.34 {
-		t.Errorf("compass 268.4: heading %v, roll %v; want 268.4, -12.34", mySituation.AHRSGyroHeading, mySituation.AHRSRoll)
+	const att = "$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,"
+	want := MagneticHeadingDeg(5.67, -12.34, 21.5, -1.25, 40.75)
+	handleAttitudeSerialLine(appendNmeaChecksum(att+"21.50,-1.25,40.75,268.40,,3.04"), t1)
+	if math.Abs(mySituation.AHRSMagHeading-want) > 1e-9 || mySituation.AHRSGyroHeading != ahrs.Invalid || mySituation.AHRSRoll != -12.34 {
+		t.Errorf("vector: heading %v gyro %v roll %v; want %v, Invalid, -12.34",
+			mySituation.AHRSMagHeading, mySituation.AHRSGyroHeading, mySituation.AHRSRoll, want)
 	}
 	MagnetometerDataMutex.Lock()
 	if mySituation.MagBody != body {
 		t.Errorf("MagBody %+v; want the internal sensor's %+v untouched", mySituation.MagBody, body)
 	}
 	MagnetometerDataMutex.Unlock()
-	handleAttitudeSerialLine("$RBATT,-12.34,5.67,-271.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,21.50,-1.25,40.75,,,3.04*62", t1)
-	if mySituation.AHRSGyroHeading != ahrs.Invalid {
-		t.Errorf("compass empty after one: heading %v; want Invalid", mySituation.AHRSGyroHeading)
+	handleAttitudeSerialLine(appendNmeaChecksum(att+",,,268.40,,3.04"), t1)
+	if mySituation.AHRSMagHeading != 268.4 {
+		t.Errorf("compass alone: heading %v; want 268.4", mySituation.AHRSMagHeading)
+	}
+	handleAttitudeSerialLine(appendNmeaChecksum(att+",,,,,3.04"), t1)
+	if mySituation.AHRSMagHeading != ahrs.Invalid {
+		t.Errorf("neither: heading %v; want Invalid", mySituation.AHRSMagHeading)
 	}
 }
 
@@ -388,7 +422,7 @@ func TestAttitudeSourceManager(t *testing.T) {
 	attitudeChildState(ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL, ATT_SRC_NETWORK)
 	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	stratuxClock = &monotonic{Time: now}
-	since := map[string]time.Time{}
+	since := attitudeHold{}
 	step := func(d time.Duration) {
 		now = now.Add(d)
 		stratuxClock.Time = now
@@ -732,5 +766,232 @@ func TestAttitudeSerialFeedFromASerialOutput(t *testing.T) {
 	attitudeSerialFeedCheck(start, now.Add(2*time.Minute))
 	if _, up := alert(); up {
 		t.Error("RB-SERIAL with no input: alert still raised")
+	}
+}
+
+// rb11Child is a child process with the list given, RB-SERIAL fed by line, and a clock the
+// returned step moves by 100 ms: one sentence ("" for none), then one tick of the manager.
+func rb11Child(t *testing.T, priority ...string) (step func(line string), clock func() time.Time) {
+	attitudeChildState(priority...)
+	withAlerts(t)
+	withSystemErrors(t)
+	globalSettings.AttitudeSerialInDevice = "/dev/ttyACM2"
+	start := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	now := start
+	stratuxClock = &monotonic{Time: now}
+	hold := attitudeHold{}
+	return func(line string) {
+		now = now.Add(100 * time.Millisecond)
+		stratuxClock.Time = now
+		if line != "" {
+			handleAttitudeSerialLine(line, now)
+		}
+		attitudeSourceStep(hold, now)
+		attitudeSerialFeedCheck(start, now)
+	}, func() time.Time { return now }
+}
+
+// An RB-11 without a GNSS fix sends $RBATT with roll and pitch empty. That is never a
+// horizon: it does not make RB-SERIAL healthy and ends its health on the next tick rather
+// than after the timeout. Its load factor, slip and turn rate are used while the source of
+// the horizon does not supply them: with no horizon, without a gap, and with NETWORK, which
+// has no load factor; they go 1 s after the last sentence, and the internal loop does not
+// blank them. INTERNAL takes them back after 10 s of health. Nothing is used while
+// RB-SERIAL is not listed. attitude-serial-tilt is up only while no source has an attitude;
+// the feed is not silent.
+// Covers: RB-HLR-ATT-470, RB-HLR-ATT-430, RB-HLR-ALR-150
+func TestRBATTWithoutRollAndPitch(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	step, clock := rb11Child(t, ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL, ATT_SRC_NETWORK)
+	full := appendNmeaChecksum("$RBATT,-12.34,5.67,-171.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04")
+	partial := appendNmeaChecksum("$RBATT,,,-171.50,1.234,0.026,0.000,0.00,0.00,0.00,,,,,,,,,3.04")
+	slip := math.Atan2(0.026, 1.234) * 180 / math.Pi
+	inertial := func(what string) {
+		t.Helper()
+		if mySituation.AHRSGLoad != 1.234 || math.Abs(mySituation.AHRSSlipSkid-slip) > 1e-9 || mySituation.AHRSTurnRate != -3.04 {
+			t.Errorf("%s: G %v slip %v turn %v; want 1.234, %v, -3.04", what, mySituation.AHRSGLoad, mySituation.AHRSSlipSkid, mySituation.AHRSTurnRate, slip)
+		}
+	}
+
+	step(full)
+	step(full)
+	if activeAttitudeSource != ATT_SRC_RBSERIAL || mySituation.AHRSRoll != -12.34 {
+		t.Fatalf("with roll and pitch: source %q, roll %v", activeAttitudeSource, mySituation.AHRSRoll)
+	}
+	step(partial) // the fix is lost
+	if activeAttitudeSource != ATT_SRC_NONE || mySituation.AHRSSource != ATT_SRC_NONE || mySituation.AHRSRoll != ahrs.Invalid ||
+		mySituation.AHRSPitch != ahrs.Invalid || !mySituation.AHRSLastAttitudeTime.IsZero() {
+		t.Fatalf("roll and pitch gone: source %q, roll %v pitch %v; want no horizon on the next tick",
+			activeAttitudeSource, mySituation.AHRSRoll, mySituation.AHRSPitch)
+	}
+	inertial("no horizon")
+	invalidateIMUOutputs() // the internal loop, starting or giving up
+	inertial("after the internal loop gave up")
+
+	if up, _ := raised("attitude-serial-tilt"); up {
+		t.Error("attitude-serial-tilt raised before 3 s")
+	}
+	for i := 0; i < 31; i++ {
+		step(partial)
+	}
+	if up, pushed := raised("attitude-serial-tilt"); !up || !alerted(pushed, EVENT_TYPE_SYSTEM_DANGER_ATTITUDE) {
+		t.Errorf("3 s without roll and pitch: attitude-serial-tilt %v, alerts %v; want an attitude alert", up, pushed)
+	}
+	if up, _ := raised("attitude-serial-feed"); up {
+		t.Error("attitude-serial-feed raised while the sentences arrive")
+	}
+
+	// NETWORK has the horizon and the turn rate, RB-SERIAL still the load.
+	postBridge(map[string]float32{"roll_deg": 33.5, "pitch_deg": -12.25, "turn_rate_dps": -7})
+	for i := 0; i < 101; i++ {
+		step(partial)
+	}
+	if activeAttitudeSource != ATT_SRC_NETWORK || mySituation.AHRSRoll != 33.5 || mySituation.AHRSGLoad != 1.234 || mySituation.AHRSTurnRate != -7 {
+		t.Errorf("NETWORK: source %q roll %v G %v turn %v; want its horizon and turn rate, RB-SERIAL's G",
+			activeAttitudeSource, mySituation.AHRSRoll, mySituation.AHRSGLoad, mySituation.AHRSTurnRate)
+	}
+	if up, _ := raised("attitude-serial-tilt"); up {
+		t.Error("attitude-serial-tilt raised with a horizon from NETWORK")
+	}
+
+	// The sentences stop: the load goes after 1 s.
+	for i := 0; i < 9; i++ {
+		step("")
+	}
+	if mySituation.AHRSGLoad != 1.234 {
+		t.Errorf("0.9 s of silence: G %v; want it still there", mySituation.AHRSGLoad)
+	}
+	step("")
+	if mySituation.AHRSGLoad != ahrs.Invalid || mySituation.AHRSSlipSkid != ahrs.Invalid || activeLoadSource != ATT_SRC_NONE {
+		t.Errorf("1 s of silence: G %v slip %v from %q; want none", mySituation.AHRSGLoad, mySituation.AHRSSlipSkid, activeLoadSource)
+	}
+
+	// INTERNAL comes up: the load is its own after 10 s of health.
+	step(partial)
+	globalStatus.IMUConnected = true
+	for i := 0; i < 100; i++ {
+		internalAttitudeTime = clock().Add(100 * time.Millisecond)
+		step(partial)
+		if activeLoadSource != ATT_SRC_RBSERIAL {
+			t.Fatalf("INTERNAL healthy for %d ticks: load from %q; want RB-SERIAL until 10 s", i+1, activeLoadSource)
+		}
+	}
+	internalAttitudeTime = clock().Add(100 * time.Millisecond)
+	step(partial)
+	if activeAttitudeSource != ATT_SRC_INTERNAL || activeLoadSource != ATT_SRC_INTERNAL || activeTurnSource != ATT_SRC_INTERNAL {
+		t.Errorf("INTERNAL healthy for 10 s: horizon %q load %q turn %q", activeAttitudeSource, activeLoadSource, activeTurnSource)
+	}
+	mySituation.AHRSGLoad = 1
+	if step(partial); mySituation.AHRSGLoad != 1 {
+		t.Errorf("RB-SERIAL wrote G %v with INTERNAL the source", mySituation.AHRSGLoad)
+	}
+
+	// Not in the list: not used.
+	globalSettings.AttitudeSourcePriority = []string{ATT_SRC_INTERNAL}
+	for i := 0; i < 12; i++ {
+		step(partial)
+	}
+	for _, v := range []float64{mySituation.AHRSRoll, mySituation.AHRSGLoad, mySituation.AHRSSlipSkid, mySituation.AHRSTurnRate, mySituation.AHRSMagHeading} {
+		if v != ahrs.Invalid {
+			t.Errorf("RB-SERIAL not listed and INTERNAL silent: %v stands", v)
+		}
+	}
+}
+
+// bodyField is the earth's field, 47 uT dipping 60 deg, in the body frame (X forward, Y
+// right wing, Z down) of an aircraft at that magnetic heading, pitch and roll.
+func bodyField(heading, pitch, roll float64) [3]float64 {
+	const d = math.Pi / 180
+	n, down := 47*math.Cos(60*d), 47*math.Sin(60*d)
+	x, y := n*math.Cos(heading*d), -n*math.Sin(heading*d) // yaw
+	x, z := x*math.Cos(pitch*d)-down*math.Sin(pitch*d), x*math.Sin(pitch*d)+down*math.Cos(pitch*d)
+	return [3]float64{x, y*math.Cos(roll*d) + z*math.Sin(roll*d), -y*math.Sin(roll*d) + z*math.Cos(roll*d)}
+}
+
+// The magnetometer of an RB-11 backs up the internal one. INTERNAL is the heading while it
+// gives one from a calibrated sample; 1 s after the last the remote vector takes over,
+// tilt-compensated with the roll and pitch in use, so it is right in a turn where the
+// sender's own compass (field 16) is not. A magnetometer-only sentence is enough. INTERNAL
+// takes the heading back after 10 s. With no roll and pitch from anyone, field 16 counts
+// only after 3 s of wings level, and a turn ends it at once.
+// Covers: RB-HLR-ATT-480, RB-HLR-ATT-430
+func TestRemoteMagnetometerHeading(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	step, clock := rb11Child(t, ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL)
+	globalStatus.IMUConnected = true
+	internal := func(heading bool) { // what the sensor loop does, banked 30, nose 10 up
+		now := clock().Add(100 * time.Millisecond)
+		mySituation.muAttitude.Lock()
+		internalAttitudeTime = now
+		if activeAttitudeSource == ATT_SRC_INTERNAL {
+			mySituation.AHRSRoll, mySituation.AHRSPitch = 30, 10
+		}
+		if heading {
+			setInternalHeadingLocked(45, true, now)
+		}
+		mySituation.muAttitude.Unlock()
+	}
+	v := bodyField(90, 10, 30)
+	magOnly := appendNmeaChecksum(fmt.Sprintf("$RBATT,,,,,,,,,,,,,%.2f,%.2f,%.2f,,,", v[0], v[1], v[2]))
+
+	for i := 0; i < 5; i++ {
+		internal(true)
+		step(magOnly)
+	}
+	if activeHeadingSource != ATT_SRC_INTERNAL || mySituation.AHRSMagHeading != 45 {
+		t.Fatalf("internal magnetometer working: heading %v from %q; want its 45", mySituation.AHRSMagHeading, activeHeadingSource)
+	}
+	for i := 0; i < 12; i++ { // it stops; the internal attitude does not
+		internal(false)
+		step(magOnly)
+	}
+	if activeHeadingSource != ATT_SRC_RBSERIAL || activeAttitudeSource != ATT_SRC_INTERNAL || activeLoadSource != ATT_SRC_INTERNAL ||
+		math.Abs(mySituation.AHRSMagHeading-90) > 0.1 {
+		t.Errorf("internal magnetometer lost: heading %v from %q, horizon %q, load %q; want 90 from RB-SERIAL, the rest INTERNAL",
+			mySituation.AHRSMagHeading, activeHeadingSource, activeAttitudeSource, activeLoadSource)
+	}
+	for i := 0; i < 100; i++ {
+		internal(true)
+		step(magOnly)
+		if activeHeadingSource != ATT_SRC_RBSERIAL || math.Abs(mySituation.AHRSMagHeading-90) > 0.1 {
+			t.Fatalf("internal back for %d ticks: heading %v from %q; want RB-SERIAL until 10 s", i+1, mySituation.AHRSMagHeading, activeHeadingSource)
+		}
+	}
+	internal(true)
+	step(magOnly)
+	internal(true)
+	if activeHeadingSource != ATT_SRC_INTERNAL || mySituation.AHRSMagHeading != 45 {
+		t.Errorf("internal back for 10 s: heading %v from %q; want 45 from INTERNAL", mySituation.AHRSMagHeading, activeHeadingSource)
+	}
+
+	// The IMU dies, the magnetometer with it: no roll and pitch from anyone.
+	globalStatus.IMUConnected = false
+	invalidateIMUOutputs()
+	sentence := func(turn string) string {
+		return appendNmeaChecksum(fmt.Sprintf("$RBATT,,,12,1,0,0,0,0,0,,,,%.2f,%.2f,%.2f,87.50,,%s", v[0], v[1], v[2], turn))
+	}
+	for i := 0; i < 30; i++ {
+		step(sentence("0.40"))
+		if mySituation.AHRSMagHeading != ahrs.Invalid {
+			t.Fatalf("wings level for %d ms: heading %v; want none before 3 s", i*100, mySituation.AHRSMagHeading)
+		}
+	}
+	step(sentence("0.40"))
+	step(sentence("0.40"))
+	if mySituation.AHRSMagHeading != 87.5 {
+		t.Errorf("wings level for 3 s: heading %v; want the sender's compass 87.5", mySituation.AHRSMagHeading)
+	}
+	if step(sentence("-3.00")); mySituation.AHRSMagHeading != ahrs.Invalid {
+		t.Errorf("turning: heading %v; want none", mySituation.AHRSMagHeading)
+	}
+	for i := 0; i < 40; i++ {
+		step(sentence(""))
+	}
+	if mySituation.AHRSMagHeading != ahrs.Invalid {
+		t.Errorf("turn rate unknown: heading %v; want none", mySituation.AHRSMagHeading)
 	}
 }

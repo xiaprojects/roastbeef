@@ -46,6 +46,7 @@ STATUS = {
     "EMS_AgeMs": 300, "EMS_OAT_Received": True,
     "Attitude_Active": "RB-SERIAL", "Attitude_Healthy": {"INTERNAL": False, "NETWORK": False, "RB-SERIAL": True},
     "Attitude_InternalAgeMs": 4000,
+    "Attitude_LoadSource": "RB-SERIAL", "Attitude_TurnSource": "RB-SERIAL", "Attitude_HeadingSource": "",
     "FLARM_In_connected": True, "FLARM_In_receiving": True, "FLARM_In_targets": 3,
     "AttitudeSerialIn_connected": False, "AttitudeSerialIn_receiving": True,
     "ES_Dongle": "SDR stratux:1090", "ES_messages_last_minute": 247, "ES_messages_total": 371,
@@ -68,7 +69,7 @@ EMS = {"outsidetemperature": 12.5}
 
 # The enabled lines, in the order of sensorsBuild, and the disabled ones for the footer.
 WANT = ["GPS", "IMU (attitude)", "Magnetometer", "Barometer", "Humidity", "Air quality", "Outside air temp",
-        "Engine monitor", "AHRS in use", "INTERNAL (own IMU)", "RB-SERIAL (RB-02 $RBATT)", "FLARM in",
+        "Engine monitor", "AHRS in use", "Other sources", "INTERNAL (own IMU)", "RB-SERIAL (RB-02 $RBATT)", "FLARM in",
         "1090 ES (ADS-B)", "868 OGN/FLARM"]
 OFF = "Off: Airspeed (pitot), NETWORK (EFIS via bridge), Attitude in (RB-02), 978 UAT, 162 AIS"
 
@@ -197,6 +198,9 @@ def main():
                   and by["AHRS in use"]["dot"] == "rgb(255, 255, 0)"
                   and by["AHRS in use"]["detail"] == "INTERNAL is not working, on the 2nd source",
                   "the AHRS in use, yellow on a backup source", by["AHRS in use"])
+        res.check(by["Other sources"]["text"] == "BACKUP" and by["Other sources"]["dot"] == "rgb(255, 255, 0)"
+                  and by["Other sources"]["detail"] == "G RB-SERIAL, turn RB-SERIAL, heading none",
+                  "where G, turn rate and heading come from", by["Other sources"])
         res.check(by["INTERNAL (own IMU)"]["text"] == "NOT WORKING"
                   and by["INTERNAL (own IMU)"]["name"] == "INTERNAL (own IMU) · 1st in priority, simple engine"
                   and by["INTERNAL (own IMU)"]["detail"] == "no valid attitude · 4 s ago"
@@ -221,7 +225,7 @@ def main():
         res.check("addonSensorsState-absent" in by["Humidity"]["cls"] and by["Humidity"]["text"] == "NOT FITTED",
                   "optional hardware not fitted: dimmed, not red", by["Humidity"])
         foot = d.page.eval(FOOTER)
-        res.check("8 working · 3 not ready · 2 failed" in foot and OFF in foot,
+        res.check("8 working · 4 not ready · 2 failed" in foot and OFF in foot,
                   "footer: the counts and the disabled sensors", foot)
         d.shot("sensors_mixed")
         d.page.eval("(() => { const l = document.querySelector('[ui-view] .addonSensorsList'); l.scrollTop = l.scrollHeight; })()")
@@ -234,7 +238,7 @@ def main():
                     timeout=5, label="mag OK")
         by = by_name(d.page.eval(ROWS))
         foot = d.page.eval(FOOTER)
-        res.check("9 working · 3 not ready · 1 failed" in foot and by["Magnetometer"]["detail"] == "heading 271°",
+        res.check("9 working · 4 not ready · 1 failed" in foot and by["Magnetometer"]["detail"] == "heading 271°",
                   "a recovery shows on the next status", [foot, by["Magnetometer"]])
 
         # The GPS stops: its last NMEA stamp no longer moves on the daemon's clock.

@@ -640,28 +640,15 @@ func publishSensorHealth() {
 	// source that delivers without being listed. attitudeSourceHealth takes muAttitude.
 	healthy := attitudeSourceHealth([]string{ATT_SRC_INTERNAL, ATT_SRC_NETWORK, ATT_SRC_RBSERIAL}, stratuxClock.Time)
 	mySituation.muAttitude.Lock()
-	active := activeAttitudeSource
+	active, load, turn, heading := activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource
 	internalAge := ageMsOrNever(internalAttitudeTime)
 	mySituation.muAttitude.Unlock()
 	globalStatus.Attitude_Healthy = healthy
 	globalStatus.Attitude_Active = active
+	globalStatus.Attitude_LoadSource = load
+	globalStatus.Attitude_TurnSource = turn
+	globalStatus.Attitude_HeadingSource = heading
 	globalStatus.Attitude_InternalAgeMs = internalAge
-}
-
-// invalidateAttitudeLocked marks every IMU-derived value of mySituation as not
-// available, ahrs.Invalid, the way the displays and the outputs recognise it. The
-// caller holds mySituation.muAttitude.
-func invalidateAttitudeLocked() {
-	mySituation.AHRSRoll = ahrs.Invalid
-	mySituation.AHRSPitch = ahrs.Invalid
-	mySituation.AHRSGyroHeading = ahrs.Invalid
-	mySituation.AHRSMagHeading = ahrs.Invalid
-	mySituation.AHRSSlipSkid = ahrs.Invalid
-	mySituation.AHRSTurnRate = ahrs.Invalid
-	mySituation.AHRSGLoad = ahrs.Invalid
-	mySituation.AHRSGLoadMin = ahrs.Invalid
-	mySituation.AHRSGLoadMax = 0
-	mySituation.AHRSLastAttitudeTime = time.Time{}
 }
 
 // invalidateIMUOutputs is invalidateAttitudeLocked plus the magnetometer: used when
@@ -670,16 +657,11 @@ func invalidateAttitudeLocked() {
 // minutes, MagBody included, so the EFIS fed by mag-can-bridge showed a frozen heading
 // as valid.
 //
-// With another attitude source in use (main/attitudesource.go) the attitude fields are
-// that source's and stay as they are: only the magnetic heading, the internal sensor's own,
-// goes. Without that, the IMU dropping out would blank a backup already in use.
+// What a backup is the source of (main/attitudesource.go) stays as it is. Without that, the
+// IMU dropping out would blank a backup already in use.
 func invalidateIMUOutputs() {
 	mySituation.muAttitude.Lock()
-	if internalOwnsAttitudeLocked() {
-		invalidateAttitudeLocked()
-	} else {
-		mySituation.AHRSMagHeading = ahrs.Invalid
-	}
+	invalidateAttitudeLocked()
 	mySituation.muAttitude.Unlock()
 	MagnetometerDataMutex.Lock()
 	mySituation.MagBody.Valid = false
@@ -924,7 +906,7 @@ func sensorAttitudeSender() {
 					why = magError.Error()
 				}
 				if magBad++; magBad == magFailReads {
-					addSingleSystemErrorf("mag-sensor-read", "AHRS Error: the magnetometer stopped giving a usable field, magnetic heading lost: %s", why)
+					addSingleSystemErrorf("mag-sensor-read", "AHRS Error: the magnetometer stopped giving a usable field, its heading is lost: %s", why)
 				}
 			}
 			if magError != nil {
@@ -1018,11 +1000,11 @@ func sensorAttitudeSender() {
 			mySituation.AHRSGyroX = m.B1
 			mySituation.AHRSGyroY = m.B2
 			mySituation.AHRSGyroZ = m.B3
-			// Only the active attitude source writes the attitude fields
-			// (main/attitudesource.go): this loop when INTERNAL is it. The
-			// magnetometer heading and MagBody stay this sensor's whatever the source.
+			// Only the source of a function writes its fields (main/attitudesource.go):
+			// this loop when INTERNAL is it. MagBody stays this sensor's whatever the
+			// source.
 			internalActive := attitudeSourceIs(ATT_SRC_INTERNAL)
-			internalOwns := internalOwnsAttitudeLocked()
+			internalReports := internalOwnsAttitudeLocked()
 			if s.Valid() {
 				roll, pitch, heading = s.RollPitchHeading()
 				internalAttitudeTime = t
@@ -1038,7 +1020,7 @@ func sensorAttitudeSender() {
 				// than feeding a rejected vector into the smoother.
 				if m.MValid {
 					MagnetometerDataMutex.Lock()
-					mySituation.AHRSMagHeading = HeadingFromMag(pitch/ahrs.Deg,
+					magHeading := HeadingFromMag(pitch/ahrs.Deg,
 						roll/ahrs.Deg,
 						magRaw[0],
 						magRaw[1],
@@ -1048,27 +1030,27 @@ func sensorAttitudeSender() {
 						mySituation.Magnetometer.MagMinZ,mySituation.Magnetometer.MagMaxZ,
 						mySituation.Magnetometer.Offset,
 						true,
-						mySituation.AHRSMagHeading)
-					mySituation.Magnetometer.Heading = mySituation.AHRSMagHeading
+						internalMagHeading)
+					mySituation.Magnetometer.Heading = magHeading
+					setInternalHeadingLocked(magHeading, mySituation.MagBody.Valid, t)
 					MagnetometerDataMutex.Unlock()
 				} else if magBad >= magFailReads {
 					// mag-sensor-read is up: the held heading is no longer one.
-					mySituation.AHRSMagHeading = ahrs.Invalid
+					invalidateInternalHeadingLocked()
 				}
-				if internalActive {
+				if activeLoadSource == ATT_SRC_INTERNAL {
 					mySituation.AHRSSlipSkid = s.SlipSkid()
-					mySituation.AHRSTurnRate = s.RateOfTurn()
 					mySituation.AHRSGLoad = s.GLoad()
 					updateGLoadExtremesLocked(mySituation.AHRSGLoad)
-
+				}
+				if activeTurnSource == ATT_SRC_INTERNAL {
+					mySituation.AHRSTurnRate = s.RateOfTurn()
+				}
+				if internalActive {
 					mySituation.AHRSLastAttitudeTime = t
 				}
 			} else {
-				if internalOwnsAttitudeLocked() {
-					invalidateAttitudeLocked()
-				} else {
-					mySituation.AHRSMagHeading = ahrs.Invalid
-				}
+				invalidateAttitudeLocked()
 				// The Simple AHRS is invalid only when its arithmetic broke and
 				// it needs restarting; the Kalman filter is invalid while it is
 				// still converging and has to be left running.
@@ -1080,7 +1062,7 @@ func sensorAttitudeSender() {
 
 			// Send whether or not valid - the function will invalidate the values as
 			// appropriate. Not while a backup is the source: it sends its own.
-			if internalOwns {
+			if internalReports {
 				makeAHRSGDL90Report()
 				makeAHRSSimReport()
 				makeAHRSLevilReport()
