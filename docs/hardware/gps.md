@@ -48,6 +48,11 @@ path for others. The GPS time-pulse LED is disabled via UBX-CFG-TP5.
 
 The detected receiver type is reported as `GPS_detected_type` in `/getStatus`.
 
+Since 2026-12-19 a u-blox is also configured to answer in **UBX** next to NMEA, with its jamming
+monitor on and the GBS integrity sentence once a second. `main/gnssdiag.go` polls it every 2 s
+for interference, antenna state, spoofing and firmware, and takes the binary answers out of the
+stream before the NMEA parser. See [gnss-diagnostics.md](../tech-debt/gnss-diagnostics.md).
+
 ## Required NMEA sentences: RMC and GGA
 
 RB-01 needs a receiver that sends **RMC and GGA** every fix. Without one of them there is

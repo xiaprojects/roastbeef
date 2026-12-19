@@ -202,3 +202,12 @@ chain is a stand-in, so the receiver can only find a transmission by really hopp
 `--dongle` skips the transmissions, as nothing known is on the air. The hops are real, the rest
 holds, and for what the tuner itself does use `python3 -m rbsdrradio test-dual`, see the
 `rb-sdr-radio` README.
+
+## The u-blox diagnostics
+
+`test_gnssdiag.py` runs the real daemon on a pseudo-terminal with a simulated u-blox M8 (no root,
+no hardware, about 1 min with the build). The receiver sends UBX, jamming and GBS only once the
+daemon has enabled each. Checks the `GNSS_` fields of `/getStatus`, that no NMEA sentence is
+damaged and the 10 Hz rate is kept, that a short burst of interference is one silent alert in the
+SQLite flight log, and that a receiver which stops answering keeps its position.
+See `docs/tech-debt/gnss-diagnostics.md`.

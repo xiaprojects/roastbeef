@@ -71,7 +71,7 @@ Notes:
   `-port <n>`, `-cpuprofile <file>`, `-write-network-config`.
 - **Go unit tests** exist for `common/` (`equations_test.go`), `sensors/`
   (`ms4525do_test.go`, against a scripted I2C bus; the drivers added 2026-12-09 -
-  magnetometers, ICM-42688-P, BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
+  magnetometers, ICM-42688-P, QMI8658 (`qmi8658_test.go`), BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
   in `mag_test.go`, `imu_new_test.go` and `baro_new_test.go` on the register bus of
   `regbus_test.go`, `baro_stale_test.go` for a barometer that stops measuring
   (RB-HLR-ALT-038), and `sensors/bmm150/`) and `uatparse/`
@@ -93,6 +93,8 @@ Notes:
   §12 of the same doc),
   `serialinput_test.go` (what a serial output port receives: `DumpFile` and `InputProtocol` 1
   `$RBATT`, the line splitter and read loop, and end to end on a real pseudo-terminal)
+  `gnssdiag_test.go` (the u-blox diagnostics: UBX frames taken out of the stream with the
+  NMEA unchanged, MON-VER / MON-HW / MON-RF / NAV-STATUS, GBS, the silent alerts)
   and `gps_test.go` (the NMEA parser: textbook sentences, all hemispheres, malformed input,
   NACp, VTG ignored since RMC + GGA are mandatory), `lastposition_test.go` (the startup position: clean and power-cut logs read with
   nothing written, log order, the Hobbs fallback), `slavenmeadisplay_test.go` (the Slave
@@ -136,7 +138,8 @@ Notes:
   (`fixtures/rb01-device.json`, refreshed with `./capture.py`, GET-only), and can replay a
   recorded SQLite flight log through it (`flightlog.py`; `test_flight.py` verifies the plates
   against `expected/<log>.json` derived from a specific recording). See its `README.md`.
-  The sensors status addon is covered by `test_sensors_addon.py`. Marketing screenshots
+  The sensors status addon is covered by `test_sensors_addon.py`, the GNSS diagnostics addon
+  (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. Marketing screenshots
   (not tests) come from `marketing.py` (released plates) and `marketing_upcoming.py`
   (features after the last release, each scene checked before it is shot, `captions.json`
   alongside); update the scene list in `marketing_upcoming.py` when a release ships.
@@ -155,6 +158,10 @@ Notes:
   station on its own channel. It also checks that `rb-vor` waits for a dongle the radio holds and
   comes back on the pilot's station after a kill. `--dongle` uses the real device. It skips if the
   sibling repos are missing. See its `README.md`.
+- **GNSS diagnostics integration test** in `test/integration/` (no root, no hardware):
+  `python3 test_gnssdiag.py` runs the real daemon on a pseudo-terminal with a simulated u-blox M8
+  that answers UBX only once the daemon has enabled it, and checks the `GNSS_` fields of
+  `/getStatus`, that the NMEA loses nothing, and the flight log's `status` and `alerts` rows.
 - **Dual watch integration test** in `test/integration/` (also needs Chromium and
   `../rb-sdr-radio`, no root): `python3 test_radio_dual.py` presses the real radio plate on a
   `stratuxrun` built from this checkout and checks the real `rb-sdr-radio` taking turns on two

@@ -14,6 +14,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"strconv"
@@ -392,6 +393,9 @@ func initGPSSerial() bool {
 		return false
 	}
 	baudChanged := false
+	// The baud detection has parsed a sentence, which adds the protocol to GPS_detected_type:
+	// compare the receiver type alone, or a u-blox found that way is never configured.
+	gpsType := globalStatus.GPS_detected_type & 0x0f
 
 	if isSirfIV {
 		log.Printf("Using SiRFIV config.\n")
@@ -415,12 +419,7 @@ func initGPSSerial() bool {
 		if globalSettings.DEBUG {
 			log.Printf("Finished writing SiRF GPS config to %s. Opening port to test connection.\n", device)
 		}
-	} else if (
-		globalStatus.GPS_detected_type == GPS_TYPE_UBX6or7  ||
-	    globalStatus.GPS_detected_type == GPS_TYPE_UBX8  	|| 
-		globalStatus.GPS_detected_type == GPS_TYPE_UBX9  	||
-		globalStatus.GPS_detected_type == GPS_TYPE_UBX10 	||
-		globalStatus.GPS_detected_type == GPS_TYPE_UBX_GEN ) {
+	} else if isUbloxType(gpsType) {
 	
 
 		// Byte order for UBX configuration is little endian.
@@ -438,15 +437,15 @@ func initGPSSerial() bool {
 		//p.Write(makeUBXCFG(0x06, 0x09, 13, []byte{0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0x03}))
 		//time.Sleep(100* time.Millisecond) // pause and wait for the GPS to finish configuring itself before closing / reopening the port
 
-		if globalStatus.GPS_detected_type == GPS_TYPE_UBX9 {
+		if gpsType == GPS_TYPE_UBX9 {
 			logDbg("GPS - configuring as ublox 9\n")
 			// ublox 9
 			writeUblox9ConfigCommands(p)		
-		} else if (globalStatus.GPS_detected_type == GPS_TYPE_UBX8) { 
+		} else if (gpsType == GPS_TYPE_UBX8) { 
 			logDbg("GPS - configuring as ublox 8\n")
 			// ublox 8
 			writeUblox8ConfigCommands(p)
-		} else if (globalStatus.GPS_detected_type == GPS_TYPE_UBX6or7) {
+		} else if (gpsType == GPS_TYPE_UBX6or7) {
 			logDbg("GPS - configuring as ublox 6 or 7\n")
 			// ublox 6,7
 			cfgGnss := []byte{0x00, 0x00, 0xFF, 0x04} // numTrkChUse=0xFF: number of tracking channels to use will be set to number of tracking channels available in hardware
@@ -462,6 +461,7 @@ func initGPSSerial() bool {
 		}
 
 		writeUbloxGenericCommands(10, p)
+		writeUbloxDiagConfig(p)
 
 		// Reconfigure serial port.
 		cfg := make([]byte, 20)
@@ -490,8 +490,8 @@ func initGPSSerial() bool {
 		cfg[12] = 0x03
 		cfg[13] = 0x00
 
-		// outProtoMask. NMEA. Little endian.
-		cfg[14] = 0x02
+		// outProtoMask. NMEA, and UBX for the diagnostics (gnssdiag.go). Little endian.
+		cfg[14] = 0x03
 		cfg[15] = 0x00
 
 		cfg[16] = 0x00 // flags.
@@ -508,7 +508,7 @@ func initGPSSerial() bool {
 		baudrates = append([]int{targetBaudRate}, baudrates...)
 		baudChanged = true
 		logDbg("GPS - finished writing u-blox GPS config to %s. Opening port to test connection.\n", device)
-	} else if globalStatus.GPS_detected_type == GPS_TYPE_SOFTRF_DONGLE {
+	} else if gpsType == GPS_TYPE_SOFTRF_DONGLE {
 		p.Write([]byte("@GNS 0x7\r\n")) // enable SBAS
 		time.Sleep(250* time.Millisecond) // Otherwise second command doesn't seem to work?
 		p.Write([]byte("@BSSL 0x2D\r\n")) // enable GNGSV
@@ -647,7 +647,7 @@ func writeUbloxGenericCommands(navrate uint16, p *serial.Port) {
 	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x06, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // GRS - GNSS Range Residuals
 	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x07, 0x00, 0x05, 0x00, 0x05, 0x00, 0x00})) // GST - GNSS Pseudo Range Error Statistics
 	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // ZDA - Time and Date<
-	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x09, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // GBS - GNSS Satellite Fault Detection
+	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x09, 0x00, 0x0A, 0x00, 0x0A, 0x00, 0x00})) // GBS - GNSS Satellite Fault Detection, once a second (gnssdiag.go)
 	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x0A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // DTM - Datum Reference
 	p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // GNS - GNSS fix data
 	// p.Write(makeUBXCFG(0x06, 0x01, 8, []byte{0xF0, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00})) // ???
@@ -1072,6 +1072,27 @@ func calcGPSAttitude() bool {
 	return true
 }
 
+// nmeaSatellite is the SatelliteID and type of an NMEA satellite number.
+func nmeaSatellite(sv int) (string, uint8) {
+	switch {
+	case sv <= 32:
+		return fmt.Sprintf("G%d", sv), SAT_TYPE_GPS // GPS 1-32
+	case sv <= 64:
+		return fmt.Sprintf("S%d", sv+87), SAT_TYPE_SBAS // SBAS 33-64, 33 = SBAS PRN 120
+	case sv <= 96:
+		return fmt.Sprintf("R%d", sv-64), SAT_TYPE_GLONASS // GLONASS 65-96
+	case sv <= 158:
+		return fmt.Sprintf("S%d", sv), SAT_TYPE_SBAS // SBAS 152-158
+	case sv <= 202:
+		return fmt.Sprintf("Q%d", sv-192), SAT_TYPE_QZSS // QZSS 193-202
+	case sv <= 336:
+		return fmt.Sprintf("E%d", sv-300), SAT_TYPE_GALILEO // GALILEO 301-336
+	case sv <= 463:
+		return fmt.Sprintf("B%d", sv-400), SAT_TYPE_BEIDOU // BEIDOU 401-463
+	}
+	return fmt.Sprintf("U%d", sv), SAT_TYPE_UNKNOWN
+}
+
 func calculateNACp(accuracy float32) uint8 {
 	ret := uint8(0)
 
@@ -1196,6 +1217,11 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 
 	mySituation.GPSLastValidNMEAMessageTime = stratuxClock.Time
 	mySituation.GPSLastValidNMEAMessage = l
+
+	if (x[0] == "GNGBS") || (x[0] == "GPGBS") { // Integrity check, diagnostics only.
+		processGBS(x)
+		return false
+	}
 
 	if (x[0] == "GNGGA") || (x[0] == "GPGGA") { // Position fix.
 		tmpSituation := mySituation // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
@@ -1494,31 +1520,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		for _, svtxt := range x[3:15] {
 			sv, err := strconv.Atoi(svtxt)
 			if err == nil {
-				if sv <= 32 {
-					svType = SAT_TYPE_GPS
-					svStr = fmt.Sprintf("G%d", sv)		// GPS 1-32
-				} else if sv <= 64 {
-					svType = SAT_TYPE_SBAS
-					svStr = fmt.Sprintf("S%d", sv+87)	// SBAS 33-64, 33 = SBAS PRN 120
-				} else if sv <= 96 {
-					svType = SAT_TYPE_GLONASS
-					svStr = fmt.Sprintf("R%d", sv-64)	// GLONASS 65-96
-				} else if sv <= 158 {
-					svType = SAT_TYPE_SBAS
-					svStr = fmt.Sprintf("S%d", sv)		// SBAS 152-158
-				} else if sv <= 202 {
-					svType = SAT_TYPE_QZSS
-					svStr = fmt.Sprintf("Q%d", sv-192)	// QZSS 193-202
-				} else if sv <= 336 {
-					svType = SAT_TYPE_GALILEO
-					svStr = fmt.Sprintf("E%d", sv-300)	// GALILEO 301-336
-				} else if sv <= 463 {
-					svType = SAT_TYPE_BEIDOU
-					svStr = fmt.Sprintf("B%d", sv-400)	// BEIDOU 401-463
-				} else {
-					svType = SAT_TYPE_UNKNOWN
-					svStr = fmt.Sprintf("U%d", sv)
-				}
+				svStr, svType = nmeaSatellite(sv)
 
 				var thisSatellite SatelliteInfo
 
@@ -1678,31 +1680,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 				return false
 			}
 
-			if sv <= 32 {
-				svType = SAT_TYPE_GPS
-				svStr = fmt.Sprintf("G%d", sv)		// GPS 1-32
-			} else if sv <= 64 {
-				svType = SAT_TYPE_SBAS
-				svStr = fmt.Sprintf("S%d", sv+87)	// SBAS 33-64, 33 = SBAS PRN 120
-			} else if sv <= 96 {
-				svType = SAT_TYPE_GLONASS
-				svStr = fmt.Sprintf("R%d", sv-64)	// GLONASS 65-96
-			} else if sv <= 158 {
-				svType = SAT_TYPE_SBAS
-				svStr = fmt.Sprintf("S%d", sv)		// SBAS 152-158
-			} else if sv <= 202 {
-				svType = SAT_TYPE_QZSS
-				svStr = fmt.Sprintf("Q%d", sv-192)	// QZSS 193-202
-			} else if sv <= 336 {
-				svType = SAT_TYPE_GALILEO
-				svStr = fmt.Sprintf("E%d", sv-300)	// GALILEO 301-336
-			} else if sv <= 463 {
-				svType = SAT_TYPE_BEIDOU
-				svStr = fmt.Sprintf("B%d", sv-400)	// BEIDOU 401-463
-			} else {
-				svType = SAT_TYPE_UNKNOWN
-				svStr = fmt.Sprintf("U%d", sv)
-			}
+			svStr, svType = nmeaSatellite(sv)
 
 			var thisSatellite SatelliteInfo
 
@@ -1996,7 +1974,15 @@ func gpsSerialReader() {
 	readyToInitGPS = false //TODO: replace with channel control to terminate goroutine when complete
 
 	i := 0 //debug monitor
-	scanner := bufio.NewScanner(serialPort)
+	gnssDiagReset()
+	var stream io.Reader = serialPort
+	if isUbloxType(globalStatus.GPS_detected_type) {
+		stream = &ubxFilter{r: serialPort, onFrame: processUBX}
+		stop := make(chan struct{})
+		defer close(stop)
+		go gnssDiagPoller(serialPort, stop)
+	}
+	scanner := bufio.NewScanner(stream)
 	for scanner.Scan() && globalStatus.GPS_connected && globalSettings.GPS_Enabled {
 		i++
 		if globalSettings.DEBUG && i%100 == 0 {

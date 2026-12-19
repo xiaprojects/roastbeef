@@ -134,7 +134,7 @@ Captured from the RB-01 HMI at real panel sizes.
 - RTL-SDR receiver with dual watch, squelch and volume
 
 **System**
-- Settings, sensors status and storage pages on the display
+- Settings, sensors status, GNSS diagnostics and storage pages on the display
 - Keypad and rotary knob navigation on every page
 - SQLite flight log with replay, and upload of flight logs and alerts to RB-Cloud
 - Standalone simulator (`web/RB-01/simulator.html`) that runs the HMI with no daemon

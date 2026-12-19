@@ -1,0 +1,62 @@
+<div ui-content-for="title">GNSS Diag</div>
+<!-- GNSS diagnostics: the fix, the satellites on a sky map, their signals, the receiver.
+     Decided and drawn by js/gnssdiag.js from /status, /situation and /getSatellites. -->
+<div class="addonGnssdiagView">
+    <div class="addonGnssdiagHead addonGnssdiagState-{{verdict.state}}">
+        <div class="addonGnssdiagVerdict">GNSS {{verdict.text}}</div>
+        <div class="addonGnssdiagReason">{{verdict.reason}}</div>
+    </div>
+
+    <div class="addonGnssdiagTabs">
+        <button ng-repeat="v in views" class="addonGnssdiagTab" ng-class="{addonGnssdiagTabOn: v == view}"
+                data-keypad="tap" data-keypad-name="{{v}}" ng-click="setView(v)">{{v}}</button>
+        <button class="addonGnssdiagTab addonGnssdiagFilter" ng-class="{addonGnssdiagTabOn: usedOnly}"
+                data-keypad="tap" data-keypad-name="used only" ng-click="toggleUsed()">USED</button>
+    </div>
+
+    <div class="addonGnssdiagBody addonGnssdiagSky" ng-show="view == 'SKY'">
+        <div class="addonGnssdiagCanvasBox"><canvas id="addonGnssdiagSkyCanvas"></canvas></div>
+        <div class="addonGnssdiagSide">
+            <div ng-repeat="s in systems track by s.key" class="addonGnssdiagSystem">
+                <span class="addonGnssdiagSwatch" ng-style="{background: s.color}"></span>
+                <span class="addonGnssdiagSystemName">{{s.name}}</span>
+                <span class="addonGnssdiagSystemCount">{{s.used}}/{{s.seen}}</span>
+            </div>
+            <div ng-if="systems.length" class="addonGnssdiagNote">used / received</div>
+            <div ng-repeat="r in key track by r.k" class="addonGnssdiagPair"><span>{{r.k}}</span><b class="{{r.cls}}">{{r.v}}</b></div>
+            <div ng-if="unplaced" class="addonGnssdiagNote">{{unplaced}} without a sky position</div>
+        </div>
+    </div>
+
+    <div class="addonGnssdiagBody" ng-show="view == 'SIGNAL'">
+        <div class="addonGnssdiagSignalText">Antenna: <b class="{{signal.cls}}">{{signal.text}}</b></div>
+        <div class="addonGnssdiagCanvasBox"><canvas id="addonGnssdiagSignalCanvas"></canvas></div>
+    </div>
+
+    <div class="addonGnssdiagBody addonGnssdiagScroll" ng-if="view == 'LIST'">
+        <div class="addonGnssdiagRow addonGnssdiagRowHead">
+            <span>ID</span><span class="addonGnssdiagWide">System</span><span>Elev</span><span>Azim</span><span>dB-Hz</span><span>State</span>
+        </div>
+        <div ng-repeat="s in list track by s.id" class="addonGnssdiagRow" ng-class="{addonGnssdiagRowUnused: !s.used}"
+             data-keypad="tap" data-keypad-name="{{s.id}}">
+            <span><i class="addonGnssdiagSwatch" ng-style="{background: s.color}"></i>{{s.id}}</span><span class="addonGnssdiagWide">{{s.system}}</span>
+            <span>{{s.elevationText}}</span><span>{{s.azimuthText}}</span><span>{{s.signalText}}</span><span>{{s.state}}</span>
+        </div>
+        <div ng-if="!list.length" class="addonGnssdiagNote">No satellites</div>
+    </div>
+
+    <div class="addonGnssdiagBody addonGnssdiagScroll" ng-if="view == 'DATA'">
+        <div class="addonGnssdiagData">
+        <div ng-repeat="g in data track by g.name" class="addonGnssdiagGroup" data-keypad="tap" data-keypad-name="{{g.name}}">
+            <div class="addonGnssdiagGroupName">{{g.name}}</div>
+            <div ng-repeat="r in g.rows track by r.k" class="addonGnssdiagPair"><span>{{r.k}}</span><b class="{{r.cls}}">{{r.v}}</b></div>
+        </div>
+        </div>
+        <div class="addonGnssdiagNmea">{{nmea}}</div>
+    </div>
+
+    <div class="addonGnssdiagBody" ng-show="view == 'TREND'">
+        <div class="addonGnssdiagCanvasBox"><canvas id="addonGnssdiagTrendCanvas"></canvas></div>
+        <div class="addonGnssdiagNote">Since the page was opened, up to 10 min · fix lost {{losses}}×</div>
+    </div>
+</div>

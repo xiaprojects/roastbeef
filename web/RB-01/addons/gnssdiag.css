@@ -1,0 +1,170 @@
+/* Styles for the GNSS diagnostics addon (fix, sky map, signals, receiver).
+   js/main.js loads addons/<name>.css alongside <name>.html and js/<name>.js.
+
+   A verdict line, a row of view buttons, then one view at a time. The buttons
+   stay out of the navigation buttons' zones (css/style.css .fabNorth is
+   min(10cqw, 72px) tall, .fabEast/.fabWest start at 35cqh), which keep taking
+   presses after they fade; only text and drawings may sit under one. On the
+   round 480x480 panel everything is kept inside the circle. */
+
+.addonGnssdiagView {
+    width: 100%;
+    height: 100cqh;
+    min-height: 240px;
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    background: #000;
+    color: #fff;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+}
+
+.addonGnssdiagHead {
+    position: absolute;
+    left: 5cqw;
+    right: 5cqw;
+    top: 1cqh;
+    height: calc(min(10cqw, 72px) - 1cqh);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+.addonGnssdiagVerdict {
+    font-size: 5cqmin;
+    line-height: 1.1;
+    font-weight: bold;
+    white-space: nowrap;
+}
+.addonGnssdiagReason {
+    font-size: 3.2cqmin;
+    line-height: 1.2;
+    color: #ccc;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.addonGnssdiagState-ok .addonGnssdiagVerdict, .addonGnssdiagView .gnssdiagGood { color: #00ff00; }
+.addonGnssdiagState-warn .addonGnssdiagVerdict, .addonGnssdiagView .gnssdiagFair { color: #ffff00; }
+.addonGnssdiagState-fail .addonGnssdiagVerdict, .addonGnssdiagView .gnssdiagBad { color: #ff4040; }
+.addonGnssdiagState-off .addonGnssdiagVerdict { color: #999; }
+
+.addonGnssdiagTabs {
+    position: absolute;
+    left: 3cqw;
+    right: 3cqw;
+    top: calc(min(10cqw, 72px) + 4px);
+    height: 8cqmin;
+    display: flex;
+    gap: 1cqmin;
+}
+.addonGnssdiagTab {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font-size: 3.2cqmin;
+    background: #222;
+    color: #fff;
+    border: 1px solid #666;
+    border-radius: 0.8cqmin;
+    white-space: nowrap;
+}
+.addonGnssdiagFilter { margin-left: 2cqmin; }
+.addonGnssdiagTabOn { background: #0a4a8a; border-color: #4aa0ff; }
+
+.addonGnssdiagBody {
+    position: absolute;
+    left: 3cqw;
+    right: 3cqw;
+    top: calc(min(10cqw, 72px) + 8cqmin + 10px);
+    bottom: 2cqh;
+    display: flex;
+    flex-direction: column;
+}
+.addonGnssdiagBody.ng-hide { display: none !important; }
+.addonGnssdiagSky { flex-direction: row; gap: 3cqw; }
+.addonGnssdiagScroll { display: block; overflow-y: auto; }
+
+.addonGnssdiagCanvasBox {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+}
+.addonGnssdiagCanvasBox canvas { position: absolute; left: 0; top: 0; }
+
+.addonGnssdiagSide {
+    width: 33cqw;
+    flex-shrink: 0;
+    padding-right: 5cqw;
+    font-size: 3.4cqmin;
+    overflow: hidden;
+}
+.addonGnssdiagSystem { display: flex; align-items: center; gap: 1.5cqmin; line-height: 1.35; }
+.addonGnssdiagSystemName { flex: 1; }
+.addonGnssdiagSystemCount { font-weight: bold; }
+.addonGnssdiagSwatch {
+    display: inline-block;
+    width: 2.4cqmin;
+    height: 2.4cqmin;
+    border-radius: 50%;
+    margin-right: 0.8cqmin;
+    flex-shrink: 0;
+}
+.addonGnssdiagNote { font-size: 2.8cqmin; color: #999; text-align: center; padding: 0.6cqh 0; }
+.addonGnssdiagPair {
+    display: flex;
+    justify-content: space-between;
+    gap: 2cqmin;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.addonGnssdiagPair span { color: #aaa; }
+
+.addonGnssdiagSignalText { font-size: 3.4cqmin; text-align: center; flex-shrink: 0; padding-bottom: 0.6cqh; }
+
+.addonGnssdiagRow {
+    display: grid;
+    grid-template-columns: 1.2fr 1.4fr 1fr 1fr 1fr 1.5fr;
+    font-size: 3.5cqmin;
+    line-height: 1.6;
+    border-bottom: 1px solid #333;
+    text-align: right;
+    padding: 0 1cqmin;
+    white-space: nowrap;
+    /* a focused row scrolls clear of the sticky header */
+    scroll-margin-top: 8cqmin;
+}
+.addonGnssdiagRow span:first-child, .addonGnssdiagRow .addonGnssdiagWide { text-align: left; }
+.addonGnssdiagRowHead { position: sticky; top: 0; background: #000; color: #999; z-index: 1; }
+.addonGnssdiagRowUnused { color: #999; }
+.addonGnssdiagScroll .keypadFocus { outline-offset: -3px; box-shadow: none; }
+
+/* Its own box inside the scrolling one: with a fixed height the columns overflow sideways */
+.addonGnssdiagData { columns: 2; column-gap: 5cqw; font-size: 3.2cqmin; }
+.addonGnssdiagGroup { break-inside: avoid; padding: 0 1cqmin 1cqh; }
+.addonGnssdiagGroupName {
+    font-size: 2.8cqmin;
+    font-weight: bold;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-bottom: 1px solid #555;
+}
+.addonGnssdiagNmea { font: 2.5cqmin monospace; color: #999; overflow-wrap: anywhere; padding: 0 1cqmin; }
+
+@container (aspect-ratio < 1.3) {
+    /* The round panel: every corner within 0.5 of the side from the centre. */
+    .addonGnssdiagHead { left: 19cqw; right: 19cqw; top: 8cqh; height: 10cqh; }
+    .addonGnssdiagVerdict { font-size: 4.4cqmin; }
+    .addonGnssdiagReason { font-size: 2.8cqmin; }
+    .addonGnssdiagTabs { left: 13cqw; right: 13cqw; top: 19cqh; height: 8cqh; gap: 0.6cqmin; }
+    .addonGnssdiagTab { font-size: 2.8cqmin; }
+    .addonGnssdiagFilter { margin-left: 0.8cqmin; }
+    .addonGnssdiagBody { left: 15cqw; right: 15cqw; top: 29cqh; bottom: 15cqh; }
+    .addonGnssdiagSky { bottom: 9cqh; }
+    .addonGnssdiagSide, .addonGnssdiagWide { display: none; }
+    .addonGnssdiagRow { grid-template-columns: 1.2fr 1fr 1fr 1fr 1.5fr; }
+    .addonGnssdiagData { columns: auto; }
+}

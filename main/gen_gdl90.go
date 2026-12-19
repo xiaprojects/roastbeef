@@ -853,6 +853,7 @@ func heartBeatSender() {
 			sendTrafficUpdates()
 			updateStatus()
 			gpsFixAlert.check(isGPSValid(), time.Now())
+			checkGNSSDiagAlerts(time.Now()) // main/gnssdiag.go
 		case <-timerMessageStats.C:
 			// Save a bit of CPU by not pruning the message log every 1 second.
 			updateMessageStats()
@@ -990,6 +991,7 @@ func updateStatus() {
 	globalStatus.Uptime = int64(stratuxClock.Milliseconds)
 	globalStatus.UptimeClock = stratuxClock.Time
 	publishSensorHealth() // main/sensors.go: the sensors addon
+	publishGNSSDiagnostics() // main/gnssdiag.go: the gnssdiag addon
 
 	usage := du.NewDiskUsage("/")
 	globalStatus.DiskBytesFree = usage.Free()
@@ -1436,6 +1438,26 @@ type status struct {
 	Attitude_Active                            string          // the attitude source in use, "" for none (main/attitudesource.go)
 	Attitude_Healthy                           map[string]bool // INTERNAL, NETWORK, RB-SERIAL: working, listed in AttitudeSourcePriority or not
 	Attitude_InternalAgeMs                     int64           // since the internal AHRS engine's last valid attitude
+	// What a u-blox receiver reports about itself, for the RB-01 gnssdiag addon
+	// (main/gnssdiag.go, docs/http-api.md). Ages in ms, -1 = never.
+	GNSS_Firmware                              string
+	GNSS_Hardware                              string
+	GNSS_Module                                string
+	GNSS_Protocol                              string  // UBX protocol version, "" = it did not answer
+	GNSS_RF_AgeMs                              int64   // of the six below
+	GNSS_Jamming                               uint8   // 0 unknown, 1 none, 2 visible but fix OK, 3 critical, no fix
+	GNSS_JammingCW                             uint8   // narrow-band interference, 0 none to 255 strong
+	GNSS_Noise                                 uint16
+	GNSS_AGC                                   uint16  // 0-8191
+	GNSS_Antenna                               uint8   // 0 starting, 1 not known, 2 OK, 3 short, 4 open
+	GNSS_AntennaPower                          uint8   // 0 off, 1 on, 2 not known
+	GNSS_Status_AgeMs                          int64   // of the two below
+	GNSS_Spoofing                              uint8   // 0 not checked, 1 none, 2 indicated, 3 several indications
+	GNSS_FirstFixMs                            uint32  // time to first fix since the receiver started
+	GNSS_RAIM_AgeMs                            int64   // of the three below
+	GNSS_RAIM_ErrorH                           float32 // expected error after the check, 1 sigma, m; -1 = it could not check
+	GNSS_RAIM_ErrorV                           float32
+	GNSS_RAIM_FailedSat                        string  // the satellite it found faulty, "" = none
 }
 
 var globalSettings settings
