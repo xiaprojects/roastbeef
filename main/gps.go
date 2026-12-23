@@ -74,6 +74,7 @@ type SituationData struct {
 	GPSLatitude                 float32
 	GPSLongitude                float32
 	GPSFixQuality               uint8
+	GPSFixMode                  uint8   // GSA solution type: 0 = not reported yet, 2 = 2D, 3 = 3D (GGA quality 1 is both)
 	GPSHeightAboveEllipsoid     float32 // GPS height above WGS84 ellipsoid, ft. This is specified by the GDL90 protocol, but most EFBs use MSL altitude instead. HAE is about 70-100 ft below GPS MSL altitude over most of the US.
 	GPSGeoidSep                 float32 // geoid separation, ft, HAE minus MSL as NMEA GGA reports it (used in altitude calculation)
 	GPSSatellites               uint16  // satellites used in solution
@@ -1508,6 +1509,9 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		if (x[2] == "") || (x[2] == "1") { // missing or no solution
 			tmpSituation.GPSFixQuality = 0 // Just a note.
 			return false
+		}
+		if mode, err := strconv.Atoi(x[2]); err == nil {
+			tmpSituation.GPSFixMode = uint8(mode)
 		}
 
 		// fields 3-14: satellites in solution

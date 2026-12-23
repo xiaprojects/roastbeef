@@ -240,6 +240,39 @@ func TestGSADilutionOfPrecision(t *testing.T) {
 	}
 }
 
+// GGA reports quality 1 for a 2D fix as for a 3D one: GSA's solution type (field 2) tells
+// them apart for the home page's GPS tile. A GSA with no solution leaves the last value.
+// Covers: RB-HLR-SIT-160
+func TestGSAFixMode(t *testing.T) {
+	withGPSState(t)
+	sats, mu := Satellites, mySituation.muSatellite
+	t.Cleanup(func() { Satellites, mySituation.muSatellite = sats, mu })
+	Satellites = make(map[string]SatelliteInfo)
+	mySituation.muSatellite = &sync.Mutex{}
+
+	if mySituation.GPSFixMode != 0 {
+		t.Fatalf("before any GSA: fix mode %d; want 0", mySituation.GPSFixMode)
+	}
+	if !nmea("GPGSA,A,2,04,05,09,,,,,,,,,,2.5,1.3,2.1") {
+		t.Fatal("2D GSA not used")
+	}
+	if mySituation.GPSFixMode != 2 {
+		t.Errorf("2D GSA: fix mode %d; want 2", mySituation.GPSFixMode)
+	}
+	if !nmea("GPGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1") {
+		t.Fatal("3D GSA not used")
+	}
+	if mySituation.GPSFixMode != 3 {
+		t.Errorf("3D GSA: fix mode %d; want 3", mySituation.GPSFixMode)
+	}
+	if nmea("GPGSA,A,1,,,,,,,,,,,,,,,") {
+		t.Error("GSA with no solution was used")
+	}
+	if mySituation.GPSFixMode != 3 {
+		t.Errorf("GSA with no solution: fix mode %d; want the last 3", mySituation.GPSFixMode)
+	}
+}
+
 // RMC and GGA are mandatory; VTG is not parsed. It has no time stamp, so it cannot be
 // tied to a fix, and a second GPSLastGroundTrackTime stamp per fix reaches the AHRS as
 // a new sample with no change in velocity: on 2026-11-20 the Simple engine then showed

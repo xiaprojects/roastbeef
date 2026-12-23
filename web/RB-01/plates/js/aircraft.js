@@ -76,7 +76,7 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         "EMS":{ "section": 0, "row": 8 },
         "Cloud":{ "section": 1, "row": 6 },
         "FLARM":{ "section": 1, "row": 8 },
-        "GPS_satellites_locked":{ "section": 1, "row": 11 },
+        "GPS":{ "section": 1, "row": 11 },
         "RADIO":{ "section": 1, "row": 10 },
         "CHECKLIST":{ "section": 0, "row": 11 }
     };
@@ -109,7 +109,7 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         { "label": "Trim", "value": "--", "color": "#ff7c00", "href":"#/switchboard","unit":"" },
 
         { "label": "EMS", "value": "KO", "color": "#ff0000", "href":"#/ems","unit":"" },
-        { "label": "VP-X", "value": "--.- V", "color": "#ff7c00", "href":"#/switchboard","unit":"V" },
+        { "label": "Alternator", "value": "--.- A", "color": "#ff7c00", "href":"#/switchboard","unit":"A" },
         { "label": "BATT", "value": "--.- V", "color": "#ff7c00", "href":"#/ems","unit":"V" },
         { "label": "CHECK", "value": "TODO", "color": "#ff7c00", "href":"#/checklist","unit":"" },
     ], [
@@ -126,7 +126,7 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         { "label": "FLARM", "value": "KO", "color": "#ff0000", "href":"#/radar","unit":"" },
         { "label": "ADS-B", "value": "OFF", "color": "#7c7c7c", "href":"#/radar","unit":""  },
         { "label": "RADIO", "value": "---", "color": "#7c7c7c", "href":"#/radio","unit":"" },
-        { "label": "GPS", "value": "---", "color": "#007c00","unit":""  },
+        { "label": "GPS", "value": "---", "color": "#ff0000","unit":""  },
     ]
     ];
 
@@ -154,18 +154,20 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
     // opens it as a touch does, left column then right (docs/tech-debt/keypad-page-navigation.md)
     $scope.keypadFocus = new KeypadFocus($scope, $state, ["home", "aircraft"]);
 
-    $scope.situation = {};
+    $scope.situation = window.situation || {};
     $scope.updateSituation = (situation) => {
-        const requiredRefresh = false;
-        if(requiredRefresh == true){
-        $scope.$apply(); // trigger any needed refreshing of data
+        $scope.situation = situation;
+        if ($scope.applyGpsTile() > 0) {
+            $scope.$apply(); // trigger any needed refreshing of data
         }
     };
 
     $scope.status = {};
     $scope.updateStatus = (status) => {
+        $scope.status = status;
         var requiredRefresh = $scope.applyNewData(status);
         requiredRefresh += $scope.applyFlarmTile(status);
+        requiredRefresh += $scope.applyGpsTile();
         // Hobbs meter (main/hobbsmeter.go): minutes flown above 50 km/h, added to the
         // base values the pilot set in aircraft.json.
         const hobbs = Number(status.HobbsTimeMinutes) || 0;
@@ -178,6 +180,30 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.$apply(); // trigger any needed refreshing of data
         }
     };
+
+    // GPS: satellites tracked/seen from the status, red until a 3D fix. GGA quality 1
+    // (GPS) or 2 (SBAS) is a fix, 6 is dead reckoning; GGA reports a 2D fix as 1 too,
+    // so a GSA that says 2D (GPSFixMode 2, main/gps.go) keeps the tile red.
+    $scope.gpsHas3DFix = function (situation) {
+        const quality = Number(situation.GPSFixQuality) || 0;
+        return (quality == 1 || quality == 2) && situation.GPSFixMode != 2;
+    }
+
+    $scope.applyGpsTile = function () {
+        const key = "GPS";
+        const item = $scope.items[$scope.mappingData[key].section][$scope.mappingData[key].row];
+        const prevValue = item.value;
+        const prevColor = item.color;
+        const status = $scope.status;
+        if (status.GPS_satellites_tracked === undefined || status.GPS_satellites_seen === undefined) {
+            item.value = "---";
+        } else {
+            item.value = status.GPS_satellites_tracked + "/" + status.GPS_satellites_seen;
+        }
+        item.color = $scope.gpsHas3DFix($scope.situation) ? "#007c00" : "#ff0000";
+        return (prevValue != item.value || prevColor != item.color) ? 1 : 0;
+    }
+    $scope.applyGpsTile();
 
     // FLARM serial-in (main/gps.go flarmSerialReader): red when the device is not
     // connected or silent for 10 s, amber when it hears nobody, green with the count
@@ -215,9 +241,7 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
             removeEventListener("SituationUpdated", situationUpdateEventListener);
             return; // we are getting called once after clicking away from the status page
         }
-        var situation = event.detail;
-        $scope.updateSituation(situation);
-        $scope.situation = situation;
+        $scope.updateSituation(event.detail);
     }
 
     $scope.goTo = function(item) {
