@@ -73,6 +73,8 @@ Replace the templates and `ifdown` / `ifup` in `applyNetworkSettings()` with `nm
 
 ## 4. Internet passthrough Yes/No
 
+Progress: [internet-passthrough.md](internet-passthrough.md).
+
 The switch is the `dhcp-option=3` line in
 `image_build_rb/root/etc/NetworkManager/dnsmasq-shared.d/dnsmasq.conf`. Option 3 is the default
 gateway. With no value, dnsmasq does not announce one, so tablets keep using their own mobile data
