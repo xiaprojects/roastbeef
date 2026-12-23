@@ -79,6 +79,11 @@ BLOCKED = """[...document.querySelectorAll('[ui-view] .addonGnssdiagTab')].flatM
     return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]
         .filter(p => document.elementFromPoint(p[0], p[1]) !== b)
         .map(p => [b.textContent, Math.round(p[0]), Math.round(p[1])]); })"""
+# Room above the title, and between its second row and the buttons: by the height its text
+# needs, because a header too low for both rows squeezes that row instead of overflowing
+HEAD_ROOM = """(() => { const q = s => document.querySelector('[ui-view] .addonGnssdiag' + s), top = e => e.getBoundingClientRect().top;
+    return [top(q('Verdict')), top(q('Tabs')) - top(q('Reason')) - q('Reason').scrollHeight,
+            q('Reason').clientHeight - q('Reason').scrollHeight]; })()"""
 CORNERS = """[...document.querySelectorAll('[ui-view] .addonGnssdiagTab')].map(b => { const r = b.getBoundingClientRect();
     return [b.textContent, r.left, r.right, r.top, r.bottom]; })"""
 
@@ -239,7 +244,7 @@ def check_page(d, res, feed, satellites):
 
 def main():
     res = Result()
-    for n, (width, height) in enumerate([(1024, 600)] + [p for p in kt.PANELS if p != (1024, 600)]):
+    for n, (width, height) in enumerate([(1024, 600)] + [p for p in kt.PANELS if p != (1024, 600)] + [(1920, 1080)]):
         d = kt.boot((width, height), setup)
         satellites = d.srv.rest["/getSatellites"]
         feed = Feeder(d)
@@ -249,6 +254,8 @@ def main():
             ready(d)
             blocked = d.page.eval(BLOCKED)
             res.check(not blocked, "%dx%d: every button takes a press at its corners" % (width, height), blocked[:4])
+            room = d.page.eval(HEAD_ROOM)
+            res.check(min(room) >= 0, "%dx%d: both rows of the title are whole and clear of the buttons" % (width, height), room)
             check_glass(d, res, "the buttons", width, height, d.page.eval(CORNERS))
             # the navigation buttons fade for 10 s (css/style.css fadeBackground): end it now
             d.page.eval("document.getAnimations().forEach(a => { try { a.finish(); } catch (e) {} }); true")

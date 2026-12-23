@@ -205,6 +205,21 @@ geometry, which matters with the RB-01's receiver, which has no Galileo. They fe
 the accuracy still comes from GST, or from the HDOP when GST is missing (RB-HLR-SIT-100).
 Ported from the VirusPilot/stratux fork (rush0815, 2026-06-11).
 
+### RB-HLR-SIT-160 — 2D or 3D fix from GSA
+
+**The system shall report the solution type of each GSA sentence with a 2D or 3D fix, 2
+for 2D and 3 for 3D, and 0 until a GSA has reported one.**
+
+- **Parent:** none
+- **Source:** `main/gps.go` `processNMEALine()` (GSA branch)
+- **Verification:** test
+- **Derived:** yes
+
+Derived, for display: GGA reports quality 1 for a 2D fix as for a 3D one, so only GSA tells
+them apart. The home page's GPS tile stays red until a 3D fix (GGA quality 1 or 2, and no
+GSA saying 2D). A GSA with no solution leaves the last value; GGA quality 0 then says the
+fix is gone.
+
 ## Derived quantities
 
 ### RB-HLR-SIT-110 — VTG is not used
