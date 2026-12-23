@@ -29,8 +29,8 @@ Which chips are still to come, and why, is in
 ## AHRS / IMU chips
 
 Probed at **`0x68`**, then **`0x69`** (AD0/SDO high), for every chip below. The ICM-20948
-and the MPU family take `0x69` since goflying v1.2.1. The QMI8658 has addresses of its own,
-`0x6B` and `0x6A`, probed last; no other chip is looked for there.
+and the MPU family take `0x69` since goflying v1.2.1. The QMI8658 and the LSM6DSO share
+addresses of their own, `0x6B` and `0x6A`, probed last; no other chip is looked for there.
 
 | Chip | Board names | Gyro + accel | Magnetometer | Chip ID | Addresses | Driver |
 |---|---|---|---|---|---|---|
@@ -47,6 +47,7 @@ and the MPU family take `0x69` since goflying v1.2.1. The QMI8658 has addresses 
 | **BMI088** (Bosch) *new* | BMI088 breakouts | yes, two dies | none: standalone one if found | gyro `0x0F` in reg `0x00`, accel `0x1E` at `0x18`/`0x19` | gyro `0x68`, `0x69` | `sensors/bmi08x.go` |
 | **BMI055** (Bosch) *new* | BMI055 breakouts | yes, two dies | none: standalone one if found | gyro `0x0F`, accel `0xFA` at `0x18`/`0x19` | gyro `0x68`, `0x69` | `sensors/bmi08x.go` |
 | **QMI8658A / QMI8658C** (QST) *new 2026-12-19* | QMI8658 breakouts | yes | none: standalone one if found | `0x05` in reg `0x00`, revision `0x7x` (or `0x68`) in reg `0x01` | `0x6B` (SA0 low), `0x6A` (SA0 high or open) | `sensors/qmi8658.go` |
+| **LSM6DSO / LSM6DSOX** (ST) *new 2026-12-23* | Pololu AltIMU-10 v6, MinIMU-9 v6, LSM6DSO breakouts | yes | none: standalone one if found (the Pololu boards carry a LIS3MDL) | `0x6C` in reg `0x0F` | `0x6B` (SA0 high, Pololu default), `0x6A` (SA0 low) | `sensors/lsm6dso.go` |
 | **GY-85** / **ITG-3200, ITG-3205** + **ADXL345** | GY-85, or separate boards | yes | the board's QMC5883P; without it a standalone one *(new)* | ITG `0x68`/`0x69` in reg `0x00`, ADXL345 `0xE5` | ITG `0x68`, `0x69`; ADXL345 `0x53`, `0x1D` *(new)* | `sensors/gy85.go` |
 
 ### Detection order
@@ -60,9 +61,16 @@ At each address, `0x68` then `0x69`:
    ID): `0xD1` → BMI160; `0x0F` → BMI088/BMI055, confirmed by the accelerometer.
 5. Otherwise the log says `Could not identify IMU at 0x68. reg0x00=…, reg0x75=…`.
 
-Then, at `0x6B` and `0x6A`: QMI8658 only. `0x05` is a weak ID, and battery chargers (BQ25895)
-use `0x6B` too, so the revision register must fit before anything is written. An unknown
-revision is refused and logged with its value.
+Then, at `0x6B` and `0x6A`: reg `0x00` `0x05` → QMI8658. `0x05` is a weak ID, and battery
+chargers (BQ25895) use `0x6B` too, so the revision register must fit before anything is
+written. An unknown revision is refused and logged with its value. Otherwise reg `0x0F`
+`0x6C` → LSM6DSO (an LSM6DSO reads `0x00` in reg `0x00`, so it never looks like a QMI8658).
+
+**LSM6DSO32:** it answers `0x6C` too, but its accelerometer ranges are twice as wide for
+the same setting, so it would read half the acceleration (0.5 g at rest). Its registers
+cannot tell it apart: don't fit one. The LSM6DSOX is the same as the LSM6DSO for what is
+used here. The driver runs the accelerometer at 104 Hz through its LPF2 at 10 Hz and the
+gyro at 26 Hz, where its filter is 8.3 Hz: both under the Nyquist limit of the 20 Hz poll.
 
 New chip IDs are added after the existing ones, so hardware already in the field keeps
 its detection order. Drivers whose chip has two parts (GY-85, BMI08x) identify every part
@@ -85,6 +93,10 @@ to a chip that is not its own.
 | **HMC5883L** (Honeywell) | original GY-271, early GY-85 | `0x1E` | `"H43"` in regs `0x0A`–`0x0C` | ±1.3 Ga, 30 Hz, 8-sample average | `sensors/mag_hmc5883l.go` |
 | **MMC5883MA** (MEMSIC) | MMC5883MA breakouts | `0x30` | `0x0C` in reg `0x2F` | ±8 G, measured on demand, SET pulse every 600 samples | `sensors/mag_mmc5883ma.go` |
 | **BMM150** (Bosch) | BMM150 breakouts | `0x10`–`0x13` | `0x32` in reg `0x40` once powered | regular preset, 20 Hz, Bosch trim compensation | `sensors/mag_bmm150.go`, `sensors/bmm150/` |
+| **LIS3MDL** (ST) *new 2026-12-23* | Pololu AltIMU-10 v6, MinIMU-9 v6, LIS3MDL breakouts | `0x1E` (SA1 high, Pololu default), `0x1C` | `0x3D` in reg `0x0F` | ±4 G, 80 Hz, ultra-high-performance on all axes | `sensors/mag_lis3mdl.go` |
+
+They are tried in the order of the table. The LIS3MDL comes after the HMC5883L, which
+shares `0x1E`: the HMC5883L probe reads `0x0A`–`0x0C`, which on a LIS3MDL is never "H43".
 
 Fields are in µT, like the MPU, ICM-20948 and BMX160 drivers. The GY-85's own QMC5883P
 stays in mGauss, as before.
@@ -106,6 +118,7 @@ if the ID is wrong.
 | **BMP580 / BMP581** (Bosch) | pressure, temperature | `0x46` or `0x47` | `0x50` in reg `0x01` | `sensors/bmp5xx.go`, `sensors/bmp5xx/` |
 | **BMP585 / BMP587** (Bosch) | pressure, temperature | `0x46` or `0x47` | `0x51` in reg `0x01` | same as BMP580 |
 | **MS5611** (TE) *new*, on the **GY-63** | pressure, temperature | `0x77`, `0x76` | none: the CRC-4 of its PROM | `sensors/ms5611.go` |
+| **LPS22DF** (ST) *new 2026-12-23* | pressure, temperature | `0x5D` (SA0 high, Pololu default), `0x5C` | `0xB4` in reg `0x0F` | `sensors/lps22df.go` |
 
 ### Detection order
 
@@ -118,6 +131,8 @@ if the ID is wrong.
 4. Last: MS5611 at `0x77`, then `0x76`. It is accepted only if its PROM's CRC matches and
    no coefficient reads all zeros or all ones. Before that, it receives PROM read
    commands only, which a Bosch chip at the same address sees as register reads.
+5. Then LPS22DF at `0x5D`, then `0x5C`, addresses no other barometer uses. The LPS22HB
+   (`0xB1`) and LPS22HH (`0xB3`) have other registers and are not taken.
 
 ### Notes
 
@@ -127,8 +142,9 @@ if the ID is wrong.
 - **BMP58x and MS5611 are tried last** on purpose, so existing hardware keeps its order.
 - **Humidity:** the BME680 and BME280 measure it, and it takes precedence. Otherwise an
   AHT20/AHT21/AHT25 at `0x38` supplies it (see [sensors.md](sensors.md#humidity-sensor)).
-- **Resolution:** MS5611 at OSR 4096 and BMP180 at oversampling 3 (8 samples), each read
-  every 100 ms like the other barometers.
+- **Resolution:** MS5611 at OSR 4096 and BMP180 at oversampling 3 (8 samples), LPS22DF
+  at 25 Hz with a 16-sample average, each read every 100 ms like the other barometers. An
+  LPS22DF that stops producing measurements goes stale after 1 s (RB-HLR-ALT-038).
 - **Plausibility:** whatever the chip, a pressure outside the equipment's envelope (the
   BMP388's lower limit, about 30 000 ft, up to the highest altimeter setting) is rejected
   (`plausiblePressure`, `baroAltitudeImplausible` in `main/sensors.go`).
@@ -164,6 +180,7 @@ scripted-bus tests only. A high star count does not make a chip proven in RB.
 | **ICM-20948** | ★★★☆☆ | Genuine TDK part, successor of the MPU-9250. Its magnetometer (AK09916) is in the IMU package, so the IMU has to go where the magnetometer is happy, away from panel currents and steel. That compromise usually costs both of them. | supported before 12-09; no flight record |
 | **BMX160** | ★★★☆☆ | BMI160 with a BMM150 inside: the same placement compromise as the ICM-20948. Hard to find. | gyro/accel older; magnetometer read path *new* (was a stub) |
 | **QMI8658A / QMI8658C** | ★★★☆☆ | Current, cheap and easy to buy. Low gyro noise on paper (about 13 mdps/√Hz), but wide factory tolerances (gyro offset ±10 °/s, accelerometer offset ±100 mg and gain ±6 %) and an accelerometer offset drift of ±1 mg/°C: calibrate the gyro and cage it warm. Made for consumer devices, no vibration rating. | *new 2026-12-19*: scripted bus only in RB-01. It is the on-board IMU of the RB-02, with its own driver |
+| **LSM6DSO / LSM6DSOX** | ★★★★☆ | Current ST part, gyro noise about 3.8 mdps/√Hz, low bias drift with temperature, easy to buy genuine on Pololu boards (AltIMU-10 v6 brings the LIS3MDL and LPS22DF with it). Made for phones and wearables, no vibration rating. The look-alike LSM6DSO32 is not usable (see above). | *new 2026-12-23*: scripted bus only |
 | **BMI160** | ★★★☆☆ | Decent older Bosch part, replaced by the BMI270. | *new*; **bench 2026-12-14: working** |
 | **BMI055** | ★★★☆☆ | Older two-die Bosch part. Same gyro family as the BMI088, but a 12-bit accelerometer. | *new*: scripted bus only |
 | **MPU-9250 / MPU-9255** | ★★☆☆☆ | End of life at TDK. Most boards sold today are clones or relabelled parts, which is why the driver has to accept the `0x70` and `0x75` IDs. | supported for years (Stratux heritage); **bench 2026-12-14: GY-91 working**; no RB flight record in the repo |
@@ -179,6 +196,7 @@ scripted-bus tests only. A high star count does not make a chip proven in RB.
 | Chip | Vote | Why | RB evidence |
 |---|---|---|---|
 | **MMC5883MA** (standalone) | ★★★★☆ | AMR sensor with SET/RESET: the driver flips the sensing element to cancel offset and its temperature drift, the main source of heading error. Not ★5 only because MEMSIC boards are less common. | *new*: scripted bus only |
+| **LIS3MDL** (standalone) | ★★★★☆ | Current ST part, run in its lowest-noise (ultra-high-performance) mode, genuine on Pololu boards. No SET/RESET pulse in the driver, so its offset drift with temperature is left to the calibration. | *new 2026-12-23*: scripted bus only |
 | **QMC5883P** (GY-85 board, standalone) | ★★★☆☆ | Current QST part. On I-RVDX the compass was clean to ±3-4° once calibrated in flight. The spikes seen on 2026-11-28 came from bus corruption, not from the chip. | **flown on I-RVDX** |
 | **BMM150** (standalone or in BMX160) | ★★★☆☆ | Bosch Hall sensor: noisier than AMR, needs trim compensation (done in the driver). | *new*: scripted bus only |
 | **AK09916** (in ICM-20948) | ★★★☆☆ | Good sensor. Rated down for the shared placement described under ICM-20948. | supported before 12-09; no flight record |
@@ -200,6 +218,7 @@ steel. That is the main reason to pair a ★5 IMU with a separate magnetometer.
 | **BMP580 / 581 / 585 / 587** | ★★★★★ | Newest Bosch line, lowest noise. Tried last in detection. | driver older than 12-09; no flight record |
 | **BMP388** | ★★★★☆ | About ±8 Pa relative (≈ 0.7 m). Its lower limit sets the plausibility floor near 30 000 ft. | no flight record |
 | **MS5611** (GY-63) | ★★★★☆ | The classic flight-controller baro, about 10 cm resolution. Two weaknesses: the die is sensitive to light and to direct airflow, so it needs foam and a cover, and fake MS5611 chips are common on cheap GY-63 boards. | *new*; **bench 2026-12-14: GY-63 working** |
+| **LPS22DF** | ★★★★☆ | Current ST part, low noise with averaging; accuracy class close to the BMP388 on paper, not compared in RB. Smaller community track record than the Bosch parts. | *new 2026-12-23*: scripted bus only |
 | **BMP280** | ★★★☆☆ | Older part, about ±12 Pa relative (≈ 1 m). Many "BME280" boards are BMP280s. On I-RVDX a bus fault once made its reset value read as 9389 ft (rejected since 2026-11-28). | **flown on I-RVDX** |
 | **BME280** | ★★★☆☆ | Same baro as the BMP280, with humidity. | no flight record |
 | **BME680 / BME688** | ★★★☆☆ | Same baro class. The gas heater warms the die, which spoils temperature and humidity but not pressure. Choose it for air quality, not for altitude. | supported before 12-09; no flight record |
