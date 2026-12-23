@@ -141,9 +141,11 @@ func airspeedSender() {
 		if err != nil {
 			failNum++
 			if failNum > airspeedHoldTicks {
-				mySituation.IndicatedAirSpeed = 0
+				if !remoteAirspeedActive(false) {
+					mySituation.IndicatedAirSpeed = 0
+					mySituation.PitotLastMeasurementTime = time.Time{}
+				}
 				mySituation.PitotPressure = 0
-				mySituation.PitotLastMeasurementTime = time.Time{}
 				first = true
 			}
 			if failNum > airspeedDropTicks {
@@ -174,7 +176,9 @@ func airspeedSender() {
 				first = true
 				log.Printf("Airspeed Info: pitot zero offset %.1f Pa\n", globalSettings.AirspeedZeroOffset)
 			}
-			mySituation.IndicatedAirSpeed = 0
+			if !remoteAirspeedActive(false) {
+				mySituation.IndicatedAirSpeed = 0
+			}
 			continue
 		}
 
@@ -190,19 +194,25 @@ func airspeedSender() {
 		}
 		temp, _ := myAirspeedReader.Temperature()
 
-		mySituation.IndicatedAirSpeed = float32(ias)
+		// A remote airspeed in use (remotesensor.go airspeedSourceStep) owns the
+		// airspeed; the pitot still stamps its health and its own pressure.
+		if !remoteAirspeedActive(true) {
+			mySituation.IndicatedAirSpeed = float32(ias)
+			mySituation.PitotLastMeasurementTime = stratuxClock.Time
+		}
 		mySituation.PitotPressure = float32(q)
 		mySituation.PitotTemperature = float32(temp)
-		mySituation.PitotLastMeasurementTime = stratuxClock.Time
 	}
 	if !globalSettings.MS4525DO_Enabled && globalStatus.AirspeedConnected {
 		myAirspeedReader.Close()
 		globalStatus.AirspeedConnected = false
 		removeSingleSystemError("airspeed-sensor-read")
 	}
-	mySituation.IndicatedAirSpeed = 0
+	if !remoteAirspeedActive(false) {
+		mySituation.IndicatedAirSpeed = 0
+		mySituation.PitotLastMeasurementTime = time.Time{}
+	}
 	mySituation.PitotPressure = 0
-	mySituation.PitotLastMeasurementTime = time.Time{}
 }
 
 // CalibrateAirspeed asks airspeedSender to take the current pitot pressure

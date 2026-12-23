@@ -6,6 +6,12 @@ input skips the sentence (`handleAttitudeSerialLine()`, `main/attitudesource.go`
 that read it, what RB-01 would need to send it, and the decisions the owner has to make first:
 **who may send a command, and when** (section 7). Nothing here is to be built before them.
 
+**2026-12-23, owner:** the user may send custom commands (a free-text field as well as the
+forms), any device mapped in the configuration can be a target, and the design must be easy to
+extend. The implementation plan, built on the section 7 proposals as defaults, is
+[rbcmd-plan.md](rbcmd-plan.md). This changes 5.5 (free text is now wanted) and section 4 (every
+configured port, a port RB-01 does not read marked blind).
+
 Sources, read 2026-12-23:
 
 - rb-esp `docs/tech-debt/rbcmd-display-settings.md`: the proposal (2026-12-18) and the command

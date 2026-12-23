@@ -65,13 +65,6 @@ var activeBaroSource string
 // barometer, stamped whichever source is active. Guarded by mySituation.muBaro.
 var internalBaroTime time.Time
 
-// baroSerialTime and baroSerialLast are the last $RBAIR that passed the parser.
-// Guarded by mySituation.muBaro.
-var (
-	baroSerialTime time.Time
-	baroSerialLast rbairSample
-)
-
 // rbairSample is one $RBAIR as RB-01 uses it.
 type rbairSample struct {
 	altFt float64 // pressure altitude, ISA, no AltitudeOffset
@@ -82,7 +75,7 @@ type rbairSample struct {
 // the internal sensor, OGN, $PGRMZ and the ADS-B estimate must not write. The caller
 // holds mySituation.muBaro.
 func baroBackupActiveLocked() bool {
-	return activeBaroSource == ATT_SRC_NETWORK || activeBaroSource == ATT_SRC_RBSERIAL
+	return activeBaroSource == ATT_SRC_NETWORK || isSerialSource(activeBaroSource)
 }
 
 // baroBackupActive is baroBackupActiveLocked for a caller that does not hold the lock.
@@ -98,7 +91,7 @@ func baroBackupActive() bool {
 //
 // Requirement: RB-HLR-ALT-240
 func baroSourcePriority(attitude []string) []string {
-	p := normalizeAttitudePriority(attitude)
+	p := effectiveAttitudePriority(attitude)
 	for _, name := range p {
 		if name == ATT_SRC_INTERNAL {
 			return p
@@ -163,13 +156,18 @@ func parseRBAIR(fields []string) (rbairSample, bool) {
 	return rbairSample{altFt: alt, vsFpm: vs}, true
 }
 
-// applyRBAIR takes one parsed $RBAIR: it always counts as RB-SERIAL being alive, and is
-// written to the situation only while RB-SERIAL is the barometer source.
-func applyRBAIR(s rbairSample, now time.Time) {
+// applyRBAIR takes one parsed $RBAIR of dev: it is recorded as the device's barometer
+// (remotesensor.go), and written to the situation only while a serial source reading dev
+// is the barometer source.
+func applyRBAIR(dev string, s rbairSample, now time.Time) {
+	remoteMu.Lock()
+	r := remoteLocked(dev)
+	r.air, r.airTime, r.lastLine = s, now, now
+	r.mark(capBaro, now)
+	remoteMu.Unlock()
 	mySituation.muBaro.Lock()
 	defer mySituation.muBaro.Unlock()
-	baroSerialTime, baroSerialLast = now, s
-	if activeBaroSource == ATT_SRC_RBSERIAL {
+	if sourceIsDevice(activeBaroSource, dev) {
 		writeBaroLocked(s.altFt, s.vsFpm, BARO_TYPE_RBSERIAL, now)
 	}
 }
@@ -196,11 +194,11 @@ func baroSourceHealth(priority []string, now time.Time) map[string]bool {
 			}
 		case ATT_SRC_NETWORK:
 			_, _, healthy[name] = networkBaroNow(now)
-		case ATT_SRC_RBSERIAL:
-			mySituation.muBaro.Lock()
-			t := baroSerialTime
-			mySituation.muBaro.Unlock()
-			healthy[name] = !t.IsZero() && now.Sub(t) < baroSerialTimeout
+		default:
+			if dev, ok := serialSourceDevice(name); ok {
+				r, _ := remoteSnapshot(dev)
+				healthy[name] = !r.airTime.IsZero() && now.Sub(r.airTime) < baroSerialTimeout
+			}
 		}
 	}
 	return healthy
@@ -228,17 +226,22 @@ func baroSourceStep(healthySince map[string]time.Time, now time.Time) {
 	prev := activeBaroSource
 	next := selectAttitudeSource(priority, healthy, prev, healthySince, now)
 	activeBaroSource = next
-	if next == ATT_SRC_RBSERIAL && prev != next {
-		writeBaroLocked(baroSerialLast.altFt, baroSerialLast.vsFpm, BARO_TYPE_RBSERIAL, baroSerialTime)
+	if dev, ok := serialSourceDevice(next); ok && prev != next {
+		r, _ := remoteSnapshot(dev)
+		writeBaroLocked(r.air.altFt, r.air.vsFpm, BARO_TYPE_RBSERIAL, r.airTime)
 	}
 	mySituation.muBaro.Unlock()
 
+	// The first source that can supply it: a device that never sent it is skipped.
+	first := firstOffering(priority, capBaro)
 	if next != prev {
 		log.Printf("Baro Info: barometer source %s -> %s\n", attitudeSourceLabel(prev), attitudeSourceLabel(next))
 		removeSingleSystemError("baro-source")
-		if next != ATT_SRC_NONE && next != priority[0] {
-			addSingleSystemErrorf("baro-source", "Baro: %s lost, pressure altitude from %s", priority[0], next)
+		if next != ATT_SRC_NONE && next != first {
+			addSingleSystemErrorf("baro-source", "Baro: %s lost, pressure altitude from %s", first, next)
 		}
+	} else if next == first {
+		removeSingleSystemError("baro-source") // the sources above it turned out not to offer it
 	}
 	if next == ATT_SRC_NETWORK {
 		if alt, vs, ok := networkBaroNow(now); ok {
@@ -251,12 +254,14 @@ func baroSourceStep(healthySince map[string]time.Time, now time.Time) {
 	}
 }
 
-// baroSourceManager runs baroSourceStep at 10 Hz.
+// baroSourceManager runs baroSourceStep and airspeedSourceStep at 10 Hz.
 func baroSourceManager() {
 	timer := time.NewTicker(attitudeSourceTick)
 	healthySince := make(map[string]time.Time)
+	airspeedSince := make(map[string]time.Time)
 	for {
 		<-timer.C
 		baroSourceStep(healthySince, stratuxClock.Time)
+		airspeedSourceStep(airspeedSince, stratuxClock.Time) // remotesensor.go
 	}
 }

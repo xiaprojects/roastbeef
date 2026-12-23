@@ -662,7 +662,12 @@ func publishSensorHealth() {
 
 	// Every source, listed in AttitudeSourcePriority or not, so the page can tell a
 	// source that delivers without being listed. attitudeSourceHealth takes muAttitude.
-	healthy := attitudeSourceHealth([]string{ATT_SRC_INTERNAL, ATT_SRC_NETWORK, ATT_SRC_RBSERIAL}, stratuxClock.Time)
+	// Each serial input is there as SERIAL:<device> too (main/remotesensor.go).
+	names := []string{ATT_SRC_INTERNAL, ATT_SRC_NETWORK, ATT_SRC_RBSERIAL}
+	for _, dev := range attitudeSerialInputs() {
+		names = append(names, serialSourceName(dev))
+	}
+	healthy := attitudeSourceHealth(names, stratuxClock.Time)
 	mySituation.muAttitude.Lock()
 	active, load, turn, heading := activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSource
 	internalAge := ageMsOrNever(internalAttitudeTime)

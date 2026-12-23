@@ -2203,10 +2203,10 @@ func gpsAttitudeSender() {
 			mySituation.muGPSPerformance.Unlock()
  		}
 
-		// Not while the settings list an external attitude source (NETWORK, RB-SERIAL): two
+		// Not while the settings list an external attitude source (NETWORK, a serial one): two
 		// writers would fight over the same fields (RB-HLR-ATT-030).
 		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) &&
-			!attitudeSourceListed(ATT_SRC_NETWORK) && !attitudeSourceListed(ATT_SRC_RBSERIAL) {
+			!externalAttitudeListed() {
 			<-timer.C
 
 			if !isGPSValid() || !calcGPSAttitude() {

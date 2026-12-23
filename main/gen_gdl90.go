@@ -1290,9 +1290,20 @@ type settings struct {
 	FlarmSerialInDevice  string         // dedicated FLARM traffic serial-in device, e.g. /dev/flarmin or /dev/ttyUSB1; empty = disabled
 	FlarmSerialInBaud    int            // baud for FlarmSerialInDevice; default: 38400
 	// Attitude source priority (main/attitudesource.go): ordered list of INTERNAL, NETWORK, RB-SERIAL
+	// and SERIAL:<device> (one serial device each, main/remotesensor.go)
 	AttitudeSourcePriority []string     // default: ["INTERNAL"]
-	AttitudeSerialInDevice string       // RB-02 serial device ($RBATT in), e.g. /dev/ttyACM2; empty = no reader
+	AttitudeSerialInDevice string       // RB-02 serial device ($RBATT in), e.g. /dev/ttyACM2; empty = no reader. RB-SERIAL stands for it
 	AttitudeSerialInBaud   int          // baud for AttitudeSerialInDevice; default: 115200
+	RemoteSensorDevices    []RemoteSensorDevice // more serial devices to read (RB-11 nodes), each a source SERIAL:<device>
+	// Sensor quorum thresholds (docs/tech-debt/sensor-quorum.md section 3.3); 0 = the default. Not used yet.
+	Quorum_PitchDeg      float64 // default 5
+	Quorum_RollDeg       float64 // default 6
+	Quorum_HeadingDeg    float64 // default 6
+	Quorum_AltitudeFt    float64 // default 200
+	Quorum_AirspeedKt    float64 // default 10
+	Quorum_AirspeedMinKt float64 // default 35
+	Quorum_SetSec        float64 // default 2
+	Quorum_ClearSec      float64 // default 5
 	// Plugins
 	BleParser_Enabled    bool // Receiving via BLE the Radio and Autopilot
 	Autopilot_Enabled    bool // Autopilot with HSI
@@ -1301,6 +1312,7 @@ type settings struct {
 	Autopilot_HomeWaypoint Waypoint     // Autopilot GoToHome GPS Position
 	Audio_Enabled        bool // Alerts Audio Playback on RPI
 	Alerts_Tts           bool // Alerts carry a Tts text for a voice client (rbvoice); off, Tts is always "". Default true
+	CloudUpload_Auto     bool // New flight logs go to RB-Cloud by themselves; off, each new log gets a .noupload marker (cloudflights.go). Default true
 	Audio_SoundsDir      string // Folder of the .wav played on RPI: absolute or relative to the web folder, default RB-01/sounds
 	Camera_Enabled       bool // USB Camera and WebCam
 	Radio_Enabled        bool // RTL SDR Used as Audio Radio
@@ -1369,7 +1381,9 @@ type status struct {
 	FLARM_In_receiving                         bool   // a valid $PFLAU/$PFLAA arrived from the FLARM serial-in device in the last 10 s
 	FLARM_In_targets                           uint16 // aircraft the FLARM reports receiving ($PFLAU <RX>, serial-in or GPS port; 0 after 10 s without it)
 	AttitudeSerialIn_connected                 bool   // RB-02 attitude serial-in device (AttitudeSerialInDevice) open
-	AttitudeSerialIn_receiving                 bool   // a valid $RBATT, with roll and pitch or without, arrived in the last second, from the device or a $RBATT serial output port
+	AttitudeSerialIn_receiving                 bool   // a valid $RBATT, with roll and pitch or without, arrived in the last second, from any serial input
+	RemoteSensors                              []RemoteSensorStatus // every serial input: what it offers now, once a second (main/remotesensor.go)
+	Airspeed_Source                            string // the airspeed source: INTERNAL (pitot), a serial source, "" for none or the bridge
 	GPS_solution                               string
 	GPS_detected_type                          uint
 	GPS_NetworkRemoteIp                        string // for NMEA via TCP from OGN tracker: display remote IP to configure the OGN tracker
@@ -1476,6 +1490,7 @@ func defaultSettings() {
 	globalSettings.Autopilot_HomeWaypoint = Waypoint{Lat:41.95284169758052,Lon:12.501970590019647,Ele:0,Cmt:"Home"} // Home Location, LIRU as example
 	globalSettings.Audio_Enabled = false
 	globalSettings.Alerts_Tts = true
+	globalSettings.CloudUpload_Auto = true
 	globalSettings.Audio_SoundsDir = ALERT_SOUNDS_DIR
 	globalSettings.Keypad_Enabled = false
 	globalSettings.Camera_Enabled = false
@@ -1580,6 +1595,8 @@ func defaultSettings() {
 	globalSettings.AttitudeSourcePriority = []string{ATT_SRC_INTERNAL}
 	globalSettings.AttitudeSerialInDevice = ""
 	globalSettings.AttitudeSerialInBaud = 115200
+	globalSettings.RemoteSensorDevices = nil
+	applyQuorumDefaults()
 }
 
 func readSettings() {
@@ -1599,6 +1616,8 @@ func readSettings() {
 		return
 	}
 	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
+	globalSettings.RemoteSensorDevices = validRemoteSensorDevices(globalSettings.RemoteSensorDevices)
+	applyQuorumDefaults()
 	log.Printf("read in settings.\n")
 }
 

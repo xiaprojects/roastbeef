@@ -30,6 +30,17 @@ an RB-02 on a port that is also an RB-01 output is fine. The loopback happens wh
 The same input reads the RB-02 `$RBAIR` as the barometer source `RB-SERIAL` (§3, field 1 and 4 only;
 `docs/tech-debt/attitude-source-priority.md` §12), with the same loopback caveat.
 
+**Several inputs, one source each** (since 2026-12-23, `main/remotesensor.go`,
+`docs/tech-debt/sensor-quorum.md` §2.3). Every serial input, `AttitudeSerialInDevice`, a
+serial output with `InputProtocol` `1` or a `RemoteSensorDevices` entry, is its own source
+`SERIAL:<device>`; `RB-SERIAL` names one of them. Two nodes no longer interleave. Of
+`$RBAIR`, RB-01 now also reads field 5, the airspeed (a remote airspeed source, used only
+while the pitot sensor gives none or `INTERNAL` is listed below the device) and field 3, the
+OAT (shown per device, not used). Each field is read on its own, so a pitot-only node may
+leave fields 1 and 4 empty. The loopback caveat holds per device, and is worse for field 5:
+RB-01's own `$RBAIR` carries its airspeed, so an RB-09 port listed as a source would feed it
+back.
+
 It also reads `$RBEMS` and `$RBCYL`, the sentences of an RB-11 EMS node, in the field order
 RB-01 writes them for an RB-04 (`makeRBEMSString()`, `makeRBCYLString()` in `main/ems.go`):
 `$RBEMS` RPM, manifold pressure, oil temperature, oil pressure, coolant, OAT, fuel pressure,

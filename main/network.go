@@ -242,7 +242,7 @@ func serialOutWatcher() {
 // Input protocols a serial output port can parse (serialConnection.InputProtocol).
 const (
 	SERIAL_INPUT_NONE  = 0
-	SERIAL_INPUT_RBATT = 1 // $RBATT from an RB-02: feeds the RB-SERIAL attitude source (attitudesource.go); $RBEMS/$RBCYL from an RB-11 the EMS data
+	SERIAL_INPUT_RBATT = 1 // $RBATT/$RBAIR from an RB-02 or RB-11: the source SERIAL:<port> (remotesensor.go); $RBEMS/$RBCYL from an RB-11 the EMS data
 )
 
 // serialInputReadTimeout bounds each read on a port that is read, so the reader
@@ -351,8 +351,9 @@ func serialInputReader(conn *serialConnection) {
 	}
 	var onLine func(string)
 	if validSerialInputProtocol(conn.InputProtocol) == SERIAL_INPUT_RBATT {
-		onLine = func(line string) { handleAttitudeSerialLine(line, stratuxClock.Time) }
-		log.Printf("serialout %s: parsing $RBATT/$RBAIR as the RB-SERIAL source, $RBEMS/$RBCYL as EMS data\n", conn.DeviceString)
+		dev := conn.DeviceString
+		onLine = func(line string) { handleSerialLine(dev, line, stratuxClock.Time) }
+		log.Printf("serialout %s: parsing $RBATT/$RBAIR as the source SERIAL:%s, $RBEMS/$RBCYL as EMS data\n", conn.DeviceString, conn.DeviceString)
 	}
 	if dump == nil && onLine == nil {
 		return

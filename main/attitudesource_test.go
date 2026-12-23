@@ -48,9 +48,23 @@ func attitudeChildState(priority ...string) {
 	addonsBridge.bridgeFloatData = make(map[string]float32)
 	globalSettings = settings{AttitudeSourcePriority: priority, IMU_Sensor_Enabled: true, AHRSEngine: "simple", IMUMapping: [2]int{-1, 0}}
 	setAttitudeSources(ATT_SRC_NONE)
-	internalAttitudeTime, attitudeSerialTime, attitudeSerialLineTime = time.Time{}, time.Time{}, time.Time{}
-	attitudeSerialSample, attitudeSerialLevelSince, serialMagHeading = rbattSample{}, time.Time{}, ahrs.Invalid
+	internalAttitudeTime = time.Time{}
+	resetRemoteSensors()
 	invalidateAttitudeLocked()
+}
+
+// resetRemoteSensors forgets every serial device and the airspeed source.
+func resetRemoteSensors() {
+	remoteMu.Lock()
+	remoteSensors = map[string]*remoteSensor{}
+	activeAirspeedSource, internalAirspeedTime = ATT_SRC_NONE, time.Time{}
+	remoteMu.Unlock()
+}
+
+// serialTiltTime is when the device RB-SERIAL stands for last gave roll and pitch.
+func serialTiltTime() time.Time {
+	r, _ := remoteSnapshot(aliasSerialDevice())
+	return r.tiltTime
 }
 
 func postBridge(kv map[string]float32) {
@@ -332,8 +346,8 @@ func TestAttitudeSerialLine(t *testing.T) {
 	first := "$RBATT,0.39,-11.69,-127.96,1.01,-0.01,-0.21,0.01,0.04,-0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96*78"
 
 	handleAttitudeSerialLine(bench, t0)
-	if !attitudeSerialTime.Equal(t0) || mySituation.AHRSPitch == 8.19 {
-		t.Errorf("not the source: stamped %v, pitch %v; want it stamped and the attitude untouched", attitudeSerialTime, mySituation.AHRSPitch)
+	if !serialTiltTime().Equal(t0) || mySituation.AHRSPitch == 8.19 {
+		t.Errorf("not the source: stamped %v, pitch %v; want it stamped and the attitude untouched", serialTiltTime(), mySituation.AHRSPitch)
 	}
 
 	setAttitudeSources(ATT_SRC_RBSERIAL)
@@ -359,11 +373,11 @@ func TestAttitudeSerialLine(t *testing.T) {
 		t.Errorf("two sentences in a line: pitch %v; want the second, -11.69", mySituation.AHRSPitch)
 	}
 	// A rejected sentence changes nothing, and does not count as alive.
-	stamp := attitudeSerialTime
+	stamp := serialTiltTime()
 	handleAttitudeSerialLine("$RBATT,181,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14*00", t1.Add(time.Second))
 	handleAttitudeSerialLine(strings.Replace(bench, "8.19", "9.19", 1), t1.Add(time.Second))
-	if mySituation.AHRSPitch != -11.69 || !attitudeSerialTime.Equal(stamp) {
-		t.Errorf("bad sentences: pitch %v, stamp %v; want the last good ones", mySituation.AHRSPitch, attitudeSerialTime)
+	if mySituation.AHRSPitch != -11.69 || !serialTiltTime().Equal(stamp) {
+		t.Errorf("bad sentences: pitch %v, stamp %v; want the last good ones", mySituation.AHRSPitch, serialTiltTime())
 	}
 
 	// 18 fields: the RB-02's -3.00 (yaw falling, a right turn) is AHRSTurnRate +3; an

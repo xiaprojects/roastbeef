@@ -148,7 +148,8 @@ func TestBaroSourceManager(t *testing.T) {
 	addonsBridge.bridgeFloatChanged = make(map[string]time.Time)
 	globalSettings.BMP_Sensor_Enabled = true
 	globalStatus.BMPConnected = true
-	activeBaroSource, internalBaroTime, baroSerialTime = ATT_SRC_NONE, time.Time{}, time.Time{}
+	activeBaroSource, internalBaroTime = ATT_SRC_NONE, time.Time{}
+	resetRemoteSensors()
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	stratuxClock = &monotonic{Time: now}
 	since := map[string]time.Time{}

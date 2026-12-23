@@ -449,3 +449,23 @@ not flown.
   it the GPS over USB instead; it has a build for that.
 - Open: a setting to put the remote magnetometer first, after a flight comparison; the 1 deg/s and
   3 s wings-level limits.
+
+## 14. One source per serial device, 2026-12-23
+
+Phase 1 of [sensor-quorum.md](sensor-quorum.md) (§2.3 there, requirements RB-HLR-QRM-010 and
+-020). Not on hardware, not flown.
+
+- Every serial input is its own source `SERIAL:<device>`: `AttitudeSerialInDevice`, each
+  serial output with `InputProtocol` `1`, and the new `RemoteSensorDevices` list. `RB-SERIAL`
+  stays, as the alias of one device (`AttitudeSerialInDevice`, else the first such serial
+  output, else the first remote device), so an old `stratux.conf` reads as before. A second
+  input is no longer merged into `RB-SERIAL`: list it as `SERIAL:<device>`.
+- Each function takes the first source of the one list that is healthy **for it**: horizon,
+  load and slip, turn rate (as §13), heading (internal first, then the serial sources in list
+  order), barometer (§12), and now the airspeed (`$RBAIR` field 5; `INTERNAL` first when not
+  listed). What each device offers is learnt from its data, kept 3 s, shown in `/status`
+  `RemoteSensors`.
+- `attitude-serial-feed` is per device and function; `attitude-source` and `baro-source`
+  compare with the first source that can supply the function.
+- The per-device records are in `main/remotesensor.go` under `remoteMu`, a leaf lock taken
+  inside `muAttitude` or `muBaro`, never around them.

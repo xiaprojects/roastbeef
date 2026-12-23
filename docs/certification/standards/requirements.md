@@ -41,7 +41,8 @@ RB-ICD-<IFACE>-<nnn>     interface requirement
 
 - `<FUNC>` is a 3-letter function code, fixed by this standard: `ATT` attitude and AHRS,
   `ALT` altimetry, `SPD` speed, `HDG` heading, `TRF` traffic, `ALR` alerts, `EMS` engine,
-  `SIT` the situation (GPS fix and fused state), `SYS` whole-unit behaviour.
+  `SIT` the situation (GPS fix and fused state), `QRM` the sensor quorum (several sources
+  of one function compared, docs/tech-debt/sensor-quorum.md), `SYS` whole-unit behaviour.
 - `<nnn>` is a zero-padded three-digit number, allocated in steps of 10 within a file so
   related requirements can be inserted later without renumbering.
 - **Identifiers are permanent.** A requirement that is withdrawn keeps its number and is

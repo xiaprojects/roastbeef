@@ -22,7 +22,6 @@
 package main
 
 import (
-	"bufio"
 	"log"
 	"math"
 	"sort"
@@ -33,7 +32,6 @@ import (
 
 	"github.com/xiaprojects/goflying/ahrs"
 	"github.com/xiaprojects/roastbeef/common"
-	"github.com/xiaprojects/serial"
 )
 
 // The attitude sources, in the names of AttitudeSourcePriority and AHRSSource.
@@ -83,28 +81,13 @@ var activeAttitudeSource, activeLoadSource, activeTurnSource, activeHeadingSourc
 // mySituation.muAttitude.
 var internalAttitudeTime time.Time
 
-// attitudeSerialTime is the stratux clock of the last $RBATT that gave an attitude.
-// Guarded by mySituation.muAttitude.
-var attitudeSerialTime time.Time
-
-// attitudeSerialSample is the last $RBATT that passed the parser, with roll and pitch or
-// without, and attitudeSerialLineTime its stratux clock. attitudeSerialLevelSince is since
-// when its turn rate has been that of wings level, zero while it is not or is unknown.
-// Guarded by mySituation.muAttitude.
-var (
-	attitudeSerialSample     rbattSample
-	attitudeSerialLineTime   time.Time
-	attitudeSerialLevelSince time.Time
-)
-
 // internalMagHeading is the heading of the internal magnetometer, whichever is in use, and
 // internalMagHeadingTime the stratux clock of the last one from a usable, calibrated
-// sample. serialMagHeading is the smoothed one of the $RBATT vector. Guarded by
+// sample. The heading of a serial device is in its record (remotesensor.go). Guarded by
 // mySituation.muAttitude.
 var (
 	internalMagHeading     float64 = ahrs.Invalid
 	internalMagHeadingTime time.Time
-	serialMagHeading       float64 = ahrs.Invalid
 )
 
 // attitudeSourceIs reports whether src is the active source. The caller holds
@@ -139,13 +122,16 @@ func knownAttitudeSource(name string) bool {
 }
 
 // normalizeAttitudePriority is the list as the daemon uses it: unknown names and
-// duplicates dropped, order kept. Empty, missing or all-unknown reads as the default,
-// INTERNAL alone, today's behaviour.
+// duplicates dropped, order kept. INTERNAL, NETWORK and RB-SERIAL in any case, and
+// SERIAL:<absolute device path> (canonicalAttitudeSource). Empty, missing or all-unknown
+// reads as the default, INTERNAL alone, today's behaviour.
+//
+// Requirement: RB-HLR-QRM-010
 func normalizeAttitudePriority(in []string) []string {
 	out := make([]string, 0, 3)
 	for _, name := range in {
-		name = strings.ToUpper(strings.TrimSpace(name))
-		if !knownAttitudeSource(name) {
+		name = canonicalAttitudeSource(name)
+		if name == "" {
 			continue
 		}
 		dup := false
@@ -162,16 +148,6 @@ func normalizeAttitudePriority(in []string) []string {
 		return []string{ATT_SRC_INTERNAL}
 	}
 	return out
-}
-
-// attitudeSourceListed is whether src is in the priority list of the settings.
-func attitudeSourceListed(src string) bool {
-	for _, name := range normalizeAttitudePriority(globalSettings.AttitudeSourcePriority) {
-		if name == src {
-			return true
-		}
-	}
-	return false
 }
 
 // selectAttitudeSource is the source that should supply the attitude. priority is the
@@ -490,7 +466,8 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 	return s, true
 }
 
-// applyRBATT takes one parsed sample and writes the functions RB-SERIAL is the source of:
+// applyRBATT takes one parsed sample of dev, records it (remotesensor.go) and writes the
+// functions a serial source reading dev is the source of:
 //
 //   - the horizon, roll and pitch with no sign change (bench, 2026-12-07: pitch + nose up).
 //     A sample without them never makes RB-SERIAL healthy and ends its health at once
@@ -506,44 +483,66 @@ func parseRBATT(fields []string) (rbattSample, bool) {
 //
 // The magnetometer vector is not published: MagBody stays the internal sensor's.
 //
-// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-470, RB-HLR-ATT-480
-func applyRBATT(s rbattSample, now time.Time) {
-	mySituation.muAttitude.Lock()
+// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-470, RB-HLR-ATT-480, RB-HLR-QRM-010
+func applyRBATT(dev string, s rbattSample, now time.Time) {
+	remoteMu.Lock()
+	r := remoteLocked(dev)
 	level := s.hasTurnRate && math.Abs(s.turnRate) < attitudeWingsLevelTurn
 	if !level {
-		attitudeSerialLevelSince = time.Time{}
-	} else if attitudeSerialLevelSince.IsZero() || now.Sub(attitudeSerialLineTime) >= attitudeSerialTimeout {
-		attitudeSerialLevelSince = now
+		r.levelSince = time.Time{}
+	} else if r.levelSince.IsZero() || now.Sub(r.attTime) >= attitudeSerialTimeout {
+		r.levelSince = now
 	}
-	attitudeSerialSample, attitudeSerialLineTime = s, now
-	horizon := !s.noTilt && attitudeSourceIs(ATT_SRC_RBSERIAL)
+	r.att, r.attTime, r.lastLine = s, now, now
+	bits := 0
 	if !s.noTilt {
-		attitudeSerialTime = now
+		r.tiltTime = now
+		bits |= capHorizon
 	}
+	if !s.noAccel {
+		bits |= capLoad
+	}
+	if s.hasTurnRate {
+		bits |= capTurn
+	}
+	if s.hasMag || s.hasCompass {
+		bits |= capHeading
+	}
+	r.mark(bits, now)
+	remoteMu.Unlock()
+
+	mySituation.muAttitude.Lock()
+	horizon := !s.noTilt && sourceIsDevice(activeAttitudeSource, dev)
 	if horizon {
 		publishAttitudeLocked(s.roll, s.pitch, ahrs.Invalid, now)
 	}
-	if activeLoadSource == ATT_SRC_RBSERIAL && !s.noAccel {
+	if sourceIsDevice(activeLoadSource, dev) && !s.noAccel {
 		mySituation.AHRSGLoad = s.ax
 		mySituation.AHRSSlipSkid = math.Atan2(s.ay, s.ax) * 180 / math.Pi
 		updateGLoadExtremesLocked(s.ax)
 	}
-	if activeTurnSource == ATT_SRC_RBSERIAL {
+	if sourceIsDevice(activeTurnSource, dev) {
 		mySituation.AHRSTurnRate = ahrs.Invalid
 		if s.hasTurnRate {
 			mySituation.AHRSTurnRate = -s.turnRate
 		}
 	}
-	if activeHeadingSource == ATT_SRC_RBSERIAL {
-		h, ok := serialHeadingLocked(now)
-		if !ok {
-			h = ahrs.Invalid
-		} else if s.hasMag && !isAHRSInvalidValue(serialMagHeading) {
-			h = common.NormalizeHeadingDeg(serialMagHeading + serialHeadingAlpha*common.HeadingDiffDeg(h, serialMagHeading))
-		}
-		serialMagHeading, mySituation.AHRSMagHeading = h, h
-	} else {
-		serialMagHeading = ahrs.Invalid
+	heading := sourceIsDevice(activeHeadingSource, dev)
+	h, ok := ahrs.Invalid, false
+	if heading {
+		h, ok = serialHeadingLocked(dev, now)
+	}
+	remoteMu.Lock()
+	r = remoteLocked(dev)
+	if !heading || !ok {
+		h = ahrs.Invalid
+	} else if s.hasMag && !isAHRSInvalidValue(r.magHeading) {
+		h = common.NormalizeHeadingDeg(r.magHeading + serialHeadingAlpha*common.HeadingDiffDeg(h, r.magHeading))
+	}
+	r.magHeading = h
+	remoteMu.Unlock()
+	if heading {
+		mySituation.AHRSMagHeading = h
 	}
 	mySituation.muAttitude.Unlock()
 	if horizon {
@@ -560,47 +559,18 @@ func applyRBATT(s rbattSample, now time.Time) {
 // mySituation.muAttitude.
 //
 // Requirement: RB-HLR-ATT-480
-func serialHeadingLocked(now time.Time) (float64, bool) {
-	s := &attitudeSerialSample
-	if attitudeSerialLineTime.IsZero() || now.Sub(attitudeSerialLineTime) >= attitudeSerialTimeout {
+func serialHeadingLocked(dev string, now time.Time) (float64, bool) {
+	r, _ := remoteSnapshot(dev)
+	s := &r.att
+	if r.attTime.IsZero() || now.Sub(r.attTime) >= attitudeSerialTimeout {
 		return 0, false
 	}
 	roll, pitch := mySituation.AHRSRoll, mySituation.AHRSPitch
 	if s.hasMag && activeAttitudeSource != ATT_SRC_NONE && !isAHRSInvalidValue(roll) && !isAHRSInvalidValue(pitch) {
 		return MagneticHeadingDeg(pitch, roll, s.mag[0], s.mag[1], s.mag[2]), true
 	}
-	level := !attitudeSerialLevelSince.IsZero() && now.Sub(attitudeSerialLevelSince) >= attitudeWingsLevelTime
+	level := !r.levelSince.IsZero() && now.Sub(r.levelSince) >= attitudeWingsLevelTime
 	return s.compass, s.hasCompass && (!s.noTilt || level)
-}
-
-// handleAttitudeSerialLine takes one line of the device: $RBATT feeds the attitude,
-// $RBAIR the barometer (RB-HLR-ALT-260), $RBEMS and $RBCYL the EMS data as POST /setEMS
-// does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go). Other names, $RBCMD
-// included, are skipped. A read may hold several
-// sentences, and the RB-02 console can put ESP log text in front of one: split on '$' as
-// the FLARM reader does. Whatever has no valid checksum is dropped silently.
-func handleAttitudeSerialLine(line string, now time.Time) {
-	for _, msg := range strings.Split(line, "$") {
-		if len(msg) == 0 {
-			continue
-		}
-		body, ok := validateNMEAChecksum("$" + msg)
-		if !ok {
-			continue
-		}
-		fields := strings.Split(body, ",")
-		if s, ok := parseRBATT(fields); ok {
-			applyRBATT(s, now)
-		} else if a, ok := parseRBAIR(fields); ok {
-			applyRBAIR(a, now) // the RB-02 barometer, barosource.go
-		} else if v, ok := parseRBEMS(fields); ok {
-			ems.postFrame(v)
-		} else if v, ok := parseRBCYL(fields); ok {
-			ems.postFrame(v)
-		} else if d, ok := parseRBDIA(fields); ok {
-			applyRBDIA(d, now)
-		}
-	}
 }
 
 // attitudeSerialOutputs is the serial output ports set to parse $RBATT (InputProtocol
@@ -628,134 +598,6 @@ func refreshAttitudeSerialOutputs() {
 	attitudeSerialOutputsMu.Unlock()
 }
 
-// attitudeSerialInputs is every configured input of RB-SERIAL: AttitudeSerialInDevice if
-// set, then the $RBATT serial output ports, each once. Empty means RB-SERIAL has no input.
-func attitudeSerialInputs() []string {
-	var inputs []string
-	device := globalSettings.AttitudeSerialInDevice
-	if device != "" {
-		inputs = append(inputs, device)
-	}
-	attitudeSerialOutputsMu.Lock()
-	defer attitudeSerialOutputsMu.Unlock()
-	for _, port := range attitudeSerialOutputs {
-		if port != device {
-			inputs = append(inputs, port)
-		}
-	}
-	return inputs
-}
-
-var attitudeSerialPort *serial.Port
-
-// attitudeSerialDevice is what attitudeSerialPort was opened on.
-var attitudeSerialDevice string
-
-func initAttitudeSerial() bool {
-	device := globalSettings.AttitudeSerialInDevice
-	if device == "" {
-		return false
-	}
-	baud := globalSettings.AttitudeSerialInBaud
-	if baud <= 0 {
-		baud = 115200
-	}
-	p, err := serial.OpenPort(&serial.Config{Name: device, Baud: baud, ReadTimeout: time.Millisecond * 2500})
-	if err != nil {
-		log.Printf("Attitude serial-in: cannot open %s @ %d: %s\n", device, baud, err.Error())
-		return false
-	}
-	logInf("Attitude serial-in: connected on %s @ %d", device, baud)
-	attitudeSerialPort = p
-	attitudeSerialDevice = device
-	return true
-}
-
-// attitudeSerialReader reads the RB-02 device until it fails or the setting is emptied.
-func attitudeSerialReader(port *serial.Port) {
-	defer func() {
-		port.Close()
-		globalStatus.AttitudeSerialIn_connected = false
-		globalStatus.AttitudeSerialIn_receiving = false
-	}()
-	scanner := bufio.NewScanner(port)
-	for scanner.Scan() && globalSettings.AttitudeSerialInDevice != "" {
-		handleAttitudeSerialLine(scanner.Text(), stratuxClock.Time)
-	}
-	if err := scanner.Err(); err != nil {
-		log.Printf("Attitude serial-in: read error: %s\n", err.Error())
-	}
-}
-
-// attitudeSerialFeedCheck raises attitude-serial-feed when RB-SERIAL has an input (the
-// device or a $RBATT serial output port, attitudeSerialInputs), is in the priority list
-// and no valid $RBATT has come for attitudeSerialFeedTimeout - counted from watchFrom, the
-// manager's start, when none has come at all - and clears it when one has (RB-HLR-ALR-150,
-// RB-HLR-ALR-160). attitude-serial-tilt is for a feed that is alive but has given no roll
-// and pitch for as long, and only while no source has an attitude: an RB-11 fitted without
-// GNSS next to a working IMU is not a failure.
-func attitudeSerialFeedCheck(watchFrom, now time.Time) {
-	inputs := attitudeSerialInputs()
-	if len(inputs) == 0 || !attitudeSourceListed(ATT_SRC_RBSERIAL) {
-		removeSingleSystemError("attitude-serial-feed")
-		removeSingleSystemError("attitude-serial-tilt")
-		return
-	}
-	mySituation.muAttitude.Lock()
-	last, tilt := attitudeSerialLineTime, attitudeSerialTime
-	noTilt := attitudeSerialSample.noTilt && activeAttitudeSource == ATT_SRC_NONE
-	mySituation.muAttitude.Unlock()
-	if tilt.Before(watchFrom) {
-		tilt = watchFrom
-	}
-	if noTilt && now.Sub(last) <= attitudeSerialFeedTimeout && now.Sub(tilt) > attitudeSerialFeedTimeout {
-		addSingleSystemErrorf("attitude-serial-tilt", "AHRS Error: no roll and pitch from %s (no GNSS fix, or no IMU): no attitude",
-			strings.Join(inputs, ", "))
-	} else {
-		removeSingleSystemError("attitude-serial-tilt")
-	}
-	if last.Before(watchFrom) {
-		last = watchFrom
-	}
-	if now.Sub(last) > attitudeSerialFeedTimeout {
-		addSingleSystemErrorf("attitude-serial-feed", "AHRS Error: no $RBATT from %s for %.0f s, serial attitude lost",
-			strings.Join(inputs, ", "), attitudeSerialFeedTimeout.Seconds())
-	} else {
-		removeSingleSystemError("attitude-serial-feed")
-	}
-}
-
-// attitudeSerialManager (re)opens the RB-02 device whenever it is configured but not
-// open, every attitudeSerialReconnect, and lets go of it when the setting is emptied or
-// changed. It also keeps the status flags and the feed alert.
-func attitudeSerialManager() {
-	timer := time.NewTicker(time.Second)
-	watchFrom := stratuxClock.Time
-	lastTry := time.Time{}
-	for {
-		<-timer.C
-		now := stratuxClock.Time
-		mySituation.muAttitude.Lock()
-		last := attitudeSerialLineTime
-		mySituation.muAttitude.Unlock()
-		globalStatus.AttitudeSerialIn_receiving = len(attitudeSerialInputs()) > 0 &&
-			!last.IsZero() && now.Sub(last) < attitudeSerialTimeout
-		attitudeSerialFeedCheck(watchFrom, now)
-		if globalStatus.AttitudeSerialIn_connected && attitudeSerialPort != nil &&
-			attitudeSerialDevice != globalSettings.AttitudeSerialInDevice {
-			attitudeSerialPort.Close() // the reader sees the error and ends
-		}
-		if globalSettings.AttitudeSerialInDevice != "" && !globalStatus.AttitudeSerialIn_connected &&
-			(lastTry.IsZero() || now.Sub(lastTry) >= attitudeSerialReconnect) {
-			lastTry = now
-			if initAttitudeSerial() {
-				globalStatus.AttitudeSerialIn_connected = true
-				go attitudeSerialReader(attitudeSerialPort)
-			}
-		}
-	}
-}
-
 // ---- manager -------------------------------------------------------------------------
 
 // attitudeSourceHealth says which of the listed sources are healthy at now. Only the
@@ -775,11 +617,13 @@ func attitudeSourceHealth(priority []string, now time.Time) map[string]bool {
 			}
 		case ATT_SRC_NETWORK:
 			_, healthy[name] = networkAttitudeNow()
-		case ATT_SRC_RBSERIAL:
-			mySituation.muAttitude.Lock()
-			t, noTilt := attitudeSerialTime, attitudeSerialSample.noTilt
-			mySituation.muAttitude.Unlock()
-			healthy[name] = !noTilt && !t.IsZero() && now.Sub(t) < attitudeSerialTimeout
+		default:
+			// A serial device: its last $RBATT has roll and pitch and is younger than
+			// attitudeSerialTimeout.
+			if dev, ok := serialSourceDevice(name); ok {
+				r, _ := remoteSnapshot(dev)
+				healthy[name] = !r.att.noTilt && !r.tiltTime.IsZero() && now.Sub(r.tiltTime) < attitudeSerialTimeout
+			}
 		}
 	}
 	return healthy
@@ -826,13 +670,28 @@ func (hold attitudeHold) pick(function string, priority []string, healthy map[st
 //
 // Then the load, the turn rate and the heading, each with the same rules on its own list:
 // for the first two the source of the horizon, then the others in their order; for the
-// heading the internal magnetometer, then RB-SERIAL if it is listed (owner, 2026-12-19).
+// heading the internal magnetometer, then the serial sources in the order of the list
+// (owner, 2026-12-19). Each serial source is one device (RB-SERIAL is the alias of one,
+// remotesensor.go): two devices never interleave, and a device that does not send what a
+// function needs is skipped for that function.
 //
-// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-420, RB-HLR-ATT-450, RB-HLR-ATT-460, RB-HLR-ATT-470, RB-HLR-ATT-480
+// Requirement: RB-HLR-ATT-390, RB-HLR-ATT-400, RB-HLR-ATT-420, RB-HLR-ATT-450, RB-HLR-ATT-460, RB-HLR-ATT-470, RB-HLR-ATT-480, RB-HLR-QRM-010, RB-HLR-QRM-020
 func attitudeSourceStep(hold attitudeHold, now time.Time) {
-	priority := normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
+	priority := effectiveAttitudePriority(globalSettings.AttitudeSourcePriority)
 	healthy := attitudeSourceHealth(priority, now)
 	network, networkOK := networkAttitudeNow()
+	// The serial sources of the list, with the record of each device.
+	serialNames := make([]string, 0, len(priority))
+	serialRec := make(map[string]remoteSensor, len(priority))
+	for _, name := range priority {
+		if dev, ok := serialSourceDevice(name); ok {
+			r, _ := remoteSnapshot(dev)
+			if !r.attTime.IsZero() && now.Sub(r.attTime) < attitudeSerialTimeout {
+				serialRec[name] = r
+			}
+			serialNames = append(serialNames, name)
+		}
+	}
 
 	mySituation.muAttitude.Lock()
 	prev := activeAttitudeSource
@@ -845,18 +704,31 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 		}
 	}
 
-	serial := attitudeSourceListed(ATT_SRC_RBSERIAL) && !attitudeSerialLineTime.IsZero() &&
-		now.Sub(attitudeSerialLineTime) < attitudeSerialTimeout
 	order := make([]string, 0, len(priority)+1)
 	if next != ATT_SRC_NONE {
 		order = append(order, next)
 	}
 	order = append(order, priority...) // selectAttitudeSource drops the duplicate
 
-	load := hold.pick("load", order, map[string]bool{
+	loadOK := map[string]bool{ATT_SRC_INTERNAL: healthy[ATT_SRC_INTERNAL]}
+	turnOK := map[string]bool{
 		ATT_SRC_INTERNAL: healthy[ATT_SRC_INTERNAL],
-		ATT_SRC_RBSERIAL: serial && !attitudeSerialSample.noAccel,
-	}, activeLoadSource, now)
+		ATT_SRC_NETWORK:  healthy[ATT_SRC_NETWORK] && networkOK && !isAHRSInvalidValue(network.turnRate),
+	}
+	headingOrder := []string{ATT_SRC_INTERNAL}
+	headingOK := map[string]bool{
+		ATT_SRC_INTERNAL: !internalMagHeadingTime.IsZero() && now.Sub(internalMagHeadingTime) < attitudeInternalTimeout,
+	}
+	for _, name := range serialNames {
+		r, fresh := serialRec[name]
+		dev, _ := serialSourceDevice(name)
+		_, hdg := serialHeadingLocked(dev, now)
+		loadOK[name] = fresh && !r.att.noAccel
+		turnOK[name] = fresh && r.att.hasTurnRate
+		headingOK[name] = fresh && hdg
+		headingOrder = append(headingOrder, name)
+	}
+	load := hold.pick("load", order, loadOK, activeLoadSource, now)
 	if load != activeLoadSource && load == ATT_SRC_NONE {
 		blankLoadLocked()
 	}
@@ -865,21 +737,13 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 	}
 	activeLoadSource = load
 
-	turn := hold.pick("turn", order, map[string]bool{
-		ATT_SRC_INTERNAL: healthy[ATT_SRC_INTERNAL],
-		ATT_SRC_NETWORK:  healthy[ATT_SRC_NETWORK] && networkOK && !isAHRSInvalidValue(network.turnRate),
-		ATT_SRC_RBSERIAL: serial && attitudeSerialSample.hasTurnRate,
-	}, activeTurnSource, now)
+	turn := hold.pick("turn", order, turnOK, activeTurnSource, now)
 	if turn != activeTurnSource && turn == ATT_SRC_NONE {
 		mySituation.AHRSTurnRate = ahrs.Invalid
 	}
 	activeTurnSource = turn
 
-	_, serialHeading := serialHeadingLocked(now)
-	heading := hold.pick("heading", []string{ATT_SRC_INTERNAL, ATT_SRC_RBSERIAL}, map[string]bool{
-		ATT_SRC_INTERNAL: !internalMagHeadingTime.IsZero() && now.Sub(internalMagHeadingTime) < attitudeInternalTimeout,
-		ATT_SRC_RBSERIAL: serial && serialHeading,
-	}, activeHeadingSource, now)
+	heading := hold.pick("heading", headingOrder, headingOK, activeHeadingSource, now)
 	if prevHeading := activeHeadingSource; heading != prevHeading {
 		activeHeadingSource = heading
 		if heading == ATT_SRC_NONE {
@@ -889,12 +753,16 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 	}
 	mySituation.muAttitude.Unlock()
 
+	// The first source that can supply it: a device that never sent it is skipped.
+	first := firstOffering(priority, capHorizon)
 	if next != prev {
 		log.Printf("AHRS Info: attitude source %s -> %s\n", attitudeSourceLabel(prev), attitudeSourceLabel(next))
 		removeSingleSystemError("attitude-source")
-		if next != ATT_SRC_NONE && next != priority[0] {
-			addSingleSystemErrorf("attitude-source", "AHRS: %s lost, attitude from %s", priority[0], next)
+		if next != ATT_SRC_NONE && next != first {
+			addSingleSystemErrorf("attitude-source", "AHRS: %s lost, attitude from %s", first, next)
 		}
+	} else if next == first {
+		removeSingleSystemError("attitude-source") // the sources above it turned out not to offer it
 	}
 	if next == ATT_SRC_NETWORK || turn == ATT_SRC_NETWORK {
 		writeNetworkAttitude(now)

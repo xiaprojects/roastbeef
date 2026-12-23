@@ -166,9 +166,9 @@ func TestSerialInputReaderDumpsAndParsesRBATT(t *testing.T) {
 	if !inChild(t) {
 		return
 	}
-	attitudeChildState(ATT_SRC_RBSERIAL)
-	setAttitudeSources(ATT_SRC_RBSERIAL)
 	master, slave := openPty(t)
+	attitudeChildState(serialSourceName(slave))
+	setAttitudeSources(serialSourceName(slave))
 	path := filepath.Join(t.TempDir(), "sub", "serialout_nmea0.log")
 	os.MkdirAll(filepath.Dir(path), 0755)
 	os.WriteFile(path, []byte("old\n"), 0644)
@@ -201,7 +201,9 @@ func TestSerialInputReaderDumpsAndParsesRBATT(t *testing.T) {
 		t.Fatalf("dump file holds %q, want %q", got, want)
 	}
 	mySituation.muAttitude.Lock()
-	pitch, stamped := mySituation.AHRSPitch, !attitudeSerialTime.IsZero()
+	pitch := mySituation.AHRSPitch
+	r, _ := remoteSnapshot(slave)
+	stamped := !r.tiltTime.IsZero()
 	mySituation.muAttitude.Unlock()
 	if !stamped || pitch != 8.19 {
 		t.Fatalf("RB-SERIAL stamped %v, pitch %v; want the good sentence (8.19), not the bad one (9.19)", stamped, pitch)
@@ -245,7 +247,7 @@ func TestSerialInputReaderDumpOnly(t *testing.T) {
 	if string(got) != good {
 		t.Fatalf("dump %q, want %q", got, good)
 	}
-	if !attitudeSerialTime.IsZero() {
+	if r, _ := remoteSnapshot(slave); !r.tiltTime.IsZero() {
 		t.Fatal("a dump-only port fed the RB-SERIAL source")
 	}
 	conn.Close()

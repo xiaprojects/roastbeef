@@ -464,6 +464,7 @@ func dataLog() {
 	if _, err := os.Stat(dataLogFilef); os.IsNotExist(err) {
 		createDatabase = true
 		log.Printf("creating new database '%s'.\n", dataLogFilef)
+		markNewFlightLog(dataLogFilef)
 	}
 
 	db, err := sql.Open("sqlite3", dataLogFilef)
