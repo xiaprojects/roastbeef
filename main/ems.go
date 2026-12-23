@@ -38,6 +38,7 @@ import (
 	"io/ioutil"
 	"log"
 	"math"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -223,6 +224,89 @@ func (emsInstance *EMSStratuxPlugin) makeRBCYLString() string {
 	msg = appendNmeaChecksum(msg)
 	msg += "\r\n"
 	return msg
+}
+
+// rbemsKeys and rbcylKeys are the EMS keys of the $RBEMS and $RBCYL fields, in the order
+// makeRBEMSString and makeRBCYLString write them: field n is keys[n-1].
+var (
+	rbemsKeys = []string{"enginerpm", "manifoldpressure", "oiltemperature", "oilpressure", "coolanttemperature",
+		"outsidetemperature", "fuelpressure", "fuel1", "fuel2", "batteryvoltage"}
+	rbcylKeys = []string{"cht1", "cht2", "cht3", "cht4", "egt1", "egt2", "egt3", "egt4"}
+)
+
+// parseRBEMS reads the fields of a checked $RBEMS (fields[0] == "RBEMS") into EMS keys.
+// Nine data fields at least: the battery voltage, the tenth, came later (#139). An empty
+// field is no reading and gives no key, as an RB-11 sends an open or missing probe
+// (rb-remote-sensor docs/protocol.md). A field that is not a finite number rejects the
+// whole sentence, and so does a sentence with no value at all.
+func parseRBEMS(fields []string) (map[string]float32, bool) {
+	return parseEMSFields(fields, "RBEMS", rbemsKeys, 9)
+}
+
+// parseRBCYL is parseRBEMS for $RBCYL: CHT 1-4 then EGT 1-4, all eight fields needed.
+func parseRBCYL(fields []string) (map[string]float32, bool) {
+	return parseEMSFields(fields, "RBCYL", rbcylKeys, 8)
+}
+
+func parseEMSFields(fields []string, name string, keys []string, minFields int) (map[string]float32, bool) {
+	if len(fields) < minFields+1 || fields[0] != name {
+		return nil, false
+	}
+	values := make(map[string]float32, len(keys))
+	for i, key := range keys {
+		if i+1 >= len(fields) {
+			break
+		}
+		field := strings.TrimSpace(fields[i+1])
+		if field == "" {
+			continue
+		}
+		v, err := strconv.ParseFloat(field, 32)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, false
+		}
+		values[key] = float32(v)
+	}
+	return values, len(values) > 0
+}
+
+// postFrame takes one EMS frame, from POST /setEMS or from a $RBEMS / $RBCYL on the
+// RB-SERIAL input (handleAttitudeSerialLine): every key counts as received, a change is
+// logged, moves Min/Max and goes out on the EMS websocket, and every frame, changed or
+// not, re-evaluates the rules and stamps the feed alive (validateRules).
+func (emsInstance *EMSStratuxPlugin) postFrame(msg map[string]float32) {
+	if emsInstance.emsDataMutex == nil {
+		return // EMS not started
+	}
+	emsInstance.emsDataMutex.Lock()
+	changed := false
+	for key, ival := range msg {
+		emsInstance.markReceived(key)
+		prevValue, hasExistingValue := emsInstance.emsData[key]
+		if hasExistingValue && prevValue == ival {
+			continue
+		}
+		emsInstance.emsData[key] = ival
+		changed = true
+		logEMS(EMSDataLogger{time.Now(), key, ival}) // a change, a first reading, or the replay starts without it
+		if !hasExistingValue {
+			emsInstance.emsDataMax[key] = ival
+			emsInstance.emsDataMin[key] = ival
+			continue
+		}
+		if emsInstance.emsDataMax[key] < ival {
+			emsInstance.emsDataMax[key] = ival
+		}
+		if emsInstance.emsDataMin[key] > ival {
+			emsInstance.emsDataMin[key] = ival
+		}
+	}
+	if changed && emsUpdate != nil {
+		emsUpdate.SendJSON(emsInstance.emsData)
+	}
+	emsInstance.emsDataMutex.Unlock()
+	// Every frame, changed or not: it is what says that a rule is still in the same color
+	emsInstance.validateRules()
 }
 
 func (emsInstance *EMSStratuxPlugin) ListenerFunc() bool {

@@ -130,7 +130,26 @@ func setWifiInternetPassthroughEnabled(enabled bool) {
 	if globalSettings.WiFiInternetPassThroughEnabled != enabled {
 		globalSettings.WiFiInternetPassThroughEnabled = enabled;
 		hasChanged = true;
+		go applyInternetPassthrough(enabled)
 	}
+}
+
+// internetPassthroughScript turns the dhcp-option=3 line of the AP's dnsmasq.conf on or off.
+var internetPassthroughScript = STRATUX_HOME + "/bin/rb-internet-passthrough.sh"
+
+// applyInternetPassthrough runs the script with 1 (passthrough on) or 0 (off).
+func applyInternetPassthrough(enabled bool) error {
+	arg := "0"
+	if enabled {
+		arg = "1"
+	}
+	out, err := exec.Command(internetPassthroughScript, arg).CombinedOutput()
+	if err != nil {
+		log.Printf("Internet passthrough %s: %s: %s", arg, err.Error(), strings.TrimSpace(string(out)))
+		return err
+	}
+	log.Printf("Internet passthrough set to %s", arg)
+	return nil
 }
 
 

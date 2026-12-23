@@ -30,6 +30,17 @@ an RB-02 on a port that is also an RB-01 output is fine. The loopback happens wh
 The same input reads the RB-02 `$RBAIR` as the barometer source `RB-SERIAL` (§3, field 1 and 4 only;
 `docs/tech-debt/attitude-source-priority.md` §12), with the same loopback caveat.
 
+It also reads `$RBEMS` and `$RBCYL`, the sentences of an RB-11 EMS node, in the field order
+RB-01 writes them for an RB-04 (`makeRBEMSString()`, `makeRBCYLString()` in `main/ems.go`):
+`$RBEMS` RPM, manifold pressure, oil temperature, oil pressure, coolant, OAT, fuel pressure,
+fuel 1, fuel 2 and, optional, battery voltage; `$RBCYL` CHT 1-4 then EGT 1-4. Each value goes
+into the EMS data as a `POST /setEMS` frame does (rules, Min/Max, log, the EMS feed timer).
+An **empty field is no reading** and leaves that probe as it was; a field that is not a
+number rejects the sentence. No attitude setting is needed: the reader runs whenever the
+device or port is configured. The loopback caveat is worse here: RB-01 writes every field
+of its own `$RBEMS`/`$RBCYL`, zeros for probes nobody sent, so an echo would mark them all
+received and keep the EMS feed alive with frozen values.
+
 The Slave NMEA Display plugin (`slaveNMEADisplay`, started by `InitFunc()` and stopped by
 `ShutdownFunc()` from `main/gen_gdl90.go`) runs one loop. It sends `$RBATT` and `$RBAIR`
 together, each only if it has data (§2, §3), then sleeps for **`SlaveNMEADisplay_SleepMs`**
@@ -184,3 +195,46 @@ Turn rate −3.04 °/s (a left turn, so +3.04 in field 18). The second line has 
 unknown, the third the turn rate unknown. The first three have no magnetometer; the fourth has
 the vector (21.5, −1.25, 40.75) µT and magnetic heading 268.4°, the fifth the same vector with
 the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
+
+## 5. `$RBDIA` and `$RBCMD` — node messages and commands
+
+RB-01 does not send either. The `RB-SERIAL` input (§1) reads `$RBDIA`; it skips `$RBCMD`.
+Both come from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
+
+### `$RBDIA` — a message for a person
+
+```
+$RBDIA,<level>,<component>,<text>*hh<CR><LF>
+```
+
+| # | Field | Values |
+|---|---|---|
+| 1 | level | `0` info, `1` warning, `2` error |
+| 2 | component | 1 to 5 capitals or digits: `SYS`, `I2C`, `ACC`, `MAG`, `BARO`, `PITOT`, `ATT`, `GNSS`, or an EMS probe such as `EGT1` |
+| 3 | text | up to 62 characters, a comma sent as `;` |
+
+A bad level or component, or an empty text, rejects the sentence. A longer text is cut at 62
+characters.
+
+**What RB-01 does with it** (`main/rbdia.go`, preliminary, 2026-12-23). Nothing decides from it
+whether data is valid: that is the presence of `$RBATT` and the others. Each line becomes an
+entry in the alert list and the flight log, titled `<component>: <text>`:
+
+| Level | RB-01 raises | Sound, balloon | Voice (rbvoice) |
+|---|---|---|---|
+| 2 error | `EVENT_TYPE_UNKOWN_WARNING`, active | yes | "Warning" |
+| 1 warning | `EVENT_TYPE_UNKOWN_INFO`, active: a notification | the info sound | none |
+| 0 info | `EVENT_TYPE_UNKOWN_INFO`, active, silent | none, listed only | none |
+
+- **One alert per component.** The same line again (the node's 10 s report) keeps it active
+  and moves its end, with no sound. A different line closes the old alert and raises the new one.
+- **Not a chime every report.** A component whose line changes at the same or a lower level
+  less than 60 s after the last sound is raised silently. A higher level always sounds.
+- **Silence closes nothing.** An EMS node reports a probe only when it changes, so the alert of
+  a component stays active until that component sends another line, also after the node is
+  unplugged. Open point: tie it to the `RB-SERIAL` input being alive.
+
+### `$RBCMD` — a command to a node
+
+RB-01 neither obeys nor sends it. How it works, the commands, and the open decisions on who
+may send one and when: [`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).

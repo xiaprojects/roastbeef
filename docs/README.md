@@ -27,7 +27,10 @@ hardware integration). User-facing how-tos live in the
   - [integration/pgrmh-format.md](integration/pgrmh-format.md) — `$PGRMH` wire format:
     fields, encoding, null rules, test vectors, reference encoder.
   - [integration/slave-nmea-display-format.md](integration/slave-nmea-display-format.md) —
-    `$RBATT`/`$RBAIR`, the attitude and air data RB-01 sends a slave display (RB-09).
+    `$RBATT`/`$RBAIR`, the attitude and air data RB-01 sends a slave display (RB-09); what
+    its `RB-SERIAL` input reads from a node: `$RBEMS`/`$RBCYL` as EMS data, `$RBDIA` as alerts.
+  - [tech-debt/rbcmd-commands.md](tech-debt/rbcmd-commands.md) — `$RBCMD`, commands to RB
+    devices: how they work, and the open decisions on who may send them and when.
 - **[http-api.md](http-api.md)** — the full HTTP + WebSocket JSON API.
 - **[settings-reference.md](settings-reference.md)** — every `stratux.conf` / `/getSettings`
   field.
@@ -132,6 +135,8 @@ re-verify before acting.
 - **[tech-debt/legacy-settings-migration.md](tech-debt/legacy-settings-migration.md)** — the plan
   to migrate them: `overlayctl` wrapper, NetworkManager, internet passthrough, static IPs, update
   upload, with costs and acceptance checks.
+- **[tech-debt/internet-passthrough.md](tech-debt/internet-passthrough.md)** — internet
+  passthrough Yes/No: the `rb-internet-passthrough.sh` step built so far, and what is missing.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 

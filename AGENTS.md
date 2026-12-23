@@ -71,7 +71,7 @@ Notes:
   `-port <n>`, `-cpuprofile <file>`, `-write-network-config`.
 - **Go unit tests** exist for `common/` (`equations_test.go`), `sensors/`
   (`ms4525do_test.go`, against a scripted I2C bus; the drivers added 2026-12-09 -
-  magnetometers, ICM-42688-P, QMI8658 (`qmi8658_test.go`), BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
+  magnetometers, ICM-42688-P, QMI8658 (`qmi8658_test.go`), LSM6DSO, LIS3MDL and LPS22DF (`lsm6dso_test.go`, `mag_lis3mdl_test.go`, `lps22df_test.go`), BMI088/BMI055, MS5611, BMP085/180, GY-85 identification -
   in `mag_test.go`, `imu_new_test.go` and `baro_new_test.go` on the register bus of
   `regbus_test.go`, `baro_stale_test.go` for a barometer that stops measuring
   (RB-HLR-ALT-038), and `sensors/bmm150/`) and `uatparse/`
@@ -138,6 +138,7 @@ Notes:
   (`fixtures/rb01-device.json`, refreshed with `./capture.py`, GET-only), and can replay a
   recorded SQLite flight log through it (`flightlog.py`; `test_flight.py` verifies the plates
   against `expected/<log>.json` derived from a specific recording). See its `README.md`.
+  The home page's GPS tile (tracked/seen, red until a 3D fix) is covered by `test_home_gps_tile.py`.
   The sensors status addon is covered by `test_sensors_addon.py`, the GNSS diagnostics addon
   (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. Marketing screenshots
   (not tests) come from `marketing.py` (released plates) and `marketing_upcoming.py`
@@ -335,7 +336,11 @@ rather than duplicating them: `web/synthview/` (Three.js synthetic vision — `G
   (e.g. `vhfdf.*`, `example.*`), which `main.js` injects and registers at runtime.
 - **Engine / addon probes.** External probe (engine) data is pushed in over REST/WebSocket
   rather than read from hardware here: `POST /bridge/float` and the `/bridge/float/ws`
-  stream (`main/bridge.go`), plus `/getEMS` / `/setEMS` (`main/ems.go`). See
+  stream (`main/bridge.go`), plus `/getEMS` / `/setEMS` (`main/ems.go`). The `RB-SERIAL`
+  input also takes `$RBEMS` / `$RBCYL` from an RB-11 EMS node into the same EMS data
+  (`ems.postFrame()`, empty field = no reading; `ems_test.go`), and `$RBDIA` node messages
+  as alerts (`main/rbdia.go`, `rbdia_test.go`); `$RBCMD` is skipped
+  (`docs/tech-debt/rbcmd-commands.md`). See
   `docs/http-api.md` for the full endpoint set.
 
 ### Other binaries

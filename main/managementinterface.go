@@ -1862,42 +1862,7 @@ func handleEMSSetRequest(w http.ResponseWriter, r *http.Request) {
 			} else if err != nil {
 				log.Printf("handleSettingsSetRequest:error: %s\n", err.Error())
 			} else {
-				reconfigureEMS := false
-				for key, ival := range msg {
-					//ival,err2 := strconv.Atoi(val)					
-					//if(err2==nil){
-						ems.emsDataMutex.Lock()
-					ems.markReceived(key)
-
-					prevValue, hasExistingValue := ems.emsData[key]
-					if hasExistingValue {
-						if prevValue != ival {
-						ems.emsData[key]=ival
-						reconfigureEMS = true
-						logEMS(EMSDataLogger{time.Now(),key,ival})
-						if ems.emsDataMax[key] < ival {
-							ems.emsDataMax[key] = ival
-						}
-						if ems.emsDataMin[key] > ival {
-							ems.emsDataMin[key] = ival
-						}
-						}
-					} else {
-						ems.emsData[key] = ival
-						reconfigureEMS = true
-						logEMS(EMSDataLogger{time.Now(),key,ival}) // first reading, or the replay starts without it
-						ems.emsDataMax[key] = ival
-						ems.emsDataMin[key] = ival
-				}
-				ems.emsDataMutex.Unlock()
-				}
-				if(reconfigureEMS==true){
-					ems.emsDataMutex.Lock()
-					emsUpdate.SendJSON(ems.emsData)
-					ems.emsDataMutex.Unlock()
-				}
-				// Every frame, changed or not: it is what says that a rule is still in the same color
-				ems.validateRules()
+				ems.postFrame(msg)
 			}
 	}
 }

@@ -574,7 +574,9 @@ func serialHeadingLocked(now time.Time) (float64, bool) {
 }
 
 // handleAttitudeSerialLine takes one line of the device: $RBATT feeds the attitude,
-// $RBAIR the barometer (RB-HLR-ALT-260). A read may hold several
+// $RBAIR the barometer (RB-HLR-ALT-260), $RBEMS and $RBCYL the EMS data as POST /setEMS
+// does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go). Other names, $RBCMD
+// included, are skipped. A read may hold several
 // sentences, and the RB-02 console can put ESP log text in front of one: split on '$' as
 // the FLARM reader does. Whatever has no valid checksum is dropped silently.
 func handleAttitudeSerialLine(line string, now time.Time) {
@@ -591,6 +593,12 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 			applyRBATT(s, now)
 		} else if a, ok := parseRBAIR(fields); ok {
 			applyRBAIR(a, now) // the RB-02 barometer, barosource.go
+		} else if v, ok := parseRBEMS(fields); ok {
+			ems.postFrame(v)
+		} else if v, ok := parseRBCYL(fields); ok {
+			ems.postFrame(v)
+		} else if d, ok := parseRBDIA(fields); ok {
+			applyRBDIA(d, now)
 		}
 	}
 }

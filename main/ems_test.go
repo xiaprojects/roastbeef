@@ -460,3 +460,114 @@ func TestRBEMSFieldOrder(t *testing.T) {
 		t.Errorf("makeRBEMSString() = %q, want %q", got, want)
 	}
 }
+
+// $RBEMS and $RBCYL read back into the EMS keys they were written from, field by field:
+// RB-01's own sentences give every key, at the precision they carry.
+func TestRBEMSAndRBCYLRoundTrip(t *testing.T) {
+	e := EMSStratuxPlugin{emsData: map[string]float32{
+		"enginerpm": 2450, "manifoldpressure": 28, "oiltemperature": 85, "oilpressure": 62,
+		"coolanttemperature": 90, "outsidetemperature": -15, "fuelpressure": 3,
+		"fuel1": 45, "fuel2": 44, "batteryvoltage": 12.6,
+		"cht1": 145, "cht2": 134, "cht3": 0, "cht4": 137, "egt1": 538, "egt2": 549, "egt3": 546, "egt4": 0,
+	}}
+	for _, c := range []struct {
+		line  string
+		parse func([]string) (map[string]float32, bool)
+		keys  []string
+	}{{e.makeRBEMSString(), parseRBEMS, rbemsKeys}, {e.makeRBCYLString(), parseRBCYL, rbcylKeys}} {
+		body, ok := validateNMEAChecksum(strings.TrimSpace(c.line))
+		if !ok {
+			t.Fatalf("%q: bad checksum", c.line)
+		}
+		got, ok := c.parse(strings.Split(body, ","))
+		if !ok || len(got) != len(c.keys) {
+			t.Fatalf("%q: %v (%v), want all %d keys", c.line, got, ok, len(c.keys))
+		}
+		for _, key := range c.keys {
+			if got[key] != e.emsData[key] {
+				t.Errorf("%q: %s = %v, want %v", c.line, key, got[key], e.emsData[key])
+			}
+		}
+	}
+}
+
+// An empty field is no reading: an RB-11 EMS node leaves an open or missing probe empty
+// and sends only the OAT in $RBEMS. The battery voltage, the tenth $RBEMS field, may be
+// missing. Too few fields, a field that is not a finite number, or nothing to read
+// rejects the sentence.
+func TestParseRBEMSAndRBCYL(t *testing.T) {
+	split := func(body string) []string { return strings.Split(body, ",") }
+	if got, ok := parseRBEMS(split("RBEMS,,,,,,-3,,,,")); !ok || len(got) != 1 || got["outsidetemperature"] != -3 {
+		t.Errorf("RB-11 OAT only: %v (%v), want outsidetemperature -3 alone", got, ok)
+	}
+	if got, ok := parseRBCYL(split("RBCYL,145,,138,140,612,,640,655")); !ok || len(got) != 6 ||
+		got["cht1"] != 145 || got["egt4"] != 655 {
+		t.Errorf("RB-11 cylinders with two open probes: %v (%v)", got, ok)
+	} else if _, has := got["cht2"]; has {
+		t.Errorf("an empty field gave cht2 = %v", got["cht2"])
+	}
+	if got, ok := parseRBEMS(split("RBEMS,2450,28,85,62,90,-15,3,45,44")); !ok || len(got) != 9 {
+		t.Errorf("nine fields, no battery: %v (%v), want nine keys", got, ok)
+	} else if _, has := got["batteryvoltage"]; has {
+		t.Errorf("battery from a nine-field sentence: %v", got["batteryvoltage"])
+	}
+	for _, body := range []string{
+		"RBEMS,2450,28,85,62,90,-15,3,45", // eight fields
+		"RBCYL,145,134,0,137,538,549,546", // seven
+		"RBEMS,,,,,,,,,,",                 // nothing to read
+		"RBCYL,,,,,,,,",
+		"RBEMS,,,,,,x,,,,",
+		"RBEMS,,,,,,NaN,,,,",
+		"RBCYL,145,134,Inf,137,538,549,546,0",
+		"RBCYL,145,134,1e40,137,538,549,546,0", // past float32
+		"RBATT,145,134,0,137,538,549,546,0,1",
+	} {
+		_, okE := parseRBEMS(split(body))
+		_, okC := parseRBCYL(split(body))
+		if okE || okC {
+			t.Errorf("%q accepted", body)
+		}
+	}
+}
+
+// A $RBEMS or $RBCYL on the RB-SERIAL input is an EMS frame as POST /setEMS is: the keys it
+// carries become received readings, the others stay as they were, the feed counts as alive,
+// and the rules read them. A sentence with a bad checksum is dropped.
+func TestSerialEMSFeedsTheEMSData(t *testing.T) {
+	withEMS(t)
+	ems.rules = []EMSRule{testRule("max", "egt1", "egt2", "egt3", "egt4")}
+	ems.emsData["cht2"] = 0
+	ems.lastFrame = time.Time{}
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+
+	cyl := appendNmeaChecksum("$RBCYL,145,,138,140,612,,640,655")
+	handleAttitudeSerialLine(strings.Replace(cyl, "612", "613", 1), now) // checksum no longer matches
+	if ems.emsReceived["egt1"] || !ems.lastFrame.IsZero() {
+		t.Fatalf("a bad checksum was taken: egt1 received %v, lastFrame %v", ems.emsReceived["egt1"], ems.lastFrame)
+	}
+
+	handleAttitudeSerialLine("I (1234) rb11: tick"+cyl+"\r\n", now) // ESP log text in front
+	if v, ok := ems.senderValue("egt4"); !ok || v != 655 {
+		t.Errorf("egt4 = %v (%v), want a live 655", v, ok)
+	}
+	if ems.emsReceived["cht2"] || ems.emsData["cht2"] != 0 {
+		t.Errorf("an empty field touched cht2: %v, received %v", ems.emsData["cht2"], ems.emsReceived["cht2"])
+	}
+	if ems.emsDataMax["egt1"] != 612 || ems.emsDataMin["egt1"] != 612 {
+		t.Errorf("egt1 min/max %v/%v, want 612/612", ems.emsDataMin["egt1"], ems.emsDataMax["egt1"])
+	}
+	if ems.ruleColors["T"] != "green" {
+		t.Errorf("rule on the EGTs: %q, want green from 655", ems.ruleColors["T"])
+	}
+
+	handleAttitudeSerialLine(appendNmeaChecksum("$RBEMS,,,,,,-3,,,,")+appendNmeaChecksum("$RBCYL,145,,138,140,612,,640,760"), now)
+	if v, ok := ems.senderValue("outsidetemperature"); !ok || v != -3 {
+		t.Errorf("OAT = %v (%v), want a live -3", v, ok)
+	}
+	if ems.ruleColors["T"] != "red" || len(queued()) != 1 {
+		t.Errorf("EGT4 760: rule %q, %d alerts; want red and one alert", ems.ruleColors["T"], len(queued()))
+	}
+	if ems.emsData["a"] != 600 || ems.emsData["egt1"] != 612 {
+		t.Errorf("keys not in the sentence changed: a %v, egt1 %v", ems.emsData["a"], ems.emsData["egt1"])
+	}
+}
