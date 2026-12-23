@@ -19,6 +19,7 @@ on real hardware. `GOWORK=off make check` is green.
 | BMM150 | built, standalone and in the BMX160 | `sensors/bmm150/` (compensation), `sensors/mag_bmm150.go`; the BMX160 read path was a stub, now reads and compensates |
 | ICM-42688-P | built | `sensors/icm42688.go` |
 | QMI8658A / QMI8658C (not on the list) | built 2026-12-19 from the datasheets, scripted bus only; not run on hardware | `sensors/qmi8658.go` |
+| LSM6DSO, LIS3MDL, LPS22DF (not on the list; the Pololu AltIMU-10 v6 set) | built 2026-12-23 from the datasheets, scripted bus only; not run on hardware. LSM6DSO32 reads half the acceleration and cannot be told apart | `sensors/lsm6dso.go`, `sensors/mag_lis3mdl.go`, `sensors/lps22df.go` |
 | BMP085 | built (also BMP180) | `sensors/bmp180.go` |
 | BMP388/390 at `0x77` (not on the list) | fixed: opened at the address that answered | `NewBMP388At` |
 | GY-85 | magnetometer optional; identifies all chips before writing | `sensors/gy85.go` |

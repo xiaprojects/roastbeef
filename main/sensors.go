@@ -240,6 +240,15 @@ func initPressureSensor(i2cbus embd.I2CBus) (ok bool) {
 		return true
 	}
 
+	// The LPS22DF has addresses of its own, 0x5D and 0x5C.
+	lps22df, err := sensors.NewLPS22DF(&i2cbus)
+	if err == nil {
+		log.Printf("LPS22DF detected")
+		myPressureReader = lps22df
+		globalStatus.Baro_Chip = "LPS22DF"
+		return true
+	}
+
 	return false
 }
 
@@ -418,7 +427,7 @@ func tempAndPressureSender() {
 }
 
 // imuAddrs are the IMU addresses: AD0/SDO low, then high, then the two of the
-// QMI8658, the only chip looked for there.
+// QMI8658 and LSM6DSO, the only chips looked for there.
 var imuAddrs = []byte{0x68, 0x69, sensors.QMI8658_ADDR_SA0_LOW, sensors.QMI8658_ADDR_SA0_HIGH}
 
 func initIMU(i2cbus embd.I2CBus) (ok bool) {
@@ -465,13 +474,28 @@ func detectIMU(i2cbus *embd.I2CBus, addr byte) (imu sensors.IMUReader, name stri
 	}
 
 	if addr == sensors.QMI8658_ADDR_SA0_LOW || addr == sensors.QMI8658_ADDR_SA0_HIGH {
-		imu, err := sensors.NewQMI8658(i2cbus, addr)
-		if err != nil {
-			log.Printf("Error initializing QMI8658: %s\n", err.Error())
-			return nil, "", false
+		// The QMI8658 has its ID in register 0x00, where the LSM6DSO reads 0x00
+		// (FUNC_CFG_ACCESS); the LSM6DSO has its own in 0x0F.
+		if v == sensors.QMI8658_WHO_AM_I_VAL {
+			imu, err := sensors.NewQMI8658(i2cbus, addr)
+			if err != nil {
+				log.Printf("Error initializing QMI8658: %s\n", err.Error())
+				return nil, "", false
+			}
+			log.Printf("QMI8658 detected at 0x%02x.\n", addr)
+			return imu, "QMI8658", false
 		}
-		log.Printf("QMI8658 detected at 0x%02x.\n", addr)
-		return imu, "QMI8658", false
+		if id, err := (*i2cbus).ReadByteFromReg(addr, sensors.LSM6DSO_WHO_AM_I_REG); err == nil && id == sensors.LSM6DSO_WHO_AM_I_VAL {
+			imu, err := sensors.NewLSM6DSO(i2cbus, addr)
+			if err != nil {
+				log.Printf("Error initializing LSM6DSO: %s\n", err.Error())
+				return nil, "", false
+			}
+			log.Printf("LSM6DSO detected at 0x%02x.\n", addr)
+			return imu, "LSM6DSO", false
+		}
+		log.Printf("Could not identify IMU at 0x%02x. reg0x00=%02x: not a QMI8658 or LSM6DSO.\n", addr, v)
+		return nil, "", false
 	}
 
 	if v == MPUREG_WHO_AM_I_VAL_BMI270 {

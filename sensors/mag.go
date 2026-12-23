@@ -33,7 +33,8 @@ var magDetectors = []func(*embd.I2CBus) (MagReader, error){
 	NewQMC5883L, // 0x0D, ID 0xFF in 0x0D
 	NewHMC5883L, // 0x1E, "H43"
 	NewMMC5883MA,
-	NewBMM150, // 0x10..0x13, ID 0x32 once powered
+	NewBMM150,  // 0x10..0x13, ID 0x32 once powered
+	NewLIS3MDL, // 0x1E, 0x1C, ID 0x3D in 0x0F; after the HMC5883L, which shares 0x1E
 }
 
 // DetectMagnetometer returns the first standalone magnetometer that answers on
