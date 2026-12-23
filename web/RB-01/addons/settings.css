@@ -246,3 +246,8 @@
     border: none;
     background: transparent;
 }
+
+/* Cloud tab: the NOW label beside the flight log being written */
+.addonSettings .addonSettingsCloudFlights .label {
+    margin-left: 6px;
+}

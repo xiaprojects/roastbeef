@@ -26,7 +26,8 @@
 	  - the radio recordings: *.wav in /var/log/playback (and in the web
 	    playback folder that /playback lists, when that is somewhere else);
 	  - the flight logs: *.sqlite in ReplayLogPath (/var/log), as /flightlogs
-	    lists them, with their -wal, -shm and -journal side files.
+	    lists them, with their -wal, -shm and -journal side files and the
+	    .noupload marker of cloudflights.go.
 	Free is what an ordinary user may still write (statfs f_bavail); used
 	counts the blocks reserved for root too, so used + free can be less than
 	the total.
@@ -254,7 +255,7 @@ func isRecording(name string) bool {
 
 // isFlightLog: a flight log as /flightlogs lists it, or one of its side files.
 func isFlightLog(name string) bool {
-	for _, side := range []string{"", "-wal", "-shm", "-journal"} {
+	for _, side := range []string{"", "-wal", "-shm", "-journal", flightLogNoUploadSuffix} {
 		if strings.HasSuffix(name, ".sqlite"+side) {
 			return true
 		}

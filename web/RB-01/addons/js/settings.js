@@ -86,6 +86,11 @@
  *                  POST /cloud/config writes the aircraft name and a pasted
  *                  device token (empty keeps the current one); the daemon
  *                  refuses a token that cannot work and answers the status.
+ *                  GET /cloud/flights (main/cloudflights.go) lists the
+ *                  flight logs with their upload switch; POST /cloud/flights
+ *                  {name, upload} flips one (a .noupload marker file), and
+ *                  POST /setSettings {"CloudUpload_Auto": bool} decides
+ *                  whether new logs upload by themselves.
  *   Storage        GET /storage/status (main/storage.go): size and free space
  *                  of each storage device, and what the radio recordings
  *                  (/var/log/playback/*.wav) and the flight logs
@@ -112,6 +117,9 @@
  * curl "http://localhost/setSettings" -X POST -d '{"PPM":0,"WatchList":"LIRU LIRA"}'
  * curl "http://localhost/cloud/status"
  * curl "http://localhost/cloud/config" -X POST -d '{"device_id":"I-RVDX","authorization":"DEMO"}'
+ * curl "http://localhost/cloud/flights"
+ * curl "http://localhost/cloud/flights" -X POST -d '{"name":"flightlog-20261223101500.0042.sqlite","upload":false}'
+ * curl "http://localhost/setSettings" -X POST -d '{"CloudUpload_Auto":false}'
  * curl "http://localhost/storage/status"
  * curl "http://localhost/storage/clean/playback" -X POST
  * curl "http://localhost/storage/clean/flightlogs" -X POST
@@ -127,6 +135,7 @@ var URL_KEYPAD_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/keypad.
 var URL_CALIBRATE_AIRSPEED = URL_HOST_PROTOCOL + URL_HOST_BASE + "/calibrateAirspeed";
 var URL_CLOUD_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/status";
 var URL_CLOUD_CONFIG = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/config";
+var URL_CLOUD_FLIGHTS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/flights";
 var URL_STORAGE_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/storage/status";
 var URL_STORAGE_CLEAN = {
     recordings: URL_HOST_PROTOCOL + URL_HOST_BASE + "/storage/clean/playback",
@@ -149,7 +158,9 @@ var SETTINGS_CONF_TYPES = {
         "Terrain_Enabled", "Terrain_Alerts_Enabled", "Callouts_Enabled"
     ],
     int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh", "AttitudeSerialInBaud"],
-    float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset"],
+    float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset",
+        "Quorum_PitchDeg", "Quorum_RollDeg", "Quorum_HeadingDeg", "Quorum_AltitudeFt",
+        "Quorum_AirspeedKt", "Quorum_AirspeedMinKt", "Quorum_SetSec", "Quorum_ClearSec"],
     string: ["OwnshipModeS", "WatchList", "GLimits", "AttitudeSerialInDevice", "Callouts_SpeedSource"]
 };
 
@@ -664,29 +675,106 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     const RE_GLIMITS = /^([-+]?[0-9]*\.?[0-9]+( [-+]?[0-9]*\.?[0-9]+)*|)$/;
 
     // The attitude source priority (AttitudeSourcePriority, main/attitudesource.go): the
-    // form edits three slots, the post sends the list without the empty ones.
+    // form edits six slots, the post sends the list without the empty ones. Each serial
+    // device is a source of its own, SERIAL:<device> (main/remotesensor.go): the devices
+    // offered are those the daemon reads (/status RemoteSensors), those configured here,
+    // and those already in the list.
     // AttitudeSerialInBaud bounds, as handleSettingsSetRequest
     const ATTITUDE_SERIAL_BAUD_MIN = 1200;
     const ATTITUDE_SERIAL_BAUD_MAX = 4000000;
-    $scope.attitudeSources = [
+    const ATTITUDE_SLOTS = 6;
+    const ATTITUDE_BASE_SOURCES = [
         { value: "", label: "None" },
         { value: "INTERNAL", label: "Internal IMU" },
         { value: "NETWORK", label: "Network (EFIS)" },
         { value: "RB-SERIAL", label: "RB-02 serial" }
     ];
-    $scope.attitudeSlots = [0, 1, 2];
+    const SERIAL_PREFIX = "SERIAL:";
+    $scope.attitudeSources = ATTITUDE_BASE_SOURCES.slice();
+    $scope.attitudeSlots = [];
+    for (let i = 0; i < ATTITUDE_SLOTS; i++) {
+        $scope.attitudeSlots.push(i);
+    }
+    $scope.slotLabel = function (slot) {
+        return ["1st", "2nd", "3rd"][slot] || (slot + 1) + "th";
+    };
+    $scope.remoteSensors = []; // /status RemoteSensors, once a second
+    $scope.airspeedSource = "";
+
+    function knownSource(name) {
+        return typeof name == "string" && (name.indexOf(SERIAL_PREFIX) == 0 ||
+            ATTITUDE_BASE_SOURCES.some(function (s) { return s.value == name; }));
+    }
+
+    // The choices of the slots: the base sources, then one per serial device.
+    function refreshAttitudeSources() {
+        const devices = [];
+        const add = function (dev) {
+            if (typeof dev == "string" && dev.indexOf("/") == 0 && devices.indexOf(dev) < 0) {
+                devices.push(dev);
+            }
+        };
+        $scope.remoteSensors.forEach(function (r) { add(r.Device); });
+        if ($scope.ahrs) {
+            (Array.isArray($scope.ahrs.RemoteSensorDevices) ? $scope.ahrs.RemoteSensorDevices : []).forEach(function (d) { add(d.Device); });
+            (Array.isArray($scope.ahrs.AttitudeSourcePriority) ? $scope.ahrs.AttitudeSourcePriority : []).forEach(function (name) {
+                if (typeof name == "string" && name.indexOf(SERIAL_PREFIX) == 0) {
+                    add(name.slice(SERIAL_PREFIX.length));
+                }
+            });
+        }
+        const sources = ATTITUDE_BASE_SOURCES.concat(devices.map(function (dev) {
+            return { value: SERIAL_PREFIX + dev, label: "Device " + dev };
+        }));
+        if (!angular.equals(sources, $scope.attitudeSources)) {
+            $scope.attitudeSources = sources;
+        }
+    }
 
     function attitudeSlots(list) {
-        const slots = ["", "", ""];
+        const slots = [];
+        for (let i = 0; i < ATTITUDE_SLOTS; i++) {
+            slots.push("");
+        }
         (Array.isArray(list) ? list : []).forEach(function (name) {
             const free = slots.indexOf("");
-            if (free >= 0 && slots.indexOf(name) < 0 &&
-                $scope.attitudeSources.some(function (s) { return s.value == name; })) {
+            if (free >= 0 && slots.indexOf(name) < 0 && knownSource(name)) {
                 slots[free] = name;
             }
         });
-        return slots.indexOf("") == 0 ? ["INTERNAL", "", ""] : slots; // the daemon's default
+        if (slots.indexOf("") == 0) {
+            slots[0] = "INTERNAL"; // the daemon's default
+        }
+        return slots;
     }
+
+    // The serial inputs, live: what each sends now (letters H horizon, L load and slip,
+    // T turn rate, M magnetic heading, B barometer, A airspeed, O outside air
+    // temperature), from the /status websocket (servicestatus.js).
+    function onStatus(ev) {
+        const st = ev.detail || {};
+        $scope.$applyAsync(function () {
+            $scope.remoteSensors = Array.isArray(st.RemoteSensors) ? st.RemoteSensors : [];
+            $scope.airspeedSource = st.Airspeed_Source || "";
+            refreshAttitudeSources();
+        });
+    }
+    addEventListener("StatusUpdated", onStatus);
+    // A device typed in Remote Sensors becomes a choice of the slots at once.
+    $scope.$watch("ahrs.RemoteSensorDevices", refreshAttitudeSources, true);
+    $scope.$watch("ahrs.AttitudeSourcePriority", refreshAttitudeSources, true);
+    $scope.$on("$destroy", function () {
+        removeEventListener("StatusUpdated", onStatus);
+    });
+    $scope.remoteSensorAge = function (r) {
+        return r.AgeMs < 0 ? "never" : (r.AgeMs / 1000).toFixed(1) + " s";
+    };
+    $scope.addRemoteSensor = function () {
+        $scope.ahrs.RemoteSensorDevices.push({ Device: "", Baud: 115200 });
+    };
+    $scope.removeRemoteSensor = function (i) {
+        $scope.ahrs.RemoteSensorDevices.splice(i, 1);
+    };
 
     // The serial output ports set to parse $RBATT (InputProtocol 1): the other input of
     // RB-02 serial, in place of the RB-02 device (attitudeSerialInputs,
@@ -703,8 +791,15 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     }
     $scope.rbattSerialOutputs = rbattSerialOutputs;
 
+    // The comparison thresholds and their defaults, as quorumSettings in main/quorumsettings.go
+    const QUORUM_DEFAULTS = {
+        Quorum_PitchDeg: 5, Quorum_RollDeg: 6, Quorum_HeadingDeg: 6, Quorum_AltitudeFt: 200,
+        Quorum_AirspeedKt: 10, Quorum_AirspeedMinKt: 35, Quorum_SetSec: 2, Quorum_ClearSec: 5
+    };
+    const QUORUM_KEYS = Object.keys(QUORUM_DEFAULTS);
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
-        "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud"], {
+        "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud",
+        "RemoteSensorDevices"].concat(QUORUM_KEYS), {
         normalize: function (obj) {
             var forward = Array.isArray(obj.IMUMapping) ? parseInt(obj.IMUMapping[0]) : 0;
             if (isNaN(forward) || forward == 0 || forward < -3 || forward > 3) {
@@ -715,10 +810,23 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             if (!(obj.AttitudeSerialInBaud > 0)) {
                 obj.AttitudeSerialInBaud = 115200; // what the daemon assumes when unset
             }
+            QUORUM_KEYS.forEach(function (key) {
+                if (!(obj[key] > 0)) {
+                    obj[key] = QUORUM_DEFAULTS[key]; // what the daemon assumes when unset
+                }
+            });
+            obj.RemoteSensorDevices = (Array.isArray(obj.RemoteSensorDevices) ? obj.RemoteSensorDevices : []).map(function (d) {
+                return { Device: String(d.Device || ""), Baud: d.Baud > 0 ? Number(d.Baud) : 115200 };
+            });
         },
         serialize: function (body, obj) {
             if (body.AttitudeSourcePriority !== undefined) {
                 body.AttitudeSourcePriority = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
+            }
+            if (body.RemoteSensorDevices !== undefined) {
+                body.RemoteSensorDevices = obj.RemoteSensorDevices.map(function (d) {
+                    return { Device: d.Device.trim(), Baud: Number(d.Baud) };
+                }).filter(function (d) { return d.Device != ""; });
             }
         },
         validate: function (obj) {
@@ -734,7 +842,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             }
             const device = obj.AttitudeSerialInDevice.trim();
             const ports = rbattSerialOutputs();
-            if (named.indexOf("RB-SERIAL") >= 0 && device == "" && ports.length == 0) {
+            const remote = obj.RemoteSensorDevices.filter(function (d) { return d.Device.trim() != ""; });
+            if (named.indexOf("RB-SERIAL") >= 0 && device == "" && ports.length == 0 && remote.length == 0) {
                 return "Attitude sources: RB-02 serial needs an input: its device, e.g. /dev/ttyACM2, " +
                     "or a serial output set to Input: $RBATT (Receiver).";
             }
@@ -743,6 +852,26 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             }
             if (obj.AttitudeSerialInBaud < ATTITUDE_SERIAL_BAUD_MIN || obj.AttitudeSerialInBaud > ATTITUDE_SERIAL_BAUD_MAX) {
                 return "RB-02 baud: " + ATTITUDE_SERIAL_BAUD_MIN + " to " + ATTITUDE_SERIAL_BAUD_MAX + ".";
+            }
+            for (let i = 0; i < remote.length; i++) {
+                const d = remote[i];
+                if (d.Device.trim().indexOf("/") != 0) {
+                    return "Remote sensor devices: " + d.Device + " is not a device path, e.g. /dev/ttyACM3.";
+                }
+                if (!(d.Baud >= ATTITUDE_SERIAL_BAUD_MIN && d.Baud <= ATTITUDE_SERIAL_BAUD_MAX)) {
+                    return "Remote sensor devices: baud " + ATTITUDE_SERIAL_BAUD_MIN + " to " + ATTITUDE_SERIAL_BAUD_MAX + ".";
+                }
+                if (remote.some(function (o, j) { return j < i && o.Device.trim() == d.Device.trim(); })) {
+                    return "Remote sensor devices: " + d.Device + " is listed twice.";
+                }
+                if (ports.indexOf(d.Device.trim()) >= 0) {
+                    return "Remote sensor devices: " + d.Device + " is already read as the $RBATT input of a serial output.";
+                }
+            }
+            for (let i = 0; i < QUORUM_KEYS.length; i++) {
+                if (!(obj[QUORUM_KEYS[i]] > 0)) {
+                    return "Sensor comparison: " + QUORUM_KEYS[i] + " must be more than 0.";
+                }
             }
             return "";
         }
@@ -1437,6 +1566,77 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     $scope.checkCloud = function () {
         $scope.state.cloud.checking = true;
         $scope.reload("cloud");
+        $scope.loadCloudFlights();
+    };
+
+    // Which flight logs go to RB-Cloud: GET/POST /cloud/flights, answered
+    // locally, so it shows even with RB-Cloud out of reach.
+    // {auto, flights: [{name, bytes, modified, upload, inUse}]}, error, busy
+    $scope.cloudFlights = { auto: true, flights: [], error: "", busy: false };
+
+    function applyCloudFlights(response) {
+        const db = angular.fromJson(response.data) || {};
+        $scope.cloudFlights.auto = db.auto !== false;
+        $scope.cloudFlights.flights = db.flights || [];
+        $scope.cloudFlights.error = "";
+        $scope.cloudFlights.busy = false;
+    }
+
+    function cloudFlightsFailed(what) {
+        return function (response) {
+            const data = response.data && typeof response.data === "object" ? response.data : {};
+            $scope.cloudFlights.error = what + ": " + (data.error || "HTTP " + response.status);
+            $scope.cloudFlights.busy = false;
+        };
+    }
+
+    $scope.loadCloudFlights = function () {
+        $http.get(URL_CLOUD_FLIGHTS, { params: { "_": Date.now() } })
+            .then(applyCloudFlights, cloudFlightsFailed("Cannot list the flight logs"));
+    };
+
+    // The switch shows the new state at once; the answer (or a reload) corrects it.
+    // ui-switch runs ng-change outside a digest and $http only sends from one:
+    // $evalAsync starts it.
+    $scope.setCloudFlightUpload = function (flight) {
+        $scope.$evalAsync(function () { postCloudFlightUpload(flight); });
+    };
+
+    function postCloudFlightUpload(flight) {
+        $scope.cloudFlights.busy = true;
+        $http.post(URL_CLOUD_FLIGHTS, angular.toJson({ name: flight.name, upload: flight.upload }))
+            .then(applyCloudFlights, function (response) {
+                cloudFlightsFailed("Not changed")(response);
+                $scope.loadCloudFlights();
+            });
+    }
+
+    $scope.setCloudUploadAuto = function () {
+        $scope.$evalAsync(postCloudUploadAuto);
+    };
+
+    function postCloudUploadAuto() {
+        const auto = $scope.cloudFlights.auto === true;
+        $scope.cloudFlights.busy = true;
+        $http.post(URL_SETTINGS_SET, angular.toJson({ CloudUpload_Auto: auto })).then(function () {
+            $scope.cloudFlights.busy = false;
+            if ($scope.conf) {
+                $scope.conf.CloudUpload_Auto = auto;
+            }
+            $scope.loadCloudFlights();
+        }, function (response) {
+            cloudFlightsFailed("Not saved")(response);
+            $scope.loadCloudFlights();
+        });
+    }
+
+    $scope.cloudFlightTime = function (flight) {
+        // flightlog-YYYYMMDDhhmmss.NNNN.sqlite: the system clock when the log started
+        const m = /^flightlog-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})\./.exec(flight.name);
+        if (m) {
+            return m[1] + "-" + m[2] + "-" + m[3] + " " + m[4] + ":" + m[5];
+        }
+        return flight.name;
     };
 
     // Storage: read-only, the daemon reads the mounts and folders on every GET.

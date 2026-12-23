@@ -291,16 +291,8 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         });
 
         if (emsData.detail.hasOwnProperty("clouduploaded") && emsData.detail["clouduploaded"] != $scope.emsData["clouduploaded"]) {
-            const key = "Cloud";
             requiredRefresh++;
-
-            if (emsData.detail["clouduploaded"] > 0) {
-                $scope.items[$scope.mappingData[key].section][$scope.mappingData[key].row].value = "OK";
-                $scope.items[$scope.mappingData[key].section][$scope.mappingData[key].row].color = "#007c00";
-            } else {
-                $scope.items[$scope.mappingData[key].section][$scope.mappingData[key].row].value = "OFFLINE";
-                $scope.items[$scope.mappingData[key].section][$scope.mappingData[key].row].color = "#ff0000";
-            }
+            applyCloudTile(emsData.detail["clouduploaded"]);
         }
         if($scope.emsDataHasArrived == 0){
             const key = "EMS";
@@ -314,6 +306,24 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.$apply(); // trigger any needed refreshing of data
         }
     };
+
+    // Cloud tile: MANUAL (orange) while new flight logs do not upload by
+    // themselves (CloudUpload_Auto off, main/cloudflights.go), else what the
+    // uploader last reported in clouduploaded: OK or OFFLINE.
+    $scope.cloudUploadManual = false;
+    function applyCloudTile(uploaded) {
+        const item = $scope.items[$scope.mappingData["Cloud"].section][$scope.mappingData["Cloud"].row];
+        if ($scope.cloudUploadManual) {
+            item.value = "MANUAL";
+            item.color = "#ff7c00";
+        } else if (uploaded > 0) {
+            item.value = "OK";
+            item.color = "#007c00";
+        } else {
+            item.value = "OFFLINE";
+            item.color = "#ff0000";
+        }
+    }
 
     // One EMS key -> one tile (see $scope.emsTiles). Returns 1 when the tile changed.
     function applyEmsTile(detail, key) {
@@ -418,6 +428,12 @@ function AircraftCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.name = window.aircraftData.name;
     }
 
+
+    $http.get(URL_SETTINGS_GET).then(function (response) {
+        const settings = angular.fromJson(response.data) || {};
+        $scope.cloudUploadManual = settings.CloudUpload_Auto === false;
+        applyCloudTile($scope.emsData["clouduploaded"]);
+    });
 
     $http.get(URL_RADIO_GET).then(function (response) {
         var db = angular.fromJson(response.data);

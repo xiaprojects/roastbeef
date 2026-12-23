@@ -39,12 +39,15 @@ CONF_TYPES = {
     "Autopilot_HomeWaypoint": dict,
     "IMUMapping": list, "GLimits": str, "AltitudeOffset": int,
     "AttitudeSourcePriority": list, "AttitudeSerialInDevice": str, "AttitudeSerialInBaud": int,
+    "RemoteSensorDevices": list,
+    "Quorum_PitchDeg": float, "Quorum_RollDeg": float, "Quorum_HeadingDeg": float, "Quorum_AltitudeFt": float,
+    "Quorum_AirspeedKt": float, "Quorum_AirspeedMinKt": float, "Quorum_SetSec": float, "Quorum_ClearSec": float,
     "OwnshipModeS": str, "WatchList": str, "PPM": int, "Dump1090Gain": float,
     "EstimateBearinglessDist": bool, "DisplayTrafficSource": bool, "SerialOutput": dict,
     "GPS_Enabled": bool, "UAT_Enabled": bool, "ES_Enabled": bool, "OGN_Enabled": bool,
     "AIS_Enabled": bool, "APRS_Enabled": bool, "IMU_Sensor_Enabled": bool,
     "BMP_Sensor_Enabled": bool, "MS4525DO_Enabled": bool, "AirspeedScale": float, "PWMDutyMin": int, "Ping_Enabled": bool, "Pong_Enabled": bool,
-    "OGNI2CTXEnabled": bool, "Camera_Enabled": bool, "Audio_Enabled": bool, "Alerts_Tts": bool,
+    "OGNI2CTXEnabled": bool, "Camera_Enabled": bool, "Audio_Enabled": bool, "Alerts_Tts": bool, "CloudUpload_Auto": bool,
     "Autopilot_Enabled": bool, "AutopilotUdp_Enabled": bool, "AutopilotUdp_Port": int,
     "Keypad_Enabled": bool, "Radio_Enabled": bool, "EMS_Enabled": bool, "SwitchBoard_Enabled": bool,
     "Terrain_Enabled": bool, "Terrain_Alerts_Enabled": bool, "Terrain_Alerts_MinSpeedKmh": int,
@@ -387,8 +390,8 @@ def ahrs_test(d, res):
     body = posts(d, since=before)[-1]
     res.check(body.get("IMUMapping") == [2, 0], "changing the forward axis posts it", json.dumps(body))
 
-    # The attitude source priority: three slots, posted as the list without the empty ones.
-    res.check(d.page.eval(SCOPE + ".ahrs.AttitudeSourcePriority.join()") == "INTERNAL,,",
+    # The attitude source priority: six slots, posted as the list without the empty ones.
+    res.check(d.page.eval(SCOPE + ".ahrs.AttitudeSourcePriority.join()") == "INTERNAL,,,,,",
               "the default priority is the internal IMU alone")
     select_text(d, "ahrs.AttitudeSourcePriority[slot]", "Internal IMU", nth=1)
     disabled, why = blocked(d)
@@ -404,6 +407,28 @@ def ahrs_test(d, res):
     res.check(body.get("AttitudeSourcePriority") == ["INTERNAL", "RB-SERIAL", "NETWORK"]
               and body.get("AttitudeSerialInDevice") == "/dev/ttyACM2" and "IMUMapping" not in body,
               "the priority list and the device are posted", json.dumps(body))
+
+    # A remote sensor device (main/remotesensor.go): a row per device, offered in the slots
+    # as "Device <path>", posted as {Device, Baud}; a relative path blocks Save. The
+    # comparison thresholds are posted as numbers.
+    d.page.eval(SCOPE + ".addRemoteSensor(); " + SCOPE + ".$apply()")
+    d.page.pump(0.3)
+    set_input_nth(d, "d.Device", "ttyACM3")
+    disabled, why = blocked(d)
+    res.check(disabled and "device path" in why, "a relative remote device path blocks Save", why)
+    set_input_nth(d, "d.Device", "/dev/ttyACM3")
+    set_input_nth(d, "d.Baud", "57600")
+    d.page.eval(SCOPE + ".$apply()")
+    d.page.pump(0.3)
+    select_text(d, "ahrs.AttitudeSourcePriority[slot]", "Device /dev/ttyACM3", nth=3)
+    set_input(d, "ahrs.Quorum_HeadingDeg", "8")
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body.get("RemoteSensorDevices") == [{"Device": "/dev/ttyACM3", "Baud": 57600}]
+              and body.get("AttitudeSourcePriority") == ["INTERNAL", "RB-SERIAL", "NETWORK", "SERIAL:/dev/ttyACM3"]
+              and body.get("Quorum_HeadingDeg") == 8,
+              "a remote device, its slot and a threshold are posted", json.dumps(body))
     d.shot("settings_ahrs")
 
 
@@ -772,6 +797,7 @@ def cloud_test(d, res):
     calls = []
     answer = {"body": CLOUD_OK}
     d.srv.rest["/cloud/status"] = lambda: calls.append(1) or answer["body"]
+    flights = cloud_flights_backend(d)
     res.check(not calls, "the cloud check is not run until its tab is opened")
     before = len(d.srv.posted)
     tab(d, "Cloud")
@@ -797,6 +823,7 @@ def cloud_test(d, res):
               "a refused token reads NOT CONNECTED with the server's reason", text[:160])
     res.check(len(d.srv.posted) == before, "the cloud tab posts nothing until Save and Check")
     cloud_editor_test(d, res, answer)
+    cloud_flights_test(d, res, flights)
 
 
 def cloud_save_button(d):
@@ -846,6 +873,70 @@ def cloud_editor_test(d, res, answer):
     d.shot("settings_cloud_saved")
     del d.srv.post_rest["/cloud/config"]
     answer["body"] = CLOUD_OK
+
+
+# GET/POST /cloud/flights as main/cloudflights.go answers them: newest first, the
+# one being written marked inUse, upload false where a .noupload marker is.
+CLOUD_FLIGHTS = [
+    {"name": "flightlog-20261223101500.0042.sqlite", "bytes": 3 * 1024 * 1024, "modified": 1766484900,
+     "upload": True, "inUse": True},
+    {"name": "flightlog-20261220081000.0007.sqlite", "bytes": 12 * 1024 * 1024, "modified": 1766222000,
+     "upload": False, "inUse": False},
+]
+
+
+def cloud_flights_backend(d):
+    """A stand-in for the daemon: the list, the markers and CloudUpload_Auto."""
+    state = {"flights": json.loads(json.dumps(CLOUD_FLIGHTS)), "bodies": []}
+    d.srv.settings["CloudUpload_Auto"] = True
+
+    def answer():
+        return {"auto": d.srv.settings.get("CloudUpload_Auto") is not False, "flights": state["flights"]}
+
+    def post(body):
+        req = json.loads(body)
+        state["bodies"].append(req)
+        for f in state["flights"]:
+            if f["name"] == req.get("name"):
+                f["upload"] = req["upload"]
+                return answer(), 200
+        return {"error": "no such flight log"}, 404
+
+    d.srv.rest["/cloud/flights"] = answer
+    d.srv.post_rest["/cloud/flights"] = post
+    return state
+
+
+def cloud_flights_test(d, res, flights):
+    """Cloud: the automatic upload switch and one upload switch per flight log."""
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("Flight Logs Upload" in text and "AUTO" in text and "2026-12-23 10:15" in text
+              and "flightlog-20261220081000.0007.sqlite" in text and "NOW" in text,
+              "the tab lists the flight logs, newest first, the one being written marked NOW", text[-500:])
+    switches = "Array.from(document.querySelectorAll(%s)).map(e=>e.classList.contains('active'))" \
+        % json.dumps(VIEW + "ui-switch[ng-model='f.upload']")
+    res.check(d.page.eval(switches) == [True, False], "each switch shows its marker", d.page.eval(switches))
+
+    d.page.eval("document.querySelectorAll(%s)[1].click()" % json.dumps(VIEW + "ui-switch[ng-model='f.upload']"))
+    d.page.pump(0.6)
+    res.check(flights["bodies"][-1:] == [{"name": "flightlog-20261220081000.0007.sqlite", "upload": True}],
+              "switching a flight on posts its name and upload true", flights["bodies"][-1:])
+    res.check(d.page.eval(switches) == [True, True], "and the daemon's answer is shown", d.page.eval(switches))
+
+    posts = len(d.srv.posted)
+    toggle(d, "cloudFlights.auto")
+    d.page.pump(0.6)
+    sent = [json.loads(b) for p, b in d.srv.posted[posts:] if p.startswith("/setSettings")]
+    res.check(sent == [{"CloudUpload_Auto": False}], "the automatic switch posts CloudUpload_Auto", sent)
+    text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
+    res.check("MANUAL" in text, "automatic upload off reads MANUAL", text[-500:])
+    d.page.eval("document.querySelector(%s).scrollIntoView({block: 'center'})"
+                % json.dumps(VIEW + ".addonSettingsCloudFlights"))
+    d.page.pump(0.3)
+    d.shot("settings_cloud_flights")
+    toggle(d, "cloudFlights.auto")
+    d.page.pump(0.6)
+    res.check(d.srv.settings.get("CloudUpload_Auto") is True, "and back on")
 
 
 # GET /storage/status as main/storage.go answers it: SD card, logs in RAM, a USB stick.

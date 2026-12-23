@@ -1747,7 +1747,8 @@ func handleBridgeFloatSetRequest(w http.ResponseWriter, r *http.Request) {
 			// like GPSGroundSpeed, and 0 means no airspeed source. A
 			// pitot sensor on the unit (main/airspeed.go airspeedSender)
 			// owns the field while it is connected.
-			if ival, ok := msg["ias_mps"]; ok && !globalStatus.AirspeedConnected {
+			// A remote airspeed in use (remotesensor.go) owns it too.
+			if ival, ok := msg["ias_mps"]; ok && !globalStatus.AirspeedConnected && !remoteAirspeedActive(false) {
 				mySituation.IndicatedAirSpeed = ival * 1.94384
 				mySituation.PitotLastMeasurementTime = time.Now()
 			}
@@ -2056,6 +2057,8 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						globalSettings.Audio_Enabled = val.(bool)
 					case "Alerts_Tts":
 						globalSettings.Alerts_Tts = val.(bool)
+					case "CloudUpload_Auto":
+						globalSettings.CloudUpload_Auto = val.(bool)
 					case "Audio_SoundsDir":
 						if dir, ok := val.(string); !ok || !setSoundsDir(dir) {
 							log.Printf("handleSettingsSetRequest:json: Audio_SoundsDir %v refused, not a folder\n", val)
@@ -2189,8 +2192,9 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 							globalStatus.IMUConnected = false // Force a restart of the IMU reader
 						}
 					case "AttitudeSourcePriority":
-						// Ordered list of INTERNAL, NETWORK, RB-SERIAL. Unknown names and
-						// duplicates are dropped, an empty list reads as ["INTERNAL"].
+						// Ordered list of INTERNAL, NETWORK, RB-SERIAL and SERIAL:<device>.
+						// Unknown names and duplicates are dropped, an empty list reads as
+						// ["INTERNAL"].
 						list, ok := val.([]interface{})
 						names := make([]string, 0, len(list))
 						for _, v := range list {
@@ -2430,7 +2434,39 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						globalSettings.PWMDutyMin = int(val.(float64))
 						reconfigureFancontrol = true
 
+					case "RemoteSensorDevices":
+						// More serial devices to read, each the source SERIAL:<Device>
+						// (main/remotesensor.go): a list of {"Device": "/dev/...", "Baud": n}.
+						// Relative paths and duplicates are dropped, a baud outside 1200 to
+						// 4000000 reads as the default 115200 (0).
+						list, ok := val.([]interface{})
+						devs := make([]RemoteSensorDevice, 0, len(list))
+						for _, v := range list {
+							m, isMap := v.(map[string]interface{})
+							if !isMap {
+								ok = false
+								break
+							}
+							d := RemoteSensorDevice{}
+							d.Device, _ = m["Device"].(string)
+							if b, isNum := m["Baud"].(float64); isNum {
+								d.Baud = int(b)
+							}
+							devs = append(devs, d)
+						}
+						if !ok {
+							log.Printf("handleSettingsSetRequest:RemoteSensorDevices: expected a list of {Device, Baud}, got %v\n", val)
+							continue
+						}
+						globalSettings.RemoteSensorDevices = validRemoteSensorDevices(devs)
+
 					default:
+						if known, accepted := setQuorumSetting(key, val); known {
+							if !accepted {
+								log.Printf("handleSettingsSetRequest:json: %s %v refused\n", key, val)
+							}
+							continue
+						}
 						log.Printf("handleSettingsSetRequest:json: unrecognized key:%s\n", key)
 					}
 				}
@@ -3261,6 +3297,7 @@ func managementInterface() {
 	// RB-Cloud: rb-cloud.json and the connection check (cloud.go)
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
+	http.HandleFunc("/cloud/flights", handleCloudFlights)
 	// Storage: free space per device, clean recordings and flight logs (storage.go)
 	http.HandleFunc("/storage/status", handleStorageStatusGet)
 	http.HandleFunc("/storage/clean/playback", handleStorageCleanPlayback)

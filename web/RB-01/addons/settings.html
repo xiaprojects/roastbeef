@@ -190,7 +190,7 @@
                 <div class="panel-body">
                     <form name="AttitudeSourceForm" novalidate>
                         <div class="form-group addonSettingsRow" ng-repeat="slot in attitudeSlots">
-                            <label class="control-label col-xs-5">{{slot == 0 ? '1st' : (slot == 1 ? '2nd' : '3rd')}} Source</label>
+                            <label class="control-label col-xs-5">{{slotLabel(slot)}} Source</label>
                             <select class="col-xs-7 custom-select" ng-model="ahrs.AttitudeSourcePriority[slot]"
                                 ng-options="s.value as s.label for s in attitudeSources"></select>
                         </div>
@@ -204,7 +204,29 @@
                         </div>
                         <div class="addonSettingsHint" ng-if="ahrs.AttitudeSourcePriority.indexOf('RB-SERIAL') >= 0 && rbattSerialOutputs().length > 0">
                             Also read as $RBATT input (Receiver, serial outputs): {{rbattSerialOutputs().join(', ')}}.</div>
+                        <div class="form-group addonSettingsRow" ng-repeat="d in ahrs.RemoteSensorDevices">
+                            <label class="control-label col-xs-5">Remote Sensor {{$index + 1}}<br /><small>device, baud</small></label>
+                            <input class="col-xs-4" type="text" ng-model="d.Device" placeholder="/dev/ttyACM3" />
+                            <input class="col-xs-2" type="number" step="1" min="1200" max="4000000" ng-model="d.Baud" />
+                            <a ng-click="removeRemoteSensor($index)" class="btn col-xs-1"><i class="fa fa-minus"></i></a>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Remote Sensors<br /><small>RB-02 / RB-11 on USB serial</small></label>
+                            <a ng-click="addRemoteSensor()" class="btn col-xs-7"><i class="fa fa-plus"></i> Add a device</a>
+                        </div>
                     </form>
+                    <table class="table table-condensed" ng-if="remoteSensors.length > 0">
+                        <tr><th>Device</th><th>Sends now</th><th>Has sent</th><th>Last</th></tr>
+                        <tr ng-repeat="r in remoteSensors">
+                            <td>{{r.Device}}<span ng-if="!r.Opened" class="label label-danger">NOT OPEN</span></td>
+                            <td>{{r.Offers || '-'}}</td>
+                            <td>{{r.Ever || '-'}}</td>
+                            <td>{{remoteSensorAge(r)}}</td>
+                        </tr>
+                    </table>
+                    <div class="addonSettingsHint" ng-if="remoteSensors.length > 0">H horizon, L load factor and slip,
+                        T turn rate, M magnetic heading, B barometer, A airspeed, O outside air temperature: what each
+                        device sent in the last 3 s. Airspeed source: {{airspeedSource || 'none'}}.</div>
                     <div class="addonSettingsHint">The attitude comes from the first source of the list that
                         works, and moves to the next one at once when it fails, with an alert. It goes back up
                         the list only after 10 s of continuous health. Network is the EFIS attitude posted by
@@ -216,6 +238,54 @@
                         own sensor (used last when it is not listed), Network the EFIS pressure altitude
                         (press_alt_m, fresh while the air-data counter moves), RB-02 serial its $RBAIR. A backup
                         barometer in use raises an alert.</div>
+                    <div class="addonSettingsHint">Each device is a source of its own (Device /dev/...): two devices
+                        never mix. Each function (horizon, heading, barometer, airspeed) takes the first source of
+                        the list that sends it now, so a magnetometer-only or barometer-only RB-11 can sit anywhere in
+                        the list. RB-02 serial is the RB-02 Device above. A remote airspeed is used only while the pitot
+                        sensor gives none, or when Internal is listed below it.</div>
+                </div>
+            </div>
+            <div class="panel panel-default">
+                <div class="panel-heading">Sensor Comparison</div>
+                <div class="panel-body">
+                    <form name="QuorumForm" novalidate>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Pitch<br /><small>degrees, default 5</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="90" ng-model="ahrs.Quorum_PitchDeg" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Roll<br /><small>degrees, default 6</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="90" ng-model="ahrs.Quorum_RollDeg" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Heading<br /><small>degrees, default 6</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="180" ng-model="ahrs.Quorum_HeadingDeg" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Altitude<br /><small>feet, default 200</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="1" max="5000" ng-model="ahrs.Quorum_AltitudeFt" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Airspeed<br /><small>knots, default 10</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="100" ng-model="ahrs.Quorum_AirspeedKt" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Airspeed Floor<br /><small>knots, no compare below, default 35</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="200" ng-model="ahrs.Quorum_AirspeedMinKt" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Set Time<br /><small>seconds of disagreement, default 2</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="60" ng-model="ahrs.Quorum_SetSec" />
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Clear Time<br /><small>seconds of agreement, default 5</small></label>
+                            <input class="col-xs-7" type="number" step="any" min="0.1" max="60" ng-model="ahrs.Quorum_ClearSec" />
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">The limits for comparing sources of the same function: a
+                        difference above the limit for the set time will be a miscompare. Defaults are the
+                        Garmin G1000 comparator values. <b>Stored only: the comparison is not built yet</b>
+                        (docs/tech-debt/sensor-quorum.md).</div>
                 </div>
             </div>
         </div>
@@ -574,6 +644,42 @@
                     </div>
                     <div class="addonSettingsHint">The uploader sends the flight logs every 5 minutes when the
                         aircraft is on a network with Internet (a hangar Wi-Fi). Not connected in flight is normal.</div>
+                </div>
+            </div>
+        </div>
+        <!-- Cloud: which flight logs go up, GET/POST /cloud/flights (main/cloudflights.go) -->
+        <div class="panel-group col-sm-12" ng-if="section == 'cloud' && cloud">
+            <div class="panel panel-default">
+                <div class="panel-heading">
+                    Flight Logs Upload
+                    <span ng-if="cloudFlights.auto" class="label label-success pull-right">AUTO</span>
+                    <span ng-if="!cloudFlights.auto" class="label label-warning pull-right">MANUAL</span>
+                </div>
+                <div class="panel-body">
+                    <div class="form-group addonSettingsRow">
+                        <label class="control-label col-xs-5">Upload New Flights<br /><small>automatically</small></label>
+                        <div class="col-xs-7"><ui-switch ng-model="cloudFlights.auto" ng-change="setCloudUploadAuto()"
+                            ng-disabled="cloudFlights.busy"></ui-switch></div>
+                    </div>
+                    <table class="addonSettingsWidgets addonSettingsCloudFlights" ng-if="cloudFlights.flights.length">
+                        <tr>
+                            <td>Flight Log</td>
+                            <td>Size</td>
+                            <td>Upload</td>
+                        </tr>
+                        <tr ng-repeat="f in cloudFlights.flights">
+                            <td>{{cloudFlightTime(f)}}<span ng-if="f.inUse" class="label label-info">NOW</span><br />
+                                <small class="addonSettingsMono">{{f.name}}</small></td>
+                            <td>{{formatBytes(f.bytes)}}</td>
+                            <td><ui-switch ng-model="f.upload" ng-change="setCloudFlightUpload(f)"
+                                ng-disabled="cloudFlights.busy"></ui-switch></td>
+                        </tr>
+                    </table>
+                    <div class="addonSettingsHint" ng-if="!cloudFlights.flights.length && !cloudFlights.error">No flight logs on this RB-01.</div>
+                    <div class="addonSettingsHint text-danger" ng-if="cloudFlights.error">{{cloudFlights.error}}</div>
+                    <div class="addonSettingsHint">Off, a flight log stays on this RB-01 only. With automatic upload off
+                        each new flight starts with upload off: switch on the ones to send. A log already sent stays on
+                        RB-Cloud; switching it off only stops further uploads.</div>
                 </div>
             </div>
         </div>
