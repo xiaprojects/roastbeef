@@ -314,9 +314,6 @@ app.controller('MainCtrl', function ($scope, $http, $state) {
 			}
             $scope.Ping_Enabled = settings.Ping_Enabled;
             $scope.Pong_Enabled = settings.Pong_Enabled;
-
-            // Update theme
-            $scope.updateTheme(settings.DarkMode);
     }, function(response) {
         //Second function handles error
     });	
@@ -345,6 +342,14 @@ app.controller('MainCtrl', function ($scope, $http, $state) {
             }
         }
     };
+
+    // The theme belongs to this browser, not to the daemon: dark until the switch
+    // in Settings stores something else (docs/tech-debt/day-night-mode.md)
+    $scope.storeTheme = function(darkMode) {
+        window.localStorage.setItem('DarkMode', darkMode ? 'true' : 'false');
+        $scope.updateTheme(darkMode);
+    };
+    $scope.updateTheme(window.localStorage.getItem('DarkMode') !== 'false');
 })
 .service('craftService',function(){ 
 	let trafficSourceColors = {

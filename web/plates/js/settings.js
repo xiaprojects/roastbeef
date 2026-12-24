@@ -272,7 +272,7 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 		'Radio_Enabled',
 		'EMS_Enabled',
 		'SwitchBoard_Enabled',
-		'BMP_Sensor_Enabled', 'MS4525DO_Enabled', 'DisplayTrafficSource', 'DEBUG', 'ReplayLog', 'TraceLog', 'AHRSLog', 'PersistentLogging', 'GDL90MSLAlt_Enabled', 'EstimateBearinglessDist', 'DarkMode'];
+		'BMP_Sensor_Enabled', 'MS4525DO_Enabled', 'DisplayTrafficSource', 'DEBUG', 'ReplayLog', 'TraceLog', 'AHRSLog', 'PersistentLogging', 'GDL90MSLAlt_Enabled', 'EstimateBearinglessDist'];
 
 	var settings = {};
 	for (var i = 0; i < toggles.length; i++) {
@@ -304,8 +304,6 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 			$scope.SerialOutputs = settings.SerialOutputs; 
 				$scope.visible_serialout = true;
 		}
-
-		$scope.DarkMode = settings.DarkMode;
 
 		$scope.UAT_Enabled = settings.UAT_Enabled;
 		$scope.ES_Enabled = settings.ES_Enabled;
@@ -371,9 +369,6 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 		$scope.OGNTxPower = settings.OGNTxPower;
 
 		$scope.PWMDutyMin = settings.PWMDutyMin;
-
-		// Update theme
-		$scope.$parent.updateTheme($scope.DarkMode);
 	}
 
 	function getSettings() {
@@ -411,6 +406,14 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 	$scope.resetSettings = function () {
 		getSettings();
 	};
+
+	// Theme: this browser's own choice, never sent to the daemon
+	$scope.DarkMode = $scope.$parent.DarkMode;
+	$scope.$watch('DarkMode', function (darkMode, before) {
+		if (darkMode !== before) {
+			$scope.$parent.storeTheme(darkMode);
+		}
+	});
 
 	$scope.$watchGroup(toggles, function (newValues, oldValues, scope) {
 		var newsettings = {};
