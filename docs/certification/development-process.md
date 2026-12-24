@@ -79,8 +79,9 @@ Rules:
 
 - **Commit only the files of this change.** The tree usually holds other work in progress.
   Stage by path (`git add <file>…`), never `git add -A`. Anything unrelated gets its own issue.
-- **`docs/` is in `.gitignore`.** A new document there needs `git add -f <path>`, or it is
-  silently left out of the commit.
+- **`docs/` and `web/plates/` are in `.gitignore`.** A file there needs `git add -f <path>`. A new
+  one is otherwise silently left out, and one ignored path makes `git add` refuse the whole list.
+  Read `git show --stat` after each commit.
 - **Line endings.** Go and shell files are LF. `web/` is CRLF (except `map.js` and
   `map.html`), and `requirements/` follows the file you are editing. Check with
   `git diff --stat` that a commit does not rewrite whole files.
@@ -117,6 +118,18 @@ reason on the issue.
 
 `make check` stops at the first failing step. Read it to the end, not just the first green
 lines.
+
+### Several people or agents at once
+
+Work in your own worktree, on a branch started from `origin/master`, not from the local `master`:
+it can hold someone's unpushed commits, and the shared tree someone's unfinished files.
+
+```bash
+git fetch && git worktree add -b feature/<N>-<slug> ../rb-wt-<slug> origin/master
+```
+
+Prepare it as in the block above (submodules, rbvoice rules, `libdump978.so`), then run the gate
+there.
 
 ### Before pushing
 
@@ -183,7 +196,8 @@ Today the default is a direct commit to `master`. When GitHub branch protection 
 
 - branch `feature/<N>-<slug>` (or `fix/<N>-<slug>`),
 - the same commits, one per step,
-- a description that says `Closes #N` and repeats the Certification impact section,
+- a description that says `Refs #N` and repeats the Certification impact section. `Closes #N` would
+  close the issue at the merge, before the hardware check and deploy,
 - merged only with the `check` and `build` jobs green, and, once the SQAP names one, after
   review by the independent reviewer.
 
