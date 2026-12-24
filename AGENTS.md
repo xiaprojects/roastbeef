@@ -91,6 +91,8 @@ Notes:
   `barosource_test.go` (the barometer on the same list: the `$RBAIR` parser, the EFIS
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
+  `daynight_test.go` (no day/night flag in the settings or the status; an old `DarkMode` key is
+  ignored; `docs/tech-debt/day-night-mode.md`),
   `serialinput_test.go` (what a serial output port receives: `DumpFile` and `InputProtocol` 1
   `$RBATT`, the line splitter and read loop, and end to end on a real pseudo-terminal)
   `gnssdiag_test.go` (the u-blox diagnostics: UBX frames taken out of the stream with the

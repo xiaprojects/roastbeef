@@ -66,7 +66,8 @@ STREAMS = (
 KEY_VALUE_TABLES = ("ems", "bridgefloat")
 
 # Go `bool` fields, stored as INTEGER. From `grep bool` over TrafficInfo,
-# status and MagnetometerData in main/. SituationData has none.
+# status and MagnetometerData in main/. SituationData has none. NightMode is in logs
+# written before #247 only.
 BOOL_COLUMNS = {
     "OnGround", "Position_valid", "AltIsGNSS", "Speed_valid", "ExtrapolatedPosition",
     "BearingDist_valid", "IsStratux",
