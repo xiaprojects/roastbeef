@@ -1,9 +1,12 @@
 # Day/night mode of the RB-01 display
 
-Status (2026-12-24): **no night mode is built.** The two misleading flags of the daemon,
-`DarkMode` and `NightMode`, are removed (#247). Recommendation for RB-01: keep today's dark
-look as Day, add a Night dimming overlay, do not build a light theme. Points for the owner
-are in [Open decisions](#open-decisions).
+Status (2026-12-24): **night dimming is parked. No code exists and nobody is working on it.**
+The two misleading flags of the daemon, `DarkMode` and `NightMode`, are removed (#247): that work
+is separate and does not depend on this. This document is the full record for whoever takes the
+dimming up again: see [Taking it up again](#taking-it-up-again).
+
+The conclusion: keep today's dark look as Day, add a Night dimming overlay, do not build a light
+theme. The issue was #249, and the requirement is RBP-005 in `rb-platform`, in draft.
 
 Related: [display-backlight.md](display-backlight.md) (the hardware half),
 [attitude-rendering.md](../attitude-rendering.md) (attitude colours and layers).
@@ -145,8 +148,8 @@ An overlay of opacity `a` leaves about `(1 - a)^2.2` of the light:
 | Opacity | Light left |
 |---|---|
 | 0.5 | 22 % |
-| 0.7 (proposed default) | 7 % |
-| 0.8 (proposed limit) | 3 % |
+| 0.7 (default) | 7 % |
+| 0.8 (limit) | 3 % |
 
 Clamp when reading, not only in the editor: an unreadable or out-of-range value becomes the
 default. All colours scale together, so rendered contrast falls only slowly; on an LCD the
@@ -217,9 +220,19 @@ offers one, with slow hysteresis against shadows.
 
 ## Certification
 
-FHA-SYS-3 (unreadable display, Minor) names "human-factors review of alerts and night mode"
-as its mitigation. There is no night mode to review yet, so that half stays open until step 1
-is built and looked at in a dark cockpit.
+Function: SYS (whole unit) and ALR (visibility of the alert balloon). The FHA must be updated
+**before** the code.
+
+- **Existing gap.** FHA-SYS-3 (unreadable display, Minor) names "human-factors review of alerts and
+  night mode" as its mitigation. There is no night mode, so that half stays open while this is
+  parked. The gap does not come from the flag removal: the flags never dimmed RB-01.
+- **Candidate failure condition: Night left on in daylight.** The page is hard to read, and a flag,
+  a dash or a limit colour can be missed. Mitigations: it starts in Day, the strength is at most
+  80 %, the key shows the state, the alert balloon is not dimmed. The class is the function owner's
+  decision. The point to settle is whether a missed flag weakens RB-SYS-SYS-020 (a failure is
+  annunciated within 1 s), which keeps several attitude, altitude and heading conditions at Major.
+- **Requirements to write** in `requirements/`: start in Day, the strength limit, the undimmed
+  balloon. Each needs a test with a `Covers:` tag or a stated reason why it has none.
 
 ## Tests
 
@@ -239,8 +252,41 @@ On the unit: GPU load and Chromium CPU with and without the overlay on the synth
 map; state after a power cycle; readability of every limit colour in a dark cockpit and, at
 the strongest dimming, in daylight.
 
-## Open decisions
+## Requirements and where each is met
 
-1. Default and limit of the overlay: 0.7 and 0.8 proposed, to be set on a real panel.
-2. Alert balloon at full brightness (proposed), or slightly dimmed to spare night vision.
-3. Night as a Switchboard key only, or also a key in the bottom bar.
+The numbers are those of RBP-005.
+
+| Requirement | Design | Test above |
+|---|---|---|
+| 10: one Switchboard key, touch and knob, shows its state | toggle `DISPLAY_NIGHT`, `get`/`set` in the toggle table | 2, 7 |
+| 20: the whole page dims, map at most 10 % at the default strength | `#nightDim` over the FABs; 4.9 % measured | 4 |
+| 30: controls work the same | `pointer-events: none` | 5 |
+| 40: alert balloon and sounds not reduced | `z-index` below the balloon | 4 |
+| 50: no colour turns into another | black layer, no filter, no inversion | 4, and the bench |
+| 60: one display only | browser storage, nothing in the daemon | 3 |
+| 70: starts in Day, Day if unreadable | `sessionStorage` | 1, 3 |
+| 80: strength per display, at most 80 %, never black | clamp when reading | 6 |
+
+## Decided
+
+By the function owner, 2026-12-24. They hold if the work is taken up again.
+
+1. Overlay strength 0.7 by default and 0.8 at most, both to be confirmed on a real panel.
+2. The alert balloon stays at full brightness.
+3. The key is on the Switchboard only, for the first version. No key in the bottom bar.
+
+## Taking it up again
+
+1. Ask the function owner to set RBP-005 to ready, and reopen #249.
+2. Check that this document still matches the code: the `z-index` of `.fabNavigation` and
+   `.alertsballoon`, `SWITCHBOARD_DISPLAY_TOGGLES`, the toggle list in `addons/js/settings.js`, and
+   whether `backlight.sh` now exists. If the panel can be dimmed by its backlight, start from there.
+3. Update the FHA and write the requirements.
+4. Build step 1 with its tests, then the bench check: GPU load on the Pi 5, Day after a power
+   cycle, limit colours in a dark room, the strongest dimming in daylight.
+5. Update section 4.5 of the RB-01 pilot manual in `rb-manuals`.
+6. One night flight with a report, then decide on steps 2 to 4.
+
+**Never measured:** panel brightness, frame cost of the overlay on the Pi, and the synthetic view
+under the overlay. The layer order, the presses and the balloon colour were checked with a
+prototype in headless Chromium, which was not kept: the element and its CSS above are all of it.
