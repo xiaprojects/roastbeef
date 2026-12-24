@@ -785,7 +785,7 @@ func blinkStatusLED() {
 		ledON = !ledON
 		setActLed(ledON)
 		
-		if ledON != globalStatus.NightMode && len(globalStatus.Errors) == 0 { // System error was cleared - leave it on again
+		if ledON && len(globalStatus.Errors) == 0 { // System error was cleared - leave it on again
 			return
 		}
 
@@ -813,10 +813,8 @@ func heartBeatSender() {
 			//  Blinking when there is a critical system error (and Stratux is still running).
 
 			if len(globalStatus.Errors) == 0 { // Any system errors?
-				if !globalStatus.NightMode { // LED is off by default (/boot/config.txt.)
-					// Turn on green ACT LED on the Pi.
-					setActLed(true)
-				}
+				// Turn on green ACT LED on the Pi.
+				setActLed(true)
 			} else if !ledBlinking {
 				// This assumes that system errors do not disappear until restart.
 				go blinkStatusLED()
@@ -1210,7 +1208,6 @@ func getProductNameFromId(product_id int) string {
 }
 
 type settings struct {
-	DarkMode             bool
 	UAT_Enabled          bool
 	ES_Enabled           bool
 	OGN_Enabled          bool
@@ -1425,7 +1422,6 @@ type status struct {
 	AirspeedConnected                          bool // MS4525DO pitot sensor recognised on I2C and being read (MS4525DO_Enabled)
 	HumidityConnected                          bool // AHT20 humidity sensor recognised on I2C and being read (BMP_Sensor_Enabled)
 	AirQualityConnected                        bool // ENS160 gas sensor recognised on I2C and being read (BMP_Sensor_Enabled)
-	NightMode                                  bool // For turning off LEDs.
 	OGN_noise_db                               float32
 	OGN_gain_db                                float32
 	OGN_tx_enabled                             bool // If ogn-rx-eu uses a local tx module for transmission
@@ -1523,7 +1519,6 @@ func defaultSettings() {
 	globalSettings.EMS_Enabled = false
 	// Region is none if not specified, default to US settings
 	globalSettings.RegionSelected = 0
-	globalSettings.DarkMode = false
 	globalSettings.UAT_Enabled = true
 	globalSettings.ES_Enabled = true
 	globalSettings.OGN_Enabled = false

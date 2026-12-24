@@ -12,7 +12,6 @@ What exists:
 | Item | What it does | Where |
 |---|---|---|
 | `on.sh` / `off.sh` | Switch the whole `HDMI-A-1` output on or off with `wlr-randr`. No HMI page calls them, and they do nothing on a DSI panel | `image_build_rb/root/home/pi/on.sh`, `off.sh` |
-| `globalStatus.NightMode` | Only stops the daemon lighting the Pi's green ACT LED | `main/gen_gdl90.go` |
 
 A panel too bright at night, or too dim in sunlight, has no remedy on the unit today except
 the panel's own buttons, where it has any.
@@ -54,7 +53,8 @@ Behaviour:
 
 - A Settings add-on slider or Switchboard key that calls the script through a daemon
   endpoint (for example `POST /setBacklight {"percent": n}`).
-- Day/night presets, and automatic dimming from sunrise/sunset at the GPS position.
+- Day/night presets, and automatic dimming from sunrise/sunset at the GPS position:
+  [day-night-mode.md](day-night-mode.md).
 - A light sensor input (ambient light on I²C), if a panel or sensor board provides one.
 
 ## Test

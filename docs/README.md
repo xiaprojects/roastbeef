@@ -90,6 +90,9 @@ re-verify before acting.
 - **[tech-debt/ALERTS-NAVIGATION-UI-PROPOSAL.md](tech-debt/ALERTS-NAVIGATION-UI-PROPOSAL.md)** —
   proposed alert popups and navigation panel for the 480×480 round and 1280×800 displays, by
   touch and external keypad, with mockups on the real HMI, competitor review and phased plan.
+- **[tech-debt/day-night-mode.md](tech-debt/day-night-mode.md)** — day/night on the RB-01
+  display: measured light per page, why a night overlay and not a light theme, where the state
+  belongs, design, risks and tests. Not built.
 - **[tech-debt/keypad-page-navigation.md](tech-debt/keypad-page-navigation.md)** — plan for
   operating every RB-01 page with the three keypad functions (previous, tap, next): page
   inventory, what works today, per-page proposal and highlight, priorities, costs and tests.
