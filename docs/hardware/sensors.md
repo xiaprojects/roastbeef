@@ -314,10 +314,11 @@ one leaves tens or hundreds. That is a far sharper test than comparing headings,
 uses the vertical component too, and it needs no flying. It will not give you the envelope or
 the final `Offset` - for those you still need the sweep and the flight below.
 
-**Calibrate from a flight, not from a turn on the apron.** The min/max envelope collected
-while taxiing a circle is a poor calibration: Z never sweeps its range, the field next to a
-hangar is not the field in flight, the smoothed extremes clip, and it silently breaks whenever
-the driver's scale factor changes. Record a normal flight with the datalog on (banks and
+**Calibrate with banked circles or from a flight, not from a turn on the apron.** A level circle does
+not show Z, and STOP & STORE refuses it. It wants a full circle level, one banked 45° right and one
+45° left, by hand or in flight, and fits an ellipsoid to them (`MagCollector`, `common/magcal.go`).
+The field next to a hangar is not the field in flight, and a calibration silently breaks whenever
+the driver's scale factor changes. The most thorough way: record a normal flight with the datalog on (banks and
 pitch changes are what make it work), then:
 
 ```sh
@@ -344,7 +345,7 @@ with a fading trail, the stored calibration envelope (green: the unit sphere in 
 mode, the ellipsoid in counts in RAW mode) and the bounds seen since the plate was opened
 (yellow). A good calibration keeps the trail on the green sphere at |m| ≈ 1 at any attitude;
 hard iron shows as an off-centre trail, a wrong axis scale as an ellipse. CALIBRATE / STOP &
-STORE drive the daemon's min/max envelope over `/magnetometer`. It uses the Three.js already
+STORE drive the daemon's calibration (`POST /magnetometer/calibrate`). It uses the Three.js already
 bundled for the synthetic vision, so it works with no network.
 
 Validate the pipeline with the standalone tool (`make -C test`):

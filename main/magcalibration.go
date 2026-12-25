@@ -14,7 +14,8 @@
 	that change it, POST /magnetometer/calibrate (RB-HLR-HDG-090, -100).
 
 	none        empty envelope: no magnetic heading
-	collecting  Calibrating: the envelope starts empty and grows, no heading. The
+	collecting  Calibrating: the readings are collected, no heading. The envelope starts
+	            empty and grows, for the page; store replaces it with the fit. The
 	            previous calibration stays in the settings and in magCalPrevious,
 	            so CANCEL and a restart both bring it back
 	stored      a finished envelope: heading
@@ -28,26 +29,20 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"math"
+	"log"
 	"net/http"
 
 	"github.com/xiaprojects/goflying/ahrs"
-)
-
-const (
-	// magMinAxisRatio: the least-moved axis must span at least this part of the
-	// most-moved one. A sensor turned every way gives about 1 (axes of real chips
-	// differ by up to 2). A flat turn, or banks up to about 30 deg, stays under it:
-	// the centre of the unswept axis is then a guess.
-	magMinAxisRatio = 1.0 / 3
-	// magMinCentreRatio: the envelope against its distance from zero. A sensor that
-	// was not turned at all collects noise, on all axes alike, around the field.
-	magMinCentreRatio = 0.1
+	"github.com/xiaprojects/roastbeef/common"
 )
 
 // magCalPrevious is the calibration CANCEL goes back to. Guarded by
 // MagnetometerDataMutex.
 var magCalPrevious MagnetometerData
+
+// magCalReadings are the readings of the collection in progress. Guarded by
+// MagnetometerDataMutex; the attitude loop adds to it.
+var magCalReadings common.MagCollector
 
 // hasEnvelope reports whether every axis has a range (Max > Min): not after a
 // reset, nor on a unit that was never calibrated.
@@ -67,34 +62,6 @@ func (p MagnetometerData) calibrated() bool {
 // engine and the spike test of maggate.go need.
 func (p MagnetometerData) settled() bool {
 	return p.calibrated() && !p.AutoCal
-}
-
-// sweepProblem says why the collected envelope must not be stored, "" if it may.
-//
-// Requirement: RB-HLR-HDG-100
-func (p MagnetometerData) sweepProblem() string {
-	if !p.hasEnvelope() {
-		return "nothing collected yet: turn the unit"
-	}
-	semi := [3]float64{(p.MagMaxX - p.MagMinX) / 2, (p.MagMaxY - p.MagMinY) / 2, (p.MagMaxZ - p.MagMinZ) / 2}
-	centre := math.Sqrt(math.Pow((p.MagMaxX+p.MagMinX)/2, 2) + math.Pow((p.MagMaxY+p.MagMinY)/2, 2) + math.Pow((p.MagMaxZ+p.MagMinZ)/2, 2))
-	least, most := 0, 0
-	for i := range semi {
-		if semi[i] < semi[least] {
-			least = i
-		}
-		if semi[i] > semi[most] {
-			most = i
-		}
-	}
-	if semi[most] < magMinCentreRatio*centre {
-		return "the unit has hardly moved: turn it every way"
-	}
-	if r := semi[least] / semi[most]; r < magMinAxisRatio {
-		return fmt.Sprintf("axis %c moved too little (%.0f%% of axis %c, at least %.0f%% needed): turn it more ways",
-			"XYZ"[least], 100*r, "XYZ"[most], 100*magMinAxisRatio)
-	}
-	return ""
 }
 
 // magCalibrationAtStart turns the stored state into the one to start with. A
@@ -126,6 +93,7 @@ func magCalibrationAction(action string) error {
 			magCalPrevious = *live
 		}
 		live.resetEnvelope()
+		magCalReadings = common.MagCollector{}
 		live.Calibrating, live.AutoCal = true, false
 		mySituation.MagBody.Valid = false
 		live.Heading = ahrs.Invalid
@@ -133,10 +101,13 @@ func magCalibrationAction(action string) error {
 	case "store":
 		if !live.Calibrating {
 			err = fmt.Errorf("no calibration in progress: press CALIBRATE first")
-		} else if why := live.sweepProblem(); why != "" {
+		} else if cal, off, why := magCalReadings.Fit(); why != "" {
 			err = fmt.Errorf("not stored: %s", why)
 		} else {
+			e := cal.Envelope()
+			live.MagMinX, live.MagMaxX, live.MagMinY, live.MagMaxY, live.MagMinZ, live.MagMaxZ = e[0], e[1], e[2], e[3], e[4], e[5]
 			live.Calibrating = false
+			log.Printf("Magnetometer calibrated: centre %.4g, half ranges %.4g, error %.1f%%\n", cal.Centre, cal.Semi, 100*off)
 			store, stamp = true, true
 		}
 	case "cancel":

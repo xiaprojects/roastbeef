@@ -86,7 +86,7 @@ Notes:
   itself on a fake IMU), `maggate_test.go` (the magnetometer checks: not a field, stuck
   axis or frozen sample, spike), `magcalibration_test.go` (the calibration state and its
   actions, no heading without one; `docs/tech-debt/magnetometer-setup.md`), `magswing_test.go`
-  (the axis discovery on a simulated turntable; its maths is `common/magswing_test.go`), `airdata_test.go` (the pitot and baro senders on scripted sensors)
+  (the axis discovery on a simulated turntable; its maths is `common/magswing_test.go`), `common/magcal_test.go` (which movements give a calibration, on simulated units), `airdata_test.go` (the pitot and baro senders on scripted sensors)
   and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
   pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
   `docs/tech-debt/attitude-source-priority.md`),

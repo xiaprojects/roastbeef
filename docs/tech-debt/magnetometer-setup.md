@@ -1,7 +1,7 @@
 # Magnetometer setup: calibration, axis discovery, settings
 
 Plan of 2026-12-25, issue #254. Step 1 is built with this document, step 2 with #256, step 3
-with #258. The later steps are not started, and each gets its own issue.
+with #258, step 6 with #261. Step 4 is dropped. Step 5, the manuals, is in the repository of the manuals.
 
 ## 1. Why
 
@@ -29,9 +29,9 @@ Until now both could be wrong without a sign to the pilot:
 | **1** | The calibration as a state of the daemon; no heading without one; the red X (built, #254) | – |
 | **2** | Axis discovery from four headings, in the daemon (built, #256) | 1 |
 | **3** | The discovery page, and a Magnetometer panel in Settings > AHRS (built, #258) | 2 |
-| 4 | Shipped defaults: identity mapping and no calibration in `stratux.json` | 1; ship with the new goflying drivers (goflying#13) or before |
+| 4 | Dropped by the owner, 2026-12-25: the builders are informed. Was: shipped defaults: identity mapping and no calibration in `stratux.json` | 1; ship with the new goflying drivers (goflying#13) or before |
 | 5 | Manuals (`rb-manuals`) and [sensors.md](../hardware/sensors.md) | 1 to 4 |
-| 6 | Optional: a calibration fitted to samples in place of min/max | 1 |
+| **6** | A calibration fitted to the readings in place of min/max (built, #261) | 1 |
 
 ## 3. Step 1: the calibration state
 
@@ -75,8 +75,8 @@ Until now both could be wrong without a sign to the pilot:
 
 **Known limit.** Min/max needs the unit to be turned nearly upside down for a good Z. That is
 possible on the bench, not with the unit in an aircraft on the ground. There, STOP & STORE will now refuse what it used to accept.
-The way out today is a calibration from a recorded flight (`test/magnetometer_check -flightlog`),
-written with `PUT` and `POST /magnetometer`, which this step does not restrict. Step 6 removes the limit.
+A calibration in flight is the way out (step 6), or one from a recorded flight (`test/magnetometer_check -flightlog`),
+written with `PUT` and `POST /magnetometer`, which this step does not restrict. Step 6 replaced the check of `store` and this limit.
 
 ## 4. Step 2: axis discovery
 
@@ -151,7 +151,9 @@ counts as proven before that.**
 
 Not done: the bench, with the round panel and the knob in an aircraft being turned.
 
-## 6. Step 4: shipped defaults
+## 6. Step 4: shipped defaults (dropped)
+
+**Owner decision, 2026-12-25: not done. The builders have been informed.** What follows is the record.
 
 `image_build_rb/root/home/pi/stratux.json` carries the old GY-91 mapping and the calibration of one unit. Every new
 installation starts with a valid-looking, wrong compass. After step 1 the right default is simple:
@@ -162,16 +164,63 @@ their stored one is on another scale, and step 1 accepts it because it is finish
 2026-12-25:** no code for this. The owner has alerted the community, so the chip and the driver scale
 are not stored with the calibration.
 
-## 7. Step 6: a calibration from samples
+## 7. Step 6: a calibration from the readings
 
-Collect up to 600 samples spread over directions, fit with `common.FitMagEllipsoid()` and accept with
-`WellSwept()` (55 % of the fitted diameter) and a residual limit. It needs less movement than min/max
-because the centre comes from the curvature, not from the extremes. RB-11 does it with two banked circles
-(`MAGCAL,GROUND`). The actions and the page of step 1 stay as they are.
+`MagCollector` in `common/magcal.go`. The actions, the page and the stored settings are those of step 1.
+
+**Why.** Min/max is right only if the unit is turned so that every axis points along the field, both ways.
+In a simulation at a dip of 59° (unequal gains, hard and soft iron, noise), step 1 accepted a **single** circle
+banked 30° nearly always, with a heading up to about 50° wrong.
+
+**What is collected.** The smoothed readings of the attitude loop, at least 3 % of the range apart, 600 at most. Resting or
+repeating a movement does not add weight.
+
+**What `store` does.** `FitMagEllipsoid()`, the fit that `test/magnetometer_check -flightlog` uses. Then it refuses, with
+the reason, and goes on collecting:
+
+| Refused | Limit | Why |
+|---|---|---|
+| hardly moved | half range under 10 % of the distance of the centre from zero | as step 1 |
+| too few readings | under 50 | turned too fast |
+| an axis that did not move | range under 5 % of the largest | a dead axis |
+| the readings do not agree | RMS of \|m\| − 1 over 4 % | metal nearby. The limit of the RB-02 and RB-11 firmware |
+| not every axis shown | spread under 0.15, or dilution over 55 | see below |
+| very unequal axes | factor over 2 | a weak axis or metal |
+
+**The error of the fit says nothing about a poor movement.** One circle fits perfectly around a wrong centre. Two measures
+replace the `WellSwept()` rule of the first plan, which asks for 55 % of every diameter and would refuse any
+movement with 45° of bank:
+
+- **Spread**: the standard deviation of the calibrated field in its thinnest direction. It is 0 for one circle.
+- **Dilution**, as the DOP of GPS: how much an error of the readings grows in the direction of the field. It is needed because
+  **two circles of the same bank, right and left, do not determine the ellipsoid**: a whole family passes
+  through both. That is the movement RB-02 and RB-11 ask for (`MAGCAL,GROUND`). There only the unsteady hand decides.
+
+**The movement asked for** is therefore three circles: level, banked 45° right, banked 45° left. Heading errors,
+95 % of 200 simulated installations, by `TestMagCollector`:
+
+| Movement | Accepted | Level | Banked 30° |
+|---|---|---|---|
+| flat turn, or one circle at 30° or 60° | 0 % | | |
+| two exact circles at 40° | 1 % | 7° | 13° |
+| level, 45° right, 45° left | 100 % | 3° | 5° |
+| turned every way | 100 % | 4° | 3° |
+
+**Real flights.** 25 recordings, whole and cut in overlapping pieces, 732 in all: 14 are accepted, from 3 recordings. The ten of
+November have their centres within 11, 28 and 14 % of the half range of each other (X, Y, Z), around the calibration stored on
+that aircraft. The four of April, an aerobatic flight, differ by up to 45 %: they were logged once a second behind a 1.5 s
+filter. The other pieces were flown too level, and the fit of many would have been far off.
+
+**Limits.**
+- At a dip of 70° 45° of bank is just enough; 30° is refused there, and often at 59°.
+- AUTOCAL still widens the envelope with the largest readings, so noise and metal can spoil a good fit. Leave it off.
+- Soft iron that turns the field (off the axes of the sensor) is not corrected, as before.
+- An aircraft on the ground cannot bank. Calibrate the unit in the hand near its place, or in flight.
+- Not done: the bench and a flight.
 
 ## 8. Certification
 
-- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1), -120, -130 (step 2), -140, -150 (step 3).
+- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1), -120, -130 (step 2), -140, -150 (step 3). Step 6 changes -100.
 - `fha.md` has no row for a wrong magnetic heading shown as valid. FHA-HDG-2 covers a change of source without
   indication. To be assessed; steps 1 and 2 are the mitigations.
 - Hardware checks per step: the bench RB-01, then the aircraft against a compass rose.

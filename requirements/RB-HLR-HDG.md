@@ -190,18 +190,23 @@ over, as for a magnetometer that failed.
 ### RB-HLR-HDG-100 — A calibration is stored only when every axis was turned
 
 **When the collection of a calibration ends, the system shall keep the previous stored
-calibration and give the reason if the range of any axis is under one third of the largest,
-or if the largest half range is under one tenth of the distance of the centre from zero; a
-new collection shall start from an empty range and shall not contain values of an earlier
-calibration.**
+calibration and give the reason if the readings do not determine an ellipsoid along the three
+axes of the sensor: a sensor that hardly moved, a flat turn, a single circle, a mean error over
+4 % of the field, or half ranges more than a factor 2 apart. Otherwise it shall store the centre
+and the half ranges of that ellipsoid. A new collection shall not contain readings of an earlier
+one.**
 
 - **Parent:** RB-SYS-HDG-020
-- **Source:** `main/magcalibration.go` `sweepProblem()`, `magCalibrationAction()`;
-  `web/RB-01/addons/js/magnetometer.js`; issue #254
+- **Source:** `common/magcal.go` `MagCollector`; `main/magcalibration.go`
+  `magCalibrationAction()`; `web/RB-01/addons/js/magnetometer.js`; issues #254, #261
 - **Verification:** test
 - **Derived:** no
 
-Ratios, because the drivers deliver µT, milligauss or counts. A calibration written as a
+All limits are ratios, because the drivers deliver µT, milligauss or counts. "Determine" is a limit
+on the spread of the readings and on the dilution of precision of the fit, set from a simulation and
+from recorded flights (`docs/tech-debt/magnetometer-setup.md`, section 7). Until #261 the smallest and
+largest reading of each axis were stored, and a single banked circle was accepted, with a heading
+up to 50° wrong. A calibration written as a
 whole with `PUT /magnetometer`, from the flight fit, is not checked.
 
 ### RB-HLR-HDG-110 — The missing magnetic heading is crossed out

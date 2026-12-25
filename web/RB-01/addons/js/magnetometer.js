@@ -44,12 +44,11 @@
  * the attitude; hard iron shows as an off-centre trail, a bad axis scale as
  * an ellipse.
  *
- * CALIBRATE empties the envelope and lets the daemon track min/max; there is no
- * heading meanwhile. STOP & STORE persists what it collected, unless an axis moved
- * too little; CANCEL goes back to the calibration before it (all three POST
- * /magnetometer/calibrate, main/magcalibration.go). The min/max envelope only calibrates the axes the aircraft
- * actually swept: banks and pitch changes are needed for Z. For a proper
- * calibration record a flight and use test/magnetometer_check -flightlog.
+ * CALIBRATE empties the envelope and collects readings; there is no heading
+ * meanwhile, and the green envelope is what was seen so far. STOP & STORE fits an
+ * ellipsoid to them and persists it, or says what is missing: a level circle and
+ * one banked 45° to each side are enough, a flat turn is not. CANCEL goes back to the calibration
+ * before it (all three POST /magnetometer/calibrate, main/magcalibration.go).
  *
  * The toolbar under the view manages the calibration itself:
  *   CONFIG      the live state next to what stratux.conf holds (envelope,
@@ -407,7 +406,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         if (now < noticeUntil) {
             // keep the button's outcome on screen
         } else if (m.Calibrating) {
-            $scope.items.hint = "calibrating: turn the unit every way, nose and wings up and down too";
+            $scope.items.hint = "calibrating: a full circle level, one banked 45° to the right, one to the left, then STOP & STORE";
         } else if (!valid) {
             $scope.items.hint = "no calibration envelope: press CALIBRATE";
         } else if ($scope.items.calibratedMode) {

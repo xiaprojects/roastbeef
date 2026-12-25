@@ -21,7 +21,7 @@ INVALID = 3276.7
 FULL = {"MagMinX": -40, "MagMaxX": 50, "MagMinY": -40, "MagMaxY": 50, "MagMinZ": -40, "MagMaxZ": 50,
         "X": 20, "Y": -15, "Z": 40, "Heading": 0, "Offset": 3, "Calibrating": False, "AutoCal": False}
 EMPTY = dict(FULL, MagMinX=99999, MagMaxX=-99999, MagMinY=99999, MagMaxY=-99999, MagMinZ=99999, MagMaxZ=-99999)
-REFUSED = "not stored: axis Z moved too little"
+REFUSED = "not stored: the movement does not show every axis: make one full circle level, one banked 45 deg to the right and one to the left"
 
 FEED = """(function(){
   if (!window.__real) { window.__real = window.dispatchEvent; window.dispatchEvent = function(e) {
@@ -63,6 +63,8 @@ OUTSIDE = """(function(round){
   });
   return out.slice(0, 4);
 })(%s)"""
+# The same for the hint, which is under the toolbar on a wide panel
+HINT_OUTSIDE = OUTSIDE.replace("[ui-view] .addonMagSwingStep, ", "[ui-view] .addonMagLabelBottom, ").replace("|| c[1] > bar.top + 1", "")
 TOO_FEW = "not started: the magnetometer is not calibrated"
 SHORT_TURN = "east: turned 40\u00b0 since the last point, 90\u00b0 right needed"
 
@@ -273,6 +275,11 @@ def main():
             feed(d, INVALID, dict(EMPTY, Calibrating=True))
             kt.check_glass(d, res, "magnetometer collecting", width, height)
             d.shot("magnetometer-collecting-%dx%d" % (width, height))
+            press(d, "STOP & STORE")
+            s = feed(d, INVALID, dict(EMPTY, Calibrating=True))
+            out = d.page.eval(HINT_OUTSIDE % json.dumps(width == height))
+            res.check(s["hint"] == REFUSED and out == [], "refused %dx%d: the reason is on the glass" % (width, height), (s["hint"], out))
+            d.shot("magnetometer-refused-%dx%d" % (width, height))
             feed(d, 100, FULL)
             sw = Swing(d)
             press(d, "DISCOVER AXES")
