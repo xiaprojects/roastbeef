@@ -974,6 +974,9 @@ func sensorAttitudeSender() {
 				mySituation.Magnetometer.Y = (mySituation.Magnetometer.Y*float64(magnetometerLpf) + m.M2) / float64(magnetometerLpfd)
 				mySituation.Magnetometer.Z = (mySituation.Magnetometer.Z*float64(magnetometerLpf) + m.M3) / float64(magnetometerLpfd)
 
+				if mySituation.Magnetometer.Calibrating {
+					magCalReadings.Add([3]float64{mySituation.Magnetometer.X, mySituation.Magnetometer.Y, mySituation.Magnetometer.Z})
+				}
 				if mySituation.Magnetometer.Calibrating || mySituation.Magnetometer.AutoCal {
 					if(mySituation.Magnetometer.MagMaxX<mySituation.Magnetometer.X){
 						mySituation.Magnetometer.MagMaxX=mySituation.Magnetometer.X

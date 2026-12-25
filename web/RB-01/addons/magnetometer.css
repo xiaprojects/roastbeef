@@ -228,4 +228,11 @@
     .addonMagToolbar {
         padding: 0 16cqmin;
     }
+
+    /* What to do, or why a calibration was not stored: at the bottom it is off the glass */
+    .addonMagLabelBottom {
+        order: -1;
+        padding: 0 9cqmin;
+        color: white;
+    }
 }

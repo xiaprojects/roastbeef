@@ -210,7 +210,7 @@ One step of the magnetometer calibration, `{"Action": "start"}`:
 | `Action` | Does |
 |---|---|
 | `start` | Empties the envelope and collects a new one, AUTOCAL off. No magnetic heading until `store` or `cancel` |
-| `store` | Ends the collection and stores it. `409` when an axis moved too little; the collection goes on |
+| `store` | Fits an ellipsoid to the readings and stores its centre and half ranges. `409` with what is missing, for example after a flat turn; the collection goes on. Enough: one full circle level, one banked 45° right, one 45° left |
 | `cancel` | Goes back to the calibration before `start`. A restart does the same |
 | `autocal-on`, `autocal-off` | The finished envelope goes on growing with what the sensor sees, or is frozen. Stored |
 

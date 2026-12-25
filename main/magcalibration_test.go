@@ -19,40 +19,15 @@ var fullEnvelope = MagnetometerData{MagMinX: -37, MagMaxX: 57, MagMinY: -52, Mag
 
 // What may be stored: a sensor turned every way, also with axes of unequal gain. Not
 // one that was not turned, turned flat, or banked 30 deg only.
-// Covers: RB-HLR-HDG-100
-func TestMagSweepProblem(t *testing.T) {
-	// swept is the envelope of a sensor turned through every heading at banks and
-	// pitches up to tilt degrees, dip 59.
-	swept := func(tilt float64) MagnetometerData {
-		p := MagnetometerData{MagMinX: 1e9, MagMinY: 1e9, MagMinZ: 1e9, MagMaxX: -1e9, MagMaxY: -1e9, MagMaxZ: -1e9}
-		for h := 0.0; h < 360; h += 5 {
-			for _, a := range [][2]float64{{0, 0}, {tilt, 0}, {-tilt, 0}, {0, tilt}, {0, -tilt}} {
-				b := bodyField(h, a[0], a[1])
-				p.MagMinX, p.MagMaxX = math.Min(p.MagMinX, b[0]), math.Max(p.MagMaxX, b[0])
-				p.MagMinY, p.MagMaxY = math.Min(p.MagMinY, b[1]), math.Max(p.MagMaxY, b[1])
-				p.MagMinZ, p.MagMaxZ = math.Min(p.MagMinZ, b[2]), math.Max(p.MagMaxZ, b[2])
-			}
-		}
-		return p
-	}
-	unequal := fullEnvelope
-	unequal.MagMinZ, unequal.MagMaxZ = -20, 27 // half the gain of the others
-	still := MagnetometerData{MagMinX: 23.7, MagMaxX: 24.3, MagMinY: -0.3, MagMaxY: 0.3, MagMinZ: 39.7, MagMaxZ: 40.3}
-	for _, c := range []struct {
-		name string
-		p    MagnetometerData
-		want string // part of the reason, "" to be stored
-	}{
-		{"turned every way", fullEnvelope, ""},
-		{"axes of unequal gain", unequal, ""},
-		{"tilted 80 deg", swept(80), ""},
-		{"nothing collected", MagnetometerData{}, "nothing collected"},
-		{"not turned", still, "hardly moved"},
-		{"turned flat", swept(1), "axis Z"},
-		{"banked 30 deg", swept(30), "axis Z"},
-	} {
-		if got := c.p.sweepProblem(); (got == "") != (c.want == "") || !strings.Contains(got, c.want) {
-			t.Errorf("%s: %q; want %q", c.name, got, c.want)
+// magTurned puts the readings of a sensor turned through one circle at each bank into the
+// collection in progress: a 47 uT field, the hard iron of fullEnvelope.
+func magTurned(banks ...float64) {
+	MagnetometerDataMutex.Lock()
+	defer MagnetometerDataMutex.Unlock()
+	for _, bank := range banks {
+		for h := 0.0; h < 360; h++ {
+			b := bodyField(h, 0, bank)
+			magCalReadings.Add([3]float64{b[0] + 10, b[1] - 5, b[2] + 3})
 		}
 	}
 }
@@ -125,8 +100,8 @@ func TestMagCalibrationActions(t *testing.T) {
 	if code, _ := magRequest("autocal-on"); code != 409 || live.AutoCal {
 		t.Errorf("AUTOCAL while collecting: %d; want 409", code)
 	}
-	live.MagMinX, live.MagMaxX, live.MagMinY, live.MagMaxY, live.MagMinZ, live.MagMaxZ = -25, 25, -25, 25, 39, 41
-	if code, why := magRequest("store"); code != 409 || !strings.Contains(why, "axis Z") || !live.Calibrating || globalSettings.MagCalibration != old {
+	magTurned(0)
+	if code, why := magRequest("store"); code != 409 || !strings.Contains(why, "axis Z has hardly moved") || !live.Calibrating || globalSettings.MagCalibration != old {
 		t.Errorf("store after a flat turn: %d %q, collecting %v; want 409 with the axis, still collecting, nothing stored", code, why, live.Calibrating)
 	}
 	live.X = 12
@@ -148,15 +123,22 @@ func TestMagCalibrationActions(t *testing.T) {
 	}
 
 	magRequest("start")
-	live.MagMinX, live.MagMaxX, live.MagMinY, live.MagMaxY, live.MagMinZ, live.MagMaxZ = -45, 45, -46, 46, -44, 48
+	if code, why := magRequest("store"); code != 409 || !strings.Contains(why, "hardly moved") {
+		t.Errorf("store right after a new start: %d %q; want nothing left of the collection before", code, why)
+	}
+	magTurned(40)
+	if code, why := magRequest("store"); code != 409 || !strings.Contains(why, "to the left") || globalSettings.MagCalibration != old {
+		t.Errorf("store after one circle: %d %q; want 409 and nothing stored", code, why)
+	}
+	magTurned(-40, 0) // the collection went on
 	if code, why := magRequest("store"); code != 200 || !live.calibrated() || live.AutoCal {
-		t.Errorf("store after a full sweep: %d %q %+v", code, why, *live)
+		t.Errorf("store after a level circle and one to each side: %d %q %+v", code, why, *live)
 	}
 	var file settings
 	if b, err := os.ReadFile(configLocation); err != nil || json.Unmarshal(b, &file) != nil {
 		t.Fatalf("settings file: %v", err)
 	}
-	if c := file.MagCalibration; c.MagMaxX != 45 || c.Calibrating || c.Offset != 9 || file.MagCalibrated.Time.IsZero() {
+	if c := file.MagCalibration; math.Abs(c.MagMaxX-57) > 0.5 || math.Abs(c.MagMinY+52) > 0.5 || math.Abs(c.MagMinZ+44) > 0.5 || c.Calibrating || c.Offset != 9 || file.MagCalibrated.Time.IsZero() {
 		t.Errorf("settings file: %+v, stamped %v; want the new calibration", c, file.MagCalibrated.Time)
 	}
 	if code, _ := magRequest("autocal-on"); code != 200 || !live.AutoCal || !live.calibrated() || !globalSettings.MagCalibration.AutoCal {
@@ -245,17 +227,22 @@ func TestNoMagneticHeadingWithoutACalibration(t *testing.T) {
 		t.Errorf("collected %+v; want an envelope of this sensor", m)
 	}
 
-	mySituation.muAttitude.Lock()
+	if err := magCalibrationAction("store"); err == nil {
+		t.Fatal("stored a sensor that never moved")
+	}
 	MagnetometerDataMutex.Lock()
-	m := &mySituation.Magnetometer
-	m.MagMinX, m.MagMaxX, m.MagMinY, m.MagMaxY, m.MagMinZ, m.MagMaxZ = -47, 47, -47, 47, -47, 47
+	seen := magCalReadings
+	magCalReadings = common.MagCollector{} // the few readings at rest are not of this field
 	MagnetometerDataMutex.Unlock()
-	mySituation.muAttitude.Unlock()
+	if _, _, why := seen.Fit(); !strings.Contains(why, "hardly moved") || strings.Contains(why, "nothing") {
+		t.Errorf("the loop collected %q; want its own readings, at rest", why)
+	}
+	magTurned(0, 40, -40)
 	if err := magCalibrationAction("store"); err != nil {
 		t.Fatal(err)
 	}
 	imu.wait(t, 10)
-	want := common.HeadingFromMagQ(0, 0, 20, -15, 40, -47, 47, -47, 47, -47, 47, 0, globalSettings.MagSensorQuaternion, true, 1, ahrs.Invalid)
+	want := common.HeadingFromMagQ(0, 0, 20, -15, 40, -37, 57, -52, 42, -44, 50, 0, globalSettings.MagSensorQuaternion, true, 1, ahrs.Invalid)
 	if hdg, _, body, _ := state(); !body || math.Abs(common.HeadingDiffDeg(hdg, want)) > 1 {
 		t.Errorf("calibrated: heading %v, MagBody valid %v; want %.1f", hdg, body, want)
 	}

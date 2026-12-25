@@ -878,6 +878,7 @@ func handleMagnetometerPost(w http.ResponseWriter, r *http.Request) {
 		MagnetometerDataMutex.Lock()
 		if msg.Calibrating && !mySituation.Magnetometer.Calibrating {
 			magCalPrevious = mySituation.Magnetometer
+			magCalReadings = common.MagCollector{}
 		}
 		mySituation.Magnetometer = msg
 
