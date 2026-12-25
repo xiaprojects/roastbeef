@@ -432,7 +432,7 @@ func (terrainInstance *TerrainStratuxPlugin) gpsVerticalRate() (float64, bool) {
 
 // classify is the flight phase (TER-120) and whether the field box holds (TER-200).
 // The phase follows the flight rather than each fix, so that it does not flap
-// (docs/tech-debt/flight-20261212/09-terrain-phase-flapping.md):
+// (docs/tech-debt/terrain-alerts.md, "Where it departs", TER-120):
 //   - GROUND below the minimum ground speed, where nothing is evaluated (TER-020)
 //   - CRUISE outside the traffic box: farther than TERRAIN_PHASE_RANGE_NM from the
 //     nearest field, or TERRAIN_PHASE_HEIGHT_FT or more above it

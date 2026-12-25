@@ -756,6 +756,13 @@ def check_voice(res, d):
     res.check(slot_text(d, "voice", "value") == "LISTNG", "T13 no THINK left after the reply",
               slot_text(d, "voice", "value"))
 
+    # The recognition off in rbvoice (voice_recognition 0, added 2026-12-24): INOP over every other state
+    for wake, trigger in ((0, 0), (1, 0), (0, 1)):
+        got = voice("BridgeUpdated", {"voice_recognition": 0, "voice_wakeword": wake, "voice_trigger": trigger})
+        res.check(got == "INOP", "T13 INOP with the recognition off, wake word %d, trigger %d" % (wake, trigger), got)
+    got = voice("BridgeUpdated", {"voice_recognition": 1, "voice_wakeword": 0, "voice_trigger": 0})
+    res.check(got == "MNUAL", "T13 MNUAL when the recognition is back", got)
+
     d.page.click(".rb-bar-top [data-slot='voice']")
     d.page.pump(0.4)
     res.check(page(d) == "#/voice", "T13 a tap on VOICE opens #/voice", d.hash())

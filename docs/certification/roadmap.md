@@ -708,6 +708,17 @@ doubles the effort.
   `TestAttitudeLoopWithNoMagnetometerRaisesNothing`, `TestFlarmFeedLossIsATrafficAlert`,
   the classification table. Untraced budget 16 → 15.
 
+**2026-12-24 — reading notes on the standards.**
+
+- Notes in our own words, with sections, in the `rb-pcb` repository: `docs/standards/`
+  (`environment-do-160.md`, `software-do-178.md`, `radio-and-altimetry.md`). They come from
+  superseded editions (DO-160D, DO-178B): design targets, not evidence.
+- For Step 8: the RB-01 has no reference design for its 14 V supply input, and that is where
+  most of DO-160 §16 and §17 lands. It is the first hardware gap to close.
+- For Step 5: hours flown by builders count as service history only if the version, the hours and
+  the problems were recorded. Nothing collects them today.
+- RB-02 has its own roadmap now: `rb-esp/docs/certification/roadmap.md`.
+
 ## Standards referenced
 
 | Standard | Scope | Used in step |

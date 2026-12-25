@@ -35,6 +35,7 @@ angular.module('appControllers').controller('VoiceCtrl', VoiceCtrl);
 // Bridge keys owned by rbvoice (bridge.py)
 var VOICE_WAKEWORD_KEY = "voice_wakeword";
 var VOICE_TRIGGER_KEY = "voice_trigger";
+var VOICE_RECOGNITION_KEY = "voice_recognition";
 // The utterances rbvoice understands, listed at the end of the page
 var VOICE_CASES_URL = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/rbvoice-cases.it.json";
 
@@ -106,7 +107,11 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
      *  voice_wakeword: 1 = rbvoice answers after a wake word, 0 = only after a trigger.
      *                  rbvoice publishes its default at startup, so a change lasts until it restarts.
      *  voice_trigger:  1 = listen now without a wake word; rbvoice writes 0 back when it stops listening.
+     *  voice_recognition: 1 = recognition runs, 0 = it is off or could not start. An rbvoice from before
+     *                  this key always runs it, and is known by its voice_wakeword.
      */
+    // False: nobody listens, PUSH TO TALK is red and does nothing (rb-platform RBP-001-30). Undefined until the first answer
+    $scope.voiceAvailable = undefined;
     $scope.voiceWakeWord = true;
     $scope.voiceListening = false;
 
@@ -115,6 +120,13 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
             return false;
         }
         var changed = false;
+        // The bridge always gives the whole map
+        var available = bridge.hasOwnProperty(VOICE_RECOGNITION_KEY)
+            ? bridge[VOICE_RECOGNITION_KEY] >= 0.5 : bridge.hasOwnProperty(VOICE_WAKEWORD_KEY);
+        if (available !== $scope.voiceAvailable) {
+            $scope.voiceAvailable = available;
+            changed = true;
+        }
         if (bridge.hasOwnProperty(VOICE_WAKEWORD_KEY) && (bridge[VOICE_WAKEWORD_KEY] >= 0.5) != $scope.voiceWakeWord) {
             $scope.voiceWakeWord = bridge[VOICE_WAKEWORD_KEY] >= 0.5;
             changed = true;
@@ -135,12 +147,18 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
     }
 
     $scope.voiceTrigger = function () {
+        if ($scope.voiceAvailable === false) {
+            return; // a press would stay on LISTENING
+        }
         var msg = {};
         msg[VOICE_TRIGGER_KEY] = 1;
         voiceBridgePost(msg);
     }
 
     $scope.voiceToggleWakeWord = function () {
+        if ($scope.voiceAvailable === false) {
+            return;
+        }
         var msg = {};
         msg[VOICE_WAKEWORD_KEY] = $scope.voiceWakeWord ? 0 : 1;
         voiceBridgePost(msg);
@@ -159,6 +177,8 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
     // The socket says nothing on connect, only after a change
     $http.get(URL_BRIDGE_FLOAT_SET).then(function (response) {
         voiceBridgeReceived(angular.fromJson(response.data));
+    }, function (response) {
+        $scope.voiceAvailable = false;
     });
     addEventListener("BridgeUpdated", voiceBridgeUpdatedEventListener);
 

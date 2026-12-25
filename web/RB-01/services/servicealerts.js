@@ -159,10 +159,42 @@ function AlertsService($scope, $http) {
     }
 
     /**
+     * voiceSpeaksAlerts: the last bridge map says that rbvoice speaks the alerts
+     * voice_tts is 1 while it does, 0 when its speech is off or failed. An rbvoice from before that
+     * key speaks, and is known by its voice_wakeword. False with neither key: nobody speaks
+     * It is the last known state: it stays 1 when rbvoice crashes
+     */
+    var voiceSpeaksAlerts = false;
+    function voiceBridgeReceived(bridge) {
+        if (bridge === undefined || bridge === null) {
+            return;
+        }
+        voiceSpeaksAlerts = typeof bridge.voice_tts === "number"
+            ? bridge.voice_tts >= 0.5
+            : typeof bridge.voice_wakeword === "number";
+    }
+    addEventListener("BridgeUpdated", function (event) {
+        voiceBridgeReceived(event.detail);
+    });
+
+    /**
+     * readVoiceBridge: the bridge socket says nothing on connect, and a restarted daemon has lost the map
+     * Until the answer, and without one, the sounds are played
+     */
+    function readVoiceBridge() {
+        voiceSpeaksAlerts = false;
+        $http.get(URL_BRIDGE_FLOAT_SET).then(function (response) {
+            voiceBridgeReceived(angular.fromJson(response.data));
+        }, function (response) {
+            // nobody is known to speak
+        });
+    }
+
+    /**
      * alertSoundWanted: this browser plays the alert's sound
-     * One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md): an alert
-     * with a Tts is spoken by rbvoice, so its sound is played only if this browser also asks for
-     * it with Display_Audio_Alerts_WithTts_Enabled (off by default)
+     * One speaker per alert (RB-HLR-ALR-350): while rbvoice is known to speak, the sound of an alert
+     * with a Tts is played only if this browser also asks for it with
+     * Display_Audio_Alerts_WithTts_Enabled (off by default)
      * A terrain alert the daemon plays on the aircraft's audio (DaemonPlays) is never played
      * here, so that two speakers never play it out of step (TER-500)
      * @param {*} tts - The alert's Tts, "" or absent when nobody speaks it
@@ -172,7 +204,7 @@ function AlertsService($scope, $http) {
         if (localDisplayGetFlag("Display_Audio_Alerts_Enabled") != "true" || daemonPlays === true) {
             return false;
         }
-        if (typeof tts === "string" && tts.length > 0) {
+        if (typeof tts === "string" && tts.length > 0 && voiceSpeaksAlerts) {
             return localDisplayGetFlag("Display_Audio_Alerts_WithTts_Enabled") == "true";
         }
         return true;
@@ -249,6 +281,9 @@ function AlertsService($scope, $http) {
      */
     function alertsLinkOpened(name) {
         alertsLinksOpen[name] = true;
+        if (name === "alerts") {
+            readVoiceBridge();
+        }
         if (avionicsMalfunction && alertsLinksOpen.alerts && alertsLinksOpen.list) {
             avionicsMalfunction = false;
             if (alertBalloon !== null && alertBalloon.dataset.sticky === "true") {

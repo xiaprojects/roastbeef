@@ -372,27 +372,31 @@ the default folder only.
 
 ### RB-HLR-ALR-350 — An alert the voice speaks has one speaker on the display
 
-**The display shall not play the sound of an alert whose text to speak is not empty, unless
-that display is set to play it as well; it shall play the sound of an alert with no text to
-speak as RB-HLR-ALR-170 and its own alert sound setting say.**
+**While a voice client is known to speak the alerts, the display shall not play the sound of an
+alert whose text to speak is not empty, unless that display is set to play it as well; in every
+other case it shall play the sound as RB-HLR-ALR-170 and its own alert sound setting say.**
 
 - **Parent:** none
-- **Source:** `web/RB-01/services/servicealerts.js` `alertSoundWanted()`, `raiseAlert()`;
+- **Source:** `web/RB-01/services/servicealerts.js` `alertSoundWanted()`, `voiceBridgeReceived()`,
+  `raiseAlert()`; the bridge keys `voice_tts` and `voice_wakeword` of rbvoice;
   the browser flag `Display_Audio_Alerts_WithTts_Enabled`, off by default, Settings › Audio
-  "Alert Sounds with Voice" and the Switchboard toggle `AUDIO_STATUS_ALARMS_TTS`
+  "Alert Sounds with Voice" and the Switchboard toggle `AUDIO_STATUS_ALARMS_TTS`;
+  `rb-platform` RBP-001
 - **Verification:** test
 - **Derived:** yes
 
-Derived: a design decision after the flight of 2026-12-12
-([`../docs/tech-debt/flight-20261212/01-alert-single-speaker.md`](../docs/tech-debt/flight-20261212/01-alert-single-speaker.md)),
+Derived: a design decision after the flight of 2026-12-12,
 where rbvoice spoke an alert while the display played the same alert's sound and the two
-overlapped. The alert's `Tts` is what a voice client speaks, empty with `Alerts_Tts` off, so
-the display stays silent only for an alert a voice will speak. The bell and the balloon are
-not affected. The flag needs the display's own alert sound setting
+overlapped. The alert's `Tts` is what a voice client speaks, empty with `Alerts_Tts` off. Until
+2026-12-24 a `Tts` alone kept the display silent, also when nobody spoke. Now the voice client has to
+say that it speaks, on the bridge: `voice_tts` 1, or `voice_wakeword` from an rbvoice older than that
+key. Unknown means the sound plays: a voice and a sound together are better than a silent alert. The
+bell and the balloon are not affected. The flag needs the display's own alert sound setting
 (`Display_Audio_Alerts_Enabled`) on as well. The same rule holds for an alarm the display
-replays (RB-HLR-ALR-330), with the `Tts` the list carries. A voice client that is installed
-but not running leaves such an alert silent on the aircraft's audio: that is the case the
-flag is for.
+replays (RB-HLR-ALR-330), with the `Tts` the list carries. A voice client that crashes leaves its
+last state on the bridge, and such an alert is then silent on the aircraft's audio: that is the
+case the flag is for
+([`../docs/tech-debt/voice-off-alert-sound.md`](../docs/tech-debt/voice-off-alert-sound.md)).
 
 ### RB-HLR-ALR-360 — A callout is annunciated but not retained
 

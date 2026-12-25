@@ -108,13 +108,19 @@ re-verify before acting.
   limit alerts on the existing alert system, owner's decisions of 2026-12-09: Piper voices
   per alert row, every callout an rbvoice rule (BANK, OVERSPEED, LOWSPEED, ALTSEL) with its
   probes in `main/ems.go`, spoken once on entering a colour, not in the EMS table.
-- **[tech-debt/flight-20261212/](tech-debt/flight-20261212/README.md)** — ten improvements
-  from the 2026-12-12 flights on RB-02/EFIS attitude: one speaker per alert, ILS on an
-  external source, EFIS heading used while wrong, RB-02 cross-check and return, feed gaps,
-  source alert texts, port-4 VOR dongle, FLARM inputs, terrain phase, log hygiene.
+- **[tech-debt/flight-20261212/](tech-debt/flight-20261212/README.md)** — what is still open
+  from the 2026-12-12 flights on RB-02/EFIS attitude, re-checked 2026-12-24: EFIS heading used
+  while wrong, RB-02 cross-check and return, feed gaps, source alert texts, port-4 VOR dongle,
+  FLARM inputs, log hygiene, and the flight checks of what was built.
 - **[tech-debt/daemon-alert-speaker.md](tech-debt/daemon-alert-speaker.md)** — the Pi's own
   alert speaker (`Audio_Enabled`): always English, ignores the display flags, no queue; left
   as it is.
+- **[tech-debt/voice-off-alert-sound.md](tech-debt/voice-off-alert-sound.md)** — safety: the
+  display plays the sound of an alert unless the bridge key `voice_tts` says that rbvoice speaks it
+  (built); open: an rbvoice that crashes.
+- **[tech-debt/voice-ptt-availability.md](tech-debt/voice-ptt-availability.md)** — push to
+  talk is red and does nothing when voice recognition is off or rbvoice is not there, and the top
+  bar reads `INOP` when it is off (RBP-001-30, built).
 - **[tech-debt/glide-landable-fields.md](tech-debt/glide-landable-fields.md)** — landable
   fields for glide help: what `db.airfields.json` holds (measured), the gaps, candidate
   sources and licences, how data would get in, filters, and the recommended order.

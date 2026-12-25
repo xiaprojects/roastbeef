@@ -1,7 +1,8 @@
 """The voice plate on the knob helper, through the real key paths.
 
-docs/tech-debt/keypad-page-navigation.md 3.4: PRIMARIO, SECONDARIO, DISPLAY (the name this display
-answers to), then Enable Audio; TAP is a touch on the button.
+docs/tech-debt/keypad-page-navigation.md 3.4: PUSH TO TALK, WAKE WORD, PRIMARIO, SECONDARIO,
+DISPLAY (the name this display answers to), then Enable Audio; TAP is a touch on the button.
+PUSH TO TALK is red and does nothing while no voice recognition runs (rb-platform RBP-001-30).
 """
 
 import sys
@@ -11,29 +12,73 @@ from plates import Result
 
 READY = "[ui-view] [data-keypad]"
 STORE = "[localStorage.getItem('displayName'), localStorage.getItem('Display_Audio_Enabled')]"
-WANT = ["PRIMARIO", "SECONDARIO", "DISPLAY", "Enable Audio"]
+WANT = ["PUSH TO TALK", "WAKE WORD ON", "PRIMARIO", "SECONDARIO", "DISPLAY", "Enable Audio"]
+BRIDGE_ON = {"voice_recognition": 1, "voice_tts": 1, "voice_wakeword": 1, "voice_trigger": 0}
+BUTTONS = """[...document.querySelectorAll('[ui-view] [data-keypad]')].slice(0, 2)
+    .map(e => [e.textContent.trim(), ['btn-danger', 'btn-primary', 'btn-success', 'btn-info', 'btn-default']
+        .filter(c => e.classList.contains(c)).join(' ')])"""
+RED = [["PUSH TO TALK", "btn-danger"], ["WAKE WORD OFF", "btn-default"]]
+READY_TO_TALK = [["PUSH TO TALK", "btn-primary"], ["WAKE WORD ON", "btn-info"]]
+
+
+def recognition_on(d):
+    d.srv.rest["/bridge/float"] = dict(BRIDGE_ON)
+
+
+def check_push_to_talk(res):
+    """Red and dead while nobody listens, as before otherwise: the bridge at load, then its socket."""
+    for label, bridge, want, posts in (
+            ("recognition on", BRIDGE_ON, READY_TO_TALK, 2),
+            ("recognition off", dict(BRIDGE_ON, voice_recognition=0, voice_wakeword=0), RED, 0),
+            ("recognition off, a press left on the bridge",
+             dict(BRIDGE_ON, voice_recognition=0, voice_trigger=1), RED, 0),
+            ("an rbvoice from before the key", {"voice_wakeword": 1, "voice_trigger": 0}, READY_TO_TALK, 2),
+            ("no rbvoice", {}, RED, 0)):
+        d = kt.boot(setup=lambda d: d.srv.rest.update({"/bridge/float": dict(bridge)}))
+        try:
+            kt.route(d, "voice", READY, len(WANT))
+            got = d.page.eval(BUTTONS)
+            res.check(got == want, "%s: the two buttons" % label, got)
+            d.page.eval("""window.voicePosts = 0; (() => { const send = XMLHttpRequest.prototype.send;
+                XMLHttpRequest.prototype.send = function (b) { if (b) window.voicePosts++; return send.call(this, b); }; })()""")
+            for n in (0, 1):
+                d.page.eval("document.querySelectorAll('[ui-view] [data-keypad]')[%d].click()" % n)
+            d.page.pump(0.3)
+            got = d.page.eval("window.voicePosts")
+            res.check(got == posts, "%s: a press writes to the bridge %d times" % (label, posts), got)
+            if label == "recognition on":
+                for value, colour in ((0, "btn-danger"), (1, "btn-primary")):
+                    d.srv.push("/bridge/float/ws", dict(BRIDGE_ON, voice_recognition=value))
+                    d.page.pump(0.4)
+                    got = d.page.eval(BUTTONS)[0]
+                    res.check(got == ["PUSH TO TALK", colour],
+                              "voice_recognition turns %d with the page open" % value, got)
+            res.check(not kt.errors(d, "voice"), "%s: no JS error" % label, kt.errors(d, "voice")[:3])
+        finally:
+            kt.close(d)
 
 
 def main():
     res = Result()
-    d = kt.boot()
+    check_push_to_talk(res)
+    d = kt.boot(setup=recognition_on)
     try:
         d.page.eval("localStorage.removeItem('displayName'); localStorage.removeItem('Display_Audio_Enabled')")
-        kt.route(d, "voice", READY, 4)
+        kt.route(d, "voice", READY, len(WANT))
         kt.check_entry(d, res, "voice", lambda: d.page.eval(STORE))
         kt.check_walk(d, res, "voice", WANT, plate="voice")
         kt.check_socket(d, res, "voice")
         got = []
-        for k, value in ((1, "secondario"), (2, "display"), (0, "primario")):
+        for k, value in ((3, "secondario"), (4, "display"), (2, "primario")):
             kt.go_to(d, k)
             d.key(kt.TAP)
             got.append(d.page.eval(STORE)[0])
         res.check(got == ["secondario", "display", "primario"], "TAP on a name sets it", got)
-        kt.go_to(d, 3)
+        kt.go_to(d, 5)
         d.key(kt.TAP)
         res.check(d.page.eval(STORE)[1] == "true", "TAP on Enable Audio enables it", d.page.eval(STORE))
         d.page.eval("localStorage.removeItem('displayName')")
-        d.page.eval("document.querySelectorAll('[ui-view] [data-keypad]')[1].click()")
+        d.page.eval("document.querySelectorAll('[ui-view] [data-keypad]')[3].click()")
         res.check(d.page.eval(STORE)[0] == "secondario", "as a touch does", d.page.eval(STORE))
         kt.check_return(d, res, "voice", "voice", READY)
         res.check(not kt.errors(d, "voice"), "no JS error", kt.errors(d, "voice")[:3])
@@ -41,9 +86,9 @@ def main():
     finally:
         kt.close(d)
     for width, height in kt.PANELS:
-        d = kt.boot((width, height))
+        d = kt.boot((width, height), setup=recognition_on)
         try:
-            kt.route(d, "voice", READY, 4)
+            kt.route(d, "voice", READY, len(WANT))
             kt.check_glass(d, res, "voice", width, height)
         finally:
             kt.close(d)

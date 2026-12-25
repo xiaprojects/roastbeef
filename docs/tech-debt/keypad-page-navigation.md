@@ -229,7 +229,7 @@ L = Landscape, P = Portrait). It matters because of finding F1.
 | 21 | `#/alerts` | `plates/alerts.html` | `AlertsCtrl` | L P | row = replay sound |
 | 22 | `#/charts` | `plates/charts.html` | `ChartsCtrl` | L P | chart `<select>`, KML, GPX, CSV, download |
 | 23 | `#/switchboard` | `plates/switchboard.html` | `SwitchboardCtrl` | S L P | tile = `sendCommand($index)` |
-| 24 | `#/voice` | `plates/voice.html` | `VoiceCtrl` | S L P | 3 name buttons, Enable Audio |
+| 24 | `#/voice` | `plates/voice.html` | `VoiceCtrl` | S L P | PUSH TO TALK, WAKE WORD, 3 name buttons, Enable Audio |
 | 25 | `#/map` | `plates/map.html` | `MapCtrl` | S L P | map gestures only |
 | 26 | `#/radar` | `plates/radar.html` | `RadarCtrl` | S L P | none in the template |
 | 27 | `#/resources` | `plates/resources.html` | `ResourcesCtrl` | S L P | thumbnail = zoom, zoom = back |

@@ -1,9 +1,12 @@
 # 3. EFIS heading used while wrong
 
-**Found in the 2026-12-12 log. Safety. Not built.**
+**Found in the 2026-12-12 log. Safety. Open, re-checked 2026-12-24.** Narrower than on the flight:
+`AHRSMagHeading` now comes only from the internal magnetometer or a serial source
+(RB-HLR-ATT-480), never from `NETWORK`. But `writeNetworkAttitude()` still publishes the EFIS
+`heading_deg` as `AHRSGyroHeading` with a range check only (RB-HLR-ATT-440).
 
 ## What happened
-On a `NETWORK` fail-over, `networkAttitudeNow()` (`main/attitudesource.go:241`) takes the
+On a `NETWORK` fail-over, `networkAttitudeNow()` (`main/attitudesource.go`) takes the
 EFIS `heading_deg` as a valid heading. That heading comes from RB's own magnetometer through
 mag-can-bridge. With the RB magnetometer unplugged, the G5 heading drifted freely:
 

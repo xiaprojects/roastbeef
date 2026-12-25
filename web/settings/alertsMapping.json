@@ -37,7 +37,7 @@
       "Sound": "EVENT_TYPE_SYSTEM_DANGER_SDR"
     },
     {
-      "Text": "EVENT_TYPE_SYSTEM_DANGER_SETTINGS",
+      "Text": "Error on the storage or settings",
       "Id": "EVENT_TYPE_SYSTEM_DANGER_SETTINGS",
       "Icon": "danger",
       "Sound": "EVENT_TYPE_SYSTEM_DANGER_SETTINGS"

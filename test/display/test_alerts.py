@@ -316,12 +316,13 @@ def check_alert_replay(res, label, width, height):
 
 # Covers: RB-HLR-ALR-350
 def check_alert_tts_sound(res, label, width, height):
-    """One speaker per alert: an alert rbvoice speaks (Tts not empty) plays its sound in this
-    browser only with Display_Audio_Alerts_WithTts_Enabled, off by default."""
+    """One speaker per alert: while rbvoice is known to speak (voice_tts on the bridge), an alert
+    with a Tts plays its sound in this browser only with Display_Audio_Alerts_WithTts_Enabled, off by default."""
     oil = listed(15000000, EMS_RED, "OILAVG red 125", active=True, seconds=10)
 
     with Display(window="%d,%d" % (width, height)) as d:
         d.srv.rest["/getAlerts"] = [dict(oil, Tts="Pericolo")]
+        d.srv.rest["/bridge/float"] = {"voice_tts": 1, "voice_wakeword": 1}
         boot(d, width, height)
         d.show("attitude", "#attitude-rollpitch", timeout=20)
 
@@ -362,6 +363,25 @@ def check_alert_tts_sound(res, label, width, height):
         shown, src = sound({"Tts": "Pericolo"})
         res.check(shown and src is None,
                   "%s flag on but Alert Sounds off: no sound" % label, (shown, src))
+
+        # Nobody is known to speak: the sound plays, whatever the Tts
+        flags("true", None)
+        for bridge, want in (({"voice_tts": 0, "voice_wakeword": 1}, red),
+                             ({"voice_tts": 1}, None),
+                             ({"vor_bearing": 12.0}, red),
+                             ({"voice_wakeword": 0}, None)):  # an rbvoice from before voice_tts
+            d.srv.push("/bridge/float/ws", bridge)
+            d.page.pump(0.3)
+            shown, src = sound({"Tts": "Pericolo"})
+            res.check(shown and src == want, "%s with Tts, bridge %s: %s" % (label, bridge, "sound" if want else "no sound"),
+                      (shown, src))
+        flags("false", None)
+        d.srv.push("/bridge/float/ws", {"voice_tts": 0})
+        d.page.pump(0.3)
+        shown, src = sound({"Tts": "Pericolo"})
+        res.check(shown and src is None, "%s voice off but Alert Sounds off: no sound" % label, (shown, src))
+        d.srv.push("/bridge/float/ws", {"voice_tts": 1})
+        d.page.pump(0.3)
 
         # The replay of an alert that comes back follows the same rule
         flags("true", None)

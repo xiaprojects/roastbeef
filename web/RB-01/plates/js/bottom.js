@@ -166,16 +166,20 @@ const TOP_BAR_VOICE_THINKING_MAX_SECONDS = 35;
 
 /**
  * barVoice: the state of the voice recognition (rbvoice) as the bar shows it
- * @param {*} voice - wakeWord and trigger: the bridge keys voice_wakeword and voice_trigger,
+ * @param {*} voice - recognition, wakeWord and trigger: the bridge keys voice_recognition, voice_wakeword and voice_trigger,
  *                    undefined until rbvoice publishes them; speakingUntil, thinkingUntil and answerUntil:
  *                    Date.now() limits
  * @param {*} now - Date.now()
- * @returns ANSW while the reply is spoken, SPEAK while the pilot speaks, THINK while rb-llm prepares
+ * @returns INOP with the recognition off or failed (voice_recognition 0), whatever else is set;
+ *          ANSW while the reply is spoken, SPEAK while the pilot speaks, THINK while rb-llm prepares
  *          an answer (rbvoice keeps listening meanwhile, so SPEAK wins), LISTNG while rbvoice
  *          listens (wake word on, or after a push to talk), MNUAL when it waits for a push to talk,
  *          BAR_NO_DATA before rbvoice has published its keys
  */
 function barVoice(voice, now) {
+    if (voice.recognition === false) {
+        return "INOP";
+    }
     if (now < voice.answerUntil) {
         return "ANSW";
     }
@@ -202,7 +206,7 @@ function TopBarCtrl($scope, $interval, $http) {
     var trafficHeard = {}; // Icao_addr to the Date.now() it was last heard
     var alertsList = $scope.alertsList; // The last list of AlertsService, undefined until the first
     // rbvoice: the bridge keys and how long the pilot's speech and the spoken reply last, barVoice()
-    const voice = { wakeWord: undefined, trigger: undefined, speakingUntil: 0, thinkingUntil: 0, answerUntil: 0 };
+    const voice = { recognition: undefined, wakeWord: undefined, trigger: undefined, speakingUntil: 0, thinkingUntil: 0, answerUntil: 0 };
     // Date.now() of the last frame of each stream, and the slots that go to BAR_NO_DATA when it stops
     const streams = {
         situation: { time: 0, seconds: TOP_BAR_STALE_SECONDS, slots: ["wind", "speed", "track", "gmax", "alt"] },
@@ -262,9 +266,14 @@ function TopBarCtrl($scope, $interval, $http) {
         $scope.values.traffic = String(Object.keys(trafficHeard).length);
     }
 
-    // The rbvoice keys of the addons bridge (rbvoice bridge.py); false when the frame has neither
+    // The rbvoice keys of the addons bridge (rbvoice bridge.py); false when the frame has none
     function voiceBridge(bridge) {
         var found = false;
+        // Missing from an rbvoice older than the key, which always runs the recognition
+        if (typeof bridge.voice_recognition === "number") {
+            voice.recognition = bridge.voice_recognition >= 0.5;
+            found = true;
+        }
         if (typeof bridge.voice_wakeword === "number") {
             voice.wakeWord = bridge.voice_wakeword >= 0.5;
             found = true;

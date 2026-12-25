@@ -14,8 +14,16 @@ BUILDINFO=-ldflags "$(LFLAGS)"
 BUILDINFO_STATIC=-ldflags "-extldflags -static $(LFLAGS)"
 PLATFORMDEPENDENT=fancontrol
 
+# RB Simulator build (github.com/xiaprojects/rbsimulator): the same daemon plus the
+# simulator input in main/siminput*.go (//go:build rbsim). A bench/simulator binary,
+# never for an aircraft, so it is in none of all, dpkg or check. The "-SIM" suffix
+# has no 'r' or 'b', so the GDL90 version parse in gen_gdl90.go reads it as before.
+SIM_LFLAGS=-X main.stratuxVersion=$(VERSIONSTR)-SIM -X main.stratuxBuild=$(GITSHA)$(GITDIRTY)
+BUILDINFO_SIM=-tags rbsim -ldflags "$(SIM_LFLAGS)"
+
 ifeq ($(debug),true)
 	BUILDINFO := -gcflags '-N -l' $(BUILDINFO)
+	BUILDINFO_SIM := -gcflags '-N -l' $(BUILDINFO_SIM)
 endif
 
 ifeq ($(ARCH),arm64)
@@ -33,6 +41,9 @@ stratuxrun: main/*.go common/*.go libdump978.so
 
 fancontrol: fancontrol_main/*.go common/*.go
 	go build $(BUILDINFO) -o fancontrol -p 4 ./fancontrol_main/
+
+stratuxrun-sim: main/*.go common/*.go libdump978.so
+	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go build $(BUILDINFO_SIM) -o stratuxrun-sim ./main/
 
 xdump1090:
 	cd dump1090 && make BLADERF=no
@@ -64,6 +75,14 @@ check: libdump978.so
 	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go test $(GOPKGS)
 	./scripts/provenance.sh --verify docs/certification/provenance.md
 	./scripts/trace.py --check
+
+# The simulator build's gate: vet and test main/ with the rbsim tag on, so the
+# simulator files are checked together with the daemon code they plug into.
+# Not part of check: CI builds and tests the flight daemon only.
+.PHONY: check-sim
+check-sim: libdump978.so
+	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go vet -stdmethods=false -tags rbsim ./main/
+	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go test -tags rbsim ./main/
 
 www:
 	make -C web
@@ -104,6 +123,7 @@ optinstall: www ogn/ddb.json
 	chmod 744 $(STRATUX_HOME)/bin/stratux-pre-start.sh
 	cp -f debian/stratux-wifi.sh $(STRATUX_HOME)/bin/
 	cp -f debian/sdr-tool.sh $(STRATUX_HOME)/bin/
+	cp -f debian/rb-internet-passthrough.sh $(STRATUX_HOME)/bin/
 	chmod 755 $(STRATUX_HOME)/bin/*
 
 	# Config templates
@@ -177,7 +197,7 @@ dpkg: all prep_dpkg wwwdpkg ogn/ddb.json optinstall_dpkg
 	mv -f $(DEBPKG_BASE)/../stratux.deb ./stratux-$(VERSIONSTR)-$(ARCH).deb
 
 clean:
-	rm -f stratuxrun libdump978.so fancontrol ahrs_approx *.deb
+	rm -f stratuxrun stratuxrun-sim libdump978.so fancontrol ahrs_approx *.deb
 	cd dump1090 && make clean
 	cd dump978 && make clean
 	cd rtl-ais && make clean
