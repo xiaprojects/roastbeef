@@ -25,7 +25,8 @@ on real hardware. `GOWORK=off make check` is green.
 | GY-85 | magnetometer optional; identifies all chips before writing | `sensors/gy85.go` |
 | ITG3205 + ADXL345 on separate boards | built through the GY-85 driver, ITG at `0x68`/`0x69`, ADXL345 at `0x53`/`0x1D` | `sensors/gy85.go` |
 | QMC5883L, MMC5883MA (and HMC5883L, QMC5883P) | built, paired with any IMU without a magnetometer | `sensors/mag*.go`, `sensors/composite.go` |
-| ICM-20948 | unchanged (already supported) | – |
+| ICM-20948 | gyro and accelerometer unchanged (already supported). Magnetometer (AK09916) read, in µT, from the first release with the new goflying drivers (xiaprojects/goflying#13, after goflying v1.2.2); earlier drivers left it off. Not yet checked on hardware | `sensors/icm20948.go` |
+| MPU-9250 / 9255 magnetometer (AK8963) | in µT on the accelerometer's axes from the same release; needs the identity mapping and a new calibration ([sensors.md](../hardware/sensors.md#known-board-orientations)). Not yet checked on hardware | `sensors/mpu9250.go` |
 | BME680 | unchanged; BME280 humidity now used too | `sensors/bmp280.go`, `main/humidity.go` |
 | ENS160 | unchanged (already supported) | – |
 | GY-45, MMA8451, ADXL345 without a gyro | **postponed** | see below |
@@ -64,7 +65,7 @@ sample, and a spike in the field magnitude are rejected (RB-HLR-ATT-310, -312, -
 | 14 | **QMC5883L** | magnetometer | ❌ not supported | The GY-85 driver expects the QMC5883P; the L has another address (`0x0D`) and register map | 3 | S |
 | 15 | **MMC5883MA** | magnetometer | ❌ not supported | No driver (`0x30`, product ID `0x0C` in reg `0x2F`); needs SET/RESET handling | 3 | M |
 | 16 | **BMI055** | gyro + accel, two dies | ❌ not supported | Same gyro as the BMI088 (`0x0F`); accel answers `0xFA` at `0x18`/`0x19` | 2 (with 5) | S after 5 |
-| 17 | **ICM-20948** | 9-axis | ✅ supported | Magnetometer AK09916 read | – | – |
+| 17 | **ICM-20948** | 9-axis | ✅ supported | Its magnetometer (AK09916) was thought to be read, but the driver left it off. Read from the release with the new goflying drivers, see the build status above | – | – |
 | 18 | **BHI260** | sensor hub with own fusion | ❌ not supported | Needs a Bosch firmware image uploaded at every boot; its default address `0x28` is the MS4525DO pitot sensor's | out (see below) | L |
 | 19 | **BME680** | baro + humidity + gas | ✅ supported | BME688 too | – | – |
 | 20 | **ENS160** | air quality | ✅ supported | Not AHRS or baro: air-quality addon and alerts, see [sensors.md](../hardware/sensors.md#air-quality-sensor) | – | – |

@@ -13,6 +13,13 @@ Which chips are still to come, and why, is in
 > A 0-5 star reliability vote for each chip and the recommended combinations are in
 > [Reliability rating for builders](#reliability-rating-for-builders).
 
+> **MPU-9250/9255 and ICM-20948 magnetometers:** from the first release with the new goflying
+> drivers (xiaprojects/goflying#13, after goflying v1.2.2) both are read in µT, on the
+> accelerometer's axes. Before that, the ICM-20948's AK09916 was not read and the AK8963's
+> values were wrong. The new drivers are not yet checked on real hardware. A unit that is
+> updated needs a new axis mapping and a new calibration: see
+> [sensors.md](sensors.md#known-board-orientations).
+
 ## Where the daemon looks
 
 - **Bus:** I²C bus 1, then bus 0 if bus 1 finds nothing.
@@ -34,7 +41,7 @@ addresses of their own, `0x6B` and `0x6A`, probed last; no other chip is looked 
 
 | Chip | Board names | Gyro + accel | Magnetometer | Chip ID | Addresses | Driver |
 |---|---|---|---|---|---|---|
-| **ICM-20948** (TDK InvenSense) | SparkFun / Adafruit ICM-20948 | yes | AK09916 inside | `0xEA` in reg `0x00` | `0x68`, `0x69` | `sensors/icm20948.go` |
+| **ICM-20948** (TDK InvenSense) | SparkFun / Adafruit ICM-20948 | yes | AK09916 inside, read from the release with the new drivers | `0xEA` in reg `0x00` | `0x68`, `0x69` | `sensors/icm20948.go` |
 | **MPU-9250** | GY-9250, GY-91 | yes | AK8963 inside | `0x71` in reg `0x75` | `0x68`, `0x69` | `sensors/mpu9250.go` |
 | **MPU-9255** | GY-9255 | yes | AK8963 inside | `0x73` in reg `0x75` | `0x68`, `0x69` | `sensors/mpu9250.go` |
 | **MPU-6500** | GY-6500, some GY-91 | yes | none: standalone one if found | `0x70` in reg `0x75` | `0x68`, `0x69` | `sensors/mpu9250.go` |
@@ -98,8 +105,8 @@ to a chip that is not its own.
 They are tried in the order of the table. The LIS3MDL comes after the HMC5883L, which
 shares `0x1E`: the HMC5883L probe reads `0x0A`–`0x0C`, which on a LIS3MDL is never "H43".
 
-Fields are in µT, like the MPU, ICM-20948 and BMX160 drivers. The GY-85's own QMC5883P
-stays in mGauss, as before.
+Fields are in µT, like the BMX160 driver and, from the release with the new goflying drivers,
+the MPU and ICM-20948 ones. The GY-85's own QMC5883P stays in mGauss, as before.
 
 A suspended BMM150 reads `0x00` in both its power and chip ID registers. Only a chip that
 reads zero in both is powered to look for the ID, and its power register is written back
@@ -199,10 +206,10 @@ scripted-bus tests only. A high star count does not make a chip proven in RB.
 | **LIS3MDL** (standalone) | ★★★★☆ | Current ST part, run in its lowest-noise (ultra-high-performance) mode, genuine on Pololu boards. No SET/RESET pulse in the driver, so its offset drift with temperature is left to the calibration. | *new 2026-12-23*: scripted bus only |
 | **QMC5883P** (GY-85 board, standalone) | ★★★☆☆ | Current QST part. On I-RVDX the compass was clean to ±3-4° once calibrated in flight. The spikes seen on 2026-11-28 came from bus corruption, not from the chip. | **flown on I-RVDX** |
 | **BMM150** (standalone or in BMX160) | ★★★☆☆ | Bosch Hall sensor: noisier than AMR, needs trim compensation (done in the driver). | *new*: scripted bus only |
-| **AK09916** (in ICM-20948) | ★★★☆☆ | Good sensor. Rated down for the shared placement described under ICM-20948. | supported before 12-09; no flight record |
+| **AK09916** (in ICM-20948) | ★★★☆☆ | Good sensor. Rated down for the shared placement described under ICM-20948. | not read before the new goflying drivers; not yet checked on hardware with them; no flight record |
 | **QMC5883L** | ★★☆☆☆ | Low-cost HMC5883L replacement, often sold labelled "HMC5883L". Larger temperature drift. | *new*: scripted bus only |
 | **HMC5883L** | ★★☆☆☆ | Good genuine chip, but Honeywell discontinued it: almost every board sold under this name carries a QMC5883L. | *new*: scripted bus only |
-| **AK8963** (in MPU-9250/9255) | ★★☆☆☆ | Follows the MPU-9250: end of life, clones, shared placement. | as MPU-9250; **bench 2026-12-14: GY-91 heading working** |
+| **AK8963** (in MPU-9250/9255) | ★★☆☆☆ | Follows the MPU-9250: end of life, clones, shared placement. | as MPU-9250; bench 2026-12-14: GY-91 heading working **with the old driver**; not yet checked on hardware with the new one |
 
 Whatever chip is used, magnetic heading depends more on **where** the sensor sits than on
 the chip. On I-RVDX, comparing the ground and in-flight calibrations of 2026-10-25 showed

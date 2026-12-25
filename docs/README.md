@@ -150,6 +150,12 @@ re-verify before acting.
   upload, with costs and acceptance checks.
 - **[tech-debt/internet-passthrough.md](tech-debt/internet-passthrough.md)** — internet
   passthrough Yes/No: the `rb-internet-passthrough.sh` step built so far, and what is missing.
+- **[tech-debt/upstream-pr-fixes.md](tech-debt/upstream-pr-fixes.md)** — to do soon: four fixes
+  from the open Stratux pull requests (Ping/Pong empty line, safe settings save, SoftRF echoes,
+  BLE write channel for XCSoar), and why the rest is not merged.
+- **[tech-debt/dynon-d180-ems.md](tech-debt/dynon-d180-ems.md)** — plan: engine data from a Dynon
+  FlightDEK-D180 over RS-232: frame format, wiring, the work, open questions. Replaces the
+  removed `EMSDrivers/` prototype.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 

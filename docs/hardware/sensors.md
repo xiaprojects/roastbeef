@@ -254,23 +254,40 @@ else - envelope, `Offset`, `SensorQuaternion` - is per-aircraft and must be reca
 | Board | Magnetometer | Driver | `MagAxisMapping` X / Y / Z |
 |---|---|---|---|
 | GY-85 | QMC5883P | `sensors/gy85.go` | `{0,1,0}` `{-1,0,0}` `{0,0,1}` (-90 deg yaw) |
-| GY-91 | AK8963, inside the MPU-9250 | `sensors/mpu9250.go` | `{0,1,0}` `{1,0,0}` `{0,0,-1}` |
+| GY-91 | AK8963, inside the MPU-9250 | `sensors/mpu9250.go` | `{1,0,0}` `{0,1,0}` `{0,0,1}` (identity) |
+| ICM-20948 boards | AK09916, inside the ICM-20948 | `sensors/icm20948.go` | `{1,0,0}` `{0,1,0}` `{0,0,1}` (identity) |
 
-Note the two are **not** related by a rotation: the GY-91's Z is inverted with respect to the
-accelerometer where the GY-85's is not. Nothing about one board's alignment carries over to
-the other - copying a `MagAxisMapping` between them puts the field 164 degrees from where it
-physically points, which is what a wrong mapping looks like when you check it (see the vector
-test below). Both entries were confirmed against a known heading and, for the GY-91, against
-a 360 degree rotating plate over 12 hours.
+**The GY-91 and ICM-20948 rows hold from the first release with the new goflying magnetometer
+drivers** (xiaprojects/goflying#13, after goflying v1.2.2). These drivers give the field in µT
+and turn it onto the accelerometer's axes themselves, so there is nothing left for the mapping
+to do. This has been checked in simulation and with driver tests, not yet on real hardware:
+compare the heading with a known reference before relying on it.
+
+In earlier releases the GY-91 row was `{0,1,0}` `{1,0,0}` `{0,0,-1}`, and the ICM-20948's
+magnetometer was not read at all. With the new drivers the old GY-91 rows turn the axes a
+second time. A calibration made with the old driver does not fit either, because the scale
+has changed. The heading is then wrong and **no alert says so**.
+
+**When updating a unit that uses one of these two magnetometers, set the identity rows and
+calibrate again.** Do the same on a new installation: the shipped image still has the old
+GY-91 rows and an example calibration. `POST /setSettings` takes the rows and realigns the
+compass at once, without a new cage:
+
+```sh
+curl -X POST http://192.168.10.1/setSettings \
+    -d '{"MagAxisMappingX":[1,0,0],"MagAxisMappingY":[0,1,0],"MagAxisMappingZ":[0,0,1]}'
+```
+
+On any other board, set that board's own rows before trusting the compass. Rows do not carry
+over from one board to another: the GY-85's on a GY-91 turn the field by 90 degrees, and the
+heading with it. The GY-85 row was confirmed against a known heading.
 
 GY-91 boards report a range of WHO_AM_I values, including `0x75` on recent batches; all of
-them route to the MPU-9250 driver (`main/sensors.go`), which passes the AK8963 axes through
-untouched apart from the optional soft-iron matrix in `/etc/mpu9250cal.json` (identity by
-default).
-
-The shipped image defaults to the GY-91 rows, since only one set can be the default. On any
-other board the mapping has to be set before the compass means anything - a wrong one does not
-read "a bit off", it reads nearly backwards.
+them route to the MPU-9250 driver (`main/sensors.go`). Boards that report
+`0x71` or `0x73` use their AK8963. The others use a standalone magnetometer if one is found,
+with that magnetometer's own rows and calibration.
+The new driver applies the AK8963's factory gains and no longer reads `/etc/mpu9250cal.json`,
+so a soft-iron matrix stored there has no effect.
 
 **Magnetometer noise differs markedly between these boards.** On the reference installations,
 parked and with the engine off:
@@ -285,6 +302,9 @@ Roughly ten times noisier on the GY-91, with the IMU on the same board quiet (at
 smoother absorbs most of it - but expect a couple of degrees of jitter, and do not read a
 small heading disagreement on a GY-91 as a calibration error. The GY-91 showed no drift with
 `AHRSTemperature` over 12 hours of continuous testing.
+
+The GY-91 figures were measured with the old driver, in its counts. They cannot be converted
+to µT and have not been measured again with the new one.
 
 **GY85 / QMC5883P note.** The QMC5883P's axes are right-handed relative to the ADXL345 on
 the same board; the die sits at a -90 degree yaw, `MagAxisMapping = {0,1,0},{-1,0,0},{0,0,1}`.
@@ -314,17 +334,19 @@ one leaves tens or hundreds. That is a far sharper test than comparing headings,
 uses the vertical component too, and it needs no flying. It will not give you the envelope or
 the final `Offset` - for those you still need the sweep and the flight below.
 
-**Calibrate with banked circles or from a flight, not from a turn on the apron.** A level circle does
-not show Z, and STOP & STORE refuses it. It wants a full circle level, one banked 45° right and one
-45° left, by hand or in flight, and fits an ellipsoid to them (`MagCollector`, `common/magcal.go`).
-The field next to a hangar is not the field in flight, and a calibration silently breaks whenever
-the driver's scale factor changes. The most thorough way: record a normal flight with the datalog on (banks and
+**Calibrate from a flight, not from a turn on the apron.** The min/max envelope collected
+while taxiing a circle is a poor calibration: Z never sweeps its range, the field next to a
+hangar is not the field in flight, the smoothed extremes clip, and it silently breaks whenever
+the driver's scale factor changes. Record a normal flight with the datalog on (banks and
 pitch changes are what make it work), then:
 
 ```sh
 ./test/magnetometer_check -flightlog flightlog-YYYYMMDDhhmmss.NNNN.sqlite \
     -sensorq w,x,y,z        # SensorQuaternion from GET /getSettings
 ```
+
+For a GY-91 or ICM-20948, use a flight recorded after the update to the new drivers: an older
+recording holds the old driver's values, and a calibration fitted to it is wrong.
 
 It fits an ellipsoid to the raw samples (`common.FitMagEllipsoid`), reports the soft-iron
 residual as the spread of |m|, scores every axis mapping against the GPS track, then refines
@@ -345,7 +367,7 @@ with a fading trail, the stored calibration envelope (green: the unit sphere in 
 mode, the ellipsoid in counts in RAW mode) and the bounds seen since the plate was opened
 (yellow). A good calibration keeps the trail on the green sphere at |m| ≈ 1 at any attitude;
 hard iron shows as an off-centre trail, a wrong axis scale as an ellipse. CALIBRATE / STOP &
-STORE drive the daemon's calibration (`POST /magnetometer/calibrate`). It uses the Three.js already
+STORE drive the daemon's min/max envelope over `/magnetometer`. It uses the Three.js already
 bundled for the synthetic vision, so it works with no network.
 
 Validate the pipeline with the standalone tool (`make -C test`):
