@@ -722,6 +722,10 @@ func sensorAttitudeSender() {
 		magBad  int
 		// magCheck decides whether each magnetometer sample is a field.
 		magCheck magGate
+		// magFirst: the next accepted sample is the first of this connection. The low
+		// pass starts from it, not from the X, Y, Z of the settings, which would drag
+		// the envelope of a calibration started right after.
+		magFirst bool
 		// imu-read is up, raised when the IMU was given up on.
 		imuAlerted bool
 	)
@@ -788,6 +792,7 @@ func sensorAttitudeSender() {
 
 		failNum = 0
 		magCheck = magGate{} // a new connection may be a different magnetometer
+		magFirst = true
 		resetMagHealth()     // and the sensors addon must not show the old one's verdicts
 		<-timer.C
 		time.Sleep(950 * time.Millisecond)
@@ -961,12 +966,15 @@ func sensorAttitudeSender() {
 			} else {
 				MagnetometerDataMutex.Lock()
 				magnetometerLpf := 7
+				if magFirst {
+					magnetometerLpf, magFirst = 0, false
+				}
 				magnetometerLpfd := magnetometerLpf + 1
 				mySituation.Magnetometer.X = (mySituation.Magnetometer.X*float64(magnetometerLpf) + m.M1) / float64(magnetometerLpfd)
 				mySituation.Magnetometer.Y = (mySituation.Magnetometer.Y*float64(magnetometerLpf) + m.M2) / float64(magnetometerLpfd)
 				mySituation.Magnetometer.Z = (mySituation.Magnetometer.Z*float64(magnetometerLpf) + m.M3) / float64(magnetometerLpfd)
 
-				if(mySituation.Magnetometer.Calibrating == true){
+				if mySituation.Magnetometer.Calibrating || mySituation.Magnetometer.AutoCal {
 					if(mySituation.Magnetometer.MagMaxX<mySituation.Magnetometer.X){
 						mySituation.Magnetometer.MagMaxX=mySituation.Magnetometer.X
 					}
@@ -1010,6 +1018,7 @@ func sensorAttitudeSender() {
 			// The compass below wants the raw sample; the Kalman engine wants
 			// the calibrated field in uT, referenced to the local field.
 			magRaw := [3]float64{m.M1, m.M2, m.M3}
+			magUsable := m.MValid // of the compass: kalmanMagnetometer below has its own conditions
 			if engine == "kalman" && m.MValid {
 				ok := false
 				if field, known := kfield.update(s); known {
@@ -1056,8 +1065,9 @@ func sensorAttitudeSender() {
 				}
 				// Hold the previous heading when the sample is unusable, rather
 				// than feeding a rejected vector into the smoother.
-				if m.MValid {
+				if magUsable {
 					MagnetometerDataMutex.Lock()
+					if mySituation.MagBody.Valid {
 					magHeading := HeadingFromMag(pitch/ahrs.Deg,
 						roll/ahrs.Deg,
 						magRaw[0],
@@ -1070,7 +1080,12 @@ func sensorAttitudeSender() {
 						true,
 						internalMagHeading)
 					mySituation.Magnetometer.Heading = magHeading
-					setInternalHeadingLocked(magHeading, mySituation.MagBody.Valid, t)
+					setInternalHeadingLocked(magHeading, true, t)
+					} else {
+						// No calibration, or one in progress (RB-HLR-HDG-090)
+						mySituation.Magnetometer.Heading = ahrs.Invalid
+						invalidateInternalHeadingLocked()
+					}
 					MagnetometerDataMutex.Unlock()
 				} else if magBad >= magFailReads {
 					// mag-sensor-read is up: the held heading is no longer one.
@@ -1263,6 +1278,9 @@ func magBodyField() MagBodyData {
 			field, _ = common.GeomagneticDipole(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude))
 		}
 	}
+	if !md.calibrated() {
+		return MagBodyData{} // RB-HLR-HDG-090
+	}
 	x, y, z, ok := common.BodyFieldFromMag(md.X, md.Y, md.Z,
 		md.MagMinX, md.MagMaxX, md.MagMinY, md.MagMaxY, md.MagMinZ, md.MagMaxZ,
 		globalSettings.MagSensorQuaternion, field)
@@ -1283,7 +1301,7 @@ func kalmanMagnetometer(m1, m2, m3, field float64) (x, y, z float64, ok bool) {
 	MagnetometerDataMutex.Lock()
 	md := mySituation.Magnetometer
 	MagnetometerDataMutex.Unlock()
-	if md.Calibrating || md.MagMaxX <= md.MagMinX || md.MagMaxY <= md.MagMinY || md.MagMaxZ <= md.MagMinZ {
+	if !md.settled() {
 		return 0, 0, 0, false
 	}
 	cx, cy, cz := common.CalibrateFromMag(m1, m2, m3,

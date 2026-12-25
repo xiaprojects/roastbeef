@@ -38,9 +38,11 @@
 	2) You shall repeat this procedure during winter and during summer
 	3) You shall validate your calibration everytime you start a new flight
 
-	How to calibrate:
-	1) Reset calibration values:
-	curl -X DELETE http://localhost/magnetometer
+	How to calibrate: the magnetometer page of RB-01, or its POST
+	/magnetometer/calibrate (main/magcalibration.go). By hand, with the envelope
+	from elsewhere:
+	1) Start collecting:
+	curl -X POST http://localhost/magnetometer/calibrate -d '{"Action":"start"}'
 	2) Check values are stable: Max~Min~Value
 	curl -X GET http://localhost/magnetometer
 	3) Rotate the aircraft for 360° (if you have convetional tailwheel you shall apply the alternative procedure)
@@ -95,7 +97,8 @@ type MagnetometerData struct {
 	Z           float64
 	Heading     float64
 	Offset      float64
-	Calibrating bool
+	Calibrating bool // a calibration is being collected: no heading (magcalibration.go)
+	AutoCal     bool // the finished envelope goes on growing
 }
 
 // MagBodyData is the calibrated magnetometer field in the aircraft body frame
@@ -117,13 +120,19 @@ func (p MagnetometerData) String() string {
 
 func (p *MagnetometerData) CalibrationReset() {
 	MagnetometerDataMutex.Lock()
+	p.resetEnvelope()
+	p.Calibrating, p.AutoCal = false, false
+	MagnetometerDataMutex.Unlock()
+}
+
+// resetEnvelope empties the envelope. The caller holds MagnetometerDataMutex.
+func (p *MagnetometerData) resetEnvelope() {
 	p.MagMaxX = -99999 // Magnetic Field Range
 	p.MagMaxY = -99999 // Magnetic Field Range
 	p.MagMaxZ = -99999 // Magnetic Field Range
 	p.MagMinX = 99999  // Magnetic Field Range
 	p.MagMinY = 99999  // Magnetic Field Range
 	p.MagMinZ = 99999  // Magnetic Field Range
-	MagnetometerDataMutex.Unlock()
 }
 
 // MagneticHeadingDeg computes a tilt-compensated magnetic heading (0..360 deg)

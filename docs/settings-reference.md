@@ -90,7 +90,7 @@ See [hardware/gps.md](hardware/gps.md) for autodetection and chip support.
 | `D` | [3]float64 | *Advanced.* IMU gyro zero-bias. |
 | `GyroCalibrated` | object | *Read-only.* When and at what IMU die temperature `D` was last calibrated (`POST /calibrateAHRS`). See **Calibration records** below. |
 | `AccelCalibrated` | object | *Read-only.* Same for `C` and `SensorQuaternion`, i.e. the last cage (`POST /cageAHRS`). |
-| `MagCalibrated` | object | *Read-only.* Same for the magnetometer envelope `MagCalibration`, stamped when a finished calibration is stored with `PUT /magnetometer`. |
+| `MagCalibrated` | object | *Read-only.* Same for the magnetometer envelope `MagCalibration`, stamped when a finished calibration is stored, with `POST /magnetometer/calibrate` or `PUT /magnetometer`. In `MagCalibration`, `AutoCal` is AUTOCAL; `Calibrating` is never stored true by a calibration, and from an older release it is read as AUTOCAL. |
 
 #### Calibration records
 

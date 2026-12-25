@@ -580,6 +580,7 @@ func TestInternalWriterYieldsToTheActiveSource(t *testing.T) {
 	globalSettings.C = accelCorrect([3]float64{0, 0, 1})
 	imu := &loopIMU{f: fakeIMU{g: globalSettings.D, a: [3]float64{0, 0, 1}, m: [3]float64{20, -15, 40}}}
 	myIMUReader = imu
+	mySituation.Magnetometer = fullEnvelope // no heading without a calibration (RB-HLR-HDG-090)
 	globalStatus.IMUConnected = true
 	go attitudeSourceManager()
 	go sensorAttitudeSender()

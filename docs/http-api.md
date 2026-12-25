@@ -204,6 +204,18 @@ Replies the total since the last cage, `{"Pitch": 0.3, "Roll": -0.1}`, also in `
 #### `POST /resetGMeter`
 Resets the G-meter min/max values.
 
+#### `POST /magnetometer/calibrate`
+One step of the magnetometer calibration, `{"Action": "start"}`:
+
+| `Action` | Does |
+|---|---|
+| `start` | Empties the envelope and collects a new one, AUTOCAL off. No magnetic heading until `store` or `cancel` |
+| `store` | Ends the collection and stores it. `409` when an axis moved too little; the collection goes on |
+| `cancel` | Goes back to the calibration before `start`. A restart does the same |
+| `autocal-on`, `autocal-off` | The finished envelope goes on growing with what the sensor sees, or is frozen. Stored |
+
+Replies the live magnetometer object, the same as `GET /magnetometer`: `Calibrating` while collecting, `AutoCal` with AUTOCAL on. `409` with the reason as text when the action is refused, `400` for an unknown one. Without a finished calibration `AHRSMagHeading` is 3276.7 and `MagBody.Valid` is false (`main/magcalibration.go`). `PUT` (store) and `POST` (apply) `/magnetometer` still take a whole envelope, as `test/magnetometer_check -flightlog` prints it, without the check of `store`. A `PUT` with `Calibrating` true stores only its `Offset`.
+
 #### `POST /calibrateAirspeed`
 Zeroes the pitot airspeed sensor: averages 2 s of differential pressure into the `AirspeedZeroOffset` setting. The RB-01 *Zero Airspeed* button (Settings → Hardware) calls it and reads the new offset back from `/getSettings` 2.6 s later. Do it with the aircraft stationary in still air and the pitot cover off. Replies `409` with a plain-text reason when no pitot sensor is connected or the GPS reports the aircraft moving (> 5 kt).
 

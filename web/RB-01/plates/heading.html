@@ -11,5 +11,12 @@
     <div class="gyroheading-info gyroheading-variation" ng-class="{'gyroheading-caution': !Variation.valid}">{{Variation.text}}</div>
     <div class="gyroheading-info gyroheading-wind" ng-show="Wind.valid"><span class="gyroheading-windlabel">WIND</span> {{Wind.direction}}/{{Wind.speed}} {{Wind.unit}}<span class="gyroheading-est" ng-show="Wind.estimated"> EST</span></div>
     <div class="gyroheading-info gyroheading-windcomp" ng-show="Wind.valid && Wind.head != ''">{{Wind.head}}&nbsp;&nbsp;{{Wind.cross}}</div>
+    <!-- MAG selected and no magnetic heading: the same red X as an attitude failure, see -->
+    <!-- the attitude plate; transparent so the other sources stay readable (RB-HLR-HDG-110) -->
+    <div class="attitude-fail gyro-fail" ng-if="Heading.fail != ''" style="background-color: transparent; pointer-events: none; z-index: 1000;">
+      <div class="attitude-fail-x"></div>
+      <div class="attitude-fail-x attitude-fail-x-back"></div>
+      <div class="attitude-fail-label">{{Heading.fail}}</div>
+    </div>
     <div class="fabNavigation fabCenter" ng-click="fabClick('C',this,$event);"></div>
 </div>

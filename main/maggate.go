@@ -133,7 +133,7 @@ func magGateNorm(m1, m2, m3 float64) (norm float64, calibrated bool) {
 	MagnetometerDataMutex.Lock()
 	md := mySituation.Magnetometer
 	MagnetometerDataMutex.Unlock()
-	if !md.Calibrating && md.MagMaxX > md.MagMinX && md.MagMaxY > md.MagMinY && md.MagMaxZ > md.MagMinZ {
+	if md.settled() {
 		x, y, z := common.CalibrateFromMag(m1, m2, m3,
 			md.MagMinX, md.MagMaxX, md.MagMinY, md.MagMaxY, md.MagMinZ, md.MagMaxZ, false)
 		return math.Sqrt(x*x + y*y + z*z), true
