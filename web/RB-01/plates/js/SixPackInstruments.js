@@ -368,7 +368,8 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
     "barTop": "50%",
     "barHeight": "0%",
     "tipTop": "50%",
-    "value": ""
+    "value": "",
+    "source": ""   // BARO or GPS, "" without a vertical speed
   };
   // Vertical speed strip. Full scale matches the variometer gauge, and a PFD
   // blanks the digits around zero rather than twitching them with the noise.
@@ -378,9 +379,12 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
 
   function updateVariometer(situation) {
     // The barometric rate while the barometer is current, else the GPS rate, else
-    // none: the strip empties and reads --- in red (RB-HLR-ALT-200)
-    const vs = globalVerticalSpeedFpm(situation);
-    $scope.Variometer.valid = vs !== undefined;
+    // none: the strip empties and reads --- in red (RB-HLR-ALT-200). The label names
+    // the source of the value drawn (RB-HLR-ALT-280)
+    const shown = globalVerticalSpeed(situation);
+    const vs = shown?.fpm;
+    $scope.Variometer.valid = shown !== undefined;
+    $scope.Variometer.source = shown?.source ?? "";
     if($scope.Variometer.valid == false) {
       $scope.Variometer.barTop = "50%";
       $scope.Variometer.barHeight = "0%";
@@ -587,9 +591,9 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
   }
 
   function updateAltitudeTrend(situation) {
-    // Only while the tape itself is current (RB-HLR-ALT-070): with the barometer
-    // current globalVerticalSpeedFpm is the barometric rate the daemon smooths,
-    // the same as the VSI strip beside it
+    // Only while the tape itself is current (RB-HLR-ALT-070). The rate is the one the
+    // VSI strip beside it shows: the barometric one the daemon smooths, or the GPS one
+    // with a barometer that gives no rate ($PGRMZ)
     const vs = $scope.Altimeter.valid ? globalVerticalSpeedFpm(situation) : undefined;
     $scope.AltitudeTrend = trendVector(vs === undefined ? NaN : vs * TREND_SECONDS / 60,
                                        ALTITUDE_TAPE_CQMIN_PER_FT, ALTITUDE_TREND_BLANK);
@@ -1213,17 +1217,19 @@ function SixPackInstrumentVariometer($rootScope, $scope, $state, $http, $interva
   SixPackInstrument($rootScope, $scope, $state, $http, $interval, "variometer");
   $scope.Variometer = {
     "valid": true,
-    "varioDegree": "0deg"
+    "varioDegree": "0deg",
+    "source": ""   // BARO or GPS, "" without a vertical speed
   };
 
   // The same source as the attitude plate's strip (RB-HLR-ALT-200): the barometric
   // rate while the barometer is current, else the GPS rate; with neither the needle
-  // holds and the gauge is crossed out
+  // holds and the gauge is crossed out. The label names the source (RB-HLR-ALT-280)
   $scope.updateSituation = (situation) => {
-    const vs = globalVerticalSpeedFpm(situation);
-    $scope.Variometer.valid = vs !== undefined;
+    const shown = globalVerticalSpeed(situation);
+    $scope.Variometer.valid = shown !== undefined;
+    $scope.Variometer.source = shown?.source ?? "";
     if($scope.Variometer.valid) {
-      $scope.Variometer.varioDegree = vs / 2000 * 180 + "deg";
+      $scope.Variometer.varioDegree = shown.fpm / 2000 * 180 + "deg";
     }
   };
   if(window.situation !== undefined) {

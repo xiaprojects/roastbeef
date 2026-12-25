@@ -25,3 +25,19 @@
     left: 4%;
 }
 
+/* BARO or GPS, the source of the rate. Between the hub and the 2, where only a needle
+   at full scale passes; the outline keeps it legible then, and leaves the tip free */
+.variometer-source {
+    position: absolute;
+    top: 50%;
+    left: 72%;
+    transform: translate(-50%, -50%);
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 5cqmin;
+    font-weight: bolder;
+    line-height: 1;
+    color: #ffffff;
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 1cqmin black;
+}
