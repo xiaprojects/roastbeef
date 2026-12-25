@@ -6,6 +6,7 @@ function WeatherCtrl($rootScope, $scope, $state, $http, $interval) {
 
 	var CONF_WATCHLIST = "KBOS KATL KORD KLAX"; // we default to 4 major airports
 	var MAX_DATALIST = 10;
+	var watchListLoaded = false; // the pilot's own list is known, not the default above
 
 	$scope.$parent.helppage = 'plates/weather-help.html';
 	$scope.data_list = [];
@@ -20,10 +21,32 @@ function WeatherCtrl($rootScope, $scope, $state, $http, $interval) {
 		then(function (response) {
 			settings = angular.fromJson(response.data);
 			$scope.watching = settings.WatchList.toUpperCase();
+			watchListLoaded = true;
+			requestInternetWeather();
 		}, function (response) {
 			// nop
 		});
 	};
+
+	// Internet weather on demand (main/wx.go): the METARs and TAFs of the watch list.
+	// The daemon sends each answer on the /weather socket as FIS-B text, so it shows
+	// below like the UAT reports; the answer itself is not read here. An older daemon
+	// without /wx answers 404 and the page shows UAT only, as before.
+	function requestInternetWeather() {
+		var ids = String($scope.watching || "").toUpperCase().split(/[\s,]+/)
+			.filter(function (id) { return /^[A-Z0-9]{3,4}$/.test(id); }).slice(0, 20).join(",");
+		if (!watchListLoaded || !ids || !$scope.socket || $scope.socket.readyState !== 1)
+			return; // asked again when the settings are read and when the socket opens
+		["metar", "taf"].forEach(function (product) {
+			console.log("WXREQ GET /wx/" + product + "?ids=" + ids);
+			$http.get("/wx/" + product, { params: { ids: ids, "_": Date.now() } }).then(function (response) {
+				console.log("WXREQ /wx/" + product + "?ids=" + ids + ": " + response.status + ", " +
+					(angular.isArray(response.data) ? response.data.length : 0) + " reports");
+			}, function (response) {
+				console.log("WXREQ /wx/" + product + "?ids=" + ids + ": failed " + response.status);
+			});
+		});
+	}
 
 	function inList(word, sentence) {
 		// since the watch list is just one long string, we cheat and see if the word in anywhere in the 'sentence'
@@ -169,6 +192,7 @@ function WeatherCtrl($rootScope, $scope, $state, $http, $interval) {
 		socket.onopen = function (msg) {
 			// $scope.ConnectStyle = "label-success";
 			$scope.ConnectState = "Connected";
+			requestInternetWeather();
 		};
 
 		socket.onclose = function (msg) {
@@ -237,6 +261,9 @@ function WeatherCtrl($rootScope, $scope, $state, $http, $interval) {
 		}
 	}, (5 * 60 * 1000), 0, false);
 
+	// internet weather again every 5 minutes while the page is open (the daemon caches)
+	var refreshInternetWeather = $interval(requestInternetWeather, (5 * 60 * 1000), 0, false);
+
 
 	$state.get('weather').onEnter = function () {
 		// everything gets handled correctly by the controller
@@ -251,6 +278,7 @@ function WeatherCtrl($rootScope, $scope, $state, $http, $interval) {
 		}
 		// stop stale message cleanup
 		$interval.cancel(clearStaleMessages);
+		$interval.cancel(refreshInternetWeather);
 	};
 
 

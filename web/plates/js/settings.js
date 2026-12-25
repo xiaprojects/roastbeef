@@ -264,6 +264,7 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 
 	var toggles = ['UAT_Enabled', 'ES_Enabled', 'OGN_Enabled', 'AIS_Enabled', 'APRS_Enabled', 'Ping_Enabled', 'Pong_Enabled', 'OGNI2CTXEnabled', 'GPS_Enabled', 'IMU_Sensor_Enabled',
 		'Audio_Enabled',
+		'Alerts_Tts',
 		'Autopilot_Enabled',
 		'AutopilotUdp_Enabled',
 		'Keypad_Enabled',
@@ -332,6 +333,7 @@ function SettingsCtrl($rootScope, $scope, $state, $location, $window, $http) {
 		$scope.AutopilotUdp_Enabled = settings.AutopilotUdp_Enabled;
 		$scope.AutopilotUdp_Port = settings.AutopilotUdp_Port;
 		$scope.Audio_Enabled = settings.Audio_Enabled;
+		$scope.Alerts_Tts = settings.Alerts_Tts;
 		$scope.Keypad_Enabled = settings.Keypad_Enabled;
 		$scope.EMS_Enabled = settings.EMS_Enabled;
 		$scope.PPM = settings.PPM;
