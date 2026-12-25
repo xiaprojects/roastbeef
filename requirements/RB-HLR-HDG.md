@@ -217,3 +217,35 @@ selected source and has no valid heading.**
 
 Not for GPS and GYRO: neither has a value while the aircraft stands still, which is not a
 failure; they read "---" (RB-HLR-HDG-030).
+
+### RB-HLR-HDG-120 — The axes of the magnetometer are found from its headings
+
+**On request, the system shall find the rotation from the magnetometer to the accelerometer
+from the unit held still on magnetic north, east, south and west, or on at least two of them
+next to each other; it shall store it only when the installer applies it, together with a
+heading offset of zero.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `common/magswing.go` `MagSwing()`; `main/magswing.go`; issue #256
+- **Verification:** test
+- **Derived:** no
+
+Any of the 24 right-angle orientations, and any turn about the vertical on top. The heading
+offset is zeroed because the turn it used to correct is in the rotation found.
+
+### RB-HLR-HDG-130 — A doubtful axis discovery changes nothing
+
+**The system shall refuse, with the reason and without changing the stored rotation, an axis
+discovery in which the aircraft is not known to be on the ground, a point was not still or not
+level, the gyro did not see a quarter turn to the right between two points, the readings are
+15° or more from the points or the dip 10° or more from its mean, or no single right-handed
+orientation gives them; and one during which the calibration or the cage changed.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `common/magswing.go` `MagSwing()`; `main/magswing.go`; issue #256
+- **Verification:** test
+- **Derived:** no
+
+"Known to be on the ground" is `notOnGround()`, as for the attitude trim (RB-HLR-ATT-570). The
+limits are those of the RB-02 and RB-11 firmware. An error common to all points is not seen: it
+becomes part of the rotation.

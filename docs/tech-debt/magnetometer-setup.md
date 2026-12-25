@@ -1,7 +1,7 @@
 # Magnetometer setup: calibration, axis discovery, settings
 
-Plan of 2026-12-25, issue #254. Step 1 is built with this document. The later steps are not
-started, and each gets its own issue.
+Plan of 2026-12-25, issue #254. Step 1 is built with this document, step 2 with #256. The later
+steps are not started, and each gets its own issue.
 
 ## 1. Why
 
@@ -26,8 +26,8 @@ Until now both could be wrong without a sign to the pilot:
 
 | Step | Content | Depends on |
 |---|---|---|
-| **1** | The calibration as a state of the daemon; no heading without one; the red X | – (this change) |
-| 2 | Axis discovery from four headings, in the daemon | 1 |
+| **1** | The calibration as a state of the daemon; no heading without one; the red X (built, #254) | – |
+| **2** | Axis discovery from four headings, in the daemon (built, #256) | 1 |
 | 3 | The discovery page, and a Magnetometer panel in Settings > AHRS | 2 |
 | 4 | Shipped defaults: identity mapping and no calibration in `stratux.json` | 1; ship with the new goflying drivers (goflying#13) or before |
 | 5 | Manuals (`rb-manuals`) and [sensors.md](../hardware/sensors.md) | 1 to 4 |
@@ -85,56 +85,49 @@ aircraft stands level on magnetic north, east, south and west. At each point the
 taken. Every possible orientation of the chip turns the four samples into four headings. Only the
 right one reads them a quarter turn apart, the right way round, with the same dip.
 
-Port to Go in `common/magswing.go`, a pure function:
-
-```go
-type MagSwingPoint struct {
-    Raw         [3]float64 // mean while held, driver's units
-    Pitch, Roll float64    // deg, of the AHRS
-    Yaw         float64    // integrated gyro, deg: only its change between points counts
-    Taken       bool
-}
-type MagSwingResult struct {
-    Rows      [3][3]float64 // MagAxisMappingX/Y/Z, skew included
-    SkewDeg   float64
-    DipDeg    float64
-    Deviation [4]float64
-    ErrDeg    float64
-}
-func MagSwing(cal MagCalibration, sensor [4]float64, points [4]MagSwingPoint, south bool) (MagSwingResult, MagSwingFault)
-```
+**The maths**, `MagSwing()` in `common/magswing.go`, a pure function:
 
 1. Calibrate and normalise the points (`CalibrateFromMag`).
 2. For each of the 24 rotations by right angles: compose with `SensorQuaternion`, tilt-compensate, take the
    heading, subtract 0, 90, 180, 270°. The mean is the skew, the largest rest is the error.
-3. Put the skew into the rotation and repeat (3 times), so the tilt uses the real axes. RB-01's rows may be any
-   rotation, so the skew needs no setting of its own.
-4. Accept when the error is under 15°, the dip is the same within 10°, its sign fits the hemisphere, and
+3. Put the skew into the rotation and repeat until it stands still, so the tilt uses the real axes. The rows
+   may be any rotation, so the skew needs no setting of its own.
+4. Accept when the error is under 15°, the dip is the same within 10°, its sign fits the place, and
    only one orientation passes (four a quarter turn apart with their skew are the same one).
 5. Test the 24 mirrored orientations too, **only to name the fault**. A quaternion cannot
    hold a mirror image. It means a wrong sign in a driver, so nothing is stored.
 
-| Fault | Meaning for the installer |
-|---|---|
-| few points | at least two next to each other are needed; four give the deviation |
-| wrong order | the gyro saw a left turn, or not a quarter turn |
-| not level, moving | the point is not taken |
-| mismatch | no orientation fits: metal nearby, bad calibration, wrong headings |
-| unclear | two orientations fit |
-| mirrored | driver fault, please report |
+**The daemon**, `main/magswing.go`, `GET` and `POST /magnetometer/swing {"Action": …}`:
 
-The gyro check is needed: turning left by mistake makes the mirrored orientation read perfectly.
-RB-01's `AHRSGyroHeading` needs a GPS track, so the loop integrates the calibrated vertical gyro
-rate from point to point.
+| Action | Does | Refused when |
+|---|---|---|
+| `start` | begins with north | no IMU, cage or finished calibration; AUTOCAL on; not on the ground (`notOnGround()`); position unknown |
+| `mark` | averages 2 s and answers | the unit moved, is not level, or the gyro saw no quarter turn right since the last point |
+| `finish` | proposes the mapping, from two points or more | nothing fits, two orientations fit, or only a mirror image |
+| `apply` | stores the rows, rebuilds `MagSensorQuaternion`, sets `Offset` to 0 | no proposal; not on the ground |
+| `cancel` | ends it, nothing stored | |
 
-Daemon: `POST /magnetometer/swing {"Action": "start" | "mark" | "finish" | "cancel" | "apply"}` and `GET` for the
-points and the result. On the ground only (`notOnGround()` of `ahrstrim.go`). `mark` averages 2 s and refuses a moving unit.
-`finish` proposes; only `apply` stores the rows, rebuilds `MagSensorQuaternion` and sets `Offset` to 0.
+A refused `mark` can be repeated. A calibration, a cage, a trim or 1 s without samples ends the discovery.
 
-Tests: all 24 orientations with skews of 0, ±20 and ±44°, tilts of a tailwheel (11°), noise and wrong hard iron;
-left turn; each fault; a comparison with vectors made by the C code. Then the bench, with a board in
-three known positions. **The C version has not passed its own hardware check yet (rb-remote-sensor, PLAN
-4.6), so nothing here counts as proven before that.**
+Decisions:
+
+- **The gyro is needed.** Turning left by mistake makes the mirrored orientation read perfectly.
+  `AHRSGyroHeading` needs a GPS track, so the loop integrates the rate about the vertical. The gyro's
+  zero is taken again at every point: at 0.8°/s off, a minute between two points would be 48°.
+- **The tilt comes from gravity, not from the AHRS** (the plan said AHRS). In the test the AHRS is 2 to 3° off just
+  after a turn, with that gyro and no GPS speed; at a dip of 60° this is about 5° of heading.
+- **The position is needed** for the sign of the dip, which is what tells a mirrored chip. It comes from
+  `MagDip`, or from any GPS fix since the start. Within 10° of dip of the magnetic equator the sign is not used.
+- **The calibration is not touched.** The firmware also moves its horizontal centre to fit the points; here a wrong
+  centre shows as deviation, or as a mismatch when it is large.
+- **An error common to all points** (a compass rose turned, the unit held 3° off each time) cannot be told from
+  the chip being turned, and goes into the mapping.
+
+Tests: all 24 orientations with skews of 0, ±20 and ±44° on three board mountings, level and 11° nose up, both
+hemispheres, two and four points; each fault; 27 vectors made by the C code (`common/testdata/magswing_vectors.c`); the
+daemon's loop on a simulated turntable. **Not done: the bench, with a board in three known positions.
+The C version has not passed its own hardware check either (rb-remote-sensor, PLAN 4.6), so nothing here
+counts as proven before that.**
 
 ## 5. Step 3: pages
 
@@ -166,7 +159,7 @@ because the centre comes from the curvature, not from the extremes. RB-11 does i
 
 ## 8. Certification
 
-- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1). Step 2 adds requirements for the discovery and for its refusals.
+- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1), -120, -130 (step 2).
 - `fha.md` has no row for a wrong magnetic heading shown as valid. FHA-HDG-2 covers a change of source without
   indication. To be assessed; steps 1 and 2 are the mitigations.
 - Hardware checks per step: the bench RB-01, then the aircraft against a compass rose.

@@ -216,6 +216,23 @@ One step of the magnetometer calibration, `{"Action": "start"}`:
 
 Replies the live magnetometer object, the same as `GET /magnetometer`: `Calibrating` while collecting, `AutoCal` with AUTOCAL on. `409` with the reason as text when the action is refused, `400` for an unknown one. Without a finished calibration `AHRSMagHeading` is 3276.7 and `MagBody.Valid` is false (`main/magcalibration.go`). `PUT` (store) and `POST` (apply) `/magnetometer` still take a whole envelope, as `test/magnetometer_check -flightlog` prints it, without the check of `store`. A `PUT` with `Calibrating` true stores only its `Offset`.
 
+#### `GET /magnetometer/swing`, `POST /magnetometer/swing`
+Finds how the magnetometer chip is turned, for any board (`main/magswing.go`). It needs a finished calibration with AUTOCAL off, the aircraft on the ground, and a GPS fix since the start or the `MagDip` setting. `{"Action": "start"}`, then:
+
+| `Action` | Does |
+|---|---|
+| `start` | Begins, or begins again, with north |
+| `mark` | The unit points at the next of magnetic north, east, south, west and is still. Answers after 2 s. Always turn right |
+| `finish` | Proposes the mapping, from two points or more. Nothing is stored |
+| `apply` | Stores it in `MagAxisMappingX/Y/Z` and sets the heading `Offset` to 0. At once, no restart |
+| `cancel` | Ends it, nothing stored |
+
+Replies the state, as `GET` does: `Active`; `Holding` while a point is averaged; `Next`, the point to mark; `Points` (`Name`, `Taken`, `Pitch`, `Roll`, and `Turn`, the degrees to the right since the point before); `Result` after `finish` (`Rows`, `SkewDeg`, `DipDeg`, `Deviation` per point, `ErrDeg`), else `null`; `Reason`, why the last action was refused or the discovery ended. `409` with the reason as text when refused: a refused `mark` can be repeated. `400` for an unknown action.
+
+```sh
+curl -d '{"Action":"start"}' http://192.168.10.1/magnetometer/swing
+```
+
 #### `POST /calibrateAirspeed`
 Zeroes the pitot airspeed sensor: averages 2 s of differential pressure into the `AirspeedZeroOffset` setting. The RB-01 *Zero Airspeed* button (Settings → Hardware) calls it and reads the new offset back from `/getSettings` 2.6 s later. Do it with the aircraft stationary in still air and the pitot cover off. Replies `409` with a plain-text reason when no pitot sensor is connected or the GPS reports the aircraft moving (> 5 kt).
 
