@@ -267,19 +267,32 @@ function globalAHRSValueIsValid(value) {
   return isFinite(value) && Math.abs(value - AHRS_INVALID) >= 0.01;
 }
 
-// The vertical speed the pilot is shown, ft/min, or undefined when there is none
-// (RB-HLR-ALT-200): the barometric rate while the barometer is current (BaroValid,
-// set by servicesituation.js), else the GPS rate, which the daemon gives in ft/s,
-// while there is a fix. A barometer that has stopped therefore never freezes the
-// indication: it gives way to the GPS, or to a failure flag.
-function globalVerticalSpeedFpm(situation) {
-  if (situation.BaroValid === true && isFinite(situation.BaroVerticalSpeed)) {
-    return situation.BaroVerticalSpeed;
+// The BaroSourceType values whose source supplies a vertical speed (main/gps.go
+// BARO_TYPE_*): the unit's sensor, an OGN tracker, NETWORK, RB-SERIAL. $PGRMZ (3) is a
+// barometer too, but gives only an altitude: the daemon leaves BaroVerticalSpeed as it
+// was. The same list as main/terrain.go.
+const BARO_TYPES_WITH_RATE = [1, 2, 5, 6];
+
+// The vertical speed the pilot is shown and where it comes from (RB-HLR-ALT-200, -280):
+// {fpm, source}, source "BARO" or "GPS", or undefined when there is none. The barometric
+// rate while the barometer is current (BaroValid, set by servicesituation.js) and
+// supplies one, else the GPS rate, which the daemon gives in ft/s, while there is a fix.
+// A barometer that has stopped therefore never freezes the indication: it gives way to
+// the GPS, or to a failure flag.
+function globalVerticalSpeed(situation) {
+  if (situation.BaroValid === true && BARO_TYPES_WITH_RATE.includes(situation.BaroSourceType)
+      && Number.isFinite(situation.BaroVerticalSpeed)) {
+    return { fpm: situation.BaroVerticalSpeed, source: "BARO" };
   }
-  if (situation.GPSFixQuality > 0 && isFinite(situation.GPSVerticalSpeed)) {
-    return situation.GPSVerticalSpeed * 60;
+  if (situation.GPSFixQuality > 0 && Number.isFinite(situation.GPSVerticalSpeed)) {
+    return { fpm: situation.GPSVerticalSpeed * 60, source: "GPS" };
   }
   return undefined;
+}
+
+// Only its value, ft/min, or undefined
+function globalVerticalSpeedFpm(situation) {
+  return globalVerticalSpeed(situation)?.fpm;
 }
 
 

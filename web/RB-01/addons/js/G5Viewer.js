@@ -191,11 +191,9 @@ function G5ViewerCtrl($rootScope, $scope, $state, $http, $interval) {
         }
         st.altTrend = trendUpdate(altTrendF, st.alt, now);
 
-        let vs = Number(s.BaroVerticalSpeed);
-        if (s.BaroSourceType == 0 || !isFinite(vs)) {
-            vs = (Number(s.GPSVerticalSpeed) || 0) * 60;
-        }
-        st.vs = vs;
+        // The variometer's own selection (RB-HLR-ALT-200): null when there is none, and
+        // then drawVsi draws the scale without a pointer
+        st.vs = globalVerticalSpeedFpm(s) ?? null;
 
         st.gload = num(s.AHRSGLoad);
         st.gMin = num(s.AHRSGLoadMin);
@@ -598,7 +596,7 @@ function G5ViewerCtrl($rootScope, $scope, $state, $http, $interval) {
         const x = W - 28, w = 28, top = 72, bottom = H - 68, cy = AC.y;
         const meters = units.meters();
         const full = meters ? 10 : 2000;                    // m/s or fpm at the ends
-        const vs = st.vs === null ? 0 : (meters ? st.vs * 0.3048 / 60 : st.vs);
+        const vs = meters ? st.vs * 0.3048 / 60 : st.vs;
         const half = (bottom - top) / 2;
         ctx.save();
         ctx.fillStyle = G5_COLORS.tape;
@@ -615,6 +613,11 @@ function G5ViewerCtrl($rootScope, $scope, $state, $http, $interval) {
             });
         });
         ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + 12, cy); ctx.stroke();
+        if (st.vs === null) {
+            ctx.restore();
+            text("---", x + w / 2, top - 14, G5_COLORS.red, 12);
+            return;
+        }
         const clamped = Math.max(-full, Math.min(full, vs));
         const py = cy - clamped / full * half;
         ctx.fillStyle = G5_COLORS.magenta;

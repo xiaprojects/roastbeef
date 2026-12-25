@@ -555,6 +555,24 @@
     width: 4.5cqmin;
 }
 
+/* BARO or GPS, the source of the rate. Left of the digits, which run the length of the
+   strip, at its lower end: clear of the roll scale at the top, and inside the circle of
+   the round 480x480 panel */
+.attitude-vsi-source {
+    position: absolute;
+    bottom: 0;
+    right: 9.5cqmin;
+    padding: 0 0.5cqmin;
+    background-color: #000000;
+    border-radius: 0.8cqmin;
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 2.5cqmin;
+    font-weight: normal;
+    line-height: 1.4;
+    color: #ff00ff;
+    white-space: nowrap;
+}
+
 /* +/-1000 and +/-2000, clear of the bar on the tape side */
 .attitude-vsi-tick {
     position: absolute;

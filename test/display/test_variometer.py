@@ -7,9 +7,14 @@ digits riding the tip of the bar and blanked near zero the way a PFD blanks them
 Measured on the rendered rectangles rather than on the bound style, so the test
 covers the CSS as well as the arithmetic: the bar has to end up on the right side
 of the zero line, the right length, and inside the strip.
+
+And the source of the rate, BARO or GPS, on the strip and on the round gauge: the label
+belongs to the value drawn, there is none without a value, and a barometer that gives no
+rate ($PGRMZ) is not a source.
 """
 
 
+import json
 import sys
 
 from plates import Display, Result
@@ -65,6 +70,110 @@ def check_gps_rate(d, res):
               "and it draws the same way up", s)
     s = at_vs(d, 20, 750.0, BaroSourceType=1, GPSVerticalSpeed=10.0)
     res.check(s["digits"] == "+750", "with a baro the baro rate drives it, not the GPS", s["digits"])
+
+
+SOURCE_JS = """(function () {
+    var strip = document.querySelector('[ui-view] .attitude-vsi');
+    var root = strip || document.querySelector('[ui-view] .variometer');
+    var l = root.querySelector(strip ? '.attitude-vsi-source' : '.variometer-source');
+    var v = root.querySelector('.attitude-vsi-value');
+    var n = root.querySelector('.variometer-fi_needle');
+    return {label: l ? l.textContent.trim() : null, digits: v ? v.textContent.trim() : "",
+            needle: n ? parseFloat(n.style.transform.replace('rotate(', '')) : null,
+            failed: !!root.querySelector('.attitude-fail')};
+})()"""
+
+STOPPED = "0001-01-01T05:00:00.000Z"
+# The barometer climbs at 750 ft/min and the GPS at 10 ft/s = 600: the value tells the source
+CASES = [
+    ("the unit's sensor", dict(BaroSourceType=1), "BARO"),
+    ("an OGN tracker", dict(BaroSourceType=2), "BARO"),
+    ("the EFIS over the network", dict(BaroSourceType=5), "BARO"),
+    ("an RB-02", dict(BaroSourceType=6), "BARO"),
+    ("a $PGRMZ barometer, which has no rate", dict(BaroSourceType=3), "GPS"),
+    ("the ADS-B estimate", dict(BaroSourceType=4), "GPS"),
+    ("no barometer", dict(BaroSourceType=0), "GPS"),
+    ("$PGRMZ and no fix", dict(BaroSourceType=3, GPSFixQuality=0), None),
+    ("no barometer and no fix", dict(BaroSourceType=0, GPSFixQuality=0), None),
+]
+DIGITS = {"BARO": "+750", "GPS": "+600", None: "---"}
+DEGREES = {"BARO": 67.5, "GPS": 54.0}
+
+
+def frame(d, seq, frames=3, **over):
+    now = dict(LEVEL, BaroVerticalSpeed=750.0, GPSVerticalSpeed=10.0, BaroLastMeasurementTime=None, TestSeq=seq)
+    now.update(over)
+    d.fly(frames=frames, interval=0.25, **now)
+    d.page.wait("window.situation.TestSeq === %d" % seq, timeout=10, label="frame %d" % seq)
+    d.page.pump(0.3)
+    return d.page.eval(SOURCE_JS)
+
+
+# Covers: RB-HLR-ALT-200, RB-HLR-ALT-280
+def check_source_label(d, res, plate, ready):
+    d.show(plate, ready)
+    seq = 100
+    for what, over, source in CASES:
+        seq += 1
+        s = frame(d, seq, **over)
+        value = s["digits"] == DIGITS[source] if plate == "attitude" else (
+            s["failed"] if source is None else not s["failed"] and abs(s["needle"] - DEGREES[source]) < 0.1)
+        res.check(s["label"] == source and value,
+                  "%s, %s: %s" % (plate, what, source or "failed, with no label"), s)
+    # The barometer stops in flight, and comes back
+    s = frame(d, 120, frames=8, BaroSourceType=1, BaroLastMeasurementTime=STOPPED)
+    res.check(s["label"] == "GPS", "%s, the barometer stops: the label turns to GPS" % plate, s)
+    s = frame(d, 121, BaroSourceType=1)
+    res.check(s["label"] == "BARO", "%s, it runs again: BARO" % plate, s)
+
+
+# In level flight the strip has no digits: the label must still say where the zero comes from
+# Covers: RB-HLR-ALT-280
+def check_label_when_level(d, res):
+    d.show("attitude", ".attitude-vsi")
+    s = frame(d, 130, BaroSourceType=0, GPSVerticalSpeed=0.0)
+    res.check(s["digits"] == "" and s["label"] == "GPS", "level flight keeps the label", s)
+
+
+# Where the label is: [on the screen, inside the inscribed circle, what it overlaps, text px]
+PLACE_JS = """(function (label, others) {
+    var r = document.querySelector('[ui-view] ' + label).getBoundingClientRect();
+    var w = innerWidth, h = innerHeight, R = Math.min(w, h) / 2;
+    var far = Math.max.apply(null, [[r.left, r.top], [r.right, r.top], [r.left, r.bottom], [r.right, r.bottom]]
+        .map(function (p) { return Math.hypot(p[0] - w / 2, p[1] - h / 2); }));
+    var hit = [];
+    others.forEach(function (sel) {
+        document.querySelectorAll('[ui-view] ' + sel).forEach(function (e) {
+            var o = e.getBoundingClientRect();
+            if (o.width && o.left < r.right && o.right > r.left && o.top < r.bottom && o.bottom > r.top) hit.push(sel);
+        });
+    });
+    return {screen: r.width > 0 && r.left >= 0 && r.top >= 0 && r.right <= w && r.bottom <= h,
+            circle: far <= R, hit: hit, height: Math.round(r.height)};
+})(%s, %s)"""
+NEIGHBOURS = [".attitude-vsi-tick", ".attitude-vsi-bar", ".attitude-vsi-value", ".attitude-altimeter",
+              ".attitude-qnh", ".attitude-heading", ".attitude-heading-source", ".attitude-wind",
+              ".attitude-selalt", ".attitude-trend", ".attitude-turnrate-tick", ".attitude-symbol"]
+
+
+# Covers: RB-HLR-ALT-280
+def check_label_place(d, res):
+    for w, h in ((480, 480), (800, 480), (1024, 600), (1280, 800), (1920, 1080)):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
+        d.page.goto(d.srv.url + "/RB-01/index.html")
+        d.page.wait("typeof angular !== 'undefined'", timeout=25, label="angular")
+        for plate, ready, label, others in (
+                ("attitude", ".attitude-vsi", ".attitude-vsi-source", NEIGHBOURS),
+                ("variometer", "[ui-view] .variometer", ".variometer-source", [])):
+            d.show(plate, ready)
+            # Full scale down: the digits are at the label's end of the strip
+            frame(d, 200, BaroSourceType=1, BaroVerticalSpeed=-2500.0)
+            d.page.pump(0.6)
+            p = d.page.eval(PLACE_JS % (json.dumps(label), json.dumps(others)))
+            res.check(p["screen"] and not p["hit"] and p["height"] >= 12 and (p["circle"] or w != h),
+                      "%s at %dx%d: the label covers nothing%s" % (
+                          plate, w, h, ", inside the round panel" if w == h else ""), p)
+            d.shot("vsi_source_%s_%d" % (plate, w))
 
 
 def main():
@@ -124,6 +233,11 @@ def main():
         d.page.wait("window.situation.TestSeq === 9", timeout=10, label="sixpack frame")
         res.check(d.page.eval("document.querySelectorAll('.attitude-vsi').length") == 0,
                   "the strip stays off the six-pack ball, like the other tapes")
+
+        check_source_label(d, res, "attitude", ".attitude-vsi")
+        check_source_label(d, res, "variometer", "[ui-view] .variometer")
+        check_label_when_level(d, res)
+        check_label_place(d, res)
 
         errs = d.js_errors()
         res.check(not errs, "no JS errors across the variometer run", errs[:1])

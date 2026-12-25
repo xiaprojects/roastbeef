@@ -375,21 +375,46 @@ altitude beside it stay where it was.
 ### RB-HLR-ALT-200 — Vertical speed source
 
 **The system shall drive the vertical speed indications from the barometric vertical
-speed while the barometer is current, from the GPS vertical speed converted from ft/s to
-ft/min while it is not and the GPS has a fix, and shall mark them failed when neither is
-available.**
+speed while the barometer is current and its source supplies a vertical speed, from the
+GPS vertical speed converted from ft/s to ft/min while that is not so and the GPS has a
+fix, and shall mark them failed when neither is available.**
 
 - **Parent:** none
-- **Source:** `web/RB-01/js/global.js` `globalVerticalSpeedFpm()`, used by the attitude
-  plate's strip (`updateVariometer()`) and the variometer gauge
+- **Source:** `web/RB-01/js/global.js` `globalVerticalSpeed()`, used by the attitude
+  plate's strip (`updateVariometer()`), the variometer gauge and the G5 Viewer addon
 - **Verification:** test
 - **Derived:** yes
 
-Derived: a substitution, and it is not annunciated — the strip looks the same with either
-source. The GPS rate lags the barometric one and is noisier (RB-HLR-SIT-120). With neither
+Derived: a substitution, annunciated by the label of RB-HLR-ALT-280. The GPS rate lags the barometric one and is noisier (RB-HLR-SIT-120). With neither
 source the strip reads "---" in red and the gauge is crossed out NO VS; until 2026-11-25
 the gauge read the barometric rate whatever its state, and the strip showed a GPS rate of
 0 — level — without a fix. Classified under FHA-VSI-1 (Minor) in `fha.md` §4.
+
+The sources that supply a rate are the unit's sensor, an OGN tracker, `NETWORK` and
+`RB-SERIAL` (`BaroSourceType` 1, 2, 5, 6), the list `main/terrain.go` uses. `$PGRMZ` (3)
+carries an altitude only, and the daemon leaves `BaroVerticalSpeed` as it was: until #259
+the indications showed 0 or the last rate of another source, unflagged, and the G5 Viewer
+kept the last rate of a barometer that had stopped.
+
+### RB-HLR-ALT-280 — The source of the vertical speed is shown
+
+**The system shall show beside the vertical speed, on the attitude plate's strip and on the
+variometer gauge, `BARO` while the value shown is the barometric vertical speed and `GPS`
+while it is the GPS vertical speed, changing with the value, and shall show neither while
+no vertical speed is available.**
+
+- **Parent:** none
+- **Source:** FHA-VSI-1; `web/RB-01/js/global.js` `globalVerticalSpeed()`, which returns the
+  value and its source together; `attitude.html` `.attitude-vsi-source`; `variometer.html`
+  `.variometer-source`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the two rates behave differently — the internal barometer's is smoothed over 5 s
+(RB-HLR-ALT-040), the GPS one is a slope over 2 s of fixes (RB-HLR-SIT-120) — and the pilot
+could not tell which was shown (#259). The label stays in level flight, where the strip has
+no digits. The altitude trend vectors (RB-HLR-ALT-210, -230) take the same rate and have no
+label of their own; the G5 Viewer, a comparison page, has none either.
 
 ## Altitude trend
 

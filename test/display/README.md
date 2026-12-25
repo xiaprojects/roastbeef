@@ -132,9 +132,10 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_airquality.py` | The air quality addon: seven gauges (AQI, eCO2, TVOC, BME680 CO estimate, RH, carburettor and airframe icing) through every sensor state and the `main/icing.go` EMS probes |
 | `test_performance.py` | The performance addon: KPIs from `js/perfengine.js` and `settings/performance.json`, the reasons before a flight, a synthetic flight fed to the engine |
 | `test_baro.py` | `BaroStatus` (ok, stale, none) from the barometer's age and source, and how the plates show a stale or missing barometer |
+| `test_g5viewer.py` | The G5 Viewer addon (added to `/addons`): its vertical speed follows the variometer's source, and shows no value without one |
 | `test_chevrons.py` | The unusual-attitude recovery chevrons on the attitude ball, their thresholds, hysteresis and declutter |
 | `test_slipskid.py` | The slip/skid bar under the roll pointer: scale and sign shared with the ball and synthview |
-| `test_variometer.py` | The vertical speed strip on the attitude plate: bar, digits, full scale, blanking |
+| `test_variometer.py` | The vertical speed strip on the attitude plate: bar, digits, full scale, blanking; and the `BARO` / `GPS` source label on the strip and on the round gauge, at five panel sizes |
 | `test_speed_source.py` | GPS ground speed vs indicated airspeed: `SpeedKt` / `SpeedSource` and how the speed gauge, the tape and the top bar name it |
 | `test_wind.py` | The wind estimator (airspeed fit and compass triangle) and the wind shown on the attitude plate |
 | `test_variation.py` | Magnetic variation from the WMM grid, and the magnetometer addon aligning to the magnetic track with it |
