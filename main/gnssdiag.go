@@ -326,11 +326,9 @@ const (
 
 // gnssDiagAlert is one fault the receiver can report.
 type gnssDiagAlert struct {
-	title    string
-	present  func(d *gnssDiagnostics) bool
-	open     bool
-	id       int
-	lastSeen time.Time
+	title   string
+	present func(d *gnssDiagnostics) bool
+	silentAlert
 }
 
 func gnssReportCurrent(at time.Time) bool {
@@ -356,9 +354,6 @@ var gnssDiagAlerts = newGNSSDiagAlerts()
 // checkGNSSDiagAlerts raises and closes the silent alerts: listed and written to the flight
 // log, whose status table has a row only every 30 s, with no sound, balloon or voice. Called
 // once a second.
-//
-// Each episode is a new alert. Opening the old one again would not be silent: the display
-// replays the sound of an alert that comes back (servicealerts.js followAlerts).
 func checkGNSSDiagAlerts(now time.Time) {
 	if !alerts.started() {
 		return
@@ -367,16 +362,32 @@ func checkGNSSDiagAlerts(now time.Time) {
 	d := gnssDiag
 	gnssDiagMutex.Unlock()
 	for _, a := range gnssDiagAlerts {
-		if a.present(&d) {
-			a.lastSeen = now
-			if a.open && alerts.pushEvent(Alert{Id: a.id, Active: true}) >= 0 {
-				continue
-			}
-			a.id = alerts.pushEvent(Alert{Type: EVENT_TYPE_UNKOWN_WARNING, Title: a.title, Timestamp: time.Now(), Active: true}.quiet())
-			a.open = a.id >= 0
-		} else if a.open && now.Sub(a.lastSeen) >= GNSSDIAG_ALERT_HOLD {
-			a.open = false
-			alerts.pushEvent(Alert{Id: a.id, Active: false}) // its end stays the last sight
+		a.update(a.present(&d), a.title, GNSSDIAG_ALERT_HOLD, now)
+	}
+}
+
+// silentAlert is a condition kept in the alert list with no sound. Shared with quorum.go.
+type silentAlert struct {
+	open     bool
+	id       int
+	lastSeen time.Time
+}
+
+// update raises the alert while present, and closes it once absent for hold: what comes and
+// goes within it is one entry.
+//
+// Each episode is a new alert. Opening the old one again would not be silent: the display
+// replays the sound of an alert that comes back (servicealerts.js followAlerts).
+func (a *silentAlert) update(present bool, title string, hold time.Duration, now time.Time) {
+	if present {
+		a.lastSeen = now
+		if a.open && alerts.pushEvent(Alert{Id: a.id, Active: true}) >= 0 {
+			return
 		}
+		a.id = alerts.pushEvent(Alert{Type: EVENT_TYPE_UNKOWN_WARNING, Title: title, Timestamp: time.Now(), Active: true}.quiet())
+		a.open = a.id >= 0
+	} else if a.open && now.Sub(a.lastSeen) >= hold {
+		a.open = false
+		alerts.pushEvent(Alert{Id: a.id, Active: false}) // its end stays the last sight
 	}
 }

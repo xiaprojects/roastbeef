@@ -50,6 +50,7 @@ import (
 	"github.com/xiaprojects/goflying/ahrsweb"
 	"github.com/xiaprojects/roastbeef/common"
 	"github.com/xiaprojects/roastbeef/sensors"
+	"github.com/xiaprojects/roastbeef/quorum"
 )
 
 const (
@@ -411,9 +412,9 @@ func tempAndPressureSender() {
 		// Update the Situation data, unless a backup barometer (NETWORK, RB-SERIAL)
 		// supplies it (barosource.go, RB-HLR-ALT-240). The health stamp is always set.
 		mySituation.muBaro.Lock()
-		internalBaroTime = stratuxClock.Time
+		internalBaroTime, internalBaroAltitude = stratuxClock.Time, altitude
 		mySituation.BaroTemperature = float32(temp)
-		if !baroBackupActiveLocked() {
+		if !baroBackupActiveLocked() && !quorumIsolated(quorum.Baro, ATT_SRC_INTERNAL) {
 			mySituation.BaroLastMeasurementTime = stratuxClock.Time
 			mySituation.BaroPressureAltitude = float32(altitude)
 			mySituation.BaroVerticalSpeed = ownVs
@@ -860,6 +861,7 @@ func sensorAttitudeSender() {
 						globalSettings.AccelCalibrated = newCalibrationRecord(st.Temp, st.TempOK)
 						s.SetCalibrations(&globalSettings.C, nil)
 						globalSettings.SensorQuaternion = *makeOrientationQuaternion(globalSettings.C, cagePitch, cageRoll)
+						globalSettings.AHRSTrim = [2]float64{}
 						s.SetSensorQuaternion(&globalSettings.SensorQuaternion)
 						globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
 						s.Reset()
@@ -872,6 +874,12 @@ func sensorAttitudeSender() {
 				}
 				ahrsCalibrating = false
 				<-timer.C // Make sure we get data for the actual algorithm
+			case trim := <-ahrsTrims: // POST /trimAHRS, ahrstrim.go
+				total := applyAHRSTrim(trim.pitch, trim.roll)
+				s.SetSensorQuaternion(&globalSettings.SensorQuaternion)
+				// No s.Reset(): the Simple engine restarts level and creeps back, so on a
+				// tailwheel aircraft each 0.1 deg would throw the horizon off by 10.
+				trim.done <- total
 			default:
 			}
 
@@ -1037,6 +1045,7 @@ func sensorAttitudeSender() {
 			if s.Valid() {
 				roll, pitch, heading = s.RollPitchHeading()
 				internalAttitudeTime = t
+				internalRoll, internalPitch = roll/ahrs.Deg, pitch/ahrs.Deg
 				if internalActive {
 					mySituation.AHRSRoll = roll / ahrs.Deg
 					mySituation.AHRSPitch = pitch / ahrs.Deg

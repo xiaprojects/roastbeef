@@ -32,6 +32,7 @@ import (
 
 	"github.com/xiaprojects/goflying/ahrs"
 	"github.com/xiaprojects/roastbeef/common"
+	"github.com/xiaprojects/roastbeef/quorum"
 )
 
 // The attitude sources, in the names of AttitudeSourcePriority and AHRSSource.
@@ -254,8 +255,9 @@ func setInternalHeadingLocked(heading float64, good bool, now time.Time) {
 	internalMagHeading = heading
 	if good {
 		internalMagHeadingTime = now
+		internalMagSeen = true
 	}
-	if internalOwns(activeHeadingSource) {
+	if internalOwns(activeHeadingSource) && !quorumIsolated(quorum.Heading, ATT_SRC_INTERNAL) {
 		mySituation.AHRSMagHeading = heading
 	}
 }
@@ -668,6 +670,10 @@ func (hold attitudeHold) pick(function string, priority []string, healthy map[st
 // there is none (the failed source's own alert, imu-read or attitude-serial-*, then
 // speaks). The load-factor extremes are not reset by a change of source (RB-HLR-ATT-460).
 //
+// A source the quorum isolated for a function is not healthy for it (quorum.go). The load
+// and the turn rate are not voted: they keep a source isolated for the horizon only when no
+// source above it in their list has them.
+//
 // Then the load, the turn rate and the heading, each with the same rules on its own list:
 // for the first two the source of the horizon, then the others in their order; for the
 // heading the internal magnetometer, then the serial sources in the order of the list
@@ -695,7 +701,7 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 
 	mySituation.muAttitude.Lock()
 	prev := activeAttitudeSource
-	next := hold.pick("horizon", priority, healthy, prev, now)
+	next := hold.pick("horizon", priority, withoutIsolated(quorum.Horizon, healthy), prev, now)
 	if next != prev {
 		activeAttitudeSource = next
 		mySituation.AHRSSource = next
@@ -743,7 +749,7 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 	}
 	activeTurnSource = turn
 
-	heading := hold.pick("heading", headingOrder, headingOK, activeHeadingSource, now)
+	heading := hold.pick("heading", headingOrder, withoutIsolated(quorum.Heading, headingOK), activeHeadingSource, now)
 	if prevHeading := activeHeadingSource; heading != prevHeading {
 		activeHeadingSource = heading
 		if heading == ATT_SRC_NONE {
@@ -759,7 +765,7 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 		log.Printf("AHRS Info: attitude source %s -> %s\n", attitudeSourceLabel(prev), attitudeSourceLabel(next))
 		removeSingleSystemError("attitude-source")
 		if next != ATT_SRC_NONE && next != first {
-			addSingleSystemErrorf("attitude-source", "AHRS: %s lost, attitude from %s", first, next)
+			addSingleSystemErrorf("attitude-source", "AHRS: %s %s, attitude from %s", first, lostOrDisagrees(quorum.Horizon, first), next)
 		}
 	} else if next == first {
 		removeSingleSystemError("attitude-source") // the sources above it turned out not to offer it
@@ -769,12 +775,16 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 	}
 }
 
-// attitudeSourceManager runs attitudeSourceStep at 10 Hz.
+// attitudeSourceManager runs attitudeSourceStep at 10 Hz and the quorum's vote at 5 Hz.
 func attitudeSourceManager() {
 	timer := time.NewTicker(attitudeSourceTick)
 	hold := make(attitudeHold)
-	for {
+	quorumSelfTest()
+	for tick := 0; ; tick++ {
 		<-timer.C
+		if tick%2 == 0 {
+			quorumStep(stratuxClock.Time) // main/quorum.go, 5 Hz
+		}
 		attitudeSourceStep(hold, stratuxClock.Time)
 	}
 }

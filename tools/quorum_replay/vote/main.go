@@ -4,15 +4,19 @@
 // Plan: docs/tech-debt/sensor-quorum.md §5.3. stats.py reads the output (<flight>.vote.csv)
 // and reports the nuisance rate and the detection of the known faults.
 //
-// Usage: go run ./tools/quorum_replay/vote [-unbias] DIR   (DIR holds <flight>.csv from extract.py)
+// Usage: go run ./tools/quorum_replay/vote [-unbias | -offsets NAME] DIR   (DIR holds <flight>.csv from extract.py)
 //
 // -unbias subtracts each flight's alignment offsets (<flight>.bias.csv, written by
 // stats.py -write-bias: the clean-cruise median difference of each source against NET) before
 // voting, and writes <flight>.vote-unbiased.csv. It shows what a per-source alignment (caging)
 // would leave; the offsets come from the same flight, so it is an upper bound on the gain.
 //
+// -offsets fixed subtracts one set for every flight, what Quorum_Offsets can hold; -offsets others
+// the same from the other days only. Both sets are written by stats.py -write-bias.
+//
 // Slots: 0 INT (internal IMU / magnetometer / BMP), 1 SER (RB-02 $RBATT / $RBAIR),
-// 2 NET (EFIS over CAN), 3 EST (ADS-B baro estimate). The datalog holds about one row a
+// 2 NET (EFIS over CAN), 3 EST (ADS-B baro estimate), 4 SIM (the simulated third source of
+// third.py, when the series has its columns). The datalog holds about one row a
 // second, so the voter steps once per row; the daemon will step at 5 Hz.
 package main
 
@@ -36,9 +40,10 @@ const (
 	slotSER = 1
 	slotNET = 2
 	slotEST = 3
+	slotSIM = 4
 )
 
-var slotNames = []string{"INT", "SER", "NET", "EST"}
+var slotNames = []string{"INT", "SER", "NET", "EST", "SIM"}
 
 type row map[string]string
 
@@ -76,20 +81,20 @@ func horizon(r row, prefix string, t, age float64) quorum.Sample {
 	return quorum.Sample{Valid: true, Time: at(t, age), Roll: roll, Pitch: pitch}
 }
 
-// bias[function][slot] is subtracted from the pitch (Horizon) or the value.
-type biasTable map[string]map[int]float64
+type biasTable = [quorum.MaxSources]quorum.Offset
 
-func readBias(path string) (biasTable, error) {
+// readBias reads a set of offsets into the voter's own setting, so the replay goes through the
+// same code as Quorum_Offsets.
+func readBias(path string) (b biasTable, err error) {
 	fh, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return b, err
 	}
 	defer fh.Close()
 	recs, err := csv.NewReader(fh).ReadAll()
 	if err != nil {
-		return nil, err
+		return b, err
 	}
-	b := biasTable{}
 	for _, r := range recs[1:] { // function,slot,offset
 		slot := -1
 		for i, n := range slotNames {
@@ -101,28 +106,18 @@ func readBias(path string) (biasTable, error) {
 		if slot < 0 || err != nil {
 			continue
 		}
-		if b[r[0]] == nil {
-			b[r[0]] = map[int]float64{}
+		switch r[0] {
+		case "Horizon":
+			b[slot].Pitch = off
+		case "HorizonRoll":
+			b[slot].Roll = off
+		case "Heading":
+			b[slot].Heading = off
+		case "Baro":
+			b[slot].AltitudeFt = off
 		}
-		b[r[0]][slot] = off
 	}
 	return b, nil
-}
-
-func (b biasTable) apply(in *quorum.Input) {
-	for f := quorum.Function(0); f < quorum.NumFunctions; f++ {
-		for slot, off := range b[f.String()] {
-			s := &in[f][slot]
-			if !s.Valid {
-				continue
-			}
-			if f == quorum.Horizon {
-				s.Pitch -= off
-			} else {
-				s.Value -= off
-			}
-		}
-	}
 }
 
 func run(in, out string, bias biasTable) error {
@@ -145,7 +140,7 @@ func run(in, out string, bias biasTable) error {
 	defer w.Flush()
 	_ = w.Write([]string{"t", "function", "state", "voting", "inhibited", "isolated", "outlier", "frozen", "max_ratio"})
 
-	v := quorum.NewVoter(quorum.Config{})
+	v := quorum.NewVoter(quorum.Config{Offsets: bias})
 	var input quorum.Input
 	for {
 		rec, err := rd.Read()
@@ -179,11 +174,10 @@ func run(in, out string, bias biasTable) error {
 		input[quorum.Baro][slotSER] = scalar(r, "ser_palt_ft", t, 0)
 		input[quorum.Baro][slotEST] = scalar(r, "est_palt_ft", t, 0)
 		input[quorum.Baro][slotNET] = scalar(r, "net_palt_ft", t, netAge)
+		input[quorum.Horizon][slotSIM] = horizon(r, "sim", t, 0.05)
+		input[quorum.Baro][slotSIM] = scalar(r, "sim_palt_ft", t, 0.1)
 		input[quorum.Airspeed][slotNET] = scalar(r, "net_ias_kt", t, netAge)
 
-		if bias != nil {
-			bias.apply(&input)
-		}
 		ctx := quorum.Context{}
 		if b, ok := r.f("net_roll"); ok {
 			ctx.BankDeg, ctx.BankValid = b, true
@@ -220,9 +214,13 @@ func names(flags []bool) string {
 
 func main() {
 	unbias := flag.Bool("unbias", false, "subtract <flight>.bias.csv before voting")
+	offsets := flag.String("offsets", "", "subtract <flight>.NAME.csv (fixed, others) before voting, writes <flight>.vote-NAME.csv")
 	flag.Parse()
+	if *unbias {
+		*offsets = "bias"
+	}
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: vote [-unbias] DIR")
+		fmt.Fprintln(os.Stderr, "usage: vote [-unbias | -offsets NAME] DIR")
 		os.Exit(2)
 	}
 	files, _ := filepath.Glob(filepath.Join(flag.Arg(0), "*.csv"))
@@ -234,13 +232,16 @@ func main() {
 		stem := strings.TrimSuffix(in, ".csv")
 		out := stem + ".vote.csv"
 		var bias biasTable
-		if *unbias {
-			b, err := readBias(stem + ".bias.csv")
+		if *offsets != "" {
+			b, err := readBias(stem + "." + *offsets + ".csv")
 			if err != nil {
 				fmt.Fprintln(os.Stderr, in, err)
 				os.Exit(1)
 			}
-			bias, out = b, stem+".vote-unbiased.csv"
+			bias, out = b, stem+".vote-"+*offsets+".csv"
+			if *unbias {
+				out = stem + ".vote-unbiased.csv"
+			}
 		}
 		if err := run(in, out, bias); err != nil {
 			fmt.Fprintln(os.Stderr, in, err)

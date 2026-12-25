@@ -25,6 +25,7 @@ The data is in `test-data/` (git-ignored). The databases are opened read-only
 |---|---|
 | `extract.py` | One row per logged `mySituation` row (~1 Hz), one column per source and quantity; the flight list is `FLIGHTS` |
 | `stats.py` | Pairwise statistics without the vote, the known faults (`FAULTS`), T1 and T4; reports the vote when its CSVs are present |
+| `third.py` | A simulated third source, healthy or failing, and its report (§6) |
 | `vote/main.go` | **The hook into the quorum package.** It feeds the series into `quorum.Voter.Step`, one step per row. Slots: 0 INT, 1 SER, 2 NET, 3 EST |
 
 ## What the recordings hold
@@ -215,6 +216,47 @@ Kalman minus EFIS pitch, wings within 15°:
 
 So on the one drift on record the predictor gains about 2 minutes and costs about 2
 nuisances a flight, and the filter's own monitor beat both.
+
+### 6. A simulated third source (2026-12-24)
+
+`third.py` adds SIM to the two recorded sources; its header has the commands. SIM is the EFIS plus
+its own noise and slow bias, so **it sides with the EFIS**: these numbers say how the vote behaves,
+not how three independent sensors agree. Rows are 1 Hz, which overstates turns and aerobatics.
+
+Four runs: as logged; each flight's **own** best offsets, which nobody knows in advance; **one set**
+for all flights, what `Quorum_Offsets` can hold (values in the plan §5.7, table from
+`stats.py -write-bias`); and the set from the **other days**, what an earlier measurement would have
+given. The RB-02 flew one day, so there the last column has no offset for it.
+
+SIM healthy, airborne, the known real faults left out. Isolations of a real source per hour:
+
+| | Hours | As logged | Own | One set | Other days |
+|---|---|---|---|---|---|
+| Horizon, cruise | 1.55 | INT 5.8, SER 1.9 | INT 0.6, SER 0.6 | SER 0.6 | INT 0.6, SER 1.9 |
+| Horizon, turn | 0.21 | INT 24.0, SER 4.8 | INT 14.4, SER 19.2 | INT 14.4, SER 19.2 | INT 14.4, SER 4.8 |
+| Horizon, time isolated | | INT 25.4 %, SER 16.1 % | INT 5.2 %, SER 3.9 % | **INT 5.0 %, SER 3.9 %** | INT 5.2 %, SER 16.1 % |
+| Baro, cruise | 2.26 | NET 0.9, SER 0.9 | NET 0.9, SER 0.4 | NET 0.9, SER 0.4 | EST 0.9, NET 0.9, SER 0.9 |
+| Baro, turn | 0.24 | none | SER 4.1 | SER 4.1 | none |
+| Baro, time isolated | | under 1 % | under 1 % | under 1 % | EST 8.5 % |
+
+Aerobatics are 0.02-0.03 h, too short for a rate. A source that is isolated for long is isolated
+fewer times: compare the time, not only the count.
+
+SIM failing for 60 s every 4 minutes, one set of offsets:
+
+| Fault | Horizon | Baro | A real source isolated during it |
+|---|---|---|---|
+| Step, 20° roll / 600 ft | 7 of 7, 2 s median, 4 s worst | 12 of 12, 2 s, 2 s | 0 |
+| Frozen | 10 of 10, 5 s, 26 s | 14 of 14, 5 s, 32 s | 0 |
+| Drift, 0.3°/s / 15 ft/s | 10 of 10, 23 s, 52 s | 12 of 12, 16 s, 18 s | 0 |
+
+As logged, a horizon fault was missed twice in 27 (one frozen, one drift). With the other days'
+offsets, one horizon drift of 28 and three baro faults of 38 were missed.
+
+Earlier numbers of the same day removed the pitch offset only, not the roll.
+
+Cost of the vote on the development PC (i7-5557U): 8-9 µs for the vote, 14 µs for a whole step with
+three sources, five times a second, below 0.01 % of a core. Not measured on the Pi.
 
 ## Next
 

@@ -22,7 +22,9 @@ description: Analyse a real RB-01 flight or bench session from its datalog SQLit
 `timestamp` (clock per row, `StartupID`), `mySituation` (~1 Hz, the daemon sends 10 Hz),
 `status` (~30 s), `traffic`, `es_messages` (raw 1090 JSON, which also holds own-ship loopback),
 `ems` and `bridgefloat` (long format: `Clock, SensorName, SensorValue`), `alerts`, `settings`
-(usually empty, take it from `stratux.conf`). Join on `timestamp_id`. The autopilot plan is never
+(usually empty, take it from `stratux.conf`). Since 2026-12-24 also `quorum`, `quorum_source`
+and `remote_sensor` (~1 s): every attitude/heading/baro/airspeed source compared, not only the
+published one, with ready queries in `docs/tech-debt/sensor-quorum.md` §5.6. Join on `timestamp_id`. The autopilot plan is never
 logged.
 
 ## Aircraft facts that flip conclusions

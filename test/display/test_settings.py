@@ -42,6 +42,7 @@ CONF_TYPES = {
     "RemoteSensorDevices": list,
     "Quorum_PitchDeg": float, "Quorum_RollDeg": float, "Quorum_HeadingDeg": float, "Quorum_AltitudeFt": float,
     "Quorum_AirspeedKt": float, "Quorum_AirspeedMinKt": float, "Quorum_SetSec": float, "Quorum_ClearSec": float,
+    "Quorum_Offsets": list,
     "OwnshipModeS": str, "WatchList": str, "PPM": int, "Dump1090Gain": float,
     "EstimateBearinglessDist": bool, "DisplayTrafficSource": bool, "SerialOutput": dict,
     "GPS_Enabled": bool, "UAT_Enabled": bool, "ES_Enabled": bool, "OGN_Enabled": bool,
@@ -430,6 +431,116 @@ def ahrs_test(d, res):
               and body.get("Quorum_HeadingDeg") == 8,
               "a remote device, its slot and a threshold are posted", json.dumps(body))
     d.shot("settings_ahrs")
+
+
+def trim_test(d, res):
+    """Attitude Trim: each press is one POST /trimAHRS (main/ahrstrim.go), not part of Save."""
+    tab(d, "AHRS")
+    trims = lambda: [p for p, _ in d.srv.posted if p.split("?")[0] == "/trimAHRS"]
+    rows = lambda: d.page.eval("Array.from(document.querySelectorAll(%s)).map(e => e.parentElement.innerText"
+                               ".replace(/\\s+/g, ' ')).join(' | ')" % json.dumps(VIEW + ".addonSettingsTrim"))
+    d.srv.situation.update({"AHRSPitch": 10.04, "AHRSRoll": -0.6, "AHRSSource": "NETWORK"})
+    for _ in range(3):
+        d.srv.push("/situation", d.srv.situation)
+        d.page.pump(0.6)
+    text = rows()
+    res.check("Pitch +10.0\u00b0" in text and "Roll \u22120.6\u00b0" in text and "trim 0.0\u00b0" in text,
+              "the trim shows the attitude and no trim yet", text)
+    hint = "document.querySelector(%s).closest('.panel').innerText" % json.dumps(VIEW + ".addonSettingsTrim")
+    res.check("comes from NETWORK" in d.page.eval(hint), "it says when the horizon is another source's")
+    before, saves = len(trims()), count(d)
+    d.srv.post_rest["/trimAHRS"] = lambda body: ({"Pitch": 0.1, "Roll": 0}, 200)
+    res.check(press(d, "+0.1"), "the +0.1 button is there")
+    res.check(trims()[before:] == ["/trimAHRS?pitch=0.1"], "+0.1 pitch posts one step", trims()[before:])
+    res.check("trim +0.1\u00b0" in rows(), "the total answered is shown", rows())
+    d.srv.post_rest["/trimAHRS"] = lambda body: ("on the ground only: the aircraft is moving at 95 kt", 409)
+    d.page.eval("Array.from(document.querySelectorAll(%s))[4].click()" % json.dumps(VIEW + ".addonSettingsTrim button"))
+    d.page.pump(0.4)
+    res.check(trims()[before + 1:] == ["/trimAHRS?roll=-1"], "\u22121 roll posts its step", trims()[before + 1:])
+    res.check("moving at 95 kt" in d.page.eval(hint) and "trim +0.1\u00b0" in rows(),
+              "a refusal shows the daemon's reason and keeps the total", d.page.eval(hint)[:200])
+    del d.srv.post_rest["/trimAHRS"]
+    res.check(count(d) == saves and d.page.eval(SCOPE + ".state.ahrs.saveStatus") != "modified",
+              "a trim saves nothing and leaves the form unmodified")
+    d.page.eval("document.querySelector(%s).scrollIntoView({block:'center'})" % json.dumps(VIEW + ".addonSettingsTrim"))
+    for size in ((480, 480), (800, 480), (1024, 600)):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        d.page.pump(0.4)
+        d.page.eval("document.querySelector(%s).scrollIntoView({block:'center'})" % json.dumps(VIEW + ".addonSettingsTrim"))
+        clipped = d.page.eval("Array.from(document.querySelectorAll(%s)).filter(b => b.scrollWidth > b.clientWidth + 1"
+                              " || b.getBoundingClientRect().width < 30).length" % json.dumps(VIEW + ".addonSettingsTrim button"))
+        res.check(clipped == 0, "the trim buttons fit at %dx%d" % size, clipped)
+        d.shot("settings_trim_%dx%d" % size)
+    d.page.send("Emulation.clearDeviceMetricsOverride")
+    d.page.pump(0.3)
+
+
+def offsets_test(d, res):
+    """Installation Offsets: Quorum_Offsets by hand and from a flight log (GET /quorum/offsets)."""
+    tab(d, "AHRS")
+    panel = "Array.from(document.querySelectorAll(%s)).find(p => p.innerText.includes('Installation Offsets'))" % json.dumps(VIEW + ".panel")
+    offs = lambda: json.loads(d.page.eval("JSON.stringify(%s.ahrs.Quorum_Offsets.map(o => [o.Source, o.Pitch, o.Roll, o.Heading, o.AltitudeFt, o.AirspeedKt]))" % SCOPE))
+    def field(source, label, value):
+        d.page.eval("(function(){var b=Array.from(%s.querySelectorAll('.addonSettingsOffsets')).find(b=>b.innerText.includes(%s));"
+                    "var i=Array.from(b.querySelectorAll('label')).find(l=>l.innerText.startsWith(%s)).querySelector('input');"
+                    "i.value=%s; i.dispatchEvent(new Event('input',{bubbles:true}));})()"
+                    % (panel, json.dumps(source), json.dumps(label), json.dumps(value)))
+        d.page.pump(0.3)
+    listed = json.loads(d.page.eval("JSON.stringify(%s.ahrs.AttitudeSourcePriority.filter(s => s))" % SCOPE))
+    res.check([o[0] for o in offs()] == listed == ["INTERNAL", "RB-SERIAL", "NETWORK", "SERIAL:/dev/ttyACM3"],
+              "every source of the priority list has a row", json.dumps(offs()))
+    res.check(d.page.eval(SCOPE + ".state.ahrs.saveStatus") != "modified", "the empty rows are not a change")
+    labels = d.page.eval("Array.from(%s.querySelectorAll('.addonSettingsOffsets')).map(b => b.querySelectorAll('input').length).join()" % panel)
+    res.check(labels == "5,5,4,5", "the EFIS has no heading offset: its heading is never compared", labels)
+    field("Internal IMU", "Pitch", "31")
+    disabled, why = blocked(d)
+    res.check(disabled and "Internal IMU, Pitch" in why, "an offset beyond its limit blocks Save", why)
+    field("Internal IMU", "Pitch", "-4")
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body == {"Quorum_Offsets": [{"Source": "INTERNAL", "Roll": 0, "Pitch": -4, "Heading": 0, "AltitudeFt": 0, "AirspeedKt": 0}]},
+              "only the sources with an offset are posted, and nothing else", json.dumps(body))
+
+    # The measurement fills the form and saves nothing
+    field("Internal IMU", "Heading", "2")
+    field("Network", "Altitude", "15")
+    d.srv.rest["/quorum/offsets"] = {
+        "Log": "flightlog-20261224100000.0001.sqlite", "Reference": "NETWORK",
+        "Sources": [{"Source": "INTERNAL", "Pitch": -3.8, "Roll": 0.1, "Heading": None, "AltitudeFt": 70, "AirspeedKt": None, "Samples": 1805},
+                    {"Source": "RB-SERIAL", "Pitch": -4.8, "Roll": -1.1, "Heading": None, "AltitudeFt": None, "AirspeedKt": None, "Samples": 772}],
+        "Refused": ["RB-SERIAL altitude: not steady, it varies by 720"]}
+    before = count(d)
+    res.check(d.page.eval(SCOPE + ".offsetMeasure.reference") == "NETWORK", "the EFIS is the default reference")
+    res.check(press(d, "Measure from Last Flight"), "the measure button is there")
+    res.check(offs() == [["INTERNAL", -3.8, 0.1, 2, 70, 0], ["RB-SERIAL", -4.8, -1.1, 0, 0, 0], ["NETWORK", 0, 0, 0, 0, 0],
+                         ["SERIAL:/dev/ttyACM3", 0, 0, 0, 0, 0]],
+              "measured values fill the form, unmeasured ones stay, the reference is zeroed", json.dumps(offs()))
+    text = d.page.eval(panel + ".innerText")
+    res.check("flightlog-20261224100000.0001.sqlite, not saved yet" in text and "Internal IMU: 30 min" in text
+              and "Left out, RB-SERIAL altitude: not steady" in text, "it says the log, the time and what was left out", text[:400])
+    res.check(count(d) == before and d.page.eval(SCOPE + ".state.ahrs.saveStatus") == "modified", "nothing is saved until Save")
+    for size in ((480, 480), (800, 480), (1024, 600)):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        d.page.pump(0.4)
+        d.page.eval(panel + ".scrollIntoView({block:'start'})")
+        wide = d.page.eval("(function(p){return p.scrollWidth - p.clientWidth;})(%s)" % panel)
+        res.check(wide <= 1, "the offsets fit at %dx%d" % size, wide)
+        d.shot("settings_offsets_%dx%d" % size)
+    d.page.send("Emulation.clearDeviceMetricsOverride")
+    d.page.pump(0.3)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check([o["Source"] for o in body.get("Quorum_Offsets", [])] == ["INTERNAL", "RB-SERIAL"], "Save posts them", json.dumps(body))
+    del d.srv.rest["/quorum/offsets"]
+    press(d, "Measure from Last Flight")
+    res.check("Not measured" in d.page.eval(panel + ".innerText"), "a failure is said")
+    for o in ("Internal IMU", "RB-02"):
+        for f in ("Pitch", "Roll", "Heading", "Altitude"):
+            field(o, f, "0")
+    before = count(d)
+    save(d)
+    res.check(posts(d, since=before)[-1] == {"Quorum_Offsets": []}, "all zero posts an empty list")
 
 
 def receiver_test(d, res):
@@ -1057,14 +1168,15 @@ def main():
 
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
-                             autopilot_test, ahrs_test, receiver_test, hardware_test,
+                             autopilot_test, ahrs_test, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)
-        # The browser logs the refusal cloud_editor_test asks for: one 400, no more
-        errors = [e for e in d.js_errors() if "status of 400" not in e]
+        # The browser logs the refusals asked for: cloud_editor_test 400, trim_test 409, offsets_test 404, no more
+        errors = [e for e in d.js_errors() if "status of 400" not in e and "status of 409" not in e
+                  and "status of 404" not in e]
         refusals = len(d.js_errors()) - len(errors)
-        res.check(not errors and refusals <= 1, "no JS errors in the whole run", d.js_errors()[:2])
+        res.check(not errors and refusals <= 3, "no JS errors in the whole run", d.js_errors()[:2])
 
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0

@@ -49,6 +49,44 @@
     padding-top: 6px;
 }
 
+.addonSettings .addonSettingsTrim {
+    display: flex;
+    padding: 0;
+}
+
+.addonSettings .addonSettingsTrim .btn {
+    flex: 1;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.addonSettings .addonSettingsOffsets {
+    margin-bottom: 14px;
+    overflow-wrap: anywhere;
+}
+
+.addonSettings .addonSettingsOffsetFields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+    gap: 6px;
+}
+
+.addonSettings .addonSettingsOffsetFields label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+.addonSettings .addonSettingsOffsetFields input {
+    display: block;
+    width: 100%;
+    font-size: 14px;
+}
+
+.addonSettings .addonSettingsTrimMessage {
+    color: yellow;
+}
+
 .addonSettings input[type="color"] {
     height: 34px;
     padding: 2px;

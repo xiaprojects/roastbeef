@@ -14,6 +14,21 @@
                 <div class="addonSensorsText">{{s.Text}}</div>
             </div>
         </div>
+        <div ng-if="devices.length" class="addonSensorsSection addonSensorsDevices">
+            <div class="addonSensorsGroup">Serial devices</div>
+            <table>
+                <tr><th>Device</th><th>Sends now</th><th>Has sent</th><th>Last</th><th>Bad</th></tr>
+                <tr ng-repeat="d in devices track by d.Device">
+                    <td>{{d.Device}}<span ng-if="!d.Opened" class="addonSensorsNotOpen"> NOT OPEN</span></td>
+                    <td ng-class="{addonSensorsLost: d.Offers != d.Ever}">{{d.Offers || '-'}}</td>
+                    <td>{{d.Ever || '-'}}</td>
+                    <td>{{deviceAge(d)}}</td>
+                    <td>{{d.Rejected === undefined ? '-' : d.Rejected}}</td>
+                </tr>
+            </table>
+            <div class="addonSensorsLegend">H horizon, L load and slip, T turn rate, M magnetic heading, B barometer,
+                A airspeed, O outside air temperature. Bad: sentences with a wrong checksum since start.</div>
+        </div>
         <div ng-if="loaded && groups.length == 0" class="addonSensorsEmpty">No sensor is enabled</div>
     </div>
     <div class="addonSensorsFooter">

@@ -475,3 +475,50 @@ func TestOffsets(t *testing.T) {
 		t.Fatalf("input modified: %v", in[1].Pitch)
 	}
 }
+
+// The power-up self-test passes on the comparator as built, quickly enough to run at start.
+func TestSelfTest(t *testing.T) {
+	start := time.Now()
+	if !SelfTest() {
+		t.Fatal("SelfTest failed")
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("SelfTest took %v", d)
+	}
+}
+
+// Nearest tells the wrong source from the good ones: far from everyone, against close to one.
+func TestNearest(t *testing.T) {
+	v := NewVoter(Config{SettleSec: 0.001})
+	r := steady(v, Baro, 0, 1, []float64{3000, 3050, 3900})
+	if math.Abs(r.Nearest[0]-50) > 1e-6 || math.Abs(r.Nearest[1]-50) > 1e-6 || math.Abs(r.Nearest[2]-850) > 1e-6 {
+		t.Errorf("nearest %v; want 50, 50, 850", r.Nearest[:3])
+	}
+	if r.NearestRatio[0] > 1 || r.NearestRatio[2] <= 1 {
+		t.Errorf("nearest ratio %v; want only the third above 1", r.NearestRatio[:3])
+	}
+}
+
+// A held source does not vote, and votes at once when the hold goes, without settling again.
+func TestHold(t *testing.T) {
+	v := NewVoter(Config{})
+	step := func(from, to float64, hold bool) (r Result) {
+		for sec := from; sec < to; sec += 0.2 {
+			in := [MaxSources]Sample{
+				{Valid: true, Time: at(sec), Value: 90},
+				{Valid: true, Time: at(sec), Value: 120, Hold: hold},
+			}
+			r = v.StepFunction(Heading, at(sec), &in, Context{})
+		}
+		return r
+	}
+	if r := step(0, 60, true); r.State != NoComp || r.Voting != 1 || r.Votes[1] || r.Settling[1] {
+		t.Fatalf("held: %v voting %d votes %v settling %v", r.State, r.Voting, r.Votes[:2], r.Settling[:2])
+	}
+	if r := step(60, 60.1, false); r.Voting != 2 {
+		t.Errorf("hold gone: %d voting; want 2 at once", r.Voting)
+	}
+	if r := step(60.2, 63, false); r.State != Miscompare {
+		t.Errorf("hold gone for 3 s, 30 deg apart: %v; want a miscompare", r.State)
+	}
+}

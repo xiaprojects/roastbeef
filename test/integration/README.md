@@ -211,3 +211,11 @@ daemon has enabled each. Checks the `GNSS_` fields of `/getStatus`, that no NMEA
 damaged and the 10 Hz rate is kept, that a short burst of interference is one silent alert in the
 SQLite flight log, and that a receiver which stops answering keeps its position.
 See `docs/tech-debt/gnss-diagnostics.md`.
+
+## The sensor quorum
+
+`test_quorum.py` runs the real daemon with a simulated RB-11 on each of three pseudo-terminals (no
+root, no hardware, about 1 min). They agree for the 30 s a new source settles, then the first reads
+20 deg more roll. Checks that it is isolated for the attitude only, that the attitude moves to the
+second, that one silent alert names the device, and that the SQLite flight log tells the story.
+See `docs/tech-debt/sensor-quorum.md` §5.4 and §5.6.

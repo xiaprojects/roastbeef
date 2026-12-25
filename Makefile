@@ -51,10 +51,10 @@ test:
 # Static analysis and unit tests. This is the CI gate (.github/workflows/ci.yml);
 # see docs/certification/roadmap.md, Steps 1-2. GOPKGS deliberately excludes
 # ./test/, which is a directory of independent package-main tools.
-GOPKGS = ./main/ ./common/ ./uatparse/ ./sensors/... ./godump978/ ./fancontrol_main/
+GOPKGS = ./main/ ./common/ ./quorum/ ./uatparse/ ./sensors/... ./godump978/ ./fancontrol_main/
 .PHONY: check
 check: libdump978.so
-	@unformatted="$$(gofmt -l common uatparse godump978 sensors)"; \
+	@unformatted="$$(gofmt -l common quorum uatparse godump978 sensors)"; \
 	if [ -n "$$unformatted" ]; then echo "gofmt: files need formatting:"; echo "$$unformatted"; exit 1; fi
 	# -stdmethods=false: the embd I2CBus interface this project implements declares
 	# ReadByte(addr byte)/WriteByte(addr, value byte), which collide with the stdlib

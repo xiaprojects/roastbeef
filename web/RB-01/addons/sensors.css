@@ -5,8 +5,9 @@
    row per enabled line: a coloured dot, the name and chip, the reason or
    the last reading under it, the state word on the right. The colours are the
    G-meter's: green working, yellow not usable yet, red failed; grey for
-   optional hardware that is not fitted. On the round 480x480 panel the list is
-   kept inside the circle, as the performance addon does. */
+   optional hardware that is not fitted. The page has no margin; only
+   on the round 480x480 panel is the list kept inside the circle, as the
+   performance addon does. */
 
 .addonSensorsView {
     width: 100%;
@@ -22,10 +23,10 @@
 
 .addonSensorsList {
     position: absolute;
-    left: 3cqw;
-    right: 3cqw;
-    top: 3cqh;
-    bottom: 12cqh;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 9cqh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -41,7 +42,7 @@
     color: #888;
     text-transform: uppercase;
     letter-spacing: 0.1em;
-    padding: 1.2cqh 1.5cqmin 0.3cqh;
+    padding: 0.4cqh 0.5cqmin 0.2cqh;
     border-bottom: 1px solid #555;
 }
 
@@ -49,7 +50,7 @@
     display: flex;
     align-items: center;
     gap: 2cqmin;
-    padding: 0.8cqh 1.5cqmin;
+    padding: 0.4cqh 0.5cqmin;
     border-bottom: 1px solid #333;
     flex-shrink: 0;
 }
@@ -104,6 +105,33 @@
 .addonSensorsState-fail { background: #2a0000; }
 .addonSensorsState-absent { opacity: 0.5; }
 
+.addonSensorsDevices table {
+    width: 100%;
+    font-size: 3.4cqmin;
+}
+
+.addonSensorsDevices th {
+    color: #888;
+    font-weight: normal;
+    text-align: left;
+    padding: 0.4cqh 0.5cqmin;
+}
+
+.addonSensorsDevices td {
+    padding: 0.4cqh 0.5cqmin;
+    border-top: 1px solid #333;
+}
+
+.addonSensorsNotOpen { color: #ff0000; font-weight: bold; }
+/* It no longer sends a function it has sent. */
+.addonSensorsLost { color: #ffff00; }
+
+.addonSensorsLegend {
+    font-size: 2.8cqmin;
+    color: #888;
+    padding: 0.4cqh 0.5cqmin;
+}
+
 .addonSensorsEmpty {
     font-size: 4cqmin;
     color: #aaa;
@@ -113,9 +141,9 @@
 
 .addonSensorsFooter {
     position: absolute;
-    left: 3cqw;
-    right: 3cqw;
-    bottom: 2cqh;
+    left: 0;
+    right: 0;
+    bottom: 0;
     height: 9cqh;
     font-size: 3.2cqmin;
     color: #aaa;
@@ -137,6 +165,8 @@
 }
 
 @container (aspect-ratio < 1.3) {
+    .addonSensorsDevices table { font-size: 3cqmin; }
+    .addonSensorsDevices th, .addonSensorsDevices td { padding: 0.6cqh 0.5cqmin; }
     /* The round panel: corners at (0.35, 0.35) of the side from the centre for
        the list, (0.26, 0.40) for the footer, inside the 0.5 radius. */
     .addonSensorsList {

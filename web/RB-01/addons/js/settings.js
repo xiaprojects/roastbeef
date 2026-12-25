@@ -58,7 +58,12 @@
  *                  ([forward, 0], forward = +-1 X, +-2 Y, +-3 Z, see
  *                  makeOrientationQuaternion in main/sensors.go; the daemon
  *                  re-levels the AHRS when it changes), the G meter limits and
- *                  the pressure altitude offset.
+ *                  the pressure altitude offset. Attitude Trim is not saved
+ *                  with the form: each press is a POST /trimAHRS
+ *                  (main/ahrstrim.go), refused in flight. The installation
+ *                  offsets of the compared sources (Quorum_Offsets) can be
+ *                  filled from a flight log: GET /quorum/offsets
+ *                  (main/quorumoffsets.go).
  *   Receiver       ownship Mode S codes, watch list, PPM, dump1090 gain, the
  *                  bearingless target circle, the traffic source in the
  *                  callsign, and the serial outputs (one post per port).
@@ -133,6 +138,8 @@ var URL_EMS_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/ems.json";
 var URL_NAVIGATION_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/navigation.json";
 var URL_KEYPAD_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/keypad.json";
 var URL_CALIBRATE_AIRSPEED = URL_HOST_PROTOCOL + URL_HOST_BASE + "/calibrateAirspeed";
+var URL_TRIM_AHRS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/trimAHRS";
+var URL_QUORUM_OFFSETS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/quorum/offsets";
 var URL_CLOUD_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/status";
 var URL_CLOUD_CONFIG = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/config";
 var URL_CLOUD_FLIGHTS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/flights";
@@ -564,7 +571,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
 
     // keys   what to read out of /getSettings and post back
     // opts   normalize(obj, db)        after the keys are copied in
-    //        serialize(body, obj)      last word on what is posted
+    //        serialize(body, obj, saved)  last word on what is posted
     //        skip                      keys the form edits but never posts alone
     //        extraPosts(obj, saved)    bodies to post before the main one
     //        validate(obj)             why Save is blocked, or ""
@@ -594,7 +601,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                     }
                 });
                 if (opts.serialize) {
-                    opts.serialize(body, obj);
+                    opts.serialize(body, obj, saved);
                 }
                 return angular.toJson(body);
             },
@@ -797,9 +804,97 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         Quorum_AirspeedKt: 10, Quorum_AirspeedMinKt: 35, Quorum_SetSec: 2, Quorum_ClearSec: 5
     };
     const QUORUM_KEYS = Object.keys(QUORUM_DEFAULTS);
+
+    // The installation offset of each source (Quorum_Offsets): the form has a row for every
+    // source of the priority list, the post only those with a value. Limits as
+    // validQuorumOffsets in main/quorumsettings.go, which refuses the whole list beyond them.
+    $scope.offsetFields = [
+        { key: "Pitch", label: "Pitch \u00b0", max: 30 }, { key: "Roll", label: "Roll \u00b0", max: 30 },
+        { key: "Heading", label: "Heading \u00b0", max: 180 }, { key: "AltitudeFt", label: "Altitude ft", max: 2000 },
+        { key: "AirspeedKt", label: "Airspeed kt", max: 50 }
+    ];
+    function offsetIsSet(o) {
+        return $scope.offsetFields.some(function (f) { return o[f.key] !== 0 && o[f.key] !== null; });
+    }
+    function offsetRow(source) {
+        return { Source: source, Roll: 0, Pitch: 0, Heading: 0, AltitudeFt: 0, AirspeedKt: 0 };
+    }
+    function offsetRows(list, priority) {
+        const rows = [];
+        priority.concat(list.filter(offsetIsSet).map(function (o) { return o.Source; })).forEach(function (name) {
+            if (name != "" && !rows.some(function (o) { return o.Source == name; })) {
+                rows.push(list.find(function (o) { return o.Source == name; }) || offsetRow(name));
+            }
+        });
+        return rows;
+    }
+    function offsetsPosted(list) {
+        return list.filter(offsetIsSet).map(function (o) {
+            const out = { Source: o.Source };
+            $scope.offsetFields.forEach(function (f) { out[f.key] = Number(o[f.key]) || 0; });
+            return out;
+        });
+    }
+    $scope.sourceLabel = function (name) {
+        const known = $scope.attitudeSources.find(function (s) { return s.value == name; });
+        return known ? known.label : name;
+    };
+    $scope.offsetMeasure = { reference: "", picked: false, busy: false, lines: [] };
+    $scope.$watch("ahrs.AttitudeSourcePriority", function (priority) {
+        if (!Array.isArray(priority)) {
+            return;
+        }
+        const rows = offsetRows($scope.ahrs.Quorum_Offsets, priority);
+        if (!angular.equals(rows, $scope.ahrs.Quorum_Offsets)) {
+            $scope.ahrs.Quorum_Offsets = rows;
+        }
+        // The EFIS when listed, until the pilot picks another
+        if (!$scope.offsetMeasure.picked || !rows.some(function (o) { return o.Source == $scope.offsetMeasure.reference; })) {
+            const efis = rows.some(function (o) { return o.Source == "NETWORK"; });
+            $scope.offsetMeasure.reference = efis ? "NETWORK" : rows.length > 0 ? rows[0].Source : "";
+        }
+    }, true);
+    $scope.measureOffsets = function () {
+        const m = $scope.offsetMeasure;
+        if (m.busy) {
+            return;
+        }
+        m.busy = true;
+        m.lines = ["Reading the flight log\u2026"];
+        $http.get(URL_QUORUM_OFFSETS, { params: { reference: m.reference, "_": Date.now() } }).then(function (response) {
+            const got = angular.fromJson(response.data);
+            const sources = got.Sources || [];
+            m.busy = false;
+            m.lines = [(sources.length > 0 ? "Filled from " : "Nothing usable in ") + got.Log + (sources.length > 0 ? ", not saved yet:" : ":")];
+            const rows = $scope.ahrs.Quorum_Offsets;
+            const row = function (source) {
+                let o = rows.find(function (r) { return r.Source == source; });
+                if (!o) {
+                    o = offsetRow(source);
+                    rows.push(o);
+                }
+                return o;
+            };
+            sources.forEach(function (s) {
+                $scope.offsetFields.forEach(function (f) {
+                    if (typeof s[f.key] == "number") {
+                        row(s.Source)[f.key] = s[f.key];
+                        row(got.Reference)[f.key] = 0; // the others were measured against it as it reads
+                    }
+                });
+                m.lines.push($scope.sourceLabel(s.Source) + ": " + Math.round(s.Samples / 60) + " min of level flight");
+            });
+            (got.Refused || []).forEach(function (why) { m.lines.push("Left out, " + why); });
+        }, function (response) {
+            m.busy = false;
+            m.lines = ["Not measured: " + (typeof response.data === "string" && response.data.trim() !== "" ?
+                response.data.trim() : "HTTP " + response.status) + "."];
+        });
+    };
+
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
         "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud",
-        "RemoteSensorDevices"].concat(QUORUM_KEYS), {
+        "RemoteSensorDevices", "Quorum_Offsets"].concat(QUORUM_KEYS), {
         normalize: function (obj) {
             var forward = Array.isArray(obj.IMUMapping) ? parseInt(obj.IMUMapping[0]) : 0;
             if (isNaN(forward) || forward == 0 || forward < -3 || forward > 3) {
@@ -818,8 +913,19 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             obj.RemoteSensorDevices = (Array.isArray(obj.RemoteSensorDevices) ? obj.RemoteSensorDevices : []).map(function (d) {
                 return { Device: String(d.Device || ""), Baud: d.Baud > 0 ? Number(d.Baud) : 115200 };
             });
+            obj.Quorum_Offsets = offsetRows((Array.isArray(obj.Quorum_Offsets) ? obj.Quorum_Offsets : []).map(function (o) {
+                const row = offsetRow(o.Source);
+                $scope.offsetFields.forEach(function (f) { row[f.key] = Number(o[f.key]) || 0; });
+                return row;
+            }), obj.AttitudeSourcePriority);
         },
-        serialize: function (body, obj) {
+        serialize: function (body, obj, saved) {
+            if (body.Quorum_Offsets !== undefined) {
+                body.Quorum_Offsets = offsetsPosted(obj.Quorum_Offsets);
+                if (saved && angular.equals(body.Quorum_Offsets, offsetsPosted(saved.Quorum_Offsets))) {
+                    delete body.Quorum_Offsets; // only the rows changed, with the priority list
+                }
+            }
             if (body.AttitudeSourcePriority !== undefined) {
                 body.AttitudeSourcePriority = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
             }
@@ -866,6 +972,13 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 }
                 if (ports.indexOf(d.Device.trim()) >= 0) {
                     return "Remote sensor devices: " + d.Device + " is already read as the $RBATT input of a serial output.";
+                }
+            }
+            for (const o of obj.Quorum_Offsets) {
+                for (const f of $scope.offsetFields) {
+                    if (o[f.key] === undefined) { // Angular's min and max
+                        return "Installation offsets: " + $scope.sourceLabel(o.Source) + ", " + f.label + ": within \u00b1" + f.max + ".";
+                    }
                 }
             }
             for (let i = 0; i < QUORUM_KEYS.length; i++) {
@@ -1053,6 +1166,56 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         });
     };
 
+    // ---- Attitude Trim: POST /trimAHRS turns the cage by one step and answers the
+    // total since the last cage; the daemon refuses it (409) unless on the ground.
+    $scope.trimAxes = [{ key: "Pitch", index: 0, label: "Pitch" }, { key: "Roll", index: 1, label: "Roll" }];
+    $scope.trimSteps = [{ deg: -1, label: "\u22121" }, { deg: -0.1, label: "\u22120.1" },
+        { deg: 0.1, label: "+0.1" }, { deg: 1, label: "+1" }];
+    $scope.ahrsTrim = { busy: false, message: "", total: null };
+    let trimSituation = null, trimSituationAt = 0;
+
+    function trimDegrees(v) {
+        return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(1) + "\u00b0";
+    }
+    $scope.trimShown = function (axis) {
+        const v = trimSituation === null ? NaN : Number(trimSituation["AHRS" + axis.key]);
+        return Math.abs(v) <= 180 ? trimDegrees(v) : "\u2013";
+    };
+    $scope.trimTotal = function (axis) {
+        const saved = $scope.conf && Array.isArray($scope.conf.AHRSTrim) ? $scope.conf.AHRSTrim[axis.index] : 0;
+        return trimDegrees($scope.ahrsTrim.total ? $scope.ahrsTrim.total[axis.key] : Number(saved) || 0);
+    };
+    $scope.trimOtherSource = function () {
+        const source = trimSituation === null ? "" : trimSituation.AHRSSource;
+        return source && source !== "INTERNAL" ? source : "";
+    };
+    $scope.trimAHRS = function (axis, deg) {
+        if ($scope.ahrsTrim.busy) {
+            return;
+        }
+        $scope.ahrsTrim.busy = true;
+        $http.post(URL_TRIM_AHRS + "?" + axis.key.toLowerCase() + "=" + deg, "").then(function (response) {
+            $scope.ahrsTrim = { busy: false, message: "", total: angular.fromJson(response.data) };
+        }, function (response) {
+            const reason = typeof response.data === "string" && response.data.trim() !== "" ?
+                response.data.trim() : "HTTP " + response.status;
+            $scope.ahrsTrim.busy = false;
+            $scope.ahrsTrim.message = "Not trimmed: " + reason + ".";
+        });
+    };
+    // The attitude beside the buttons, twice a second and only while they are shown.
+    function trimSituationUpdated(event) {
+        if ($scope.section == "ahrs" && Date.now() - trimSituationAt >= 500) {
+            trimSituationAt = Date.now();
+            trimSituation = event.detail;
+            $scope.$evalAsync();
+        }
+    }
+    addEventListener("SituationUpdated", trimSituationUpdated);
+    $scope.$on("$destroy", function () {
+        removeEventListener("SituationUpdated", trimSituationUpdated);
+    });
+
     // ---- Navigation: one plate list per display shape
     $scope.displayShape = typeof whichKeywordIsForThisDisplay === "function" ? whichKeywordIsForThisDisplay() : "";
     $scope.navigationLists = [
@@ -1238,7 +1401,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             hint: "beeps with the G load on every page, needs the Beeper" },
         { key: "Display_Audio_Alerts_Enabled", toggle: "AUDIO_STATUS_ALARMS", label: "Alert Sounds",
             hint: "the sound of each alert (alertsMapping.json)" },
-        // One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md):
+        // One speaker per alert (RB-HLR-ALR-350):
         // off, an alert rbvoice speaks (Tts not empty) plays no sound here
         { key: "Display_Audio_Alerts_WithTts_Enabled", toggle: "AUDIO_STATUS_ALARMS_TTS", label: "Alert Sounds with Voice",
             hint: "also the sound of an alert rbvoice speaks, needs Alert Sounds" },
