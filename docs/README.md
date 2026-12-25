@@ -31,6 +31,8 @@ hardware integration). User-facing how-tos live in the
     its `RB-SERIAL` input reads from a node: `$RBEMS`/`$RBCYL` as EMS data, `$RBDIA` as alerts.
   - [tech-debt/rbcmd-commands.md](tech-debt/rbcmd-commands.md) — `$RBCMD`, commands to RB
     devices: how they work, and the open decisions on who may send them and when.
+  - [tech-debt/magnetometer-setup.md](tech-debt/magnetometer-setup.md) — magnetometer:
+    calibration state, axis discovery, settings page (plan, step 1 built)
   - [tech-debt/rbcmd-plan.md](tech-debt/rbcmd-plan.md) — the plan to send `$RBCMD` from RB-01:
     any configured port, a JSON catalogue, custom commands, the flight-state gate, answers.
 - **[http-api.md](http-api.md)** — the full HTTP + WebSocket JSON API.
