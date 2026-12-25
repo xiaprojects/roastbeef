@@ -79,9 +79,12 @@ Rules:
 
 - **Commit only the files of this change.** The tree usually holds other work in progress.
   Stage by path (`git add <file>…`), never `git add -A`. Anything unrelated gets its own issue.
-- **`docs/` and `web/plates/` are in `.gitignore`.** A file there needs `git add -f <path>`. A new
-  one is otherwise silently left out, and one ignored path makes `git add` refuse the whole list.
-  Read `git show --stat` after each commit.
+- **Files that `.gitignore` matches are never committed, and `git add -f` is never used.** Examples:
+  `web/plates/`, `web/settings/elevations.json`. This also holds for the ones git already tracks,
+  which `git add -u` and `git commit -a` stage without a warning. Leave them on disk and name them
+  on the issue: the owner decides. Read `git show --stat` after each commit, and before a push
+  check that this prints nothing:
+  `git diff --name-only origin/master... | git check-ignore --no-index --stdin`
 - **Line endings.** Go and shell files are LF. `web/` is CRLF (except `map.js` and
   `map.html`), and `requirements/` follows the file you are editing. Check with
   `git diff --stat` that a commit does not rewrite whole files.

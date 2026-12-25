@@ -71,11 +71,11 @@ display rows are about. `web/plates/` and `web/js/` are the older Stratux config
 When a task names a plate or a service it means the `web/RB-01/` one unless the path says
 otherwise.
 
-**`docs/` is in `.gitignore`, and the docs tree is tracked anyway.** Line 5 of
-`.gitignore` is `docs/`, so a file you create there is invisible to `git status` and
-`git add` picks it up only with `-f`. Every existing document under `docs/` was added that
-way. If your task produces a document, say so explicitly in your report with the
-`git add -f <path>` line the owner needs, or the work will look like it was never done.
+**Ignored files stay local.** Never commit a file that `.gitignore` matches, and never use
+`git add -f`, even if git already tracks the file (`web/plates/`, `web/settings/elevations.json`).
+`git status` does not list a new ignored file, so if your task produces or changes one, name it in
+your report, or the work will look like it was never done. `docs/` is no longer ignored, except
+`docs/manual-answers/` and `docs/icing/licterature/`.
 
 **Do not commit, do not push, do not tag** unless the task says so. Leave the work in the
 tree and report the file list. The baseline tag and branch protection are grade C.

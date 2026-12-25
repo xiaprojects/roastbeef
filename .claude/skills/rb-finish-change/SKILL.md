@@ -23,6 +23,11 @@ GOWORK=off make check        # gofmt (common uatparse godump978 sensors), vet, t
   worktree (command block in the process doc, "Each commit passes on its own").
 - If you used the simulator tags: `make check-sim` too.
 
+- **Ignored files:** never commit a file that `.gitignore` matches, tracked or not (`web/plates/`,
+  `web/settings/elevations.json`), and never use `git add -f`. "Commit what is left" does not
+  include them: name them in the report. Before a push this must print nothing:
+  `git diff --name-only origin/master... | git check-ignore --no-index --stdin`
+
 ## 2. Traceability
 
 - A test declares what it verifies with `// Covers: RB-HLR-XXX-nnn` above it.

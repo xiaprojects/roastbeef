@@ -386,6 +386,9 @@ Stratux app, and a legacy update script (`US`) for system-level changes. Full fl
 
 ## Conventions
 
+- **Ignored files:** never commit a file that `.gitignore` matches, even one git already tracks
+  (`web/plates/`, `web/settings/elevations.json`), and never use `git add -f`. Name it in the
+  report instead.
 - **Development process:** every change follows `docs/certification/development-process.md`
   (issue first, one commit per step referencing `#N`, `make check` green at every commit).
 
