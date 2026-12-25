@@ -44,16 +44,17 @@
  * the attitude; hard iron shows as an off-centre trail, a bad axis scale as
  * an ellipse.
  *
- * CALIBRATE resets the envelope and lets the daemon track min/max
- * (POST /magnetometer with Calibrating:true); STOP & STORE persists what it
- * collected (PUT). The min/max envelope only calibrates the axes the aircraft
+ * CALIBRATE empties the envelope and lets the daemon track min/max; there is no
+ * heading meanwhile. STOP & STORE persists what it collected, unless an axis moved
+ * too little; CANCEL goes back to the calibration before it (all three POST
+ * /magnetometer/calibrate, main/magcalibration.go). The min/max envelope only calibrates the axes the aircraft
  * actually swept: banks and pitch changes are needed for Z. For a proper
  * calibration record a flight and use test/magnetometer_check -flightlog.
  *
  * The toolbar under the view manages the calibration itself:
  *   CONFIG      the live state next to what stratux.conf holds (envelope,
  *               offset, autocalibration, sensor quaternion, reference field);
- *   AUTOCAL     Calibrating on/off without touching the envelope: ON lets the
+ *   AUTOCAL     on a finished calibration only, the heading stays: ON lets the
  *               daemon keep widening it with whatever it sees, OFF freezes it.
  *               Persisted, so it survives a restart;
  *   RESET       two taps: DELETE /magnetometer wipes the envelope (live and
@@ -287,6 +288,8 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         magnitude: "-",
         envX: "-", envY: "-", envZ: "-",
         calibrating: false,
+        autocal: false,
+        headingFail: true,
         calibratedMode: true,
         showConfig: false,
         config: "",
@@ -302,9 +305,9 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
 
     // notify shows text in the hint line for a few seconds, over the
     // status the situation listener would otherwise write there.
-    function notify(text) {
+    function notify(text, ms) {
         $scope.items.hint = text;
-        noticeUntil = Date.now() + 4000;
+        noticeUntil = Date.now() + (ms || 4000);
         $scope.$applyAsync();
     }
 
@@ -372,12 +375,14 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         }
         lastApply = now;
         var hdg = situation["AHRSMagHeading"];
-        $scope.items.heading = (hdg !== undefined && Math.abs(hdg - 3276.7) > 0.01) ? hdg.toFixed(0) : "---";
+        $scope.items.headingFail = hdg === undefined || !globalAHRSValueIsValid(hdg);
+        $scope.items.heading = $scope.items.headingFail ? "---" : hdg.toFixed(0);
         $scope.items.offset = m.Offset;
         $scope.items.rawX = m.X.toFixed(0);
         $scope.items.rawY = m.Y.toFixed(0);
         $scope.items.rawZ = m.Z.toFixed(0);
         $scope.items.calibrating = m.Calibrating;
+        $scope.items.autocal = m.AutoCal === true;
         if (valid) {
             $scope.items.calX = cal.x.toFixed(2);
             $scope.items.calY = cal.y.toFixed(2);
@@ -394,7 +399,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         if (now < noticeUntil) {
             // keep the button's outcome on screen
         } else if (m.Calibrating) {
-            $scope.items.hint = "calibrating: turn through 360°, then pitch and bank so Z sweeps too";
+            $scope.items.hint = "calibrating: turn the unit every way, nose and wings up and down too";
         } else if (!valid) {
             $scope.items.hint = "no calibration envelope: press CALIBRATE";
         } else if ($scope.items.calibratedMode) {
@@ -419,7 +424,8 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         var msg = {
             MagMaxX: m.MagMaxX, MagMaxY: m.MagMaxY, MagMaxZ: m.MagMaxZ,
             MagMinX: m.MagMinX, MagMinY: m.MagMinY, MagMinZ: m.MagMinZ,
-            X: m.X, Y: m.Y, Z: m.Z, Heading: 0, Offset: m.Offset, Calibrating: m.Calibrating
+            X: m.X, Y: m.Y, Z: m.Z, Heading: 0, Offset: m.Offset,
+            Calibrating: m.Calibrating, AutoCal: m.AutoCal === true
         };
         for (var k in changes) {
             msg[k] = changes[k];
@@ -444,42 +450,49 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         });
     }
 
-    // CALIBRATE: reset the envelope and let the daemon track min/max.
-    // STOP & STORE: persist what was collected.
+    // calibrationAction asks the daemon for one step of the calibration, which it may
+    // refuse with the reason (409, main/magcalibration.go). The page keeps no state of its
+    // own: the buttons follow the situation feed, on every display.
+    function calibrationAction(action, done) {
+        $http.post("/magnetometer/calibrate", JSON.stringify({ Action: action })).then(function () {
+            if (action == "start" && $scope.renderer3d !== null) {
+                $scope.renderer3d.resetBounds();
+            }
+            notify(done);
+        }, function (response) {
+            console.log("magnetometer " + action + " refused", response.status);
+            notify(response.status == 409 ? String(response.data).trim() : action + " failed: HTTP " + response.status, 8000);
+        });
+    }
+
+    // CALIBRATE: always an empty envelope and AUTOCAL off. STOP & STORE keeps what was
+    // collected, CANCEL goes back to the calibration before it.
     $scope.toggleCalibration = function () {
         var m = $scope.lastMag;
         if (m === null) {
             return;
         }
-        if (!m.Calibrating) {
-            var msg = calibrationMessage(m, {
-                MagMaxX: -99999, MagMaxY: -99999, MagMaxZ: -99999,
-                MagMinX: 99999, MagMinY: 99999, MagMinZ: 99999,
-                Calibrating: true
-            });
-            $http.post("/magnetometer", JSON.stringify(msg)).then(function () {
-                if ($scope.renderer3d !== null) {
-                    $scope.renderer3d.resetBounds();
-                }
-            }, function (response) {
-                console.log("magnetometer calibrate failed", response.status);
-            });
+        if (m.Calibrating) {
+            calibrationAction("store", "calibration stored");
         } else {
-            storeCalibration(calibrationMessage(m, { Calibrating: false }), "store", "envelope stored");
+            calibrationAction("start", "calibration started: no heading until it is stored");
         }
     };
 
-    // AUTOCAL ON/OFF: flip Calibrating and keep the envelope, unlike
-    // CALIBRATE which starts it over. Persisted so it survives a restart.
+    $scope.cancelCalibration = function () {
+        calibrationAction("cancel", "cancelled: the previous calibration is back");
+    };
+
+    // AUTOCAL ON/OFF: the finished envelope goes on growing, the heading stays.
+    // Persisted so it survives a restart.
     $scope.toggleAutoCalibration = function () {
         var m = $scope.lastMag;
         if (m === null) {
             return;
         }
-        var on = !m.Calibrating;
-        storeCalibration(calibrationMessage(m, { Calibrating: on }), "autocal",
-            on ? "autocalibration on: the envelope grows with what the sensor sees"
-                : "autocalibration off: envelope frozen and stored");
+        calibrationAction(m.AutoCal ? "autocal-off" : "autocal-on",
+            m.AutoCal ? "autocalibration off: envelope frozen and stored"
+                : "autocalibration on: the envelope grows with what the sensor sees");
     };
 
     // RESET: a second tap within 3 s wipes the envelope in the daemon
@@ -499,7 +512,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
             if ($scope.renderer3d !== null) {
                 $scope.renderer3d.resetBounds();
             }
-            notify("calibration reset: CALIBRATE or AUTOCAL ON to collect a new envelope");
+            notify("calibration reset: CALIBRATE to collect a new envelope");
         }, function (response) {
             console.log("magnetometer reset failed", response.status);
             notify("reset failed: HTTP " + response.status);
@@ -559,10 +572,10 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         if (live === null) {
             t += "LIVE        no magnetometer data yet\n";
         } else {
-            t += "LIVE        autocal " + (live.Calibrating ? "ON" : "OFF") + "   offset " + live.Offset + "\n";
+            t += "LIVE        autocal " + (live.AutoCal ? "ON" : "OFF") + "   offset " + live.Offset + "\n";
             t += envelopeText(live);
         }
-        t += "STORED      autocal " + (stored.Calibrating ? "ON" : "OFF") + "   offset " + stored.Offset + "\n";
+        t += "STORED      autocal " + (stored.AutoCal ? "ON" : "OFF") + "   offset " + stored.Offset + "\n";
         t += envelopeText(stored);
         var q = settings.MagSensorQuaternion || [0, 0, 0, 0];
         var set = q.some(function (v) { return v !== 0; });

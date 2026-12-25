@@ -1517,8 +1517,6 @@ func defaultSettings() {
 	// from SensorQuaternion on the next cage, the same sentinel convention
 	// SensorQuaternion itself uses.
 	globalSettings.MagSensorQuaternion = [4]float64{0, 0, 0, 0}
-	globalSettings.MagCalibration.Calibrating = true
-	mySituation.Magnetometer.Calibrating = true
 	globalSettings.MagCalibration.Offset = 0
 	mySituation.Magnetometer.Offset = 0
 	globalSettings.Radio_Enabled = false
@@ -2034,6 +2032,7 @@ func main() {
 
 	// Read settings.
 	readSettings()
+	globalSettings.MagCalibration = magCalibrationAtStart(globalSettings.MagCalibration)
 	mySituation.Magnetometer = globalSettings.MagCalibration
 
 	// Clear the logfile on startup

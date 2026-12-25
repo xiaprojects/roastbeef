@@ -18,6 +18,9 @@
             <div ng-if="items.calibrating" class="label label-danger addonMagButton">STOP &amp; STORE</div>
             <div ng-if="!items.calibrating" class="label label-default addonMagButton">CALIBRATE</div>
         </div>
+        <div ng-if="items.calibrating" ng-click="cancelCalibration()" data-keypad="tap">
+            <div class="label label-warning addonMagButton">CANCEL</div>
+        </div>
         <div class="addonMagMono addonMagEnvelope">
             X {{items.envX}}<br />
             Y {{items.envY}}<br />
@@ -30,16 +33,19 @@
 
     <!-- Bottom centre, stacked: heading, then the toolbar, then the hint. -->
     <div class="addonMagBottom">
-    <div class="addonMagHeading">{{items.heading}}&deg;</div>
+    <div class="addonMagHeading" ng-class="{'addonMagHeadingFail': items.headingFail}">{{items.heading}}&deg;
+        <div class="attitude-fail-x" ng-if="items.headingFail"></div>
+        <div class="attitude-fail-x attitude-fail-x-back" ng-if="items.headingFail"></div>
+    </div>
 
     <div class="addonMagToolbar">
         <div ng-click="toggleConfig()" data-keypad="tap">
             <div ng-if="items.showConfig" class="label label-primary addonMagButton">CLOSE</div>
             <div ng-if="!items.showConfig" class="label label-default addonMagButton">CONFIG</div>
         </div>
-        <div ng-click="toggleAutoCalibration()" data-keypad="tap">
-            <div ng-if="items.calibrating" class="label label-success addonMagButton">AUTOCAL ON</div>
-            <div ng-if="!items.calibrating" class="label label-default addonMagButton">AUTOCAL OFF</div>
+        <div ng-if="!items.calibrating" ng-click="toggleAutoCalibration()" data-keypad="tap">
+            <div ng-if="items.autocal" class="label label-success addonMagButton">AUTOCAL ON</div>
+            <div ng-if="!items.autocal" class="label label-default addonMagButton">AUTOCAL OFF</div>
         </div>
         <div ng-click="resetCalibration()" data-keypad="tap">
             <div ng-if="items.confirmReset" class="label label-danger addonMagButton">CONFIRM RESET</div>

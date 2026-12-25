@@ -505,7 +505,11 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
     // true heading. Unwrapped so crossing north turns the arrow one degree
     // instead of sending the CSS transition all the way round the other way.
     const variation = situation.MagneticVariationValid === true ? situation.MagneticVariation : 0;
-    const target = from + 180 - (situation.AHRSMagHeading + variation);
+    // Without a magnetic heading (no calibration) the nose is the gyro heading, else the
+    // GPS track, both true, as on the heading plate
+    const nose = globalAHRSValueIsValid(situation.AHRSMagHeading) ? situation.AHRSMagHeading + variation
+               : globalAHRSValueIsValid(situation.AHRSGyroHeading) ? situation.AHRSGyroHeading : situation.GPSTrueCourse;
+    const target = from + 180 - nose;
     windArrow += ((((target - windArrow + 180) % 360) + 360) % 360) - 180;
     $scope.Wind.arrowDegree = windArrow.toFixed(1) + "deg";
   }
@@ -1055,6 +1059,7 @@ function SixPackInstrumentHeading($rootScope, $scope, $state, $http, $interval) 
     "card": "0deg",
     "text": "---",
     "valid": false,
+    "fail": "",         // why the plate has the red X, "" for none
     "sourceName": "GYRO",
     "reference": "MAG", // "TRUE" without a variation
     "marks": { "GPS": mark(), "GYRO": mark(), "MAG": mark() }
@@ -1096,6 +1101,21 @@ function SixPackInstrumentHeading($rootScope, $scope, $state, $http, $interval) 
         ? wrap360(situation.AHRSGyroHeading - variation) : undefined,
       "GPS": track ? wrap360(situation.GPSTrueCourse - variation) : undefined
     };
+  }
+
+  // The red X is for MAG only: the track and the gyro have nothing to say whenever the
+  // aircraft stands still, which is not a failure (RB-HLR-HDG-110)
+  function magneticFailure(situation) {
+    const m = situation.Magnetometer;
+    if(m?.Calibrating === true) {
+      return "MAG CALIBRATING";
+    }
+    // No envelope, and a sensor that has given a field: it only needs its calibration
+    if(m && !(m.MagMaxX > m.MagMinX && m.MagMaxY > m.MagMinY && m.MagMaxZ > m.MagMinZ)
+         && (m.X != 0 || m.Y != 0 || m.Z != 0)) {
+      return "MAG NOT CALIBRATED";
+    }
+    return "NO MAG HEADING";
   }
 
   function updateVariation(situation) {
@@ -1159,6 +1179,7 @@ function SixPackInstrumentHeading($rootScope, $scope, $state, $http, $interval) 
       // The card holds where it was; the digits say it is not current
       $scope.Heading.text = "---";
     }
+    $scope.Heading.fail = !$scope.Heading.valid && $scope.Heading.sourceName == "MAG" ? magneticFailure(situation) : "";
     SOURCES.forEach(name => {
       const m = $scope.Heading.marks[name];
       m.valid = headings[name] !== undefined;

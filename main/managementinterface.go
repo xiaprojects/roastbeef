@@ -41,6 +41,7 @@ import (
 	humanize "github.com/dustin/go-humanize"
 	"golang.org/x/net/websocket"
 
+	"github.com/xiaprojects/goflying/ahrs"
 	"github.com/xiaprojects/roastbeef/common"
 )
 
@@ -850,11 +851,7 @@ func handleMagnetometerPut(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		log.Printf("handleMagnetometerPost:error: %s\n", err.Error())
 	} else {
-		globalSettings.MagCalibration = msg
-		// A PUT stores a calibration; stamp it once it is a finished one.
-		if !msg.Calibrating && msg.MagMaxX > msg.MagMinX && msg.MagMaxY > msg.MagMinY && msg.MagMaxZ > msg.MagMinZ {
-			globalSettings.MagCalibrated = newCalibrationRecord(imuTemperature())
-		}
+		storeMagCalibration(msg)
 		saveSettings()
 	}
 	statusJSON, err := json.Marshal(&globalSettings.MagCalibration)
@@ -879,7 +876,17 @@ func handleMagnetometerPost(w http.ResponseWriter, r *http.Request) {
 	} else {
 		mySituation.muAttitude.Lock() // before MagnetometerDataMutex, as the sensor loop nests them
 		MagnetometerDataMutex.Lock()
+		if msg.Calibrating && !mySituation.Magnetometer.Calibrating {
+			magCalPrevious = mySituation.Magnetometer
+		}
 		mySituation.Magnetometer = msg
+
+		// The same condition as sensorAttitudeSender() (RB-HLR-HDG-090)
+		if !magBodyField().Valid {
+			mySituation.Magnetometer.Heading = ahrs.Invalid
+			mySituation.MagBody.Valid = false
+			invalidateInternalHeadingLocked()
+		} else {
 
 				magHeading := HeadingFromMag(mySituation.AHRSPitch,
 					mySituation.AHRSRoll,
@@ -894,6 +901,7 @@ func handleMagnetometerPost(w http.ResponseWriter, r *http.Request) {
 					internalMagHeading)
 				mySituation.Magnetometer.Heading = magHeading
 				setInternalHeadingLocked(magHeading, false, time.Time{})
+		}
 
 		MagnetometerDataMutex.Unlock()
 		mySituation.muAttitude.Unlock()
@@ -3337,6 +3345,7 @@ func managementInterface() {
 	http.HandleFunc("/alert", handleAlertPost)
 	// Magnetometer Feature
 	http.HandleFunc("/magnetometer", handleMagnetometerRest)
+	http.HandleFunc("/magnetometer/calibrate", handleMagnetometerCalibrate)
 	// Timers Feature
 	http.HandleFunc("/timers", handleTimersRest)
 	// DELETE /timers/<index>

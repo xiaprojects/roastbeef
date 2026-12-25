@@ -145,7 +145,10 @@ func (exportGPXInstance *ExportGPXStratuxPlugin) generatePointBySample(sample Ch
 	line15 := fmt.Sprintf("		<baro_ele>%.0f</baro_ele>", sample.BaroPressureAltitude/3.33)
 	line16 := fmt.Sprintf("		<ele_diff>%.0f</ele_diff>", (sample.Alt-sample.BaroPressureAltitude)/3.33)
 	line17 := fmt.Sprintf("		<gps_head>%.0f</gps_head>", sample.GPSTrueCourse)
-	line18 := fmt.Sprintf("		<compass_head>%.0f</compass_head>", sample.AHRSMagHeading)
+	line18 := ""
+	if !isAHRSInvalidValue(sample.AHRSMagHeading) {
+		line18 = fmt.Sprintf("		<compass_head>%.0f</compass_head>", sample.AHRSMagHeading)
+	}
 	line19 := fmt.Sprintf("		<head_diff>%d</head_diff>", 0)
 	line20 := fmt.Sprintf("		<gps_err_hor>%.0f</gps_err_hor>", 0.0)
 	line21 := fmt.Sprintf("		<gps_err_ver>%.0f</gps_err_ver>", 0.0)

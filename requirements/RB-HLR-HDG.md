@@ -168,3 +168,52 @@ held by the daemon below 3 kt (RB-HLR-SIT-050), and since RB-HLR-HDG-070 labels 
 presents a track, not a heading, so RB-SYS-HDG-030 does not apply to it. What the pilot
 sees on the ground is the direction the aircraft last moved in — after a turn onto the
 runway, the taxiway's — labelled as such. `fha.md` §4 records the trade.
+
+## The magnetometer calibration
+
+### RB-HLR-HDG-090 — No magnetic heading without a finished calibration
+
+**The system shall report the magnetic heading of the internal magnetometer and its
+body-frame field as invalid while there is no calibration, and while one is being
+collected.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `main/sensors.go` `magBodyField()`, `sensorAttitudeSender()`;
+  `main/magcalibration.go` `calibrated()`; issue #254
+- **Verification:** test
+- **Derived:** no
+
+Before 2026-12-25 an empty envelope still gave a heading, 180° off for a level, aligned
+sensor. The heading of another source in `AttitudeSourcePriority` is not affected: it takes
+over, as for a magnetometer that failed.
+
+### RB-HLR-HDG-100 — A calibration is stored only when every axis was turned
+
+**When the collection of a calibration ends, the system shall keep the previous stored
+calibration and give the reason if the range of any axis is under one third of the largest,
+or if the largest half range is under one tenth of the distance of the centre from zero; a
+new collection shall start from an empty range and shall not contain values of an earlier
+calibration.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `main/magcalibration.go` `sweepProblem()`, `magCalibrationAction()`;
+  `web/RB-01/addons/js/magnetometer.js`; issue #254
+- **Verification:** test
+- **Derived:** no
+
+Ratios, because the drivers deliver µT, milligauss or counts. A calibration written as a
+whole with `PUT /magnetometer`, from the flight fit, is not checked.
+
+### RB-HLR-HDG-110 — The missing magnetic heading is crossed out
+
+**The system shall draw a red X with the reason over the heading plate while MAG is the
+selected source and has no valid heading.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `SixPackInstrumentHeading` `magneticFailure()`; `web/RB-01/plates/heading.html`
+  (`.gyro-fail`); owner request of 2026-12-25
+- **Verification:** test
+- **Derived:** no
+
+Not for GPS and GYRO: neither has a value while the aircraft stands still, which is not a
+failure; they read "---" (RB-HLR-HDG-030).

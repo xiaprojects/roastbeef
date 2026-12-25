@@ -138,7 +138,8 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_speed_source.py` | GPS ground speed vs indicated airspeed: `SpeedKt` / `SpeedSource` and how the speed gauge, the tape and the top bar name it |
 | `test_wind.py` | The wind estimator (airspeed fit and compass triangle) and the wind shown on the attitude plate |
 | `test_variation.py` | Magnetic variation from the WMM grid, and the magnetometer addon aligning to the magnetic track with it |
-| `test_heading.py` | The heading plate: a magnetic card from every heading source, the variation and the wind |
+| `test_heading.py` | The heading plate: a magnetic card from every heading source, the variation and the wind; the red X of MAG without a heading |
+| `test_magnetometer.py` | The calibration on the magnetometer addon: CALIBRATE, STOP & STORE, CANCEL and AUTOCAL ask the daemon, a refusal is shown, "---" under a red X without a heading; on the glass while collecting |
 | `test_gps_fix_cross.py` | The NO GPS FIX cross goes when the fix comes, on every embedded six-pack copy, without changing page |
 | `test_ems_units.py` | The EMS temperatures, scales and arcs in the pilot's unit from `aircraft.json` |
 | `test_keypad_addons.py` | The addons page on the knob helper: one stop per addon row, TAP opens it |

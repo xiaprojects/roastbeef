@@ -46,6 +46,26 @@
     color: white;
 }
 
+/* No magnetic heading: "---" in red under a red X the size of the readout, so the
+   3D view a calibration is done with stays clear (RB-HLR-HDG-110) */
+.addonMagHeadingFail {
+    position: relative;
+    padding: 0 3cqmin;
+    color: #ff0000;
+}
+
+.addonMagHeadingFail .attitude-fail-x {
+    width: 24cqmin;
+    height: 0.8cqmin;
+    margin-left: -12cqmin;
+    margin-top: -0.4cqmin;
+    transform: rotate(20deg);
+}
+
+.addonMagHeadingFail .attitude-fail-x-back {
+    transform: rotate(-20deg);
+}
+
 .addonMagLabelTopRight {
     position: absolute;
     top: 2cqw;
@@ -140,5 +160,10 @@
     .addonMagLabelTopRight {
         top: 14cqmin;
         right: 14cqmin;
+    }
+
+    /* Two rows also with the three buttons of a calibration in progress */
+    .addonMagToolbar {
+        padding: 0 16cqmin;
     }
 }

@@ -54,6 +54,8 @@ STATE = """(function(){
     gyro: angle('.gyro-mark-gyro'), gyroShown: shown('.gyro-mark-gyro'),
     trk: angle('.gyro-mark-trk'), trkShown: shown('.gyro-mark-trk'),
     wind: angle('.gyro-mark-wind'), windShown: shown('.gyro-mark-wind'),
+    fail: text('.gyro-fail .attitude-fail-label'),
+    cross: document.querySelectorAll('[ui-view] .gyro-fail .attitude-fail-x').length,
     readout: text('.gyroheading-track'), source: text('.gyroheading-source'),
     variation: text('.gyroheading-variation'),
     windText: text('.gyroheading-wind'), windTextShown: shown('.gyroheading-wind'),
@@ -135,6 +137,30 @@ def check_invalid_sources(d, res):
               "GPS primary below 5 kt reads ---", (s["source"], s["readout"]))
 
 
+# Covers: RB-HLR-HDG-110
+def check_red_x(d, res):
+    """MAG selected without a magnetic heading: "---" under a red X that says why."""
+    done = {"MagMinX": -40, "MagMaxX": 50, "MagMinY": -40, "MagMaxY": 50, "MagMinZ": -40, "MagMaxZ": 50,
+            "X": 20, "Y": -15, "Z": 40, "Calibrating": False, "AutoCal": False}
+    empty = dict(done, MagMinX=99999, MagMaxX=-99999, MagMinY=99999, MagMaxY=-99999, MagMinZ=99999, MagMaxZ=-99999)
+    for mag, why in ((empty, "MAG NOT CALIBRATED"),
+                     (dict(done, Calibrating=True), "MAG CALIBRATING"),
+                     (dict(empty, X=0, Y=0, Z=0), "NO MAG HEADING"),
+                     (done, "NO MAG HEADING")):
+        s = state(d, "MAG", AHRSMagHeading=INVALID, Magnetometer=mag)
+        res.check(s["cross"] == 2 and s["fail"] == why and s["readout"] == "---°",
+                  "MAG without a heading: red X, " + why, (s["cross"], s["fail"], s["readout"]))
+    red = d.page.eval("getComputedStyle(document.querySelector('[ui-view] .gyro-fail .attitude-fail-x')).backgroundColor")
+    res.check(red == "rgb(255, 0, 0)", "the X is red", red)
+    s = state(d, "MAG", Magnetometer=done)
+    res.check(s["cross"] == 0 and s["readout"] == "100°", "a heading again: no X", (s["cross"], s["readout"]))
+    s = state(d, "GYRO", AHRSMagHeading=INVALID, Magnetometer=empty)
+    res.check(s["cross"] == 0 and s["readout"] == "100°", "GYRO selected: the compass does not cross it out",
+              (s["cross"], s["readout"]))
+    s = state(d, "GPS", GPSGroundSpeed=0.0, AHRSMagHeading=INVALID, Magnetometer=empty)
+    res.check(s["cross"] == 0 and s["readout"] == "---°", "GPS standing still is not a failure", (s["cross"], s["readout"]))
+
+
 def main():
     res = Result()
     with Display() as d:
@@ -146,6 +172,7 @@ def main():
 
         check_sources(d, res)
         check_invalid_sources(d, res)
+        check_red_x(d, res)
 
         # Wind: from 40 true = 37 magnetic, nose 100 magnetic
         state(d, "MAG")   # WindValid false resets the damping: the next one is exact

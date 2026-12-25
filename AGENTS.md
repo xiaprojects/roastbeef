@@ -84,7 +84,8 @@ Notes:
   attitude function: cage over all 24 board mountings, a simulated coordinated turn with an
   exact IMU, the GDL90/ForeFlight/X-Plane attitude outputs, and `sensorAttitudeSender`
   itself on a fake IMU), `maggate_test.go` (the magnetometer checks: not a field, stuck
-  axis or frozen sample, spike), `airdata_test.go` (the pitot and baro senders on scripted sensors)
+  axis or frozen sample, spike), `magcalibration_test.go` (the calibration state and its
+  actions, no heading without one; `docs/tech-debt/magnetometer-setup.md`), `airdata_test.go` (the pitot and baro senders on scripted sensors)
   and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
   pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
   `docs/tech-debt/attitude-source-priority.md`),
