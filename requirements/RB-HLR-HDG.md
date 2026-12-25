@@ -249,3 +249,32 @@ orientation gives them; and one during which the calibration or the cage changed
 "Known to be on the ground" is `notOnGround()`, as for the attitude trim (RB-HLR-ATT-570). The
 limits are those of the RB-02 and RB-11 firmware. An error common to all points is not seen: it
 becomes part of the rotation.
+
+### RB-HLR-HDG-140 — The axis discovery is led by the display
+
+**While an axis discovery is running, the magnetometer page shall name the point to take next,
+show the reason of each refusal and the deviation of each point of the result, and show no
+magnetic heading; it shall store the result only on a separate action of the installer.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `web/RB-01/addons/js/magnetometer.js`; `web/RB-01/addons/magnetometer.html`; issue #258
+- **Verification:** test
+- **Derived:** no
+
+The heading is hidden on that page only, because it still uses the old axes and nobody must point
+the aircraft by it. The other pages keep their heading.
+
+### RB-HLR-HDG-150 — Axes set by hand are a possible rotation
+
+**When the rotation from the magnetometer to the accelerometer is set by hand, the system shall
+take its three rows as one, and shall keep the stored rotation if they are not a right-handed
+rotation.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `main/magswing.go` `setMagAxisMapping()`; `main/managementinterface.go`
+  `handleSettingsSetRequest()`; `web/RB-01/addons/js/settings.js`; issue #258
+- **Verification:** test
+- **Derived:** no
+
+Three zero rows are the identity, as before. The settings page does not let such a set be saved
+and says why: an axis used twice, or a mirror image.

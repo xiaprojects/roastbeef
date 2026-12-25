@@ -349,6 +349,32 @@ func (s *magSwingState) finish() error {
 	}
 }
 
+// MagAxisMappingSource
+const (
+	magAxesDiscovered = "discovered"
+	magAxesManual     = "manual"
+)
+
+// setMagAxisMapping takes the three rows as one, so that the compass never runs on a part of
+// them, and realigns it at once. All-zero rows are the identity. Anything else that is not a
+// rotation is refused and the mapping stays. The caller saves the settings.
+//
+// Requirement: RB-HLR-HDG-150
+func setMagAxisMapping(rows [3][3]float64, source string) error {
+	if rows != [3][3]float64{} && !common.IsRotationMatrix(rows) {
+		return fmt.Errorf("%v refused, not a rotation: an axis twice, or a mirror image", rows)
+	}
+	mySituation.muAttitude.Lock() // before MagnetometerDataMutex, as the sensor loop nests them
+	MagnetometerDataMutex.Lock()
+	defer mySituation.muAttitude.Unlock()
+	defer MagnetometerDataMutex.Unlock()
+	globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ = rows[0], rows[1], rows[2]
+	globalSettings.MagAxisMappingSource = source
+	globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
+	internalMagHeading = ahrs.Invalid // the next heading is not smoothed from the old one
+	return nil
+}
+
 func (s *magSwingState) apply() error {
 	if why := notOnGround(); why != "" {
 		return errors.New("on the ground only: " + why)
@@ -370,12 +396,13 @@ func (s *magSwingState) apply() error {
 	rows := s.result.Rows
 	mySituation.muAttitude.Lock() // before MagnetometerDataMutex, as the sensor loop nests them
 	MagnetometerDataMutex.Lock()
-	globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ = rows[0], rows[1], rows[2]
-	globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
 	globalSettings.MagCalibration.Offset, mySituation.Magnetometer.Offset = 0, 0 // the skew is in the rows
-	internalMagHeading = ahrs.Invalid                                            // the next heading is not smoothed from the old one
 	MagnetometerDataMutex.Unlock()
 	mySituation.muAttitude.Unlock()
+	if err := setMagAxisMapping(rows, magAxesDiscovered); err != nil { // after the offset: it restarts the heading
+		s.mu.Unlock()
+		return err
+	}
 	s.end("")
 	s.mu.Unlock()
 	log.Printf("AHRS Info: magnetometer axes set to %v, aligned to quaternion %v\n", rows, globalSettings.MagSensorQuaternion)
@@ -406,13 +433,17 @@ func (s *magSwingState) json() ([]byte, error) {
 	defer s.mu.Unlock()
 	out := struct {
 		Active, Holding bool
-		Next            string // the point to mark, "" when all are taken
+		Next            string  // the point to mark, "" when all are taken
+		Turned          float64 // deg right since the last point taken, now
 		Points          [4]magSwingPointJSON
 		Result          *common.MagSwingResult // of finish; null without one
 		Reason          string                 // why the last action was refused, or the discovery ended
 	}{Active: s.active, Holding: s.hold != nil, Result: s.result, Reason: s.reason}
 	if s.active && s.next < len(s.points) {
 		out.Next = magSwingNames[s.next]
+		if s.next > 0 {
+			out.Turned = s.yaw - s.points[s.next-1].Yaw
+		}
 	}
 	for k, p := range s.points {
 		out.Points[k] = magSwingPointJSON{Name: magSwingNames[k], Taken: p.Taken, Pitch: p.Pitch, Roll: p.Roll}

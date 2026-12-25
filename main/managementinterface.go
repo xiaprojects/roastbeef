@@ -2030,6 +2030,7 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 			} else if err != nil {
 				log.Printf("handleSettingsSetRequest:error: %s\n", err.Error())
 			} else {
+				magRows, magRowsSet := [3][3]float64{globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ}, false
 				reconfigureTracker := false
 				reconfigureFancontrol := false
 				for key, val := range msg {
@@ -2287,18 +2288,13 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 							globalSettings.AccelOffset = v
 						}
 					case "MagAxisMappingX", "MagAxisMappingY", "MagAxisMappingZ":
-						var row [3]float64
-						if settingsFloatArray(val, row[:]) {
-							switch key {
-							case "MagAxisMappingX":
-								globalSettings.MagAxisMappingX = row
-							case "MagAxisMappingY":
-								globalSettings.MagAxisMappingY = row
-							case "MagAxisMappingZ":
-								globalSettings.MagAxisMappingZ = row
-							}
-							globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
+						// Set together below: one row alone is not a rotation.
+						row := key[len("MagAxisMapping")] - 'X'
+						if !settingsFloatArray(val, magRows[row][:]) {
+							log.Printf("handleSettingsSetRequest:%s: want 3 numbers\n", key)
+							magRows[row] = [3]float64{math.NaN()} // refuses the set
 						}
+						magRowsSet = true
 					case "Dump1090Gain":
 						globalSettings.Dump1090Gain = (val.(float64))
 					case "PPM":
@@ -2483,6 +2479,11 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 							continue
 						}
 						log.Printf("handleSettingsSetRequest:json: unrecognized key:%s\n", key)
+					}
+				}
+				if magRowsSet {
+					if err := setMagAxisMapping(magRows, magAxesManual); err != nil {
+						log.Printf("handleSettingsSetRequest:MagAxisMapping: %s\n", err)
 					}
 				}
 				saveSettings()

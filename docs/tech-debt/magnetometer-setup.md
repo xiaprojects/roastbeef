@@ -1,7 +1,7 @@
 # Magnetometer setup: calibration, axis discovery, settings
 
-Plan of 2026-12-25, issue #254. Step 1 is built with this document, step 2 with #256. The later
-steps are not started, and each gets its own issue.
+Plan of 2026-12-25, issue #254. Step 1 is built with this document, step 2 with #256, step 3
+with #258. The later steps are not started, and each gets its own issue.
 
 ## 1. Why
 
@@ -28,7 +28,7 @@ Until now both could be wrong without a sign to the pilot:
 |---|---|---|
 | **1** | The calibration as a state of the daemon; no heading without one; the red X (built, #254) | – |
 | **2** | Axis discovery from four headings, in the daemon (built, #256) | 1 |
-| 3 | The discovery page, and a Magnetometer panel in Settings > AHRS | 2 |
+| **3** | The discovery page, and a Magnetometer panel in Settings > AHRS (built, #258) | 2 |
 | 4 | Shipped defaults: identity mapping and no calibration in `stratux.json` | 1; ship with the new goflying drivers (goflying#13) or before |
 | 5 | Manuals (`rb-manuals`) and [sensors.md](../hardware/sensors.md) | 1 to 4 |
 | 6 | Optional: a calibration fitted to samples in place of min/max | 1 |
@@ -131,13 +131,25 @@ counts as proven before that.**
 
 ## 5. Step 3: pages
 
-- **Magnetometer page:** DISCOVER AXES after a calibration: four points with MARK, the deviation of
-  each, the result, APPLY. Reachable with the knob, inside the round panel.
+- **Magnetometer page:** DISCOVER AXES opens a view with four points and one MARK button, which names the
+  next point. The page follows the state of the daemon twice a second (`GET /magnetometer/swing`): the degrees
+  turned since the last point, a refusal, and a discovery started on another display or left before its end.
+  - After the fourth point the page asks for `finish` itself; with two or three, FINISH does it. The
+    result shows the deviation of each point. Only APPLY stores.
+  - The heading is not shown meanwhile: it uses the old axes.
+  - Reachable with the knob, inside the round panel.
 - **Settings > AHRS, panel Magnetometer**, next to *Forward Axis*: the chip (`Mag_Chip`), the date of the
-  calibration (`MagCalibrated`), the mapping (discovered, a known board, or by hand), `Offset`, and a link
-  to the page. By hand: for each accelerometer axis one of ±X, ±Y, ±Z; an impossible set (twice the same axis, a
-  mirror image) cannot be saved. Uses the existing `POST /setSettings`, which rebuilds the
-  alignment at once. `MagAxisMappingSource` (`discovered`, `board:<name>`, `manual`) is a new setting, for display only.
+  calibration (`MagCalibrated`), `Offset`, the mapping in words with where it comes from (found by RB-01, set by
+  hand, or never checked on this unit), and a link to the page. By hand: for each accelerometer axis one of ±X, ±Y, ±Z; an impossible set (twice the same axis, a
+  mirror image) cannot be saved. Axes found at an angle read "as found", and saving something else leaves them alone.
+- **The daemon:** `POST /setSettings` takes the three rows as one and refuses a set that is no rotation: the old
+  rows stay. Before, each row was taken alone, and an impossible set was stored and then ignored.
+  `MagAxisMappingSource` (`discovered`, `manual`, empty) is a new setting, for display only.
+- **No list of known boards.** It was planned. The rows of a board depend on the driver, and
+  those of the GY-91 change with the new goflying drivers (step 4), so a list would be wrong for
+  one of the two. The table is not complete either (section 1), and the discovery needs none.
+
+Not done: the bench, with the round panel and the knob in an aircraft being turned.
 
 ## 6. Step 4: shipped defaults
 
@@ -159,7 +171,7 @@ because the centre comes from the curvature, not from the extremes. RB-11 does i
 
 ## 8. Certification
 
-- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1), -120, -130 (step 2).
+- Function HDG. New: RB-HLR-HDG-090, -100, -110 (step 1), -120, -130 (step 2), -140, -150 (step 3).
 - `fha.md` has no row for a wrong magnetic heading shown as valid. FHA-HDG-2 covers a change of source without
   indication. To be assessed; steps 1 and 2 are the mitigations.
 - Hardware checks per step: the bench RB-01, then the aircraft against a compass rose.

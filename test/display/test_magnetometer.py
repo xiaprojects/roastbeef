@@ -4,6 +4,9 @@ The daemon decides (POST /magnetometer/calibrate, main/magcalibration.go): the p
 start, store, cancel, autocal-on and autocal-off, draws the state the situation feed gives and
 shows the reason of a refusal. Without a magnetic heading the readout is "---" in red under a
 red X. The fixture answers as the daemon does and the situation is sent by the test.
+
+DISCOVER AXES (POST /magnetometer/swing, main/magswing.go): the page leads through the four
+points, shows what the daemon says and stores only with APPLY. `Swing` stands in for the daemon.
 """
 
 import json
@@ -37,6 +40,76 @@ SEEN = """(function(){
     hint: v.querySelector('.addonMagLabelBottom').textContent.trim()
   });
 })()"""
+
+
+SWING = """(function(){
+  var v = document.querySelector('[ui-view] .addonMagView'), t = (s) => { var e = v.querySelector(s); return e ? e.textContent.trim() : null; };
+  return JSON.stringify({
+    open: !!v.querySelector('.addonMagSwing'), step: t('.addonMagSwingStep'), help: t('.addonMagSwingHelp'),
+    reason: t('.addonMagSwingReason'), heading: t('.addonMagHeading'), hint: t('.addonMagLabelBottom'),
+    points: Array.from(v.querySelectorAll('.addonMagSwingPoint')).map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+    buttons: Array.from(v.querySelectorAll('.addonMagButton')).map(e => e.textContent.trim())
+  });
+})()"""
+# The corners of the discovery's texts outside the glass (the circle on a square panel) or under the toolbar
+OUTSIDE = """(function(round){
+  var bar = document.querySelector('[ui-view] .addonMagToolbar').getBoundingClientRect(), out = [];
+  document.querySelectorAll('[ui-view] .addonMagSwingStep, [ui-view] .addonMagSwingHelp, [ui-view] .addonMagSwingPoint, [ui-view] .addonMagSwingReason').forEach(e => {
+    var range = document.createRange(); range.selectNodeContents(e);
+    Array.from(range.getClientRects()).forEach(b => [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]].forEach(c => {
+      var off = round ? Math.hypot(c[0] - innerWidth / 2, c[1] - innerHeight / 2) > innerWidth / 2 : c[0] < 0 || c[1] < 0 || c[0] > innerWidth || c[1] > innerHeight;
+      if (off || c[1] > bar.top + 1) { out.push(e.className + ' ' + c.map(Math.round)); }
+    }));
+  });
+  return out.slice(0, 4);
+})(%s)"""
+TOO_FEW = "not started: the magnetometer is not calibrated"
+SHORT_TURN = "east: turned 40\u00b0 since the last point, 90\u00b0 right needed"
+
+
+class Swing:
+    """The daemon's side of a discovery, with its refusals set by the test."""
+    NAMES = ("north", "east", "south", "west")
+
+    def __init__(self, d):
+        self.d, self.log, self.refuse = d, [], ""
+        self.reset(False)
+        d.srv.post_rest["/magnetometer/swing"] = self.post
+
+    def reset(self, active):
+        self.active, self.taken, self.result, self.reason, self.turned, self.holding = active, 0, None, "", 0, False
+        self.publish()
+
+    def publish(self):
+        state = {"Active": self.active, "Holding": self.holding, "Turned": self.turned, "Result": self.result, "Reason": self.reason,
+                 "Next": self.NAMES[self.taken] if self.active and self.taken < 4 else "",
+                 "Points": [{"Name": n, "Taken": i < self.taken, "Pitch": 0, "Roll": 0, "Turn": 0} for i, n in enumerate(self.NAMES)]}
+        self.d.srv.rest["/magnetometer/swing"] = state
+        return state
+
+    def post(self, body):
+        action = json.loads(body)["Action"]
+        self.log.append(action)
+        if self.refuse:
+            self.reason, self.refuse = self.refuse, ""
+            self.publish()
+            return self.reason, 409
+        self.reason = ""
+        if action in ("start", "cancel", "apply"):
+            self.reset(action == "start")
+        elif action == "mark":
+            self.taken += 1
+            self.turned = 0
+        elif action == "finish":
+            self.result = {"Rows": [[0, 1, 0], [-1, 0, 0], [0, 0, 1]], "SkewDeg": -4.2, "DipDeg": 60.4,
+                           "Deviation": [1.2, -2.6, 0.1, 1.4], "ErrDeg": 2.6}
+        return self.publish(), 200
+
+
+def swing(d, settle=0.8):
+    """What the discovery view shows, after the page asked for the state again."""
+    d.page.pump(settle)
+    return json.loads(d.page.eval(SWING))
 
 
 def feed(d, heading, mag):
@@ -99,6 +172,82 @@ def check_calibration(d, res):
     res.check(not kt.errors(d, "magnetometer"), "no JS error", kt.errors(d, "magnetometer")[:3])
 
 
+# Covers: RB-HLR-HDG-140
+def check_discovery(d, res):
+    """DISCOVER AXES: the four points, a refusal, the result, APPLY, CANCEL and a running one."""
+    ready(d)
+    sw = Swing(d)
+    feed(d, 123.4, FULL)
+    sw.refuse = TOO_FEW
+    press(d, "DISCOVER AXES")
+    s = swing(d)
+    res.check(not s["open"] and s["hint"] == TOO_FEW, "a start refused: the reason, and the view stays closed", s)
+
+    press(d, "DISCOVER AXES")
+    s = swing(d)
+    res.check(s["open"] and s["step"] == "Point to magnetic north" and s["points"] == ["N-", "E-", "S-", "W-"],
+              "started: asks for magnetic north", s)
+    res.check(s["buttons"] == ["MARK NORTH", "START AGAIN", "CANCEL"], "with its own buttons only", s["buttons"])
+    feed_heading = json.loads(d.page.eval(SWING))["heading"]
+    res.check(feed_heading is None, "no magnetic heading meanwhile: it uses the old axes", feed_heading)
+
+    press(d, "MARK NORTH")
+    sw.turned = 40.4
+    sw.publish()
+    s = swing(d)
+    res.check(s["points"][0] == "NOK" and s["step"] == "Point to magnetic east" and "turned 40\u00b0 right" in s["help"],
+              "north taken: asks for east and counts the turn", s)
+    sw.turned = -30
+    sw.publish()
+    s = swing(d)
+    res.check("turned 30\u00b0 LEFT" in s["help"], "a turn the wrong way is said", s["help"])
+    sw.refuse = SHORT_TURN
+    press(d, "MARK EAST")
+    s = swing(d)
+    res.check(s["reason"] == SHORT_TURN and "MARK EAST" in s["buttons"], "a point refused: the reason, and it can be taken again", s)
+    sw.holding = True
+    sw.publish()
+    s = swing(d)
+    res.check(s["step"] == "Hold still" and "HOLD STILL" in s["buttons"], "a point being taken elsewhere: hold still", s)
+    sw.holding = False
+    sw.publish()
+    s = swing(d)
+    res.check("MARK EAST" in s["buttons"], "and when it is over the button is back", s["buttons"])
+
+    press(d, "MARK EAST")
+    s = swing(d)
+    res.check(s["reason"] is None and "FINISH" in s["buttons"] and "APPLY" not in s["buttons"], "two points are enough to finish", s)
+    press(d, "MARK SOUTH")
+    press(d, "MARK WEST")
+    s = swing(d)
+    res.check(sw.log[-2:] == ["mark", "finish"], "the fourth point finishes by itself", sw.log)
+    res.check(s["points"] == ["N+1\u00b0", "E\u22123\u00b0", "S0\u00b0", "W+1\u00b0"] and "largest error 3\u00b0" in s["help"]
+              and "until APPLY" in s["help"], "the result: the error of each point, nothing stored yet", s)
+    res.check(s["buttons"] == ["APPLY", "START AGAIN", "CANCEL"] and "apply" not in sw.log, "stored only with APPLY", s["buttons"])
+    d.shot("magnetometer-discovery-result")
+    press(d, "APPLY")
+    s = swing(d)
+    res.check(sw.log[-1] == "apply" and not s["open"] and "check the heading" in s["hint"] and s["heading"] is not None,
+              "APPLY stores, closes and asks for a compass check", s)
+
+    # Left and entered again, the discovery goes on: the daemon has it
+    press(d, "DISCOVER AXES")
+    press(d, "MARK NORTH")
+    d.show("emsegt", None)
+    asked = len(sw.log)
+    ready(d, 3)
+    s = swing(d)
+    res.check(s["open"] and s["step"] == "Point to magnetic east" and len(sw.log) == asked, "a running discovery is taken up again", s)
+    sw.active, sw.reason = False, "ended: the calibration changed"
+    sw.publish()
+    s = swing(d)
+    res.check(s["reason"] == sw.reason and s["buttons"] == ["START AGAIN", "CANCEL"], "one the daemon ended says why", s)
+    press(d, "CANCEL")
+    s = swing(d)
+    res.check(sw.log[-1] == "cancel" and not s["open"] and "as before" in s["hint"], "CANCEL goes back, the axes as before", s)
+    res.check(not kt.errors(d, "magnetometer"), "no JS error in the discovery", kt.errors(d, "magnetometer")[:3])
+
+
 def main():
     res = Result()
 
@@ -114,6 +263,7 @@ def main():
     d = kt.boot(setup=setup)
     try:
         check_calibration(d, res)
+        check_discovery(d, res)
     finally:
         kt.close(d)
     for width, height in kt.PANELS:
@@ -123,6 +273,18 @@ def main():
             feed(d, INVALID, dict(EMPTY, Calibrating=True))
             kt.check_glass(d, res, "magnetometer collecting", width, height)
             d.shot("magnetometer-collecting-%dx%d" % (width, height))
+            feed(d, 100, FULL)
+            sw = Swing(d)
+            press(d, "DISCOVER AXES")
+            press(d, "MARK NORTH")
+            press(d, "MARK EAST")
+            sw.reason = SHORT_TURN.replace("east", "south")
+            sw.publish()
+            d.page.pump(0.8)
+            kt.check_glass(d, res, "magnetometer discovery", width, height)
+            out = d.page.eval(OUTSIDE % json.dumps(width == height))
+            res.check(out == [], "discovery %dx%d: its text is on the glass, clear of the buttons" % (width, height), out)
+            d.shot("magnetometer-discovery-%dx%d" % (width, height))
         finally:
             kt.close(d)
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))

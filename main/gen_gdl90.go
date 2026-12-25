@@ -1343,6 +1343,7 @@ type settings struct {
 	MagAxisMappingX		 [3]float64 // magnetometer die -> accelerometer die, row X
 	MagAxisMappingY		 [3]float64 // row Y
 	MagAxisMappingZ		 [3]float64 // row Z
+	MagAxisMappingSource string     // where the rows come from: "discovered" (main/magswing.go), "manual" (POST /setSettings), "" = the image or an older release; for display only
 	MagSensorQuaternion  [4]float64 // derived: magnetometer frame -> aircraft frame
 	RegionSelected       int			// 0 - none, 1 = US, 2 = EU
 }

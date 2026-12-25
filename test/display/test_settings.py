@@ -32,11 +32,15 @@ from plates import Display, Result
 
 ADDON = {"name": "settings", "js": "addons/js/settings.js", "hash": "/addons/settings",
          "html": "addons/settings.html", "controller": "SettingsCtrl"}
+# Settings > AHRS links to it only on a unit that has it
+MAG_ADDON = {"name": "magnetometer", "js": "addons/js/magnetometer.js", "hash": "/addons/magnetometer",
+             "html": "addons/magnetometer.html", "controller": "MagnetometerCtrl"}
 
 # Every stratux.conf key this screen may post, and the JSON type the daemon
 # asserts for it. Derived from managementinterface.go, NOT from the addon.
 CONF_TYPES = {
     "Autopilot_HomeWaypoint": dict,
+    "MagAxisMappingX": list, "MagAxisMappingY": list, "MagAxisMappingZ": list,
     "IMUMapping": list, "GLimits": str, "AltitudeOffset": int,
     "AttitudeSourcePriority": list, "AttitudeSerialInDevice": str, "AttitudeSerialInBaud": int,
     "RemoteSensorDevices": list,
@@ -471,6 +475,61 @@ def trim_test(d, res):
                               " || b.getBoundingClientRect().width < 30).length" % json.dumps(VIEW + ".addonSettingsTrim button"))
         res.check(clipped == 0, "the trim buttons fit at %dx%d" % size, clipped)
         d.shot("settings_trim_%dx%d" % size)
+    d.page.send("Emulation.clearDeviceMetricsOverride")
+    d.page.pump(0.3)
+
+
+# Covers: RB-HLR-HDG-150
+def check_magnetometer(d, res):
+    """Magnetometer: what is stored in words, and the three axis rows posted as one."""
+    tab(d, "AHRS")
+    text = lambda: d.page.eval("document.querySelector(%s).innerText.replace(/\\s+/g, ' ')" % json.dumps(VIEW + ".addonSettingsMag"))
+    conf = lambda js: (d.page.eval("(function(c){ %s })(%s.conf); %s.$apply()" % (js, SCOPE, SCOPE)), d.page.pump(0.3))
+    d.srv.status["Mag_Chip"] = "AK8963"
+    d.srv.push("/status", d.srv.status)
+    d.page.pump(1.2)
+    shown = text()
+    res.check(d.page.eval("(document.querySelector(%s)||{}).hash" % json.dumps(VIEW + ".addonSettingsMag a")) == "#/addons/magnetometer",
+              "a link to the calibration and the discovery")
+    res.check("AK8963" in shown, "the chip in use", shown)
+    res.check("stored, no date" in shown and "\u2212Y +X +Z, never checked on this unit" in shown,
+              "a calibration without a date, and axes nobody checked", shown)
+    conf("c.MagCalibrated = {Time: '2026-12-25T10:20:30Z', TimeFromGPS: false}; c.MagAxisMappingSource = 'discovered';"
+         "c.MagAxisMappingX = [0.9848, 0.1736, 0]; c.MagAxisMappingY = [-0.1736, 0.9848, 0]; c.MagAxisMappingZ = [0, 0, 1];")
+    shown = text()
+    res.check("2026-12-25 10:20 UTC (clock not set by GPS)" in shown and "+X +Y +Z turned 10\u00b0, found by RB-01" in shown,
+              "the date, and axes found at an angle", shown)
+    conf("c.MagAxisMappingZ = [0, 0, -1]; c.MagCalibration.MagMaxX = -99999;")
+    shown = text()
+    res.check("none: no magnetic heading" in shown and "not usable" in shown, "no calibration and a mirror image are said", shown)
+
+    axes = "ahrs.MagAxes[$index]"
+    select_text(d, axes, "\u2212Y", nth=1)
+    disabled, why = blocked(d)
+    res.check(disabled and "used twice" in why, "an axis used twice blocks Save", why)
+    select_text(d, axes, "\u2212X", nth=1)
+    disabled, why = blocked(d)
+    res.check(disabled and "mirror" in why, "a mirror image blocks Save", why)
+    select_text(d, axes, "as found", nth=1)
+    disabled, why = blocked(d)
+    res.check(disabled and "all three" in why, "two of three block Save", why)
+    select_text(d, axes, "\u2212X", nth=1)
+    select_text(d, axes, "\u2212Z", nth=2)
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body == {"MagAxisMappingX": [0, -1, 0], "MagAxisMappingY": [-1, 0, 0], "MagAxisMappingZ": [0, 0, -1]},
+              "the three rows are posted together, alone", json.dumps(body))
+    set_input(d, "ahrs.GLimits", "-1.7 4.4")
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(list(body) == ["GLimits"], "another edit leaves the rows alone", json.dumps(body))
+    for size in ((480, 480), (1024, 600)):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        d.page.pump(0.4)
+        d.page.eval("document.querySelector(%s).scrollIntoView({block:'center'})" % json.dumps(VIEW + ".addonSettingsMag"))
+        d.shot("settings_magnetometer_%dx%d" % size)
     d.page.send("Emulation.clearDeviceMetricsOverride")
     d.page.pump(0.3)
 
@@ -1154,7 +1213,7 @@ def main():
     res = Result()
     d = Display(window="1024,768")
     # The captured /addons list is from an aircraft without this addon.
-    d.srv.rest["/addons"] = d.srv.rest["/addons"] + [ADDON]
+    d.srv.rest["/addons"] = d.srv.rest["/addons"] + [ADDON, MAG_ADDON]
     with d:
         d.page.wait("!!angular.element(document.body).injector().get('$state').get('settings')",
                     timeout=25, label="addon registered")
@@ -1168,7 +1227,7 @@ def main():
 
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
-                             autopilot_test, ahrs_test, trim_test, offsets_test, receiver_test, hardware_test,
+                             autopilot_test, ahrs_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)

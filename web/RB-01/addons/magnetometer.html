@@ -9,7 +9,7 @@
         <div class="addonMagMono">|m|&nbsp; {{items.magnitude}}</div>
     </div>
 
-    <div class="addonMagLabelTopRight">
+    <div class="addonMagLabelTopRight" ng-if="!swing.open">
         <div ng-click="toggleMode()" data-keypad="tap">
             <div ng-if="items.calibratedMode" class="label label-success addonMagButton">CALIBRATED</div>
             <div ng-if="!items.calibratedMode" class="label label-info addonMagButton">RAW</div>
@@ -29,10 +29,43 @@
     </div>
 
     <!-- Live state next to what stratux.conf holds; tap to close. -->
-    <pre ng-if="items.showConfig" class="addonMagConfig" ng-click="toggleConfig()">{{items.config}}</pre>
+    <pre ng-if="items.showConfig && !swing.open" class="addonMagConfig" ng-click="toggleConfig()">{{items.config}}</pre>
+
+    <!-- DISCOVER AXES. The heading is hidden meanwhile: it still uses the old axes, and
+         nobody must point the unit by it (RB-HLR-HDG-140) -->
+    <div ng-if="swing.open" class="addonMagSwing">
+        <div class="addonMagSwingStep">{{swing.step}}</div>
+        <div class="addonMagSwingHelp">{{swing.help}}</div>
+        <div class="addonMagSwingPoints">
+            <div ng-repeat="p in swing.points track by p.name" class="addonMagSwingPoint"
+                ng-class="{'addonMagSwingTaken': p.taken, 'addonMagSwingNext': p.next}">
+                <b>{{p.letter}}</b><br />{{p.text}}</div>
+        </div>
+        <div class="addonMagSwingReason" ng-if="swing.reason != ''">{{swing.reason}}</div>
+    </div>
 
     <!-- Bottom centre, stacked: heading, then the toolbar, then the hint. -->
-    <div class="addonMagBottom">
+    <div class="addonMagBottom" ng-if="swing.open">
+    <div class="addonMagToolbar">
+        <!-- One element for the four points, so the knob stays on it -->
+        <div ng-if="swing.mark != ''" ng-click="swingMark()" data-keypad="tap" data-keypad-name="MARK">
+            <div class="label addonMagButton" ng-class="swing.busy ? 'label-default' : 'label-success'">{{swing.mark}}</div>
+        </div>
+        <div ng-if="swing.canFinish" ng-click="swingAction('finish')" data-keypad="tap">
+            <div class="label label-primary addonMagButton">FINISH</div>
+        </div>
+        <div ng-if="swing.canApply" ng-click="swingAction('apply')" data-keypad="tap">
+            <div class="label label-success addonMagButton">APPLY</div>
+        </div>
+        <div ng-click="swingAction('start')" data-keypad="tap">
+            <div class="label label-default addonMagButton">START AGAIN</div>
+        </div>
+        <div ng-click="swingCancel()" data-keypad="tap">
+            <div class="label label-warning addonMagButton">CANCEL</div>
+        </div>
+    </div>
+    </div>
+    <div class="addonMagBottom" ng-if="!swing.open">
     <div class="addonMagHeading" ng-class="{'addonMagHeadingFail': items.headingFail}">{{items.heading}}&deg;
         <div class="attitude-fail-x" ng-if="items.headingFail"></div>
         <div class="attitude-fail-x attitude-fail-x-back" ng-if="items.headingFail"></div>
@@ -46,6 +79,9 @@
         <div ng-if="!items.calibrating" ng-click="toggleAutoCalibration()" data-keypad="tap">
             <div ng-if="items.autocal" class="label label-success addonMagButton">AUTOCAL ON</div>
             <div ng-if="!items.autocal" class="label label-default addonMagButton">AUTOCAL OFF</div>
+        </div>
+        <div ng-if="!items.calibrating" ng-click="swingAction('start')" data-keypad="tap">
+            <div class="label label-default addonMagButton">DISCOVER AXES</div>
         </div>
         <div ng-click="resetCalibration()" data-keypad="tap">
             <div ng-if="items.confirmReset" class="label label-danger addonMagButton">CONFIRM RESET</div>
