@@ -52,7 +52,7 @@ Notes:
   `ogn-rx-eu` prebuilt binary depends on arch.
 - `make check` is the static-analysis step and must stay green: `go vet` is clean on every
   package (keep it so — use `log.Print(s)` not `log.Printf(s)` for non-constant strings),
-  `gofmt` is enforced on `common`, `uatparse`, `godump978`, `sensors` (not yet on `main/`,
+  `gofmt` is enforced on `common`, `quorum`, `uatparse`, `godump978`, `sensors` (not yet on `main/`,
   which has many unformatted files). CI (`.github/workflows/ci.yml`) runs `make check` in
   the build container and `make ddpkg`. The RB-01 display tests are **local only**: they
   do not run on GitHub, and no workflow for them should be added.
@@ -91,6 +91,11 @@ Notes:
   `barosource_test.go` (the barometer on the same list: the `$RBAIR` parser, the EFIS
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
+  `quorum_test.go` (the sensor quorum on the live sources: what votes, isolation per
+  function, silent alerts, `GET /quorum`, the flight log tables; the vote itself is in
+  package `quorum/`; `docs/tech-debt/sensor-quorum.md`),
+  `quorumoffsets_test.go` (`GET /quorum/offsets`: the offsets measured from a flight log),
+  `ahrstrim_test.go` (`POST /trimAHRS`: the step for any mounting, ground only, the live loop),
   `daynight_test.go` (no day/night flag in the settings or the status; an old `DarkMode` key is
   ignored; `docs/tech-debt/day-night-mode.md`),
   `serialinput_test.go` (what a serial output port receives: `DumpFile` and `InputProtocol` 1
@@ -165,6 +170,10 @@ Notes:
   `python3 test_gnssdiag.py` runs the real daemon on a pseudo-terminal with a simulated u-blox M8
   that answers UBX only once the daemon has enabled it, and checks the `GNSS_` fields of
   `/getStatus`, that the NMEA loses nothing, and the flight log's `status` and `alerts` rows.
+- **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
+  `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
+  makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
+  the silent alert and the flight log's `quorum`, `quorum_source` and `remote_sensor` tables.
 - **Dual watch integration test** in `test/integration/` (also needs Chromium and
   `../rb-sdr-radio`, no root): `python3 test_radio_dual.py` presses the real radio plate on a
   `stratuxrun` built from this checkout and checks the real `rb-sdr-radio` taking turns on two

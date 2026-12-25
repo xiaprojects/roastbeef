@@ -15,12 +15,17 @@
 	You should have received a copy of the GNU Affero General Public License
 	along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-	quorumsettings.go: the thresholds of the sensor quorum, as settings
+	quorumsettings.go: the settings of the sensor quorum: thresholds and installation offsets
 	(docs/tech-debt/sensor-quorum.md section 3.3, owner decision 3 of 2026-12-23).
-	Stored and served only: the vote that uses them is not built yet.
+	quorum.go hands them to the vote.
 */
 
 package main
+
+import (
+	"encoding/json"
+	"math"
+)
 
 // quorumSetting is one threshold: its stratux.conf key, its default (the Garmin G1000
 // comparator values, sensor-quorum.md section 1.3) and its largest accepted value.
@@ -69,4 +74,49 @@ func setQuorumSetting(key string, val interface{}) (known, accepted bool) {
 		return true, true
 	}
 	return false, false
+}
+
+// QuorumOffset is one source's constant installation error: what it reads above the truth.
+// The vote subtracts it before comparing; the value shown is not changed. Set by hand, never
+// learned: that would hide a real drift (sensor-quorum.md section 3.3).
+type QuorumOffset struct {
+	Source      string  // INTERNAL, NETWORK, RB-SERIAL or SERIAL:<device>
+	Roll, Pitch float64 // deg, within +-30
+	Heading     float64 // deg, within +-180
+	AltitudeFt  float64 // within +-2000
+	AirspeedKt  float64 // within +-50
+}
+
+// validQuorumOffsets is the list cleaned: known sources only, each once, and no entry with a
+// value that is not a number or beyond its limit (a typo must not hide a wrong source).
+func validQuorumOffsets(in []QuorumOffset) []QuorumOffset {
+	out := make([]QuorumOffset, 0, len(in))
+	seen := map[string]bool{}
+	within := func(v, limit float64) bool { return math.Abs(v) <= limit } // false for NaN
+	for _, o := range in {
+		o.Source = canonicalAttitudeSource(o.Source)
+		if o.Source == "" || seen[o.Source] || !within(o.Roll, 30) || !within(o.Pitch, 30) ||
+			!within(o.Heading, 180) || !within(o.AltitudeFt, 2000) || !within(o.AirspeedKt, 50) {
+			continue
+		}
+		seen[o.Source] = true
+		out = append(out, o)
+	}
+	return out
+}
+
+// setQuorumOffsets takes the list from /setSettings. It is refused whole when an entry is
+// not valid.
+func setQuorumOffsets(val interface{}) bool {
+	var list []QuorumOffset
+	js, err := json.Marshal(val)
+	if err != nil || json.Unmarshal(js, &list) != nil {
+		return false
+	}
+	valid := validQuorumOffsets(list)
+	if len(valid) != len(list) {
+		return false
+	}
+	globalSettings.Quorum_Offsets = valid
+	return true
 }

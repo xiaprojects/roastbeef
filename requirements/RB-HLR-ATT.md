@@ -947,3 +947,36 @@ it the aircraft symbol showed about 1.4 times the pitch, so an attitude within R
 was indicated outside it. Found while building the flight path marker. The owner asked for
 the fix on 2026-12-09. The window keeps the ladder inside the roll scale and off the tapes.
 The six-pack ball shares the plate and the fix.
+
+### RB-HLR-ATT-560 — The internal attitude can be trimmed in small steps
+
+**The system shall, on request, turn the stored mounting orientation so that the internal
+attitude reads the requested step more in pitch or in roll, for any mounting of the sensor
+board, without a measurement, without limiting the total of the steps, and without the
+displayed attitude leaving the interval between the old and the new value.**
+
+- **Parent:** RB-SYS-ATT-050
+- **Source:** `main/ahrstrim.go` `trimmedQuaternion()`, `applyAHRSTrim()`;
+  `main/sensors.go` `sensorAttitudeSender()`
+- **Verification:** test
+- **Derived:** no
+
+Requested by the owner on 2026-12-24, with no limit because a tailwheel aircraft stands at
+10° and more. One request moves an axis by at most 1°, so a mistyped value is refused. The
+total since the last cage is kept in `AHRSTrim` and cleared by a cage or a new mounting. The
+filter is not reset: it restarts level, which on such an aircraft would throw the horizon off
+by 10° for every 0.1° step.
+
+### RB-HLR-ATT-570 — The attitude is trimmed on the ground only
+
+**The system shall refuse to trim the internal attitude while the ground speed is above 5 kt
+or not a number, while the last known ground speed was above 5 kt and the GPS fix is lost,
+or while an airspeed newer than 3 s is above 30 kt, and shall say why.**
+
+- **Parent:** RB-SYS-ATT-050
+- **Source:** `main/ahrstrim.go` `notOnGround()`
+- **Verification:** test
+- **Derived:** no
+
+With no GPS fix since the start and no airspeed source nothing tells the ground from flight,
+and the trim is accepted: that is the hangar.

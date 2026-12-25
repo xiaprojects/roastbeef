@@ -196,6 +196,9 @@ func airspeedSender() {
 
 		// A remote airspeed in use (remotesensor.go airspeedSourceStep) owns the
 		// airspeed; the pitot still stamps its health and its own pressure.
+		remoteMu.Lock()
+		internalAirspeed = ias
+		remoteMu.Unlock()
 		if !remoteAirspeedActive(true) {
 			mySituation.IndicatedAirSpeed = float32(ias)
 			mySituation.PitotLastMeasurementTime = stratuxClock.Time

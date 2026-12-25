@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/xiaprojects/roastbeef/common"
+	"github.com/xiaprojects/roastbeef/quorum"
 )
 
 const (
@@ -213,7 +214,7 @@ func baroSourceHealth(priority []string, now time.Time) map[string]bool {
 // Requirement: RB-HLR-ALT-240, RB-HLR-ALT-270
 func baroSourceStep(healthySince map[string]time.Time, now time.Time) {
 	priority := baroSourcePriority(globalSettings.AttitudeSourcePriority)
-	healthy := baroSourceHealth(priority, now)
+	healthy := withoutIsolated(quorum.Baro, baroSourceHealth(priority, now))
 	for _, name := range priority {
 		if !healthy[name] {
 			delete(healthySince, name)
@@ -238,7 +239,7 @@ func baroSourceStep(healthySince map[string]time.Time, now time.Time) {
 		log.Printf("Baro Info: barometer source %s -> %s\n", attitudeSourceLabel(prev), attitudeSourceLabel(next))
 		removeSingleSystemError("baro-source")
 		if next != ATT_SRC_NONE && next != first {
-			addSingleSystemErrorf("baro-source", "Baro: %s lost, pressure altitude from %s", first, next)
+			addSingleSystemErrorf("baro-source", "Baro: %s %s, pressure altitude from %s", first, lostOrDisagrees(quorum.Baro, first), next)
 		}
 	} else if next == first {
 		removeSingleSystemError("baro-source") // the sources above it turned out not to offer it

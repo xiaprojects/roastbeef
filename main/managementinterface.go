@@ -2183,6 +2183,7 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 							// forward axis: drop them so the restarted AHRS levels
 							// again, as the orientation wizard's second step does.
 							globalSettings.SensorQuaternion = [4]float64{0, 0, 0, 0}
+							globalSettings.AHRSTrim = [2]float64{}
 							globalSettings.MagSensorQuaternion = [4]float64{0, 0, 0, 0}
 							if myIMUReader != nil {
 								myIMUReader.Close()
@@ -2226,6 +2227,7 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						var q [4]float64
 						if settingsFloatArray(val, q[:]) {
 							globalSettings.SensorQuaternion = q
+							globalSettings.AHRSTrim = [2]float64{}
 							// The magnetometer alignment hangs off this; rebuild it.
 							globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
 							myIMUReader.Close()
@@ -2458,6 +2460,13 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						}
 						globalSettings.RemoteSensorDevices = validRemoteSensorDevices(devs)
 
+					case "Quorum_Offsets":
+						// Each source's installation error (main/quorumsettings.go).
+						if !setQuorumOffsets(val) {
+							log.Printf("handleSettingsSetRequest:json: %s %v refused\n", key, val)
+							continue
+						}
+
 					default:
 						if known, accepted := setQuorumSetting(key, val); known {
 							if !accepted {
@@ -2578,6 +2587,7 @@ func handleOrientAHRS(w http.ResponseWriter, r *http.Request) {
 			globalSettings.IMUMapping = [2]int{f, 0}
 		case 'd': // Set sensor "up" direction (toward top of airplane).
 			globalSettings.SensorQuaternion = [4]float64{0, 0, 0, 0}
+			globalSettings.AHRSTrim = [2]float64{}
 			saveSettings()
 			myIMUReader.Close()
 			globalStatus.IMUConnected = false // restart the processes depending on the orientation
@@ -3296,6 +3306,8 @@ func managementInterface() {
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	http.HandleFunc("/cloud/flights", handleCloudFlights)
+	http.HandleFunc("/quorum", handleQuorumGet) // the sources compared, for the sensors addon (quorum.go)
+	http.HandleFunc("/quorum/offsets", handleQuorumOffsetsGet) // measured from a flight log (quorumoffsets.go)
 	// Storage: free space per device, clean recordings and flight logs (storage.go)
 	http.HandleFunc("/storage/status", handleStorageStatusGet)
 	http.HandleFunc("/storage/clean/playback", handleStorageCleanPlayback)
@@ -3366,6 +3378,7 @@ func managementInterface() {
 	http.HandleFunc("/calibrateAHRS", handleCalibrateAHRS)
 	http.HandleFunc("/calibrateAirspeed", handleCalibrateAirspeed)
 	http.HandleFunc("/cageAHRS", handleCageAHRS)
+	http.HandleFunc("/trimAHRS", handleTrimAHRS)
 	http.HandleFunc("/resetGMeter", handleResetGMeter)
 	http.HandleFunc("/deletelogfile", handleDeleteLogFile)
 	http.HandleFunc("/downloadlog", handleDownloadLogRequest)

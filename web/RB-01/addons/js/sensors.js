@@ -28,6 +28,8 @@
  *   /getSettings         read once when the page opens: what is switched on
  *   /getEMS              read once when the page opens, then the EMSUpdated events
  *                        (serviceems.js), which carry only what changed
+ *   /quorum              polled once a second while the page is open: the sources compared
+ *                        with each other (main/quorum.go), for the Cross-check group
  * Rebuilt once a second while the page is open. Display only: it changes
  * nothing and raises no alert.
  */
@@ -68,7 +70,19 @@ const SENSORS_ATT_SOURCES = [
     { src: "RB-SERIAL", id: "att-rbserial", name: "RB-SERIAL (RB-02 $RBATT)" }
 ];
 
-const SENSORS_GROUP = { sensors: "Sensors", attitude: "Attitude", inputs: "Serial inputs", receivers: "Receivers" };
+const SENSORS_SERIAL_PREFIX = "SERIAL:"; // one serial device as a source, main/remotesensor.go
+
+// The functions of GET /quorum: the name, the label of the annunciations and the unit.
+const SENSORS_QUORUM_FUNCTIONS = {
+    Horizon: { name: "Attitude", label: "ATT", unit: "°" },
+    Heading: { name: "Heading", label: "HDG", unit: "°" },
+    Baro: { name: "Altitude", label: "ALT", unit: " ft" },
+    Airspeed: { name: "Airspeed", label: "IAS", unit: " kt" }
+};
+const SENSORS_QUORUM_STOPPED_MS = 3000; // it votes 5 times a second
+const SENSORS_DEVICE_SILENT_MS = 3000;  // remoteCapWindow, main/remotesensor.go
+
+const SENSORS_GROUP = { sensors: "Sensors", attitude: "Attitude", quorum: "Cross-check", inputs: "Serial inputs", receivers: "Receivers" };
 
 // Go's zero time.Time: "never" in the situation's timestamps.
 
@@ -94,7 +108,13 @@ function sensorsNormalizePriority(list) {
     const known = SENSORS_ATT_SOURCES.map(function (s) { return s.src; });
     const out = [];
     (Array.isArray(list) ? list : []).forEach(function (n) {
-        n = String(n).trim().toUpperCase();
+        n = String(n).trim();
+        if (n.toUpperCase().indexOf(SENSORS_SERIAL_PREFIX) == 0) {
+            n = SENSORS_SERIAL_PREFIX + n.slice(SENSORS_SERIAL_PREFIX.length).trim(); // a path keeps its case
+            if (n.charAt(SENSORS_SERIAL_PREFIX.length) == "/" && out.indexOf(n) < 0) out.push(n);
+            return;
+        }
+        n = n.toUpperCase();
         if (known.indexOf(n) >= 0 && out.indexOf(n) < 0) out.push(n);
     });
     return out.length ? out : ["INTERNAL"];
@@ -104,7 +124,7 @@ function sensorsNormalizePriority(list) {
 const SENSORS_GO_ZERO_MS = sensorsParseGoTime("0001-01-01T00:00:00Z");
 
 function sensorsOrdinal(i) {
-    return ["1st", "2nd", "3rd"][i];
+    return ["1st", "2nd", "3rd"][i] || (i + 1) + "th";
 }
 
 // sensorsAge is an age in ms, -1 for never or not known.
@@ -134,8 +154,9 @@ function sensorsStale(s, age, limit) {
  * sensorsBuild turns settings, status and situation into the lines of the page, in a
  * fixed order, disabled sensors included (Enabled false) so the page can name them.
  * situationAge(field) is the age in ms of one of the situation's timestamps, -1 for never.
+ * quorum and quorumStoppedMs as in sensorsQuorum.
  */
-function sensorsBuild(set, st, sit, ems, situationAge) {
+function sensorsBuild(set, st, sit, ems, situationAge, quorum, quorumStoppedMs) {
     const out = [];
     const f1 = function (v) { return Number(v || 0).toFixed(1); };
     const f0 = function (v) { return Number(v || 0).toFixed(0); };
@@ -270,6 +291,7 @@ function sensorsBuild(set, st, sit, ems, situationAge) {
     out.forEach(function (l) { l.Group = SENSORS_GROUP.sensors; });
 
     sensorsAttitude(set, st, sit).forEach(function (l) { out.push(l); });
+    sensorsQuorum(st, quorum, quorumStoppedMs).forEach(function (l) { out.push(l); });
 
     // Serial inputs: present only when a device is configured
     function serialIn(id, name, setting, device, connected, receiving, reading) {
@@ -307,6 +329,7 @@ function sensorsAttitude(set, st, sit) {
     const priority = sensorsNormalizePriority(set.AttitudeSourcePriority);
     const healthy = st.Attitude_Healthy || {};
     const active = st.Attitude_Active || "";
+    const outvoted = sensorsWords(((st.Quorum || {}).Horizon || {}).Isolated);
     const calibrating = ((sit.AHRSStatus || 0) & (1 << 3)) != 0; // updateAHRSStatus, main/sensors.go
     const engine = set.AHRSEngine || "simple";
     const g = SENSORS_GROUP.attitude;
@@ -318,7 +341,7 @@ function sensorsAttitude(set, st, sit) {
     else if (!active) { a.State = "fail"; a.Text = "NONE"; a.Reason = "no attitude source is working: no attitude"; }
     else if (active != priority[0]) {
         a.Chip = active; a.State = "warn"; a.Text = "BACKUP";
-        a.Reason = priority[0] + " is not working, on the " + sensorsOrdinal(priority.indexOf(active)) + " source";
+        a.Reason = priority[0] + (outvoted.indexOf(priority[0]) >= 0 ? " disagrees with the others" : " is not working") + ", on the " + sensorsOrdinal(priority.indexOf(active)) + " source";
     } else { a.Chip = active; a.State = "ok"; a.Text = "OK"; }
     if (active == "INTERNAL") a.Chip += ", " + engine + " engine";
     const out = [a];
@@ -336,7 +359,15 @@ function sensorsAttitude(set, st, sit) {
         out.push(f);
     }
 
-    SENSORS_ATT_SOURCES.forEach(function (l) {
+    // Each serial device of the list is a source of its own. RB-SERIAL is another name for
+    // one of them: not listed, it would only repeat it.
+    const serial = priority.filter(function (n) { return n.indexOf(SENSORS_SERIAL_PREFIX) == 0; });
+    const sources = SENSORS_ATT_SOURCES.filter(function (l) {
+        return l.src != "RB-SERIAL" || !serial.length || priority.indexOf(l.src) >= 0;
+    }).concat(serial.map(function (n) {
+        return { src: n, id: "att-" + n, name: n.slice(SENSORS_SERIAL_PREFIX.length) };
+    }));
+    sources.forEach(function (l) {
         const pos = priority.indexOf(l.src);
         const listed = pos >= 0;
         const ok = !!healthy[l.src];
@@ -354,8 +385,10 @@ function sensorsAttitude(set, st, sit) {
             return;
         }
         if (!listed) { s.State = "absent"; s.Text = "NOT LISTED"; s.Reason = "delivering, but not in AttitudeSourcePriority"; }
+        else if (outvoted.indexOf(l.src) >= 0) { s.State = "fail"; s.Text = "NOT USED"; s.Reason = "disagrees with the other sources"; }
         else if (ok && active == l.src) { s.State = "ok"; s.Text = "IN USE"; }
         else if (ok) { s.State = "ok"; s.Text = "STANDBY"; }
+        else if (sensorsNeverSent(st, l.src, "H")) { s.State = "absent"; s.Text = "NO ATTITUDE"; s.Reason = "the device sends none, only other functions"; }
         else {
             s.State = "fail"; s.Text = "NOT WORKING";
             if (l.src == "INTERNAL") {
@@ -369,6 +402,116 @@ function sensorsAttitude(set, st, sit) {
         out.push(s);
     });
     return out;
+}
+
+// sensorsWords splits a list of source names: "" is none.
+function sensorsWords(s) {
+    return String(s || "").split(" ").filter(function (n) { return n; });
+}
+
+// sensorsNeverSent: the serial source src has sent data, but never the function letter
+// (capLetters, main/remotesensor.go).
+function sensorsNeverSent(st, src, letter) {
+    return (st.RemoteSensors || []).some(function (r) {
+        return r.Source == src && r.Ever && r.Ever.indexOf(letter) < 0;
+    });
+}
+
+/**
+ * sensorsQuorum is the Cross-check group: the comparator itself, what it finds for each
+ * function, then each source it is given. quorum is the last GET /quorum, null for a daemon
+ * without it; stoppedMs is for how long its vote counter has not moved.
+ */
+function sensorsQuorum(st, quorum, stoppedMs) {
+    if (!quorum) return [];
+    const functions = quorum.Functions || [];
+    const devices = st.RemoteSensors || [];
+    const out = [];
+    const line = function (id, name) {
+        const s = sensorsLine("quorum-" + id, name, true);
+        s.Group = SENSORS_GROUP.quorum;
+        out.push(s);
+        return s;
+    };
+
+    // The sources by name, each with its row in every function, and the devices that
+    // have sent nothing to compare yet.
+    const names = [];
+    const bySource = {};
+    functions.forEach(function (f) {
+        (f.Sources || []).forEach(function (r) {
+            if (!bySource[r.Source]) { bySource[r.Source] = []; names.push(r.Source); }
+            bySource[r.Source].push(r);
+        });
+    });
+    devices.forEach(function (d) {
+        if (!bySource[d.Source]) { bySource[d.Source] = []; names.push(d.Source); }
+    });
+
+    const c = line("comparator", "Comparator");
+    const selfTest = functions.length ? functions[0].SelfTest : 0;
+    if (!functions.length) { c.State = "warn"; c.Text = "NOT STARTED"; c.Reason = "no vote yet"; }
+    else if (stoppedMs > SENSORS_QUORUM_STOPPED_MS) { c.State = "fail"; c.Text = "STOPPED"; c.Reason = "it no longer votes"; c.AgeMs = stoppedMs; }
+    else if (selfTest == 2) { c.State = "fail"; c.Text = "COMP FAIL"; c.Reason = "the power-up test failed: differences may not be reported"; }
+    else if (names.length < 2) { c.State = "absent"; c.Text = "NO COMP"; c.Reason = "one source only, nothing to compare it with"; }
+    else { c.State = "ok"; c.Text = "OK"; c.Reading = (selfTest == 1 ? "power-up test passed, " : "") + names.length + " sources"; }
+    if (names.length < 2) return out;
+
+    functions.forEach(function (f) {
+        const d = SENSORS_QUORUM_FUNCTIONS[f.Function];
+        if (!d || !f.Paired) return;
+        const s = line(f.Function, d.name);
+        s.Chip = f.Source ? "from " + sensorsSourceName(f.Source) : "no source";
+        const votes = f.Voting + " of " + f.Paired + " voting";
+        const diff = "largest difference " + f.MaxDiff.toFixed(f.MaxDiff < 10 ? 1 : 0) + d.unit + ", " + Math.round(f.MaxRatio * 100) + " % of the limit";
+        s.Reading = votes + ", " + diff;
+        if (f.State == 3) { s.State = "warn"; s.Text = "MISCOMP"; s.Reason = "the sources disagree: " + diff; }
+        else if (f.Isolated) {
+            s.State = "warn"; s.Text = "ISOLATED";
+            s.Reason = sensorsWords(f.Isolated).map(sensorsSourceName).join(", ") + " disagrees, not used. " + votes;
+        }
+        else if (f.State == 1) { s.State = "ok"; s.Text = "OK"; }
+        else if (f.Paired < 2) { s.State = "absent"; s.Text = "NO COMP"; s.Reason = "one source only"; }
+        else { s.State = "warn"; s.Text = "NO COMP"; s.Reason = votes; }
+    });
+
+    names.forEach(function (n) {
+        const rows = bySource[n];
+        const s = line(n, sensorsSourceName(n));
+        const device = devices.filter(function (d) { return d.Source == n; })[0];
+        const having = function (test) {
+            return rows.filter(test).map(function (r) { return SENSORS_QUORUM_FUNCTIONS[r.Function].label; }).join(" ");
+        };
+        const status = function (word) { return having(function (r) { return r.Status == word; }); };
+        const used = having(function (r) { return r.InUse; });
+        if (used) s.Chip = "shown for " + used;
+        const isolated = having(function (r) { return r.Isolated; });
+        const silent = status("NO DATA");
+        const parts = [["votes", status("VOTING")], ["waits", status("SETTLING")], ["held in the bank", status("HELD")],
+            ["no data", silent], ["not compared", status("NOT COMPARED")]]
+            .filter(function (p) { return p[1]; }).map(function (p) { return p[0] + " " + p[1]; });
+        if (device && device.Rejected) parts.push(device.Rejected + " bad of " + (device.Sentences + device.Rejected) + " sentences");
+        s.Reading = parts.join(", ");
+        if (device && !device.Opened) { s.State = "fail"; s.Text = "NOT FOUND"; s.Reason = "the device cannot be opened"; }
+        else if (device && !(device.AgeMs >= 0 && device.AgeMs < SENSORS_DEVICE_SILENT_MS)) {
+            s.State = "fail"; s.Text = "NO DATA"; s.AgeMs = device.AgeMs;
+            s.Reason = device.AgeMs < 0 ? "open, no valid sentence since start" : "the sentences have stopped";
+        }
+        else if (isolated) {
+            s.State = "fail"; s.Text = "NOT USED";
+            s.Reason = isolated + (having(function (r) { return r.Frozen; }) ? " frozen" : " disagrees with the others") + (s.Reading ? "; " + s.Reading : "");
+        }
+        else if (!rows.length) { s.State = "absent"; s.Text = "NOT COMPARED"; s.Reason = "not in AttitudeSourcePriority, or nothing to compare in what it sends"; }
+        else if (silent) { s.State = "warn"; s.Text = "PARTIAL"; }
+        else if (status("SETTLING")) { s.State = "warn"; s.Text = "SETTLING"; }
+        else { s.State = "ok"; s.Text = "OK"; }
+    });
+    return out;
+}
+
+// sensorsSourceName is a source as the page prints it: a serial device by its path.
+function sensorsSourceName(n) {
+    return n.indexOf(SENSORS_SERIAL_PREFIX) == 0 ? n.slice(SENSORS_SERIAL_PREFIX.length) : n;
 }
 
 // sensorsReceiver is one SDR band: is a dongle assigned, is its decoder running, does
@@ -405,6 +548,10 @@ function SensorsCtrl($rootScope, $scope, $state, $http, $interval) {
 
     $scope.groups = [];
     $scope.disabled = [];
+    $scope.devices = []; // the serial sensor devices, /status RemoteSensors, as Settings > AHRS lists them
+    $scope.deviceAge = function (d) {
+        return d.AgeMs < 0 ? "never" : (d.AgeMs / 1000).toFixed(1) + " s";
+    };
     $scope.summary = "";
     $scope.error = "";
     $scope.loaded = false;
@@ -462,6 +609,7 @@ function SensorsCtrl($rootScope, $scope, $state, $http, $interval) {
                 : "This daemon does not report sensor health: update RB-01";
             return;
         }
+        $scope.devices = Array.isArray(st.RemoteSensors) ? st.RemoteSensors : [];
         const sit = window.situation || {};
         const now = daemonNow();
         function situationAge(field) {
@@ -469,8 +617,28 @@ function SensorsCtrl($rootScope, $scope, $state, $http, $interval) {
             if (!isFinite(t) || t === SENSORS_GO_ZERO_MS || !isFinite(now)) return -1;
             return Math.max(0, now - t);
         }
-        show(sensorsBuild(settings, st, sit, ems, situationAge));
+        show(sensorsBuild(settings, st, sit, ems, situationAge, quorum, quorumStepsAt ? Date.now() - quorumStepsAt : 0));
     }
+
+    // The last GET /quorum, and when its vote counter last moved. A daemon without it
+    // answers 404 once and is not asked again.
+    let quorum = null, quorumSteps = -1, quorumStepsAt = 0;
+    let quorumAsking = false, quorumAbsent = false;
+    function askQuorum() {
+        if (quorumAsking || quorumAbsent) return;
+        quorumAsking = true;
+        $http.get(URL_HOST_PROTOCOL + URL_HOST_BASE + "/quorum", { params: { "_": Date.now() } }).then(function (response) {
+            quorumAsking = false;
+            if (!response.data || !Array.isArray(response.data.Functions)) { quorumAbsent = true; return; }
+            quorum = response.data;
+            const steps = quorum.Functions.length ? quorum.Functions[0].Steps : -1;
+            if (steps != quorumSteps) { quorumSteps = steps; quorumStepsAt = Date.now(); }
+        }, function (response) {
+            quorumAsking = false;
+            if (response.status == 404) quorumAbsent = true;
+        });
+    }
+    askQuorum();
 
     $http.get(URL_SETTINGS_GET, { params: { "_": Date.now() } }).then(function (response) {
         settings = response.data || {};
@@ -493,7 +661,7 @@ function SensorsCtrl($rootScope, $scope, $state, $http, $interval) {
     }
     addEventListener("StatusUpdated", onStatus);
 
-    const ticker = $interval(refresh, SENSORS_REFRESH_MS);
+    const ticker = $interval(function () { refresh(); askQuorum(); }, SENSORS_REFRESH_MS);
 
     $state.get(name).onEnter = function () {
         console.log("onEnter" + name);

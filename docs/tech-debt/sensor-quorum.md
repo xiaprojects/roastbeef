@@ -1,7 +1,8 @@
 # Sensor quorum: compare three sources, isolate the wrong one, back up per function
 
 Status: **plan, 2026-12-23.** Owner decisions recorded in §8 the same day; open technical
-points in §10. Phases 1-3 of §7 started 2026-12-23.
+points in §10. Phases 1-4 of §7 built (1-3 2026-12-23, 4 2026-12-24); not on hardware, not
+flown.
 
 Builds on [attitude-source-priority.md](attitude-source-priority.md) (fail-over when a source
 **stops**, §9 there puts "a source that is **wrong**" out of scope) and on RB-11 PLAN Phase 7
@@ -390,6 +391,7 @@ are not affected.
 | `quorum/quorum_test.go` (new) | §5.1, §5.2, benchmark |
 | `tools/quorum_replay/` (new) | §5.3 |
 | `main/attitudesource.go`, `main/barosource.go` | Source entries become `INTERNAL`/`NETWORK`/`SERIAL:<dev>`; health map takes the quorum's isolated set |
+| `main/quorum.go` | Collects the samples, runs the vote, hands the isolated set to the selection, publishes and logs |
 | `main/gen_gdl90.go` | `RemoteSensorDevices`, `globalStatus.Quorum` (§6) |
 | `main/managementinterface.go` | Settings keys, `GET /quorum` |
 | `web/plates/settings.html`, `settings.js` | Device table on the AHRS tab |
@@ -457,6 +459,81 @@ nuisance miscompare in cruise, fewer than 1 per hour including aerobatics.
 - Flight: quorum on, annunciations **silent** (logged alerts, as gnssdiag), owner reviews
   after landing. Annunciation to the pilot only after the replay and silent flights agree.
 
+### 5.6 Flight review from the SQLite log
+
+Since 2026-12-24 each flight log has three tables more, written once a second
+(`main/quorum.go` `logQuorum`, joined on `timestamp_id` like the others):
+
+| Table | A row is | Columns |
+|---|---|---|
+| `quorum` | one function | `Function`, `State` (0 no compare, 1 OK, 2 isolated, 3 miscompare), `StateText`, `Paired`, `Voting`, `Source` (shown), `Isolated`, `MaxDiff`, `MaxRatio` (difference / limit), `PeakDiff`, `PeakRatio` (largest since the last row), `Mid`, `SelfTest`, `Steps`, `StepMicros` |
+| `quorum_source` | one source of one function | `Function`, `Source`, `Status` (`VOTING`, `SETTLING`, `HELD`, `NO DATA`, `NOT COMPARED`), `InUse`, `Isolated`, `Frozen`, `Outlier`, `AgeMs`, `Roll`, `Pitch`, `Value` (as read, no offset), `Nearest`, `NearestRatio` (above 1: far from every other source) |
+| `remote_sensor` | one serial device | `Device`, `Source`, `Opened`, `Offers`, `Ever`, `AgeMs`, `Sentences`, `Rejected` (bad checksum) |
+
+A function with fewer than two sources has one row a minute and one per change. About 16 rows a
+second with three sources of everything.
+
+**Did it work?** `SelfTest` 1, `Steps` growing by 5 a second, and the time in each state:
+
+```sql
+SELECT Function, StateText, COUNT(*) AS seconds, MIN(Voting), MAX(Voting), ROUND(MAX(PeakRatio), 2) AS worst,
+       MAX(StepMicros) FROM quorum WHERE Paired > 1 GROUP BY Function, StateText;
+SELECT (MAX(Steps) - MIN(Steps)) * 1.0 / (COUNT(*) - 1) AS votes_per_row, MIN(SelfTest)
+       FROM quorum WHERE Function = 'Baro' AND Paired > 1;   -- 5 and 1; one start of the daemon
+```
+
+**When, and who?** Every second a source was refused or alone, with what it read:
+
+```sql
+SELECT t.PreferredTime_value, s.Function, s.Source, s.Status, s.Isolated, s.Frozen, s.AgeMs,
+       s.Roll, s.Pitch, s.Value, ROUND(s.NearestRatio, 1) AS off
+FROM quorum_source s JOIN timestamp t ON t.id = s.timestamp_id
+WHERE s.Isolated OR s.NearestRatio > 1 ORDER BY s.id;
+```
+
+**Is a link bad?** Lost sentences and gaps per device, and how long each source did not vote:
+
+```sql
+SELECT Device, MAX(Sentences), MAX(Rejected), MAX(AgeMs), SUM(NOT Opened) FROM remote_sensor GROUP BY Device;
+SELECT Function, Source, Status, COUNT(*) FROM quorum_source GROUP BY Function, Source, Status;
+```
+
+**Which offset does a source need?** Settings > AHRS > Installation Offsets measures it on the
+unit (`GET /quorum/offsets`, the median over level flight). By hand: the mean difference from the source to align with, in
+calm level flight; put it in `Quorum_Offsets` for `s.Source` if `r.Source` is right:
+
+```sql
+SELECT s.Source, ROUND(AVG(s.Pitch - r.Pitch), 1) AS pitch, ROUND(AVG(s.Roll - r.Roll), 1) AS roll, COUNT(*)
+FROM quorum_source s JOIN quorum_source r ON r.timestamp_id = s.timestamp_id AND r.Function = s.Function
+WHERE s.Function = 'Horizon' AND r.Source = 'NETWORK' AND s.Source <> r.Source
+  AND s.Status = 'VOTING' AND r.Status = 'VOTING' AND ABS(r.Roll) < 5 GROUP BY s.Source;
+```
+
+### 5.7 Replay with a simulated third source, and the best offsets, 2026-12-24
+
+No recording has three sources, so `tools/quorum_replay/third.py` adds a simulated one to the nine
+recorded flights: the EFIS plus noise and a wandering bias. Results in
+[the tool's README](../../tools/quorum_replay/README.md) §6.
+
+**The offsets for the test aircraft**, the median difference from the EFIS in clean cruise, every flight
+counted once:
+
+| `Quorum_Offsets` source | `Pitch` | `Roll` | `AltitudeFt` | From |
+|---|---|---|---|---|
+| `INTERNAL` | -3.8 (-5.0 to -2.3) | +0.1 | +70 (+46 to +92) | 10-25, 11-28 |
+| `RB-SERIAL` (RB-02) | -4.8 (-5.2 to -4.2) | -1.1 | +39 (+31 to +46) | 12-12 only |
+
+- They align the sources **with the EFIS**, not with the truth.
+- With this one set, a healthy third source and no known fault, the internal horizon is isolated
+  5.0 % of the time against 25.4 % without, and the RB-02 3.9 % against 16.1 %. It is as good as
+  each flight's own offsets. All 65 injected faults of the third source are isolated, and no real
+  source is blamed.
+- Offsets taken from the **other days** give the internal horizon 5.2 %: measuring once is enough
+  until the next cage or trim. The RB-02 has one day only, so this check says nothing about it.
+- The ADS-B altitude estimate has no stable offset (-66, +60, +181 ft): give it none.
+- What is left is in turns, where the offsets do not help: internal 14 and RB-02 19 isolations an
+  hour, on 1 Hz data.
+
 ---
 
 ## 6. Showing it on the web without more CPU
@@ -520,7 +597,27 @@ Progress 2026-12-23 (uncommitted, `GOWORK=off make check` green, no bench, not f
 phase 1 built (`main/remotesensor.go`, `main/quorumsettings.go`, `requirements/RB-HLR-QRM.md`,
 attitude doc §14); phase 2 built (`quorum/`, 23 tests, ~7 µs per step on x86, offsets and
 `GapSec` from the replay); phase 3 started (`tools/quorum_replay/`, pairs only: no recording
-holds three sources). Next: phase 4 wiring, offset settings per source, Pi 5 benchmark.
+holds three sources).
+
+Progress 2026-12-24: phase 4 built, `main/quorum.go`.
+
+- The vote runs at 5 Hz in `attitudeSourceManager`; the isolated sources are unhealthy for the
+  horizon, heading, barometer and airspeed selections. No switch turns it off: with fewer than
+  three listed sources it never changes a source.
+- `/status` `Quorum`, `GET /quorum`, silent alerts, the three log tables of §5.6, and the
+  Cross-check group of the RB-01 sensors addon (`#/addons/sensors`): the comparator, each
+  function, each paired source and its link.
+- `Quorum_Offsets`, the installation offset per source (`/setSettings`, or Settings > AHRS >
+  Installation Offsets, which can also measure it from the last flight log, `main/quorumoffsets.go`). The values for the test aircraft are in §5.7.
+- The power-up self-test (QRM-080), from phase 6, because the flight review needs it.
+- Three choices made while building (the first two confirmed by the owner, §8): an isolated source stays unused
+  even when it is the only one left (QRM-050); the EFIS heading is logged, never compared (T5);
+  the EFIS values are fresh for 2 s, by their frame counters, because the bridge posts at 1 Hz.
+- `quorum/` was missing from `make check`; added.
+
+Not done from §6: one `/status` marshal for all clients (§6.3) and the Pi 5 measurement (§6.4).
+`StepMicros` in the log gives the slowest vote on the real unit. Next: bench with real RB-11s,
+then phase 5, the silent flights.
 
 RB-11 side (in `../rb-remote-sensor`, by its session): MAG-only sentence without an IMU
 (PLAN 7.6), heading offset in the vector (7.7), unique USB serial for the udev rule.
@@ -538,6 +635,12 @@ RB-11 side (in `../rb-remote-sensor`, by its session): MAG-only sentence without
 6. **Slow-drift alert: open** (T4), same as 4.
 7. **Annunciation wording from FAA references** (handbooks, ACs) where they define one;
    where they do not, from published avionics manuals, each cited. §1.5.
+
+2026-12-24:
+
+8. **An isolated source stays unused even when it is the only one left.**
+9. **The EFIS heading is logged, never compared** (T5).
+10. **Heading keeps 6° for 2 s**, not the AC 23.1311-1C §8.8.4 criteria (§1.5).
 
 ## 9. Out of scope
 
@@ -598,6 +701,23 @@ take `303a:1001` away from the GPS rule in `debian/10-stratux.rules`. Owner's ru
 A drift of 0.1°/s takes about a minute to cross 6°. Option: track each pairwise difference
 with a 60 s linear fit and alert when the slope × 60 s plus the current difference passes
 the threshold. The replay of the 10-25 Kalman pitch drift gives the first numbers.
+
+### T5. The EFIS heading as a source
+
+On the test aircraft the heading of `NETWORK` is RB-01's own magnetometer, sent to the EFIS by
+mag-can-bridge and back, so it is not independent (`tools/quorum_replay/README.md`), and
+RB-01 cannot tell. An EFIS with its own magnetometer would be a good third voter. If one is
+fitted, this needs a setting that says so.
+
+### T6. Fine trim of the internal attitude
+
+**Built 2026-12-24** on the owner's request: `POST /trimAHRS`, `main/ahrstrim.go`, and the
+Attitude Trim panel in the RB-01 settings (AHRS), ±0.1° and ±1° (RB-HLR-ATT-560, -570). Ground
+only, no limit on the total because a tailwheel aircraft stands at 10° and more, cleared by the
+next cage, logged. It changes the attitude shown, so after a trim of +x the source's
+`Quorum_Offsets` pitch goes up by x too. **Take the trim from steady cruise**: on the test aircraft the
+internal pitch is 1-4° below the EFIS parked and 3-6° below in cruise (§5.7), so matching the
+two on the ground leaves an error in flight.
 
 ## Sources
 

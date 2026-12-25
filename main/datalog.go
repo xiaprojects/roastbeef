@@ -506,6 +506,9 @@ func dataLog() {
 		makeTable(EMSDataLogger{}, "ems", db)
 		makeTable(BridgeFloatDataLogger{}, "bridgefloat", db)
 		makeTable(AlertDataLogger{}, "alerts", db)
+		makeTable(quorumRow{}, "quorum", db)
+		makeTable(quorumSourceRow{}, "quorum_source", db)
+		makeTable(RemoteSensorStatus{}, "remote_sensor", db)
 	}
 
 	// The first entry to be created is the "startup" entry.
@@ -623,6 +626,26 @@ func logBridgeFloat(m BridgeFloatDataLogger) {
 func logAlert(m AlertDataLogger) {
 	if globalSettings.ReplayLog && isDataLogReady() {
 		dataLogChan <- DataLogRow{tbl: "alerts", data: m}
+	}
+}
+
+// The sensor quorum, see logQuorum(): one row per function, one per source of a function,
+// and one per serial sensor device.
+func logQuorumRow(m quorumRow) {
+	if globalSettings.ReplayLog && isDataLogReady() {
+		dataLogChan <- DataLogRow{tbl: "quorum", data: m}
+	}
+}
+
+func logQuorumSource(m quorumSourceRow) {
+	if globalSettings.ReplayLog && isDataLogReady() {
+		dataLogChan <- DataLogRow{tbl: "quorum_source", data: m}
+	}
+}
+
+func logRemoteSensor(m RemoteSensorStatus) {
+	if globalSettings.ReplayLog && isDataLogReady() {
+		dataLogChan <- DataLogRow{tbl: "remote_sensor", data: m}
 	}
 }
 

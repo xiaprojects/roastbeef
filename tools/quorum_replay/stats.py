@@ -5,7 +5,7 @@ Plan: docs/tech-debt/sensor-quorum.md §5.3, T1, T2, T4. Reads the CSVs written 
 and prints Markdown tables (pasted into README.md).
 
 Usage: stats.py [-write-bias] DIR   (DIR holds <flight>.csv from extract.py)
-  -write-bias  also write DIR/<flight>.bias.csv (alignment offsets for vote -unbias)
+  -write-bias  also write DIR/<flight>.bias.csv (alignment offsets for vote -unbias / -offsets, with <flight>.fixed.csv and .others.csv)
 If DIR holds <flight>.vote.csv / .vote-unbiased.csv (tools/quorum_replay/vote), the vote is reported too.
 """
 import csv
@@ -475,14 +475,48 @@ VOTE_FUNC = {'horizon': 'Horizon', 'heading': 'Heading', 'baro': 'Baro'}
 
 
 def write_bias(d, flights):
+    """The offsets to take off each source, against NET (clean-cruise medians), in three sets:
+    .bias.csv   the flight's own: the best possible, but the unit cannot know it in advance;
+    .fixed.csv  one set for every flight: what Quorum_Offsets can hold;
+    .others.csv the same from the other days only: what a set measured before would have done.
+    A day's flights share the installation, so .others.csv leaves the whole day out."""
+    own, sets = {}, {}
     for fl, rows in flights.items():
-        with open(os.path.join(d, fl + '.bias.csv'), 'w', newline='') as fh:
+        for pair in PAIRS:
+            b, br, n = cruise_bias(rows, pair)
+            if n >= 60:
+                own[fl, pair] = (b, br, n)
+
+    def middle(pair, use):
+        # Each flight counts once, however long it was.
+        xs = [own[fl, pair] for fl in flights if use(fl) and (fl, pair) in own]
+        return (statistics.median(x[0] for x in xs), statistics.median(x[1] for x in xs)) if xs else None
+    for fl in flights:
+        sets['bias', fl] = {p: own[fl, p][:2] for p in PAIRS if (fl, p) in own}
+        sets['fixed', fl] = {p: middle(p, lambda x: True) for p in PAIRS}
+        sets['others', fl] = {p: middle(p, lambda x: x[:8] != fl[:8]) for p in PAIRS}
+    for (name, fl), offs in sets.items():
+        with open(os.path.join(d, '%s.%s.csv' % (fl, name)), 'w', newline='') as fh:
             w = csv.writer(fh)
             w.writerow(['function', 'slot', 'offset'])
-            for pair in PAIRS:
-                b, _, n = cruise_bias(rows, pair)
-                if n >= 60:
-                    w.writerow([VOTE_FUNC[pair[0]], VOTE_SLOTS[pair[0]][pair[1]], '%.3f' % b])
+            for pair, o in offs.items():
+                if o is None:
+                    continue
+                func, slot = VOTE_FUNC[pair[0]], VOTE_SLOTS[pair[0]][pair[1]]
+                w.writerow([func, slot, '%.3f' % o[0]])
+                if func == 'Horizon':
+                    w.writerow(['HorizonRoll', slot, '%.3f' % o[1]])
+    print('## Best offsets against the EFIS (clean cruise medians)\n')
+    print('| Pair | Flight | Rows | Pitch / value | Roll |\n|---|---|---|---|---|')
+    for pair in PAIRS:
+        for fl in flights:
+            if (fl, pair) in own:
+                b, br, n = own[fl, pair]
+                print('| %s | %s | %d | %+.1f | %s |' % (' '.join(pair[:2]), fl, n, b, '%+.1f' % br if pair[0] == 'horizon' else ''))
+        m = middle(pair, lambda x: True)
+        if m:
+            print('| %s | **all flights** | | **%+.1f** | %s |' % (' '.join(pair[:2]), m[0], '**%+.1f**' % m[1] if pair[0] == 'horizon' else ''))
+    print()
 
 
 def report_vote(d, flights):

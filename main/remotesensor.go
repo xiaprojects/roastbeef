@@ -33,6 +33,7 @@ import (
 	"time"
 
 	"github.com/xiaprojects/goflying/ahrs"
+	"github.com/xiaprojects/roastbeef/quorum"
 	"github.com/xiaprojects/serial"
 )
 
@@ -88,7 +89,9 @@ type remoteSensor struct {
 	oatC       float64
 	oatTime    time.Time
 	capTime    [capCount]time.Time
-	ever       int // the functions it has offered since start
+	ever       int   // the functions it has offered since start
+	sentences  int64 // $RB... sentences with a valid checksum since start
+	rejected   int64 // $RB... sentences with a wrong one: a bad line or baud
 }
 
 var (
@@ -339,6 +342,9 @@ func handleSerialLine(dev, line string, now time.Time) {
 			continue
 		}
 		body, ok := validateNMEAChecksum("$" + msg)
+		if strings.HasPrefix(msg, "RB") {
+			countSentence(dev, ok)
+		}
 		if !ok {
 			continue
 		}
@@ -359,6 +365,17 @@ func handleSerialLine(dev, line string, now time.Time) {
 		} else if d, ok := parseRBDIA(fields); ok {
 			applyRBDIA(d, now)
 		}
+	}
+}
+
+// countSentence counts a $RB... sentence of dev for the flight log and the sensors addon.
+func countSentence(dev string, valid bool) {
+	remoteMu.Lock()
+	defer remoteMu.Unlock()
+	if r := remoteLocked(dev); valid {
+		r.sentences++
+	} else {
+		r.rejected++
 	}
 }
 
@@ -426,14 +443,15 @@ var (
 )
 
 // remoteAirspeedActive: a remote device supplies the airspeed, so the pitot sensor and
-// the bridge's ias_mps must not write it. Stamps the pitot's health when internal is set.
+// the bridge's ias_mps must not write it. Stamps the pitot's health when internal is set,
+// and then a pitot the quorum isolated must not write it either.
 func remoteAirspeedActive(internalSample bool) bool {
 	remoteMu.Lock()
 	defer remoteMu.Unlock()
 	if internalSample {
 		internalAirspeedTime = stratuxClock.Time
 	}
-	return isSerialSource(activeAirspeedSource)
+	return isSerialSource(activeAirspeedSource) || internalSample && quorumIsolated(quorum.Airspeed, ATT_SRC_INTERNAL)
 }
 
 // airspeedSourcePriority is the airspeed's list: the attitude list's serial sources, with
@@ -476,6 +494,7 @@ func airspeedSourceStep(since map[string]time.Time, now time.Time) {
 			}
 		}
 	}
+	healthy = withoutIsolated(quorum.Airspeed, healthy)
 	for _, name := range priority {
 		if !healthy[name] {
 			delete(since, name)
@@ -501,7 +520,7 @@ func airspeedSourceStep(since map[string]time.Time, now time.Time) {
 	if isSerialSource(next) {
 		mySituation.IndicatedAirSpeed = float32(ias)
 		mySituation.PitotLastMeasurementTime = iasTime
-	} else if isSerialSource(prev) && next == ATT_SRC_NONE {
+	} else if next == ATT_SRC_NONE && (isSerialSource(prev) || quorumIsolated(quorum.Airspeed, prev)) {
 		mySituation.IndicatedAirSpeed = 0
 		mySituation.PitotLastMeasurementTime = time.Time{}
 	}
@@ -647,6 +666,7 @@ func attitudeSerialManager() {
 			if r, ok := remoteSensors[dev]; ok {
 				st.Offers, st.Ever = capString(r.offers(now)), capString(r.ever)
 				st.AgeMs = ageMsOrNever(r.lastLine)
+				st.Sentences, st.Rejected = r.sentences, r.rejected
 				if !r.attTime.IsZero() && now.Sub(r.attTime) < attitudeSerialTimeout {
 					receiving = true
 				}
@@ -670,12 +690,14 @@ func activeAirspeedSourceNow() string {
 
 // RemoteSensorStatus is one serial input in /status (RemoteSensors), once a second.
 type RemoteSensorStatus struct {
-	Device string // the path
-	Source string // its name in AttitudeSourcePriority: SERIAL:<path>
-	Opened bool   // open now (a serial output: opened by its writer, always true)
-	Offers string // the functions it sends valid data for now, letters of capLetters
-	Ever   string // the functions it has sent since start
-	AgeMs  int64  // since its last valid sentence, -1 never
+	Device    string // the path
+	Source    string // its name in AttitudeSourcePriority: SERIAL:<path>
+	Opened    bool   // open now (a serial output: opened by its writer, always true)
+	Offers    string // the functions it sends valid data for now, letters of capLetters
+	Ever      string // the functions it has sent since start
+	AgeMs     int64  // since its last valid sentence, -1 never
+	Sentences int64  // $RB... sentences with a valid checksum since start
+	Rejected  int64  // $RB... sentences with a wrong checksum since start
 }
 
 // attitudeSerialFeedCheck keeps two alerts over the serial devices of the list (RB-SERIAL

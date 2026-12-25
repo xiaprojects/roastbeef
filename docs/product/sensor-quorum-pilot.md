@@ -5,19 +5,21 @@ Manual (`../rb-manuals/RB-01/A-pilot-manual`, chapters 5, 11, 12 and appendix A)
 rb-manuals session merges it. Design and references: [../tech-debt/sensor-quorum.md](../tech-debt/sensor-quorum.md).
 
 > [!IMPORTANT]
-> **Status, 2026-12-23: planned, not available.** No part of the cross-check is built.
-> Separate RB-11 sources, one per device, are in progress. Labels, thresholds and settings
-> below are the design and can change before release. Do not put this text in a released
-> manual until the feature ships.
+> **Status, 2026-12-24: built, not released.** The cross-check and the removal of a wrong
+> source work in the software but have not been on the bench with real RB-11 units nor flown.
+> The instruments do not show the labels yet: a difference is a silent entry in the Alerts
+> page and a line in Addons, Sensors. Labels, thresholds and settings below can change before
+> release. Do not put this text in a released manual until the feature ships.
 
 | Part | Status |
 |---|---|
 | Backup when a source **stops** (internal, CAN EFIS, one RB-02/RB-11 on USB) | Available today (Settings → AHRS, attitude source priority) |
-| Each RB-11 as its own source, chosen by its `/dev` device | In progress |
-| Cross-check: `MISCOMP`, `NO COMP`, `ON <source>` | Planned |
-| Automatic removal of a wrong source (three or more sources) | Planned |
-| Adjustable thresholds | Planned |
-| Comparator self-test at start-up (`COMP FAIL`) | Planned |
+| Each RB-11 as its own source, chosen by its `/dev` device | Built, not flown |
+| Cross-check, shown in Addons, Sensors and in the flight log | Built, not flown |
+| Cross-check labels on the instruments: `MISCOMP`, `NO COMP`, `ON <source>` | Planned |
+| Automatic removal of a wrong source (three or more sources) | Built, not flown |
+| Adjustable thresholds | Built, not flown |
+| Comparator self-test at start-up (`COMP FAIL`) | Built, not flown |
 
 ---
 

@@ -852,6 +852,8 @@ func heartBeatSender() {
 			updateStatus()
 			gpsFixAlert.check(isGPSValid(), time.Now())
 			checkGNSSDiagAlerts(time.Now()) // main/gnssdiag.go
+			checkQuorumAlerts(time.Now())   // main/quorum.go
+			logQuorum(time.Now())
 		case <-timerMessageStats.C:
 			// Save a bit of CPU by not pruning the message log every 1 second.
 			updateMessageStats()
@@ -989,6 +991,7 @@ func updateStatus() {
 	globalStatus.Uptime = int64(stratuxClock.Milliseconds)
 	globalStatus.UptimeClock = stratuxClock.Time
 	publishSensorHealth() // main/sensors.go: the sensors addon
+	publishQuorum()       // main/quorum.go
 	publishGNSSDiagnostics() // main/gnssdiag.go: the gnssdiag addon
 
 	usage := du.NewDiskUsage("/")
@@ -1239,6 +1242,7 @@ type settings struct {
 	AccelOffset          [3]float64 // Accelerometer zero offset per axis, g; the cage re-solves the gravity axis (accelRestOffset)
 	GyroCalibrated       CalibrationRecord // When and at what IMU die temperature D was last calibrated
 	AccelCalibrated      CalibrationRecord // Same for C and SensorQuaternion (the cage)
+	AHRSTrim             [2]float64 // Total of the POST /trimAHRS steps since the last cage, pitch and roll, deg; already in SensorQuaternion
 	AHRSEngine           string     // "simple" (default; "" reads as simple): goflying Simple AHRS; "kalman": its Kalman filter, which also fuses the magnetometer (newAHRS)
 	MagField             float64    // Local geomagnetic field the Kalman engine is referenced to, uT; 0 = dipole estimate at the GPS position
 	MagDip               float64    // Its inclination, deg positive down; 0 = dipole estimate
@@ -1292,7 +1296,7 @@ type settings struct {
 	AttitudeSerialInDevice string       // RB-02 serial device ($RBATT in), e.g. /dev/ttyACM2; empty = no reader. RB-SERIAL stands for it
 	AttitudeSerialInBaud   int          // baud for AttitudeSerialInDevice; default: 115200
 	RemoteSensorDevices    []RemoteSensorDevice // more serial devices to read (RB-11 nodes), each a source SERIAL:<device>
-	// Sensor quorum thresholds (docs/tech-debt/sensor-quorum.md section 3.3); 0 = the default. Not used yet.
+	// Sensor quorum thresholds (docs/tech-debt/sensor-quorum.md section 3.3); 0 = the default
 	Quorum_PitchDeg      float64 // default 5
 	Quorum_RollDeg       float64 // default 6
 	Quorum_HeadingDeg    float64 // default 6
@@ -1301,6 +1305,7 @@ type settings struct {
 	Quorum_AirspeedMinKt float64 // default 35
 	Quorum_SetSec        float64 // default 2
 	Quorum_ClearSec      float64 // default 5
+	Quorum_Offsets       []QuorumOffset // each source's installation error, taken off before comparing (main/quorumsettings.go)
 	// Plugins
 	BleParser_Enabled    bool // Receiving via BLE the Radio and Autopilot
 	Autopilot_Enabled    bool // Autopilot with HSI
@@ -1450,6 +1455,7 @@ type status struct {
 	Attitude_TurnSource                        string          // the source of the turn rate
 	Attitude_HeadingSource                     string          // the source of the magnetic heading: INTERNAL (a calibrated magnetometer), RB-SERIAL
 	Attitude_Healthy                           map[string]bool // INTERNAL, NETWORK, RB-SERIAL: working, listed in AttitudeSourcePriority or not
+	Quorum                                     QuorumStatus    // the sources compared, by function (main/quorum.go)
 	Attitude_InternalAgeMs                     int64           // since the internal AHRS engine's last valid attitude
 	// What a u-blox receiver reports about itself, for the RB-01 gnssdiag addon
 	// (main/gnssdiag.go, docs/http-api.md). Ages in ms, -1 = never.
@@ -1591,6 +1597,7 @@ func defaultSettings() {
 	globalSettings.AttitudeSerialInDevice = ""
 	globalSettings.AttitudeSerialInBaud = 115200
 	globalSettings.RemoteSensorDevices = nil
+	globalSettings.Quorum_Offsets = nil
 	applyQuorumDefaults()
 }
 
@@ -1612,6 +1619,7 @@ func readSettings() {
 	}
 	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
 	globalSettings.RemoteSensorDevices = validRemoteSensorDevices(globalSettings.RemoteSensorDevices)
+	globalSettings.Quorum_Offsets = validQuorumOffsets(globalSettings.Quorum_Offsets)
 	applyQuorumDefaults()
 	log.Printf("read in settings.\n")
 }

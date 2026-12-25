@@ -185,6 +185,25 @@
                         G meter and its buzzer.</div>
                 </div>
             </div>
+            <!-- Not part of Save: each press is a POST /trimAHRS -->
+            <div class="panel panel-default" ng-if="conf.IMU_Sensor_Enabled">
+                <div class="panel-heading">Attitude Trim</div>
+                <div class="panel-body">
+                    <div class="form-group addonSettingsRow" ng-repeat="axis in trimAxes">
+                        <label class="control-label col-xs-5">{{axis.label}} {{trimShown(axis)}}<br /><small>trim {{trimTotal(axis)}} since the last level</small></label>
+                        <div class="col-xs-7 btn-group addonSettingsTrim">
+                            <button type="button" class="btn btn-default" ng-repeat="step in trimSteps"
+                                ng-click="trimAHRS(axis, step.deg)" ng-disabled="ahrsTrim.busy">{{step.label}}</button>
+                        </div>
+                    </div>
+                    <div class="addonSettingsHint">
+                        <span class="addonSettingsTrimMessage" ng-if="ahrsTrim.message">{{ahrsTrim.message}}<br /></span>
+                        <span ng-if="trimOtherSource()">The horizon now comes from {{trimOtherSource()}}: the trim moves
+                            the internal sensor only.<br /></span>
+                        Moves the internal horizon within a few seconds, on the ground only: + is nose up, right wing down. Take
+                        the error from steady level cruise, not from the parked attitude. Setting level again clears it.</div>
+                </div>
+            </div>
             <div class="panel panel-default">
                 <div class="panel-heading">Attitude Source</div>
                 <div class="panel-body">
@@ -283,9 +302,37 @@
                         </div>
                     </form>
                     <div class="addonSettingsHint">The limits for comparing sources of the same function: a
-                        difference above the limit for the set time will be a miscompare. Defaults are the
-                        Garmin G1000 comparator values. <b>Stored only: the comparison is not built yet</b>
-                        (docs/tech-debt/sensor-quorum.md).</div>
+                        difference above the limit for the set time is a miscompare. With three or more, a source that
+                        disagrees with all the others is not used until it agrees again. Defaults are the
+                        Garmin G1000 comparator values. Addons, Sensors shows the comparison.</div>
+                </div>
+            </div>
+            <div class="panel panel-default">
+                <div class="panel-heading">Installation Offsets</div>
+                <div class="panel-body">
+                    <form name="QuorumOffsetsForm" novalidate>
+                        <div class="addonSettingsOffsets" ng-repeat="o in ahrs.Quorum_Offsets track by o.Source">
+                            <b>{{sourceLabel(o.Source)}}</b>
+                            <div class="addonSettingsOffsetFields">
+                                <label ng-repeat="f in offsetFields" ng-if="!(o.Source == 'NETWORK' && f.key == 'Heading')">{{f.label}}
+                                    <input type="number" step="any" min="{{-f.max}}" max="{{f.max}}" ng-model="o[f.key]" /></label>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="form-group addonSettingsRow">
+                        <label class="control-label col-xs-5">Align With<br /><small>the source taken as right</small></label>
+                        <select class="col-xs-7 custom-select" ng-model="offsetMeasure.reference" ng-change="offsetMeasure.picked = true"
+                            ng-options="o.Source as sourceLabel(o.Source) for o in ahrs.Quorum_Offsets"></select>
+                    </div>
+                    <button type="button" class="btn btn-default btn-block" ng-click="measureOffsets()"
+                        ng-disabled="offsetMeasure.busy || !offsetMeasure.reference">Measure from Last Flight</button>
+                    <div class="addonSettingsHint">
+                        <span class="addonSettingsTrimMessage" ng-repeat="line in offsetMeasure.lines">{{line}}<br /></span>
+                        What each source reads above the truth in its installation (4&deg; nose-low in level flight: Pitch
+                        -4). Taken off before the comparison only: the horizon, heading and altitude shown do not change.
+                        Measuring takes the level flight of the last flight log and fills the fields; check them, then
+                        Save. A source that was wrong for the whole flight gets a wrong offset. Measure again after setting
+                        level, or add the Attitude Trim to the Internal IMU.</div>
                 </div>
             </div>
         </div>

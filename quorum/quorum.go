@@ -167,6 +167,10 @@ type Sample struct {
 	// Valid: the caller's checks of §3.2 passed (fresh, in range, present, not flagged by the
 	// source itself). An invalid sample does not vote.
 	Valid bool
+	// Hold: the source is alive, but this reading must not be compared now (a heading made
+	// with another source's tilt, in a bank, §3.5). It does not vote and keeps its settle,
+	// so it votes again as soon as Hold goes.
+	Hold bool
 	// Time the reading belongs to (measurement or receipt; the same rule for every source).
 	Time time.Time
 	// Roll and Pitch, deg, for Horizon. Roll positive right wing down, pitch positive up.
@@ -199,6 +203,12 @@ type Result struct {
 	Frozen   [MaxSources]bool // isolated because it did not move while the others did
 	Settling [MaxSources]bool // excluded: started (or back after GapSec or more) less than SettleSec ago
 	Outlier  [MaxSources]bool // agrees with no member of the majority now (isolated after SetSec)
+	Votes    [MaxSources]bool // voted this step
+
+	// Nearest is each voting source's difference to the voting source closest to it, in the
+	// unit of MaxDiff, and NearestRatio the same divided by the threshold. With three or more
+	// it tells who is off: the wrong source is far from everyone, a good one is not.
+	Nearest, NearestRatio [MaxSources]float64
 
 	// MaxDiff is the largest pairwise difference among the voting sources, in the
 	// function's unit (Horizon: the larger of the down-vector angle and the pitch
@@ -334,6 +344,9 @@ func (v *Voter) StepFunction(f Function, now time.Time, in *[MaxSources]Sample, 
 			r.Settling[i] = true
 			continue
 		}
+		if s.Hold {
+			continue
+		}
 		voting[i] = true
 	}
 	n := 0
@@ -342,7 +355,7 @@ func (v *Voter) StepFunction(f Function, now time.Time, in *[MaxSources]Sample, 
 			n++
 		}
 	}
-	r.Voting = n
+	r.Voting, r.Votes = n, voting
 	for i := range fs.slots {
 		r.Isolated[i], r.Frozen[i] = fs.slots[i].isolated, fs.slots[i].frozen
 	}
@@ -361,6 +374,7 @@ func (v *Voter) StepFunction(f Function, now time.Time, in *[MaxSources]Sample, 
 
 	// 3. Pairwise comparison.
 	var exceed [MaxSources][MaxSources]bool
+	var compared [MaxSources]bool
 	for i := 0; i < MaxSources; i++ {
 		if !voting[i] {
 			continue
@@ -375,6 +389,11 @@ func (v *Voter) StepFunction(f Function, now time.Time, in *[MaxSources]Sample, 
 			}
 			if ratio > r.MaxRatio {
 				r.MaxRatio = ratio
+			}
+			for _, k := range [2]int{i, j} {
+				if !compared[k] || ratio < r.NearestRatio[k] {
+					r.Nearest[k], r.NearestRatio[k], compared[k] = d, ratio, true
+				}
 			}
 			e := ratio > 1
 			exceed[i][j], exceed[j][i] = e, e

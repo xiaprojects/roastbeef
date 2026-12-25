@@ -10,7 +10,8 @@ state's colour, names the disabled ones in the footer, counts working / not read
 follows a change, reads a stopped sensor as STALE, and says so when the daemon publishes no
 health fields (an older image). Checks that the rows and the footer stay on the glass (inside
 the circle on the round 480x480 panel, inside the plate elsewhere) and that there is no JS
-error. Screenshots go to shots/sensors_*.png.
+error. The Cross-check group (GET /quorum, main/quorum.go) is checked on its own: the
+comparator, each function, each source. Screenshots go to shots/sensors_*.png.
 The addon is not in the fixture's /addons: the suite adds it.
 """
 
@@ -28,6 +29,7 @@ ADDON = {"controller": "SensorsCtrl", "hash": "/addons/sensors", "html": "addons
          "js": "addons/js/sensors.js", "name": "sensors"}
 
 S, A, I, R = "Sensors", "Attitude", "Serial inputs", "Receivers"
+Q = "Cross-check"
 
 # An I-RVDX-like installation.
 SETTINGS = {
@@ -72,6 +74,41 @@ WANT = ["GPS", "IMU (attitude)", "Magnetometer", "Barometer", "Humidity", "Air q
         "Engine monitor", "AHRS in use", "Other sources", "INTERNAL (own IMU)", "RB-SERIAL (RB-02 $RBATT)", "FLARM in",
         "1090 ES (ADS-B)", "868 OGN/FLARM"]
 OFF = "Off: Airspeed (pitot), NETWORK (EFIS via bridge), Attitude in (RB-02), 978 UAT, 162 AIS"
+
+
+# Three sources compared: the internal sensors outvoted for the attitude, an RB-11 with all
+# functions, a barometer-only one, and one configured but silent.
+RB11, BARO11, DEAD11 = "SERIAL:/dev/ttyACM2", "SERIAL:/dev/ttyACM3", "SERIAL:/dev/ttyACM4"
+
+
+def q_source(function, source, status="VOTING", **kw):
+    return dict({"Function": function, "Source": source, "Status": status, "InUse": False, "Isolated": False, "Frozen": False,
+                 "Outlier": False, "AgeMs": 60, "Roll": 0, "Pitch": 0, "Value": 0, "Nearest": 0, "NearestRatio": 0}, **kw)
+
+
+def q_function(function, state, sources, **kw):
+    votes = len([s for s in sources if s["Status"] == "VOTING"])
+    return dict({"Function": function, "State": state, "StateText": "", "Paired": len([s for s in sources if s["Status"] != "NOT COMPARED"]),
+                 "Voting": votes, "Source": next((s["Source"] for s in sources if s["InUse"]), ""),
+                 "Isolated": " ".join(s["Source"] for s in sources if s["Isolated"]), "MaxDiff": 0, "MaxRatio": 0,
+                 "PeakDiff": 0, "PeakRatio": 0, "Mid": "", "SelfTest": 1, "Steps": 100, "StepMicros": 50, "Sources": sources}, **kw)
+
+
+def quorum():
+    return {"Functions": [
+        q_function("Horizon", 2, [q_source("Horizon", "INTERNAL", Isolated=True), q_source("Horizon", "NETWORK"),
+                                  q_source("Horizon", RB11, InUse=True)], MaxDiff=14.2, MaxRatio=2.4),
+        q_function("Heading", 0, [q_source("Heading", "INTERNAL", InUse=True), q_source("Heading", "NETWORK", "NOT COMPARED"),
+                                  q_source("Heading", RB11, "NO DATA")]),
+        q_function("Baro", 1, [q_source("Baro", "INTERNAL", InUse=True), q_source("Baro", "NETWORK"), q_source("Baro", RB11),
+                               q_source("Baro", BARO11)], MaxDiff=48, MaxRatio=0.24),
+        q_function("Airspeed", 3, [q_source("Airspeed", "NETWORK", InUse=True), q_source("Airspeed", RB11)], MaxDiff=17, MaxRatio=1.7),
+    ]}
+
+
+def remote(source, offers, **kw):
+    return dict({"Device": source[7:], "Source": source, "Opened": True, "Offers": offers, "Ever": offers, "AgeMs": 80,
+                 "Sentences": 1200, "Rejected": 0}, **kw)
 
 
 class Feeder:
@@ -131,6 +168,11 @@ ROWS = """[...document.querySelectorAll('[ui-view] .addonSensorsRow')].map(r => 
     dot: getComputedStyle(r.querySelector('.addonSensorsDot')).backgroundColor }))"""
 # textContent, not innerText: the CSS upper-cases the headers
 GROUPS = "[...document.querySelectorAll('[ui-view] .addonSensorsGroup')].map(e => e.textContent.trim())"
+# {group: [[name, state word, detail], ...]}
+BY_GROUP = """Object.fromEntries([...document.querySelectorAll('[ui-view] .addonSensorsSection:not(.addonSensorsDevices)')].map(g => [
+    g.querySelector('.addonSensorsGroup').textContent.trim(),
+    [...g.querySelectorAll('.addonSensorsRow')].map(r => ['Name', 'Text', 'Detail'].map(
+        c => r.querySelector('.addonSensors' + c).textContent.trim()))]))"""
 FOOTER = "document.querySelector('[ui-view] .addonSensorsFooter').innerText.trim()"
 # The text of each row (name, detail, state word) and the footer lines, as boxes
 BOXES = """[...document.querySelectorAll('[ui-view] .addonSensorsName, [ui-view] .addonSensorsDetail,'
@@ -250,6 +292,67 @@ def main():
                   "a stopped GPS reads STALE, red, with its age", gps)
         feed.update(ages={"GPSLastValidNMEAMessageTime": 0.1})
 
+        # The sources compared with each other, from GET /quorum.
+        res.check(Q not in d.page.eval(GROUPS), "no Cross-check group on a daemon without GET /quorum", d.page.eval(GROUPS))
+        d.srv.settings["AttitudeSourcePriority"] = ["INTERNAL", "NETWORK", RB11, BARO11, DEAD11]
+        d.srv.rest["/quorum"] = quorum()
+        feed.update(status={
+            "Attitude_Active": RB11, "Attitude_Healthy": {"INTERNAL": True, "NETWORK": True, "RB-SERIAL": True, RB11: True,
+                                                          BARO11: False, DEAD11: False},
+            "Quorum": {"Horizon": {"State": 2, "Isolated": "INTERNAL"}},
+            "RemoteSensors": [remote(RB11, "HLTBA", Ever="HLTMBA", Rejected=3), remote(BARO11, "B"),
+                              remote(DEAD11, "", AgeMs=-1, Sentences=0)]})
+        d.page.eval("location.reload()")
+        ready(d)
+        stop = threading.Event()
+
+        def votes():  # the daemon votes on: the counter moves
+            while not stop.wait(0.3):
+                for f in d.srv.rest["/quorum"]["Functions"]:
+                    f["Steps"] += 2
+        threading.Thread(target=votes, daemon=True).start()
+        d.page.wait("(%s).indexOf('%s') >= 0" % (GROUPS, Q), timeout=8, label="cross-check")
+        rows = d.page.eval("(%s).filter(r => r.text)" % ROWS)
+        cross = [r for r in rows if r["name"].split(" · ")[0] in ("Comparator", "Attitude", "Heading", "Altitude", "Airspeed")]
+        got = {r["name"]: (r["text"], r["detail"]) for r in cross}
+        res.check(got == {
+            "Comparator": ("OK", "power-up test passed, 5 sources"),
+            "Attitude · from /dev/ttyACM2": ("ISOLATED", "INTERNAL disagrees, not used. 3 of 3 voting"),
+            "Heading · from INTERNAL": ("NO COMP", "1 of 2 voting"),
+            "Altitude · from INTERNAL": ("OK", "4 of 4 voting, largest difference 48 ft, 24 % of the limit"),
+            "Airspeed · from NETWORK": ("MISCOMP", "the sources disagree: largest difference 17 kt, 170 % of the limit"),
+        }, "the comparator and each function", got)
+        groups = d.page.eval(BY_GROUP)
+        got = {r[0]: tuple(r[1:]) for r in groups[Q][5:]}
+        res.check(got == {
+            "INTERNAL · shown for HDG ALT": ("NOT USED", "ATT disagrees with the others; votes ATT HDG ALT"),
+            "NETWORK · shown for IAS": ("OK", "votes ATT ALT IAS, not compared HDG"),
+            "/dev/ttyACM2 · shown for ATT": ("PARTIAL", "votes ATT ALT IAS, no data HDG, 3 bad of 1203 sentences"),
+            "/dev/ttyACM3": ("OK", "votes ALT"),
+            "/dev/ttyACM4": ("NO DATA", "open, no valid sentence since start"),
+        }, "each paired source: what it votes on, outvoted, bad sentences, silent", got)
+        table = d.page.eval("[...document.querySelectorAll('[ui-view] .addonSensorsDevices tr')].slice(1).map("
+                            "r => [...r.cells].map(c => c.textContent.trim()))")
+        res.check(table == [["/dev/ttyACM2", "HLTBA", "HLTMBA", "0.1 s", "3"], ["/dev/ttyACM3", "B", "B", "0.1 s", "0"],
+                            ["/dev/ttyACM4", "-", "-", "never", "0"]],
+                  "the serial devices: what each sends now, has sent, how long ago, bad sentences", table)
+        got = {r[0].split(" · ")[0]: r[1] for r in groups[A]}
+        res.check(got == {"AHRS in use": "BACKUP", "Other sources": "BACKUP", "INTERNAL (own IMU)": "NOT USED",
+                          "NETWORK (EFIS via bridge)": "STANDBY", "/dev/ttyACM2": "IN USE", "/dev/ttyACM3": "NO ATTITUDE",
+                          "/dev/ttyACM4": "NOT WORKING"},
+                  "the attitude group lists each serial device once, and names the outvoted source", got)
+        d.page.eval("[...document.querySelectorAll('[ui-view] .addonSensorsGroup')].filter(e => e.textContent.trim() == '%s')[0].scrollIntoView()" % Q)
+        d.page.pump(0.3)
+        d.shot("sensors_cross_check")
+        d.page.eval("document.querySelector('[ui-view] .addonSensorsDevices').scrollIntoView({block: 'end'})")
+        d.page.pump(0.3)
+        d.shot("sensors_devices")
+        d.srv.rest["/quorum"]["Functions"][0]["SelfTest"] = 2
+        d.page.wait("(%s)['%s'][0][1] == 'COMP FAIL'" % (BY_GROUP, Q), timeout=5, label="self-test failed")
+        stop.set()
+        d.page.wait("(%s)['%s'][0][1] == 'STOPPED'" % (BY_GROUP, Q), timeout=8, label="votes stopped")
+        res.check(True, "a failed power-up test and a comparator that stops voting are named")
+
         # An older daemon: no health fields in /status.
         old = {k: v for k, v in STATUS.items() if not k.startswith(("Attitude_", "IMU_", "Mag_", "Baro_", "EMS_"))}
         feed.update(replace_status=old)
@@ -270,6 +373,14 @@ def main():
         try:
             ready(d)
             check_glass(d, res, width, height)
+            feed.update(status={"RemoteSensors": [remote(RB11, "HLTBA", Ever="HLTMBAO", Rejected=1234), remote(BARO11, "B", Opened=False)]})
+            d.page.wait("document.querySelector('[ui-view] .addonSensorsDevices') != null", timeout=5, label="devices")
+            wide = d.page.eval("""(() => { const l = document.querySelector('[ui-view] .addonSensorsList');
+                const t = document.querySelector('[ui-view] .addonSensorsDevices table');
+                l.scrollTop = l.scrollHeight; return [t.scrollWidth, l.clientWidth, l.scrollWidth]; })()""")
+            res.check(wide[0] <= wide[1] and wide[2] <= wide[1], "sensors %dx%d: the device table fits the width" % (width, height), wide)
+            d.page.pump(0.3)
+            d.shot("sensors_devices_%dx%d" % (width, height))
             time.sleep(10)  # the navigation buttons fade out (css/style.css fadeBackground)
             d.shot("sensors_%dx%d" % (width, height))
         finally:
