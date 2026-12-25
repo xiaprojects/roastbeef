@@ -185,6 +185,40 @@
                         G meter and its buzzer.</div>
                 </div>
             </div>
+            <!-- The magnetometer beside the IMU: what is stored, and the axes by hand (RB-HLR-HDG-150) -->
+            <div class="panel panel-default addonSettingsMag" ng-if="conf.IMU_Sensor_Enabled">
+                <div class="panel-heading">Magnetometer</div>
+                <div class="panel-body">
+                    <form name="MagForm" novalidate>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Chip</label>
+                            <div class="col-xs-7">{{magChipText()}}</div>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Calibration</label>
+                            <div class="col-xs-7">{{magCalibrationText()}}</div>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Heading Offset</label>
+                            <div class="col-xs-7">{{magOffsetText()}}</div>
+                        </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Axes</label>
+                            <div class="col-xs-7">{{magAxesText()}}</div>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-repeat="axis in ['X', 'Y', 'Z'] track by axis">
+                            <label class="control-label col-xs-5">IMU {{axis}} is Mag</label>
+                            <select class="col-xs-7 custom-select" ng-model="ahrs.MagAxes[$index]"
+                                ng-options="a.value as a.label for a in magAxisChoices"></select>
+                        </div>
+                    </form>
+                    <a class="btn btn-default btn-block" href="#/addons/magnetometer" ng-if="magPage">Calibrate and Discover Axes</a>
+                    <div class="addonSettingsHint">How the magnetometer chip is turned against the IMU chip. Let RB-01 find it:
+                        calibrate, then DISCOVER AXES on the magnetometer page. By hand only when the axes of both chips are known:
+                        wrong axes give a wrong heading with no warning. Saving sets them at once; then check the heading
+                        against a compass on north, east, south and west.</div>
+                </div>
+            </div>
             <!-- Not part of Save: each press is a POST /trimAHRS -->
             <div class="panel panel-default" ng-if="conf.IMU_Sensor_Enabled">
                 <div class="panel-heading">Attitude Trim</div>

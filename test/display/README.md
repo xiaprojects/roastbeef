@@ -98,7 +98,7 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_keypad_resources.py` | Resources: with an image shown PREV / NEXT step images and TAP returns to the list; on the list TAP shows a row |
 | `test_keypad_voice.py` | The voice plate: PRIMARIO, SECONDARIO, DISPLAY, Enable Audio as touches |
 | `test_keypad_heading.py` | The heading plate: TAP cycles the source GPS > GYRO > MAG as the centre touch zone, PREV / NEXT inert |
-| `test_keypad_magnetometer.py` | The magnetometer addon (added to `/addons`): six stops, RESET last but one and armed by a first TAP, deleted by a second; CONFIG opens and closes; on the glass |
+| `test_keypad_magnetometer.py` | The magnetometer addon (added to `/addons`): seven stops, RESET last but one and armed by a first TAP, deleted by a second; CONFIG opens and closes; on the glass |
 | `test_keypad_charts.py` | Charts: the chart list as an adjust stop (one reload per change, no Chart.js canvas error), KML, GPX, CSV through their buttons |
 | `test_keypad_ota.py` | OTA: each addon row is a stop and TAP opens it; INSTALL and UPDATE are not stops |
 | `test_keypad_settings.py` | The settings addon: text, digits, arrows and Enter typed into its fields stay there and reach no keypad listener |
@@ -139,7 +139,7 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_wind.py` | The wind estimator (airspeed fit and compass triangle) and the wind shown on the attitude plate |
 | `test_variation.py` | Magnetic variation from the WMM grid, and the magnetometer addon aligning to the magnetic track with it |
 | `test_heading.py` | The heading plate: a magnetic card from every heading source, the variation and the wind; the red X of MAG without a heading |
-| `test_magnetometer.py` | The calibration on the magnetometer addon: CALIBRATE, STOP & STORE, CANCEL and AUTOCAL ask the daemon, a refusal is shown, "---" under a red X without a heading; on the glass while collecting |
+| `test_magnetometer.py` | The calibration on the magnetometer addon: CALIBRATE, STOP & STORE, CANCEL and AUTOCAL ask the daemon, a refusal is shown, "---" under a red X without a heading; on the glass while collecting. DISCOVER AXES: the four points, a refusal, the result, APPLY, CANCEL, one already running; on the glass |
 | `test_gps_fix_cross.py` | The NO GPS FIX cross goes when the fix comes, on every embedded six-pack copy, without changing page |
 | `test_ems_units.py` | The EMS temperatures, scales and arcs in the pilot's unit from `aircraft.json` |
 | `test_keypad_addons.py` | The addons page on the knob helper: one stop per addon row, TAP opens it |

@@ -58,7 +58,10 @@
  *                  ([forward, 0], forward = +-1 X, +-2 Y, +-3 Z, see
  *                  makeOrientationQuaternion in main/sensors.go; the daemon
  *                  re-levels the AHRS when it changes), the G meter limits and
- *                  the pressure altitude offset. Attitude Trim is not saved
+ *                  the pressure altitude offset. Magnetometer shows what is
+ *                  stored and sets MagAxisMappingX/Y/Z by hand, as right
+ *                  angles; the three rows are posted together (setMagAxisMapping,
+ *                  main/magswing.go). Attitude Trim is not saved
  *                  with the form: each press is a POST /trimAHRS
  *                  (main/ahrstrim.go), refused in flight. The installation
  *                  offsets of the compared sources (Quorum_Offsets) can be
@@ -678,6 +681,91 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         { value: -3, label: "-Z toward nose" }
     ];
 
+    // ---- Magnetometer: MagAxisMappingX/Y/Z, a row per IMU axis. By hand each row is one
+    // magnetometer axis; axes found by RB-01 may be turned by any angle, then the choices
+    // read "as found" and a Save leaves the rows alone.
+    $scope.magAxisChoices = [{ value: "", label: "as found" }].concat(["X", "Y", "Z"].reduce(function (list, a) {
+        return list.concat([{ value: "+" + a, label: "+" + a }, { value: "-" + a, label: "\u2212" + a }]);
+    }, []));
+    $scope.magPage = $state.get("magnetometer") !== null;
+    $scope.magChip = null; // /status Mag_Chip, once a second
+
+    function magRow(axis) {
+        return ["X", "Y", "Z"].map(function (a) { return axis.charAt(1) != a ? 0 : axis.charAt(0) == "-" ? -1 : 1; });
+    }
+    function magDeterminant(r) {
+        return r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1]) - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0]) +
+            r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]);
+    }
+    // The stored rows as the daemon uses them (all zero: identity), or null
+    function magRows(db) {
+        const rows = ["X", "Y", "Z"].map(function (a) { return db ? db["MagAxisMapping" + a] : null; });
+        if (!rows.every(function (r) { return Array.isArray(r) && r.length == 3 && r.every(isFinite); })) {
+            return null;
+        }
+        return rows.every(function (r) { return r.every(function (v) { return v === 0; }); }) ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : rows;
+    }
+    // The nearest right-angle axes and how many degrees the rows are turned from them
+    function magNearest(rows) {
+        let best = null;
+        const choices = $scope.magAxisChoices.slice(1).map(function (c) { return c.value; });
+        choices.forEach(function (x) { choices.forEach(function (y) { choices.forEach(function (z) {
+            const m = [x, y, z].map(magRow);
+            if (magDeterminant(m) != 1) {
+                return;
+            }
+            let trace = 0;
+            for (let i = 0; i < 9; i++) {
+                trace += m[Math.floor(i / 3)][i % 3] * rows[Math.floor(i / 3)][i % 3];
+            }
+            if (best === null || trace > best.trace) {
+                best = { axes: [x, y, z], trace: trace };
+            }
+        }); }); });
+        best.degrees = Math.acos(Math.max(-1, Math.min(1, (best.trace - 1) / 2))) * 180 / Math.PI;
+        return best;
+    }
+    function magAxesOf(db) {
+        const rows = magRows(db);
+        if (rows === null) {
+            return ["", "", ""];
+        }
+        const near = magNearest(rows);
+        return near.degrees < 0.5 ? near.axes : ["", "", ""];
+    }
+    $scope.magAxesText = function () {
+        const rows = magRows($scope.conf);
+        if (rows === null) {
+            return "not known";
+        }
+        const from = { discovered: "found by RB-01", manual: "set by hand" }[$scope.conf.MagAxisMappingSource] || "never checked on this unit";
+        if (Math.abs(magDeterminant(rows) - 1) > 0.01) {
+            return "not usable, " + from + ": the compass takes +X +Y +Z";
+        }
+        const near = magNearest(rows);
+        return near.axes.join(" ").replace(/-/g, "\u2212") + (near.degrees < 0.5 ? "" : " turned " + near.degrees.toFixed(0) + "\u00b0") + ", " + from;
+    };
+    $scope.magChipText = function () {
+        return $scope.magChip === null ? "waiting for the status" : $scope.magChip || "none found";
+    };
+    $scope.magCalibrationText = function () {
+        const m = $scope.conf ? $scope.conf.MagCalibration : null;
+        if (!m) {
+            return "not known";
+        }
+        if (!(m.MagMaxX > m.MagMinX && m.MagMaxY > m.MagMinY && m.MagMaxZ > m.MagMinZ)) {
+            return "none: no magnetic heading";
+        }
+        const at = $scope.conf.MagCalibrated || {};
+        const dated = typeof at.Time === "string" && at.Time > "2000";
+        return (dated ? at.Time.slice(0, 16).replace("T", " ") + " UTC" + (at.TimeFromGPS ? "" : " (clock not set by GPS)") : "stored, no date") +
+            (m.AutoCal || m.Calibrating ? ", AUTOCAL on" : "");
+    };
+    $scope.magOffsetText = function () {
+        const m = $scope.conf ? $scope.conf.MagCalibration : null;
+        return m && isFinite(m.Offset) ? m.Offset + "\u00b0" : "not known";
+    };
+
     // Two numbers separated by a space, as the web UI's gLimitsInput validates.
     const RE_GLIMITS = /^([-+]?[0-9]*\.?[0-9]+( [-+]?[0-9]*\.?[0-9]+)*|)$/;
 
@@ -763,6 +851,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         $scope.$applyAsync(function () {
             $scope.remoteSensors = Array.isArray(st.RemoteSensors) ? st.RemoteSensors : [];
             $scope.airspeedSource = st.Airspeed_Source || "";
+            $scope.magChip = typeof st.Mag_Chip === "string" ? st.Mag_Chip : null;
             refreshAttitudeSources();
         });
     }
@@ -895,7 +984,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
         "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud",
         "RemoteSensorDevices", "Quorum_Offsets"].concat(QUORUM_KEYS), {
-        normalize: function (obj) {
+        normalize: function (obj, db) {
+            obj.MagAxes = magAxesOf(db);
+            obj.MagAxesFound = obj.MagAxes[0] == ""; // turned: not one of the choices
             var forward = Array.isArray(obj.IMUMapping) ? parseInt(obj.IMUMapping[0]) : 0;
             if (isNaN(forward) || forward == 0 || forward < -3 || forward > 3) {
                 forward = -1; // what the daemon assumes when unset
@@ -920,6 +1011,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             }), obj.AttitudeSourcePriority);
         },
         serialize: function (body, obj, saved) {
+            if (obj.MagAxes[0] != "" && !(saved && angular.equals(obj.MagAxes, saved.MagAxes))) {
+                ["X", "Y", "Z"].forEach(function (a, i) { body["MagAxisMapping" + a] = magRow(obj.MagAxes[i]); });
+            }
             if (body.Quorum_Offsets !== undefined) {
                 body.Quorum_Offsets = offsetsPosted(obj.Quorum_Offsets);
                 if (saved && angular.equals(body.Quorum_Offsets, offsetsPosted(saved.Quorum_Offsets))) {
@@ -938,6 +1032,19 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         validate: function (obj) {
             if (!RE_GLIMITS.test(obj.GLimits)) {
                 return "G limits: numbers separated by a space, e.g. -1.76 4.4";
+            }
+            const unset = obj.MagAxes.filter(function (a) { return a == ""; }).length;
+            if (unset > 0 && !(unset == 3 && obj.MagAxesFound)) {
+                return "Magnetometer: choose an axis for all three.";
+            }
+            if (unset == 0) {
+                const det = magDeterminant(obj.MagAxes.map(magRow));
+                if (det == 0) {
+                    return "Magnetometer: an axis is used twice.";
+                }
+                if (det < 0) {
+                    return "Magnetometer: these axes are a mirror image, which no board can be. One sign is wrong.";
+                }
             }
             const named = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
             if (named.length == 0) {

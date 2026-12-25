@@ -57,6 +57,11 @@
  *   AUTOCAL     on a finished calibration only, the heading stays: ON lets the
  *               daemon keep widening it with whatever it sees, OFF freezes it.
  *               Persisted, so it survives a restart;
+ *   DISCOVER AXES
+ *               finds how the magnetometer chip is turned from the unit held still on
+ *               magnetic north, east, south and west (POST /magnetometer/swing,
+ *               main/magswing.go). The daemon keeps the state: the page follows it, also
+ *               when it was started on another display. APPLY stores the axes;
  *   RESET       two taps: DELETE /magnetometer wipes the envelope (live and
  *               settings), the compass is unusable until calibrated again;
  *   OFFSET FROM GPS TRACK
@@ -258,7 +263,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
 
     const name = "magnetometer";
 
-    // The knob: mode, calibrate, config, autocal, then RESET (two presses, as by touch) and the
+    // The knob: mode, calibrate, config, autocal, discover axes, then RESET (two presses, as by touch) and the
     // offset from the GPS track, which change the calibration, last. TAP is a touch
     // (docs/tech-debt/keypad-page-navigation.md 3.4)
     $scope.keypadFocus = new KeypadFocus($scope, $state, name);
@@ -272,6 +277,8 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         console.log("onExit" + name);
         removeEventListener("SituationUpdated", situationUpdateEventListener);
         clearTimeout(confirmResetTimer);
+        clearInterval(swingTimer);
+        swingLeft = true;
         if ($scope.renderer3d !== null) {
             $scope.renderer3d.dispose();
             $scope.renderer3d = null;
@@ -302,6 +309,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
     var lastApply = 0;
     var noticeUntil = 0;  // the hint holds a button's outcome until then
     var confirmResetTimer = null;
+    var swingTimer = null;
 
     // notify shows text in the hint line for a few seconds, over the
     // status the situation listener would otherwise write there.
@@ -518,6 +526,154 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
             notify("reset failed: HTTP " + response.status);
         });
     };
+
+    // ---- DISCOVER AXES: the daemon's state (GET /magnetometer/swing) in words. A mark is
+    // answered after the 2 s of the point, so the state is also asked for twice a second
+    // while the view is open: it gives the turn since the last point, and a discovery the
+    // daemon ended by itself.
+    $scope.swing = { open: false, busy: false, points: [], step: "", help: "", reason: "", mark: "", canFinish: false, canApply: false };
+    var swingPolling = false;
+    var swingPosting = false;  // an action of this page not answered yet
+    var swingClosed = 0;       // counts the closings: an older answer must not open the view again
+    var swingLeft = false;     // the page was left
+
+    function signedDegrees(v) {
+        var n = Math.round(v);
+        return (n > 0 ? "+" : n < 0 ? "\u2212" : "") + Math.abs(n) + "°";
+    }
+
+    function swingShow(s) {
+        var w = $scope.swing;
+        var taken = s.Points.filter(function (p) { return p.Taken; }).length;
+        w.open = s.Active || w.open;
+        w.reason = s.Reason || "";
+        w.busy = swingPosting || s.Holding;
+        w.canApply = s.Active && s.Result !== null && !w.busy;
+        w.canFinish = s.Active && s.Result === null && taken >= 2 && !w.busy;
+        w.mark = !s.Active || s.Next === "" || s.Result !== null ? "" : w.busy ? "HOLD STILL" : "MARK " + s.Next.toUpperCase();
+        w.points = s.Points.map(function (p, i) {
+            var off = s.Result !== null && p.Taken;
+            return { name: p.Name, letter: p.Name.charAt(0).toUpperCase(), taken: p.Taken, next: s.Active && s.Result === null && p.Name === s.Next,
+                text: off ? signedDegrees(s.Result.Deviation[i]) : p.Taken ? "OK" : "-" };
+        });
+        if (!s.Active) {
+            w.step = "Not running";
+            w.help = "START AGAIN, or CANCEL to go back";
+        } else if (s.Result !== null) {
+            w.step = "Axes found";
+            w.help = "largest error " + s.Result.ErrDeg.toFixed(0) + "°, turned " + signedDegrees(s.Result.SkewDeg) + ", dip "
+                + s.Result.DipDeg.toFixed(0) + "°. Nothing is stored until APPLY";
+        } else if (s.Next === "") {
+            w.step = "All points taken";
+            w.help = "press FINISH";
+        } else if (w.busy) {
+            w.step = "Hold still";
+            w.help = "2 seconds";
+        } else {
+            w.step = "Point to magnetic " + s.Next;
+            w.help = taken === 0 ? "level, with a compass held away from the unit or on a compass rose"
+                : "turned " + Math.abs(Math.round(s.Turned)) + "° " + (s.Turned < 0 ? "LEFT" : "right") + " since the last point, 90° right needed";
+        }
+        $scope.$applyAsync();
+    }
+
+    function swingRefresh() {
+        if (swingPolling) {
+            return;
+        }
+        swingPolling = true;
+        var closed = swingClosed;
+        $http.get("/magnetometer/swing").then(function (response) {
+            swingPolling = false;
+            if (closed === swingClosed && !swingLeft && response.data && Array.isArray(response.data.Points) && ($scope.swing.open || response.data.Active)) {
+                swingShow(response.data);
+                swingPoll();
+            }
+        }, function (response) {
+            swingPolling = false;
+            if ($scope.swing.open) {
+                $scope.swing.reason = "no answer from the daemon: HTTP " + response.status;
+                $scope.swing.mark = "";
+                $scope.swing.canApply = $scope.swing.canFinish = false;
+            }
+        });
+    }
+
+    function swingPoll() {
+        if (swingTimer === null && !swingLeft) {
+            swingTimer = setInterval(swingRefresh, 500);
+        }
+    }
+
+    function swingClose() {
+        clearInterval(swingTimer);
+        swingTimer = null;
+        swingClosed++;
+        $scope.swing.open = false;
+    }
+
+    $scope.swingAction = function (action) {
+        if (swingPosting) {
+            return;
+        }
+        swingPosting = true;
+        $scope.swing.busy = true;
+        if (action === "mark") {
+            $scope.swing.mark = "HOLD STILL";
+        }
+        var closed = swingClosed;
+        $http.post("/magnetometer/swing", JSON.stringify({ Action: action })).then(function (response) {
+            swingPosting = false;
+            if (closed !== swingClosed || swingLeft) {
+                return; // cancelled meanwhile
+            }
+            if (action === "apply") {
+                swingClose();
+                notify("axes stored: check the heading against a compass", 8000);
+                return;
+            }
+            $scope.items.showConfig = false;
+            swingShow(response.data);
+            swingPoll();
+            if (action === "mark" && response.data.Next === "") {
+                $scope.swingAction("finish");
+            }
+        }, function (response) {
+            swingPosting = false;
+            $scope.swing.busy = false;
+            if (closed !== swingClosed || swingLeft) {
+                return;
+            }
+            var why = response.status == 409 ? String(response.data).trim() : action + " failed: HTTP " + response.status;
+            if ($scope.swing.open) {
+                $scope.swing.reason = why;
+                swingRefresh();
+            } else {
+                notify(why, 8000); // a start refused: the view does not open
+            }
+        });
+    };
+
+    $scope.swingMark = function () {
+        $scope.swingAction("mark");
+    };
+
+    // Also while a point is taken, and when the daemon has already ended it (409)
+    $scope.swingCancel = function () {
+        var close = function () {
+            swingClose();
+            notify("cancelled: the axes are as before");
+        };
+        $http.post("/magnetometer/swing", JSON.stringify({ Action: "cancel" })).then(close, function (response) {
+            if (response.status == 409) {
+                close();
+            } else {
+                $scope.swing.reason = "cancel failed: HTTP " + response.status;
+            }
+        });
+    };
+
+    swingRefresh(); // one already running, started here or on another display
 
     // normalizeOffset folds an angle into -180..180 for a readable offset.
     function normalizeOffset(a) {

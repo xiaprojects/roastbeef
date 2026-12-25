@@ -68,6 +68,7 @@ func (u *turntableIMU) to(yaw float64) {
 type swingAnswer struct {
 	Active, Holding bool
 	Next, Reason    string
+	Turned          float64
 	Points          [4]struct {
 		Taken       bool
 		Pitch, Turn float64
@@ -177,6 +178,9 @@ func TestMagAxisDiscovery(t *testing.T) {
 	}
 	refused("finish", "at least two points")
 	unit.to(-90)
+	if a := good(""); math.Abs(a.Turned+90) > 25 {
+		t.Errorf("turned left by 90: %+v; want Turned -90", a)
+	}
 	refused("mark", "to the left")
 	go unit.to(90)
 	time.Sleep(200 * time.Millisecond)
@@ -205,6 +209,9 @@ func TestMagAxisDiscovery(t *testing.T) {
 	}
 	if a := good("apply"); a.Active || rows() != globalRows(t) {
 		t.Errorf("apply: %+v, rows %v, in the file %v", a, rows(), globalRows(t))
+	}
+	if globalSettings.MagAxisMappingSource != "discovered" {
+		t.Errorf("source %q after apply", globalSettings.MagAxisMappingSource)
 	}
 	if mySituation.Magnetometer.Offset != 0 || globalSettings.MagCalibration.Offset != 0 {
 		t.Error("the heading offset was kept")
@@ -273,4 +280,44 @@ func globalRows(t *testing.T) (r [3][3]float64) {
 		t.Fatalf("settings file: %v", err)
 	}
 	return [3][3]float64{s.MagAxisMappingX, s.MagAxisMappingY, s.MagAxisMappingZ}
+}
+
+// The mapping by hand, POST /setSettings: three rows of any order in the body take effect as one,
+// are stored as "manual" and realign the compass; a set that is not a rotation is refused as a
+// whole, an unusable row too, and so is one good row that leaves an axis twice.
+// Covers: RB-HLR-HDG-150
+func TestMagAxisMappingByHand(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	globalSettings.SensorQuaternion = axisMount(-1, -2)
+	identity := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
+	if err := setMagAxisMapping(identity, magAxesDiscovered); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, body string
+		want       [3][3]float64
+		source     string
+	}{
+		{"an axis twice", `{"MagAxisMappingX":[1,0,0],"MagAxisMappingY":[1,0,0],"MagAxisMappingZ":[0,0,1]}`, identity, "discovered"},
+		{"a mirror image", `{"MagAxisMappingX":[0,1,0],"MagAxisMappingY":[1,0,0],"MagAxisMappingZ":[0,0,1]}`, identity, "discovered"},
+		{"one row of a turn", `{"MagAxisMappingX":[0,1,0]}`, identity, "discovered"},
+		{"not numbers", `{"MagAxisMappingX":[0,1,0],"MagAxisMappingY":[-1,0,0],"MagAxisMappingZ":"up"}`, identity, "discovered"},
+		{"another setting", `{"PPM":1}`, identity, "discovered"},
+		{"the GY-85", `{"MagAxisMappingX":[0,1,0],"MagAxisMappingY":[-1,0,0],"MagAxisMappingZ":[0,0,1]}`, [3][3]float64{{0, 1, 0}, {-1, 0, 0}, {0, 0, 1}}, "manual"},
+		{"unset", `{"MagAxisMappingX":[0,0,0],"MagAxisMappingY":[0,0,0],"MagAxisMappingZ":[0,0,0]}`, [3][3]float64{}, "manual"},
+	} {
+		for i := 0; i < 20; i++ { // the keys come in any order
+			internalMagHeading = 90
+			handleSettingsSetRequest(httptest.NewRecorder(), httptest.NewRequest("POST", "/setSettings", strings.NewReader(c.body)))
+			got := [3][3]float64{globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ}
+			if got != c.want || globalSettings.MagAxisMappingSource != c.source || globalRows(t) != c.want {
+				t.Fatalf("%s: %v %q, stored %v; want %v %q", c.name, got, globalSettings.MagAxisMappingSource, globalRows(t), c.want, c.source)
+			}
+			if globalSettings.MagSensorQuaternion != makeMagOrientationQuaternion() {
+				t.Fatalf("%s: the compass was not realigned", c.name)
+			}
+		}
+	}
 }

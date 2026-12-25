@@ -261,6 +261,10 @@ class FakeStratux:
             "/getTraffic": {}, "/getClients": [], "/getRegion": {"Region": "EU"},
             "/getSituation": lambda: self.situation,
             "/timers": [], "/resources": [], "/switches": [], "/flightlogs": [],
+            "/magnetometer/swing": {
+                "Active": False, "Holding": False, "Next": "", "Turned": 0, "Result": None, "Reason": "",
+                "Points": [{"Name": n, "Taken": False, "Pitch": 0, "Roll": 0, "Turn": 0}
+                           for n in ("north", "east", "south", "west")]},
             "/magnetometer": {}, "/checklist/default/status": {},
             "/updates/available": [],   # ota.js:67 does db.forEach - must be an array
             "/tiles/tilesets": [],

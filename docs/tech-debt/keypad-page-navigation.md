@@ -94,8 +94,8 @@ Progress (2026-11-17, display tests only, uncommitted):
   - `voice`: PRIMARIO, SECONDARIO, DISPLAY, Enable Audio. `test_keypad_voice.py`.
   - `heading`: no heading bug exists; TAP cycles the source GPS > GYRO > MAG as the centre touch zone
     does, PREV / NEXT inert. `test_keypad_heading.py`.
-  - addon `magnetometer`: mode, calibrate, config, autocal, RESET (two presses, as by touch), GPS
-    offset last. On the round panel its top right buttons were off the glass: `magnetometer.css`
+  - addon `magnetometer`: mode, calibrate, config, autocal, discover axes (2026-12-25), RESET (two
+    presses, as by touch), GPS offset last. A discovery has its own stops: MARK, FINISH or APPLY, START AGAIN, CANCEL. On the round panel its top right buttons were off the glass: `magnetometer.css`
     moves them in on square viewports. `test_keypad_magnetometer.py`.
   - `charts`: the chart list (adjust stop: the chart reloads), KML, GPX, CSV, each Download. Dead
     listener deleted. Fixed on the way: choosing another chart threw "Canvas is already in use"
@@ -237,7 +237,7 @@ L = Landscape, P = Portrait). It matters because of finding F1.
 | 28a | `#/addons` | `plates/addons.html` | `AddonsCtrl` | S L P | addon row = open it (START) |
 | 29 | `#/addons/settings` | `addons/settings.html` | from `/addons` | none | 19 buttons, 51 inputs |
 | 30 | `#/addons/vor` | `addons/vor.html` | from `/addons` | none | TO/FROM, LOC/GS select, search, station rows |
-| 31 | `#/addons/magnetometer` | `addons/magnetometer.html` | from `/addons` | none | 7 toggles and actions |
+| 31 | `#/addons/magnetometer` | `addons/magnetometer.html` | from `/addons` | none | 8 toggles and actions |
 | 32 | `#/addons/example` | `addons/example.html` | from `/addons` | none | none |
 
 Not pages, but they hold controls and take part in the rules of section 3.5:
@@ -394,7 +394,7 @@ Stops are listed in focus order. "Direct" means no focus, per rule 3 of 3.1.
 | `ems`, `emsegt` | None | Nothing to operate | |
 | `ota` | Browse, done 2026-11-18 (addon rows only, see open questions) | Tiles, then INSTALL / UPDATE of each row | Ground only. INSTALL needs a confirmation step for the knob if touch has none: propose it in the commit, do not add it silently |
 | addon `vor` | Browse, done 2026-11-18 | TO/FROM, LOC / GS select, search; with the list open, each station row (TAP = `setFrequency`) | In-flight use, high value. The addon is not in the test fixture's `/addons`: append it to `d.srv.rest["/addons"]` before `with d:` |
-| addon `magnetometer` | Browse, done 2026-11-18 | Mode, calibration, config, auto calibration, reset, GPS track offset | Reset and offset change the calibration: last in the order |
+| addon `magnetometer` | Browse, done 2026-11-18 | Mode, calibration, config, auto calibration, discover axes, reset, GPS track offset | Reset and offset change the calibration: last in the order |
 | addon `settings` | Keypad off, done 2026-11-19 (F10) | None | 51 inputs, many of them text. Ground use with a touch screen or a real keyboard. The owner chose the keypad off on the whole page until the pilot leaves it; touch is the way out |
 | addon `example` | None, done 2026-11-18 (commented pattern) | | Add a commented `KeypadFocus` line as the pattern for addon authors |
 | `airfields` | Done 2026-11-18, on the helper | Add the sort toggle as the first stop | Phase 5 |

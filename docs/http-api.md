@@ -227,7 +227,7 @@ Finds how the magnetometer chip is turned, for any board (`main/magswing.go`). I
 | `apply` | Stores it in `MagAxisMappingX/Y/Z` and sets the heading `Offset` to 0. At once, no restart |
 | `cancel` | Ends it, nothing stored |
 
-Replies the state, as `GET` does: `Active`; `Holding` while a point is averaged; `Next`, the point to mark; `Points` (`Name`, `Taken`, `Pitch`, `Roll`, and `Turn`, the degrees to the right since the point before); `Result` after `finish` (`Rows`, `SkewDeg`, `DipDeg`, `Deviation` per point, `ErrDeg`), else `null`; `Reason`, why the last action was refused or the discovery ended. `409` with the reason as text when refused: a refused `mark` can be repeated. `400` for an unknown action.
+Replies the state, as `GET` does: `Active`; `Holding` while a point is averaged; `Next`, the point to mark; `Turned`, the degrees to the right since the last point taken, now; `Points` (`Name`, `Taken`, `Pitch`, `Roll`, and `Turn`, the degrees to the right since the point before); `Result` after `finish` (`Rows`, `SkewDeg`, `DipDeg`, `Deviation` per point, `ErrDeg`), else `null`; `Reason`, why the last action was refused or the discovery ended. `409` with the reason as text when refused: a refused `mark` can be repeated. `400` for an unknown action.
 
 ```sh
 curl -d '{"Action":"start"}' http://192.168.10.1/magnetometer/swing

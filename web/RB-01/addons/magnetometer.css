@@ -141,6 +141,68 @@
     cursor: pointer;
 }
 
+/* DISCOVER AXES: what to do, the four points and the daemon's reason, over the 3D view
+   and inside the circle of the round panel */
+.addonMagSwing {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -54%);
+    width: 84cqmin;
+    box-sizing: border-box;
+    padding: 2cqmin;
+    text-align: center;
+    color: white;
+    background: rgba(0, 0, 0, 0.85);
+    border: 1px solid #444444;
+}
+
+.addonMagSwingStep {
+    font-size: 6cqmin;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.addonMagSwingHelp {
+    font-size: 3.5cqmin;
+    color: #cccccc;
+}
+
+.addonMagSwingPoints {
+    display: flex;
+    justify-content: center;
+    gap: 2cqmin;
+    margin: 2cqmin 0;
+}
+
+.addonMagSwingPoint {
+    width: 17cqmin;
+    padding: 1cqmin 0;
+    font-size: 4cqmin;
+    line-height: 1.2;
+    color: #999999;
+    border: 1px solid #444444;
+}
+
+.addonMagSwingPoint b {
+    font-size: 5cqmin;
+}
+
+.addonMagSwingNext {
+    color: white;
+    border-color: white;
+}
+
+.addonMagSwingTaken {
+    color: #44ff44;
+    border-color: #44ff44;
+}
+
+.addonMagSwingReason {
+    font-size: 3.8cqmin;
+    color: #ffbf00;
+}
+
 .addonMagLabelBottom {
     font-size: 3cqmin;
     color: #cccccc;
