@@ -3346,6 +3346,7 @@ func managementInterface() {
 	// Magnetometer Feature
 	http.HandleFunc("/magnetometer", handleMagnetometerRest)
 	http.HandleFunc("/magnetometer/calibrate", handleMagnetometerCalibrate)
+	http.HandleFunc("/magnetometer/swing", handleMagnetometerSwing)
 	// Timers Feature
 	http.HandleFunc("/timers", handleTimersRest)
 	// DELETE /timers/<index>

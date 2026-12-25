@@ -1019,6 +1019,7 @@ func sensorAttitudeSender() {
 			// the calibrated field in uT, referenced to the local field.
 			magRaw := [3]float64{m.M1, m.M2, m.M3}
 			magUsable := m.MValid // of the compass: kalmanMagnetometer below has its own conditions
+			magSwing.sample(t, [3]float64{m.B1, m.B2, m.B3}, corrA, magRaw, magUsable) // axis discovery, when one is on
 			if engine == "kalman" && m.MValid {
 				ok := false
 				if field, known := kfield.update(s); known {
