@@ -267,4 +267,4 @@ the pilot a way to set the altitude.
 
 ## Improvement from the 2026-12-12 flights (owner)
 
-Moved to [flight-20261212/01-alert-single-speaker.md](flight-20261212/01-alert-single-speaker.md).
+Built in #229 (RB-HLR-ALR-350). What is left is in [flight-20261212/README.md](flight-20261212/README.md).

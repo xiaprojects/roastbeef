@@ -160,7 +160,7 @@ function AlertsService($scope, $http) {
 
     /**
      * alertSoundWanted: this browser plays the alert's sound
-     * One speaker per alert (docs/tech-debt/flight-20261212/01-alert-single-speaker.md): an alert
+     * One speaker per alert (RB-HLR-ALR-350): an alert
      * with a Tts is spoken by rbvoice, so its sound is played only if this browser also asks for
      * it with Display_Audio_Alerts_WithTts_Enabled (off by default)
      * A terrain alert the daemon plays on the aircraft's audio (DaemonPlays) is never played

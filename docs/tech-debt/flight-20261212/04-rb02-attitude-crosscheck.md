@@ -1,6 +1,12 @@
 # 4. RB-02 attitude: cross-check and return after fail-over
 
-**Found in the 2026-12-12 log. Safety. Not built.**
+**Found in the 2026-12-12 log. Safety. Open, re-checked 2026-12-24.** The comparison now has a home:
+the `quorum` package (#246) and [sensor-quorum.md](../sensor-quorum.md), whose phase 4 wires it
+into the source selection (`main/quorum.go`, merged 2026-12-25 in #250, not flown). With **three**
+listed sources a wrong one is now left and comes back only after 10 s of agreement, and a source's
+mounting offset can be taken off the comparison (`Quorum_Offsets`), not off the display. With **two** sources the quorum
+only raises a miscompare (owner decision 2 there), so the flight's case, RB-02 against G5, stays
+open as its T1 (breaking the tie), and so does the return check below.
 
 ## What happened
 1. **Divergence in aerobatics.** At the top of each manoeuvre the RB-02 pitch ran to 85–90°

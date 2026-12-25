@@ -1,7 +1,7 @@
 # Competitor Feature Comparison and Implementation Priorities
 
 Status: 2026-10-31, with partner coverage and the agreed next features; RB-01 column and
-priorities re-checked against the tree on 2026-12-17. Owner: xiaprojects.
+priorities re-checked against the tree on 2026-12-24 (competitor cells not re-verified). Owner: xiaprojects.
 The RB-01 column is checked against this repository; competitor cells come from the sources at
 the end, and cells marked **?** could not be confirmed. Re-check a competitor cell against that
 vendor's current pilot's guide before using it in marketing.
@@ -38,6 +38,24 @@ overlay (`map`); GPX routes, direct-to and nearest with VNAV guidance to an exte
 `main/ems.go`); com radio control (`main/radio.go`, KRT2-compatible `$PMRRC`); checklists,
 timers, Hobbs meter; camera page; switchboard for actuators; slave displays (RB-09 via
 `$RBATT`/`$RBAIR`, RB-02); flight data logging with GPX/KML/CSV export; OTA updates.
+
+## Re-check of 2026-12-24
+
+What the rows below still call "uncommitted" is in HEAD now: bank, overspeed, low speed and
+selected-altitude callouts (#233), terrain flight phases (#229), radar altimeter support (#232).
+New since the last check:
+
+| Feature | RB-01 now | State |
+|---|---|---|
+| Comparing redundant sensors (miscompare) | `quorum` package, per-device sources (#246, [sensor-quorum.md](../tech-debt/sensor-quorum.md)) | drives the source selection since #250; no labels on the instruments yet, not on the bench or flown |
+| Remote attitude and magnetometer node | RB-11 as a source (#238, #244) | bench |
+| GNSS and antenna diagnostics | addon page (#237), GPS status on the home page (#243) | built |
+| Pilot decides which flights go to the cloud | per-flight switch (#245) | built. **Cockpit audio does not follow it yet** |
+| External navigator lost: internal autopilot takes over | #230 | built, checked live with EasyVFR on the desk |
+
+The main gap is no longer missing features but missing flights: ranks 1 to 6 are built and none
+has a flight report. Next, in order: the flight checks, the open safety notes of
+[flight-20261212](../tech-debt/flight-20261212/README.md), then rank 7 (fuel computer).
 
 ## How each gap is covered
 

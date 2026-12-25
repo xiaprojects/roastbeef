@@ -383,8 +383,7 @@ speak as RB-HLR-ALR-170 and its own alert sound setting say.**
 - **Verification:** test
 - **Derived:** yes
 
-Derived: a design decision after the flight of 2026-12-12
-([`../docs/tech-debt/flight-20261212/01-alert-single-speaker.md`](../docs/tech-debt/flight-20261212/01-alert-single-speaker.md)),
+Derived: a design decision after the flight of 2026-12-12,
 where rbvoice spoke an alert while the display played the same alert's sound and the two
 overlapped. The alert's `Tts` is what a voice client speaks, empty with `Alerts_Tts` off, so
 the display stays silent only for an alert a voice will speak. The bell and the balloon are

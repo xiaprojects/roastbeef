@@ -1,6 +1,9 @@
 # 6. Attitude and baro source alerts and status
 
-**Found in the 2026-12-12 log. Clarity. Not built.**
+**Found in the 2026-12-12 log. Clarity. Open, re-checked 2026-12-24.** The text now skips a serial
+source that never sent the data (`firstOffering`, `main/remotesensor.go`), but `INTERNAL` always
+counts as offering, so with the internal AHRS unplugged an RB-02 failure still reads "INTERNAL
+lost". `AttitudeSerialIn_connected` still looks at `AttitudeSerialInDevice` only.
 
 ## What happened
 - Every fail-over from `RB-SERIAL` to `NETWORK` raised "AHRS: INTERNAL lost, attitude from
