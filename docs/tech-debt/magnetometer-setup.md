@@ -152,10 +152,10 @@ three known positions. **The C version has not passed its own hardware check yet
 installation starts with a valid-looking, wrong compass. After step 1 the right default is simple:
 identity mapping, no calibration. The unit then shows the red X until it is calibrated.
 
-**Existing units with an MPU-9250 or ICM-20948** are the open risk of the new goflying drivers: their stored
-calibration is finished, so step 1 accepts it although it is on another scale. Step 4 has to decide between the release
-note agreed on #253 and storing the chip and driver scale with the calibration. The second also catches a
-replaced sensor board. **Owner decision.**
+**Existing units with an MPU-9250 or ICM-20948** need a new calibration with the new goflying drivers:
+their stored one is on another scale, and step 1 accepts it because it is finished. **Owner decision,
+2026-12-25:** no code for this. The owner has alerted the community, so the chip and the driver scale
+are not stored with the calibration.
 
 ## 7. Step 6: a calibration from samples
 
