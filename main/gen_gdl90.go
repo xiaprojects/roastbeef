@@ -1244,8 +1244,8 @@ type settings struct {
 	AccelCalibrated      CalibrationRecord // Same for C and SensorQuaternion (the cage)
 	AHRSTrim             [2]float64 // Total of the POST /trimAHRS steps since the last cage, pitch and roll, deg; already in SensorQuaternion
 	AHRSEngine           string     // "simple" (default; "" reads as simple): goflying Simple AHRS; "kalman": its Kalman filter, which also fuses the magnetometer (newAHRS)
-	MagField             float64    // Local geomagnetic field the Kalman engine is referenced to, uT; 0 = dipole estimate at the GPS position
-	MagDip               float64    // Its inclination, deg positive down; 0 = dipole estimate
+	MagField             float64    // Local geomagnetic field the Kalman engine is referenced to, uT; 0 = World Magnetic Model at the GPS position
+	MagDip               float64    // Its inclination, deg positive down; 0 = World Magnetic Model
 	PPM                  int
 	Dump1090Gain         float64 // SDR RTL ES Gain
 	AltitudeOffset       int

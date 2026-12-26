@@ -21,6 +21,7 @@ ogn/ogn-tracker-bin-tbeams3-sx1262-mtk.zip
 ogn/ogn-tracker-bin-tbeams3-sx1262-ubx.zip
 softrf/SoftRF.mb.esp32.zip
 softrf/USB-flashing-ESP32.zip
+earthfield/WMM.COF
 web/maui/js/angular.min.js
 web/maui/js/angular.js
 web/maui/js/angular-ui-router.min.js

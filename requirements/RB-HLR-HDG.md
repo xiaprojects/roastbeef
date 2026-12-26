@@ -283,3 +283,23 @@ rotation.**
 
 Three zero rows are the identity, as before. The settings page does not let such a set be saved
 and says why: an axis used twice, or a mirror image.
+
+### RB-HLR-HDG-160 — The local geomagnetic field is that of the World Magnetic Model
+
+**Where no local field is set, the system shall take its strength and dip from the World
+Magnetic Model at the GPS position and the date, without a network; without a valid position it
+shall refuse the axis discovery and give no field to the fusion filter.**
+
+- **Parent:** RB-SYS-HDG-020
+- **Source:** `earthfield/earthfield.go`; `main/localfield.go` `localMagField()`; `main/magswing.go`
+  `magSwingDip()`; `main/sensors.go` `magBodyField()`, `kalmanField.update()`; issue #298
+- **Verification:** test
+- **Derived:** no
+
+"Set" is `MagField` and `MagDip`. The sign of the dip tells a mirrored magnetometer in the axis
+discovery (RB-HLR-HDG-130). Until #298 a centred dipole gave both values: up to 93 % of strength
+and 40° of dip wrong between 60°S and 70°N, and near the magnetic equator the wrong sign. The
+strength scales the published body field only, nominal 50 µT without a position, and does not move
+the heading. A clock outside 2025 to 2035 is taken as the nearest of these years. The coefficients
+are valid to 2030 and are replaced then; the declination on the display has its own grids from the
+same model.

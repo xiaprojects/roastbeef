@@ -735,7 +735,7 @@ function MagnetometerCtrl($rootScope, $scope, $state, $http) {
         var q = settings.MagSensorQuaternion || [0, 0, 0, 0];
         var set = q.some(function (v) { return v !== 0; });
         t += "  quaternion  " + (set ? q.map(function (v) { return v.toFixed(3); }).join(" ") : "not set, derived at the next cage") + "\n";
-        t += "  field/dip   " + (settings.MagField ? settings.MagField + " uT" : "dipole") + " / " + (settings.MagDip ? settings.MagDip + "°" : "dipole") + "\n";
+        t += "  field/dip   " + (settings.MagField ? settings.MagField + " uT" : "WMM") + " / " + (settings.MagDip ? settings.MagDip + "°" : "WMM") + "\n";
         return t;
     }
 

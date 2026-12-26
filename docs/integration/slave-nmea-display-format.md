@@ -95,7 +95,7 @@ $RBATT,<roll>,<pitch>,<yaw>,<ax>,<ay>,<az>,<gx>,<gy>,<gz>,,,,<mx>,<my>,<mz>,<com
 | 6 | accel z | 0 | g | `%.3f` |
 | 7–9 | gyro x y z | 0 | deg/s: RB-09 reads none | `%.2f` |
 | 10–12 | GPS acceleration x y z | — | optional, RB-09 uses none | empty |
-| 13–15 | magnetometer x y z | `MagBody` | µT, body frame: X forward (nose), Y right wing, Z down. The calibrated direction scaled to the local field (`MagField`, else the dipole model at the fix, else 50 µT), so the magnitude is nominal and only the direction carries information. **Empty while `MagBody.Valid` is false** (no calibration, no alignment, sample rejected, sensor gone) | `%.2f` |
+| 13–15 | magnetometer x y z | `MagBody` | µT, body frame: X forward (nose), Y right wing, Z down. The calibrated direction scaled to the local field (`MagField`, else the World Magnetic Model at the fix, else 50 µT), so the magnitude is nominal and only the direction carries information. **Empty while `MagBody.Valid` is false** (no calibration, no alignment, sample rejected, sensor gone) | `%.2f` |
 | 16 | compass | `AHRSMagHeading` | deg magnetic, 0 … 360, tilt compensated, the heading `Offset` applied. **Empty while it is Invalid** | `%.2f` |
 | 17 | filter beta | — | optional, RB-09 uses none | empty |
 | 18 | turn rate | −`AHRSTurnRate` | deg/s, the rate of change of the yaw field: **negative turning right**. RB-09 draws its turn needle from it, and differentiates the yaw when it is absent. Empty while the turn rate is unknown or beyond ±2048 | `%.2f` |

@@ -1241,7 +1241,7 @@ func newAHRS(engine string) ahrs.AHRSProvider {
 }
 
 // kalmanField keeps the Kalman engine referenced to the local geomagnetic
-// field: MagField/MagDip from the settings, or the centred-dipole estimate at
+// field: MagField/MagDip from the settings, or the World Magnetic Model at
 // the GPS position, followed as the aircraft moves.
 type kalmanField struct {
 	field, dip float64 // as last handed to the filter
@@ -1256,7 +1256,10 @@ func (k *kalmanField) update(s ahrs.AHRSProvider) (field float64, known bool) {
 		if !isGPSValid() {
 			return 0, false
 		}
-		f, d = common.GeomagneticDipole(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude))
+		var ok bool
+		if f, d, ok = localMagField(mySituation.GPSLatitude, mySituation.GPSLongitude); !ok {
+			return 0, false
+		}
 	}
 	if math.Abs(f-k.field) > 0.5 || math.Abs(d-k.dip) > 0.5 {
 		if k.field == 0 {
@@ -1270,7 +1273,7 @@ func (k *kalmanField) update(s ahrs.AHRSProvider) (field float64, known bool) {
 
 // magBodyField puts the smoothed situation vector through RB-01's own compass
 // calibration (envelope + MagSensorQuaternion) into the body frame, scaled to
-// the local field: MagField, else the dipole estimate at the GPS fix, else a
+// the local field: MagField, else the World Magnetic Model at the GPS fix, else a
 // nominal 50 uT (the magnitude does not move the heading). The heading Offset
 // is not applied. Call with MagnetometerDataMutex held.
 func magBodyField() MagBodyData {
@@ -1279,7 +1282,9 @@ func magBodyField() MagBodyData {
 	if field <= 0 {
 		field = 50.0
 		if isGPSValid() {
-			field, _ = common.GeomagneticDipole(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude))
+			if f, _, ok := localMagField(mySituation.GPSLatitude, mySituation.GPSLongitude); ok {
+				field = f
+			}
 		}
 	}
 	if !md.calibrated() {
