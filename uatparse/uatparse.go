@@ -556,7 +556,7 @@ func (u *UATMsg) DecodeUplink() error {
 		data := app_data[pos:]
 		frame_length := (uint32(data[0]) << 1) | (uint32(data[1]) >> 7)
 		frame_type := uint32(data[1]) & 0x0f
-		if pos+int(frame_length) > total_len {
+		if pos+2+int(frame_length) > total_len {
 			break // Overrun?
 		}
 

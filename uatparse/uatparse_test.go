@@ -8,6 +8,8 @@
 package uatparse
 
 import (
+	"fmt"
+	"math/rand"
 	"strings"
 	"testing"
 )
@@ -161,6 +163,100 @@ func TestShortPayloadIsPadded(t *testing.T) {
 			t.Errorf("DecodeUplink(padded frame): %v", err)
 		}
 	}()
+}
+
+// decodeRaw decodes a frame given as bytes, and reports a panic as a test error.
+func decodeRaw(t *testing.T, name string, frame []byte) *UATMsg {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Errorf("%s: panicked: %v\nframe: %x", name, r, frame)
+		}
+	}()
+	m, err := New(fmt.Sprintf("+%x;rs=0;ss=100;", frame))
+	if err != nil {
+		t.Fatalf("%s: New: %v", name, err)
+	}
+	if _, err := m.GetTextReports(); err != nil {
+		t.Errorf("%s: GetTextReports: %v", name, err)
+	}
+	return m
+}
+
+// Robustness: an information frame whose length runs past the 424 bytes of
+// application data is dropped and never panics, also when only its 2-byte
+// header makes it too long. One that ends on the last byte is kept.
+//
+// Covers: RB-HLR-TRF-050
+func TestInfoFrameLengthOverrun(t *testing.T) {
+	cases := []struct{ first, length, frames int }{
+		{0, 422, 1}, // ends on the last byte
+		{0, 423, 0},
+		{0, 424, 0},
+		{0, 425, 0},
+		{0, 511, 0},
+		{100, 320, 2}, // the same after a valid frame of 102 bytes
+		{100, 321, 1},
+		{100, 322, 1},
+		{100, 323, 1},
+		{420, 1, 1}, // a header in the last two bytes, no room for data
+	}
+	for _, c := range cases {
+		frame := make([]byte, UPLINK_FRAME_DATA_BYTES)
+		frame[6] = 0x20 // application data valid
+		pos := 8
+		if c.first > 0 {
+			frame[pos], frame[pos+1] = byte(c.first>>1), byte(c.first&1)<<7
+			pos += 2 + c.first
+		}
+		frame[pos], frame[pos+1] = byte(c.length>>1), byte(c.length&1)<<7
+		m := decodeRaw(t, fmt.Sprintf("length %d after %d", c.length, c.first), frame)
+		if m != nil && len(m.Frames) != c.frames {
+			t.Errorf("length %d after %d: %d frames; want %d", c.length, c.first, len(m.Frames), c.frames)
+		}
+	}
+}
+
+// Robustness: no content of an uplink frame panics the parser. The seed is
+// fixed: random bytes, the golden frame with bytes changed, and chains of
+// information frames with a valid header and random length, product and time format.
+//
+// Covers: RB-HLR-TRF-050
+func TestCorruptedUplinkNeverPanics(t *testing.T) {
+	rng := rand.New(rand.NewSource(978))
+	golden, err := New(goldenUplink)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	products := []int{8, 11, 13, 63, 64, 413}
+	for n := 0; n < 6000 && !t.Failed(); n++ {
+		frame := make([]byte, UPLINK_FRAME_DATA_BYTES)
+		rng.Read(frame)
+		switch n % 3 {
+		case 1: // the golden frame, 1 to 8 bytes changed in its header and text
+			copy(frame, golden.msg)
+			for i := rng.Intn(8); i >= 0; i-- {
+				frame[rng.Intn(150)] = byte(rng.Intn(256))
+			}
+		case 2: // information frames, short ones more often
+			for pos := 8; pos+4 <= len(frame); {
+				length := 1 + rng.Intn(11) // the parser stops at a length of 0
+				if rng.Intn(3) == 0 {
+					length = rng.Intn(512)
+				}
+				product := rng.Intn(2048)
+				if rng.Intn(4) != 0 {
+					product = products[rng.Intn(len(products))]
+				}
+				frame[pos], frame[pos+1] = byte(length>>1), byte(length&1)<<7 // type 0: FIS-B
+				frame[pos+2] = frame[pos+2]&0xe0 | byte(product>>6)
+				frame[pos+3] = byte(product<<2) | frame[pos+3]&0x03
+				pos += 2 + length
+			}
+		}
+		frame[6] |= 0x20 // application data valid
+		decodeRaw(t, fmt.Sprintf("frame %d", n), frame)
+	}
 }
 
 // DLAC six-bit text decoding: the alphabet is mapped exactly and the tab
