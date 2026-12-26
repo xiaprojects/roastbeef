@@ -1,8 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"math"
+	"net/http/httptest"
 	"os"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -436,6 +440,319 @@ func TestReadGlideProfilePicksUpEdits(t *testing.T) {
 	os.Chtimes(path, time.Now().Add(2*time.Second), time.Now().Add(2*time.Second))
 	if got := readGlideProfile(); got.DescentAngleDeg != 6 {
 		t.Errorf("after the edit = %+v, want 6 degrees", got)
+	}
+}
+
+// -- the route replaced while the autopilot works on it ----------------------
+
+// autopilotInFlight sets up the autopilot loop with no output attached: a valid fix 190 m
+// from the waypoint OLD of autopilotOldRoute, at 100 kt northbound. The broadcasts stay in
+// autopilotUpdate.messages, no writer takes them. For a child process (inChild) only.
+func autopilotInFlight() {
+	netMutex, avoidLoopBackMutex, avoidLoopBackMap = &sync.Mutex{}, &sync.Mutex{}, make(map[string]time.Time)
+	clientConnections = map[string]connection{}
+	autopilot.waypointsDataMutex = &sync.Mutex{}
+	autopilotUpdate = &uibroadcaster{messages: make(chan []byte, 1024)}
+	globalSettings.Autopilot_Enabled = true
+	globalStatus.GPS_connected = true
+	mySituation.GPSFixQuality, mySituation.GPSLastFixLocalTime = 1, stratuxClock.Time.Add(time.Hour)
+	mySituation.GPSLatitude, mySituation.GPSLongitude, mySituation.GPSAltitudeMSL = 43.1853, 12.1367, 3500
+	mySituation.GPSGroundSpeed, mySituation.GPSTrueCourse = 100, 0
+	mySituation.GPSVerticalAccuracy = 5
+}
+
+// Target last, so that any shorter route leaves its index out of range, and inside the
+// arrival radius, so that the pass also marks it as past.
+func autopilotOldRoute() []Waypoint {
+	return []Waypoint{{Lat: 43.0, Lon: 12.0, Status: WAYPOINT_STATUS_PAST, Cmt: "A"},
+		{Lat: 43.1, Lon: 12.1, Status: WAYPOINT_STATUS_PAST, Cmt: "B"},
+		{Lat: 43.187, Lon: 12.1368, Status: WAYPOINT_STATUS_TARGET, Cmt: "OLD"}}
+}
+
+func autopilotPostRoute(body string) {
+	handleAutopilotPost(httptest.NewRecorder(), httptest.NewRequest("POST", "/autopilot", strings.NewReader(body)))
+}
+
+// The state the loop, the REST handlers and the $GPRMB receivers share.
+func autopilotSnapshot() (route []Waypoint, status AutopilotStatus) {
+	autopilot.waypointsDataMutex.Lock()
+	defer autopilot.waypointsDataMutex.Unlock()
+	return append([]Waypoint(nil), autopilot.waypointsData...), autopilot.status
+}
+
+// Every way a route is replaced while a pass works on the old one, with the solution the
+// next pass must give: the destination, "" for none.
+var autopilotReplacements = []struct {
+	name    string
+	replace func()
+	want    []Waypoint
+	next    string
+}{
+	{"shorter", func() { autopilotPostRoute(`[{"Lat":44.5,"Lon":11.3,"Cmt":"LIPE"}]`) },
+		[]Waypoint{{Lat: 44.5, Lon: 11.3, Cmt: "LIPE"}}, "001"},
+	{"same length", func() {
+		autopilotPostRoute(`[{"Lat":44.5,"Lon":11.3,"Cmt":"X"},{"Lat":44.6,"Lon":11.4,"Cmt":"Y"},{"Lat":44.7,"Lon":11.5,"Cmt":"Z"}]`)
+	}, []Waypoint{{Lat: 44.5, Lon: 11.3, Cmt: "X"}, {Lat: 44.6, Lon: 11.4, Cmt: "Y"}, {Lat: 44.7, Lon: 11.5, Cmt: "Z"}}, "001"},
+	{"empty", func() { autopilotPostRoute(`[]`) }, nil, ""},
+	{"cleared", func() { autopilotPostRoute(`null`) }, nil, ""},
+	{"external $GPRMB", func() {
+		parseAndManageGPRMB("$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V*18")
+	}, []Waypoint{{Lat: 43.1853, Lon: 12.1367, Ele: 3500, Status: WAYPOINT_STATUS_PAST, Cmt: "LIQQ"},
+		{Lat: 44.530834, Lon: 11.296945, Ele: 3500, Status: WAYPOINT_STATUS_TARGET, Cmt: "LIPE"}}, "LIPE"},
+}
+
+func autopilotSameRoute(got, want []Waypoint) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// A route that arrives after the pass has read the old one, before it steers: the pass
+// neither panics nor touches anything of the new route. Before the fix a shorter list gave
+// index out of range, which ends the daemon.
+func TestAutopilotRouteReplacedBeforeRoutine(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	for _, c := range autopilotReplacements {
+		t.Run(c.name, func(t *testing.T) {
+			autopilotInFlight()
+			old := autopilotOldRoute()
+			autopilot.waypointsData, autopilot.status = old, AutopilotStatus{Active: true}
+			copied, _ := autopilotSnapshot()
+			c.replace()
+			_, before := autopilotSnapshot()
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						t.Fatalf("the pass panics, which ends the daemon: %v", r)
+					}
+				}()
+				autopilot.autopilotRoutine(old, copied)
+			}()
+			route, status := autopilotSnapshot()
+			if !autopilotSameRoute(route, c.want) {
+				t.Errorf("the pass on the old route left the new one %+v, want %+v", route, c.want)
+			}
+			if status.To != before.To {
+				t.Errorf("the pass on the old route set To to %+v, want %+v", status.To, before.To)
+			}
+		})
+	}
+}
+
+// autopilotStepReplaced runs one pass and calls replace in the middle of it: the pass has
+// set To and waits for the alert list, which the test holds, to announce it.
+func autopilotStepReplaced(t *testing.T, replace func()) {
+	alerts.alertsDataMutex.Lock()
+	done := make(chan interface{}, 1)
+	go func() {
+		defer func() { done <- recover() }()
+		autopilot.autopilotStep(time.Now())
+	}()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+		if _, status := autopilotSnapshot(); status.To.Cmt == "OLD" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("setup: the pass never steers to OLD")
+		}
+	}
+	replace()
+	alerts.alertsDataMutex.Unlock()
+	select {
+	case r := <-done:
+		if r != nil {
+			t.Fatalf("the pass panics, which ends the daemon: %v", r)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the pass never ends: deadlock")
+	}
+}
+
+// The statuses broadcast so far, and whether a $GPRMB of RB's own was sent.
+func autopilotPublished(t *testing.T) (statuses []AutopilotStatus, gprmbSent bool) {
+	for len(autopilotUpdate.messages) > 0 {
+		var s AutopilotStatus
+		if err := json.Unmarshal(<-autopilotUpdate.messages, &s); err != nil {
+			t.Fatal(err)
+		}
+		statuses = append(statuses, s)
+	}
+	avoidLoopBackMutex.Lock()
+	defer avoidLoopBackMutex.Unlock()
+	for k := range avoidLoopBackMap {
+		gprmbSent = gprmbSent || strings.Contains(k, "GPRMB")
+	}
+	return
+}
+
+// A route that arrives in the middle of a pass: the solution of the old one is not
+// published, no waypoint of the new one is marked, and the next pass flies the new one.
+func TestAutopilotRouteReplacedDuringPass(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	for _, c := range autopilotReplacements {
+		t.Run(c.name, func(t *testing.T) {
+			autopilotInFlight()
+			autopilot.waypointsData, autopilot.status = autopilotOldRoute(), AutopilotStatus{Active: true}
+			autopilot.legOriginValid = false
+			var before AutopilotStatus
+			autopilotStepReplaced(t, func() {
+				c.replace()
+				_, before = autopilotSnapshot()
+			})
+			route, status := autopilotSnapshot()
+			if !autopilotSameRoute(route, c.want) {
+				t.Errorf("the pass on the old route left the new one %+v, want %+v", route, c.want)
+			}
+			if status != before {
+				t.Errorf("the pass on the old route changed the status\n got %+v\nwant %+v", status, before)
+			}
+			if autopilot.legOriginValid {
+				t.Errorf("the pass on the old route set the origin of the new leg")
+			}
+			statuses, sent := autopilotPublished(t)
+			if sent {
+				t.Errorf("$GPRMB sent for the old route")
+			}
+			// An external solution is current and goes out, an internal one waits for the next pass
+			for _, s := range statuses {
+				if !s.External || s.To.Cmt != "LIPE" {
+					t.Errorf("broadcast after the replacement: %+v", s)
+				}
+			}
+
+			autopilot.autopilotStep(time.Now().Add(time.Second))
+			statuses, _ = autopilotPublished(t)
+			if len(statuses) != 1 || statuses[0].GPRMB.WaypointDest != c.next {
+				t.Errorf("next pass broadcast %+v, want one status to %q", statuses, c.next)
+			}
+			if len(c.want) > 0 && len(statuses) == 1 && statuses[0].To.Cmt != "LIPE" && statuses[0].To.Cmt != "X" {
+				t.Errorf("next pass steers to %q, want the new route", statuses[0].To.Cmt)
+			}
+		})
+	}
+}
+
+// DELETE /autopilot in the middle of a pass: no more sentences, and the broadcast says
+// disengaged, so the HSI parks.
+func TestAutopilotDisengagedDuringPass(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	autopilotInFlight()
+	autopilot.waypointsData, autopilot.status = autopilotOldRoute(), AutopilotStatus{Active: true}
+	stopped := make(chan bool, 1)
+	autopilotStepReplaced(t, func() {
+		go func() { stopped <- autopilot.stop() }() // its alert waits for the list as well
+		for _, s := autopilotSnapshot(); s.Active; _, s = autopilotSnapshot() {
+			time.Sleep(time.Millisecond)
+		}
+	})
+	if <-stopped {
+		t.Errorf("stop() says the autopilot is still active")
+	}
+	statuses, sent := autopilotPublished(t)
+	if sent || len(statuses) != 1 || statuses[0].Active {
+		t.Errorf("disengaged during a pass: $GPRMB sent %t, broadcast %+v; want false and one inactive status", sent, statuses)
+	}
+}
+
+// The unchanged case: the pass marks the live waypoint it reached, steers, and publishes.
+func TestAutopilotPassSequencesTheLiveRoute(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	autopilotInFlight()
+	next := []Waypoint{{Lat: 43.5, Lon: 12.2, Cmt: "C"}, {Lat: 43.6, Lon: 12.3, Cmt: "D"}}
+	autopilot.waypointsData = append(autopilotOldRoute(), next...)
+	autopilot.status = AutopilotStatus{Active: true}
+	autopilot.autopilotStep(time.Now())
+	route, status := autopilotSnapshot()
+	if route[2].Status != WAYPOINT_STATUS_PAST || route[3].Status != WAYPOINT_STATUS_TARGET || route[4].Status != WAYPOINT_STATUS_PATH {
+		t.Errorf("after arriving at the third of five: route %+v, want it past and the fourth the target", route)
+	}
+	if status.To.Cmt != "OLD" || status.GPRMB.WaypointDest != "003" || status.GPRMB.Arrived != GPRMB_ARRIVED_YES {
+		t.Errorf("arrival: status %+v, want To OLD, 003, arrived", status)
+	}
+	if statuses, sent := autopilotPublished(t); !sent || len(statuses) != 1 {
+		t.Errorf("$GPRMB sent %t, %d broadcasts; want true, 1", sent, len(statuses))
+	}
+	autopilot.autopilotStep(time.Now())
+	if _, status = autopilotSnapshot(); status.To.Cmt != "C" || status.GPRMB.WaypointDest != "004" {
+		t.Errorf("next pass: To %q, dest %q; want C, 004", status.To.Cmt, status.GPRMB.WaypointDest)
+	}
+}
+
+// Routes posted, external $GPRMB, engage, disengage and GET while passes run, for go test
+// -race. The FAR waypoints are 100 km away: one marked as past was marked by a pass that
+// worked on another route.
+func TestAutopilotConcurrentRoutes(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	autopilotInFlight()
+	autopilotUpdate = NewUIBroadcaster()
+	autopilot.start()
+	near, _ := json.Marshal(autopilotOldRoute())
+	routes := []string{string(near), `[{"Lat":44.5,"Lon":11.3,"Cmt":"FAR"}]`, string(near), `[]`, string(near),
+		`[{"Lat":44.5,"Lon":11.3,"Cmt":"FAR"},{"Lat":44.6,"Lon":11.4,"Cmt":"FAR"},{"Lat":44.7,"Lon":11.5,"Cmt":"FAR"}]`}
+	stop := make(chan bool)
+	var wg sync.WaitGroup
+	loop := func(f func(i int)) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; ; i++ {
+				select {
+				case <-stop:
+					return
+				default:
+					f(i)
+					time.Sleep(50 * time.Microsecond)
+				}
+			}
+		}()
+	}
+	loop(func(i int) { autopilotPostRoute(routes[i%len(routes)]) })
+	loop(func(i int) {
+		route, _ := autopilotSnapshot()
+		for _, w := range route {
+			if w.Cmt == "FAR" && w.Status == WAYPOINT_STATUS_PAST {
+				t.Errorf("a waypoint 100 km away is marked as past: %+v", route)
+				return
+			}
+		}
+		handleAutopilotGet(httptest.NewRecorder(), httptest.NewRequest("GET", "/autopilot", nil))
+	})
+	loop(func(i int) {
+		if i%20 == 0 {
+			parseAndManageGPRMB("$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V*18")
+		}
+		if i%50 == 25 {
+			autopilot.stop()
+		}
+		autopilot.start()
+	})
+	for end := time.Now().Add(400 * time.Millisecond); time.Now().Before(end); {
+		autopilot.autopilotStep(time.Now().Add(4 * time.Second)) // an external source is silent by then
+	}
+	close(stop)
+	wg.Wait()
+
+	autopilotPostRoute(routes[1])
+	autopilot.start()
+	autopilot.autopilotStep(time.Now().Add(4 * time.Second))
+	if _, status := autopilotSnapshot(); !status.Active || status.To.Cmt != "FAR" || status.GPRMB.WaypointDest != "001" {
+		t.Errorf("afterwards, with a new route: status %+v, want Active to FAR, 001", status)
 	}
 }
 

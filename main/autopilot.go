@@ -236,31 +236,51 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotStep(now time.Time) {
 		return
 	}
 	if active == true && external == false && isGPSValid() {
-		// Work on a copy of the waypoints and wait for events
+		// Work on a copy of the waypoints and wait for events. route is the
+		// live list itself, kept only to recognise it: see routeIsLive
 		autopilotInstance.waypointsDataMutex.Lock()
-		var waypointsDataCopy = autopilotInstance.waypointsData
+		route := autopilotInstance.waypointsData
+		waypointsDataCopy := append([]Waypoint(nil), route...)
 		useNames := autopilotInstance.namesFromExternal
 		autopilotInstance.waypointsDataMutex.Unlock()
-		gprmb := autopilotInstance.autopilotRoutine(waypointsDataCopy)
+		gprmb := autopilotInstance.autopilotRoutine(route, waypointsDataCopy)
 		if useNames {
 			gprmb.WaypointStart = nmeaWaypointId(waypointsDataCopy, nearestIndexOf(waypointsDataCopy, gprmb)-1, gprmb.WaypointStart)
 			gprmb.WaypointDest = nmeaWaypointId(waypointsDataCopy, nearestIndexOf(waypointsDataCopy, gprmb), gprmb.WaypointDest)
 		}
 		autopilotInstance.waypointsDataMutex.Lock()
-		// An external sentence may have arrived meanwhile: it wins
+		// An external sentence may have arrived meanwhile: it wins. The route
+		// may have been replaced or the autopilot disengaged as well: then
+		// this solution is not current and is dropped
 		external = autopilotInstance.status.External
-		if external == false {
+		active = autopilotInstance.status.Active
+		current := autopilotInstance.routeIsLive(route)
+		publish := active && external == false && current
+		if publish {
 			autopilotInstance.status.GPRMB = gprmb
 		}
 		autopilotInstance.waypointsDataMutex.Unlock()
-		if external == false {
+		if publish {
 			autopilotWriteSentences(gprmb)
+		} else if active && external == false {
+			// The status still holds the old route: the next pass broadcasts the new one
+			return
 		}
 	}
 	autopilotInstance.waypointsDataMutex.Lock()
 	status := autopilotInstance.status
 	autopilotInstance.waypointsDataMutex.Unlock()
 	autopilotUpdate.SendJSON(status)
+}
+
+// Is route, the list a pass started from, still the one being flown? Call it
+// with waypointsDataMutex held. Whoever replaces the route assigns a new list
+// (POST /autopilot, an external $GPRMB) and never edits it in place, so the
+// same first element means the same route, and every index of it is in range.
+// The pass holds route, so its memory cannot be reused by a new list meanwhile.
+func (autopilotInstance *AutopilotStratuxPlugin) routeIsLive(route []Waypoint) bool {
+	live := autopilotInstance.waypointsData
+	return len(live) == len(route) && (len(live) == 0 || &live[0] == &route[0])
 }
 
 // Index of the waypoint the solution steers to, -1 if none: the routine
@@ -327,33 +347,61 @@ func autopilotWriteSentences(gprmb GPRMBData) {
 	sendNetFLARM(nmeaPGRMH,time.Second, 0)
 }
 
-func (autopilotInstance *AutopilotStratuxPlugin) autopilotEventAbeamPoint(waypointIndex int) {
+// The events change the live list, so they do nothing when route, the list the
+// pass works on, has been replaced: its indexes mean nothing in the new one.
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotEventAbeamPoint(route []Waypoint, waypointIndex int) {
 	autopilotInstance.waypointsDataMutex.Lock()
-	var waypoint = &autopilotInstance.waypointsData[waypointIndex]
+	if autopilotInstance.routeIsLive(route) == false {
+		autopilotInstance.waypointsDataMutex.Unlock()
+		return
+	}
 	autopilotInstance.waypointsData[waypointIndex].Status = WAYPOINT_STATUS_PAST
 	if(len(autopilotInstance.waypointsData)>waypointIndex+2){
 		autopilotInstance.waypointsData[waypointIndex+1].Status = WAYPOINT_STATUS_TARGET
 	}
+	cmt := autopilotInstance.waypointsData[waypointIndex].Cmt
 	autopilotInstance.waypointsDataMutex.Unlock()
 	// Emit Signal
-	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_ABEAM, Title: fmt.Sprintf("Abeam: %s",waypoint.Cmt), Timestamp: time.Now()})
+	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_ABEAM, Title: fmt.Sprintf("Abeam: %s",cmt), Timestamp: time.Now()})
 }
 
-func (autopilotInstance *AutopilotStratuxPlugin) autopilotEventGoTo(waypointIndex int, bearing float64, distance float64) {
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotEventGoTo(route []Waypoint, waypointIndex int, bearing float64, distance float64) {
 	autopilotInstance.waypointsDataMutex.Lock()
+	if autopilotInstance.routeIsLive(route) == false {
+		autopilotInstance.waypointsDataMutex.Unlock()
+		return
+	}
 	autopilotInstance.waypointsData[waypointIndex].Status = WAYPOINT_STATUS_TARGET
-	var waypoint = &autopilotInstance.waypointsData[waypointIndex]
 	autopilotInstance.status.To = autopilotInstance.waypointsData[waypointIndex]
-	autopilotInstance.waypointsDataMutex.Unlock()
+	cmt := autopilotInstance.status.To.Cmt
 	// A new leg: the direct-to origin is wherever the aircraft is now, and is
 	// captured on the next pass rather than here so it uses the same fix the
 	// cross-track is computed from.
 	autopilotInstance.legOriginValid = false
+	autopilotInstance.waypointsDataMutex.Unlock()
 	// Emit Signal
-	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_GOTO, Title: fmt.Sprintf("To: %.0f° %.1fN %s", bearing, distance * 0.539957 / 1000.0, waypoint.Cmt), Timestamp: time.Now()})
+	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_GOTO, Title: fmt.Sprintf("To: %.0f° %.1fN %s", bearing, distance * 0.539957 / 1000.0, cmt), Timestamp: time.Now()})
 }
 
-func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataCopy []Waypoint) GPRMBData{
+// The origin of a direct-to: where the leg became active, the aircraft's
+// position when there is none yet. Not stored for a route already replaced.
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotLegOrigin(route []Waypoint, aircraftLat, aircraftLon float64) (lat, lon float64) {
+	autopilotInstance.waypointsDataMutex.Lock()
+	defer autopilotInstance.waypointsDataMutex.Unlock()
+	if autopilotInstance.routeIsLive(route) == false {
+		return aircraftLat, aircraftLon
+	}
+	if autopilotInstance.legOriginValid == false {
+		autopilotInstance.legOriginLat = aircraftLat
+		autopilotInstance.legOriginLon = aircraftLon
+		autopilotInstance.legOriginValid = true
+	}
+	return autopilotInstance.legOriginLat, autopilotInstance.legOriginLon
+}
+
+// The solution for waypointsDataCopy, a copy of route taken under the mutex:
+// everything is computed from the copy, and route goes to the events only.
+func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(route []Waypoint, waypointsDataCopy []Waypoint) GPRMBData{
 	// GPRMB by default in Warning and Arrived
 	gprmb := GPRMBData{Status: GPRMB_STATUS_WARNING,XTRKDistance: 0,Steer: GPRMB_STEER_LEFT,WaypointStart: "Current",WaypointDest: "",Lat: 0,Lon: 0,Distance: 0,TrueBearing: 0,Knots: 0,Arrived: GPRMB_ARRIVED_NOT_YET,LegCourse: 0}
 	var nearestWaypointDistance float64
@@ -423,9 +471,12 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataC
 	// Autopilot has a target
 	if nearestWaypointIndex >= 0 {
 
-		if(autopilotInstance.status.To.Lat != autopilotInstance.waypointsData[nearestWaypointIndex].Lat &&
-			autopilotInstance.status.To.Lon != autopilotInstance.waypointsData[nearestWaypointIndex].Lon){
-			autopilotInstance.autopilotEventGoTo(nearestWaypointIndex, nearestWaypointBearing, nearestWaypointDistance)
+		autopilotInstance.waypointsDataMutex.Lock()
+		to := autopilotInstance.status.To
+		autopilotInstance.waypointsDataMutex.Unlock()
+		if(to.Lat != waypointsDataCopy[nearestWaypointIndex].Lat &&
+			to.Lon != waypointsDataCopy[nearestWaypointIndex].Lon){
+			autopilotInstance.autopilotEventGoTo(route, nearestWaypointIndex, nearestWaypointBearing, nearestWaypointDistance)
 		}
 
 		// Enable Autopilot Directions. Arrival stays "not yet" until the
@@ -437,14 +488,14 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataC
 		/*
 		// TODO: escape, GPRMB Support for Waypoints string naming
 		if nearestWaypointIndex > 0 {
-			gprmb.WaypointStart = autopilotInstance.waypointsData[nearestWaypointIndex-1].Cmt
+			gprmb.WaypointStart = waypointsDataCopy[nearestWaypointIndex-1].Cmt
 		}
-		gprmb.WaypointDest = autopilotInstance.waypointsData[nearestWaypointIndex].Cmt
+		gprmb.WaypointDest = waypointsDataCopy[nearestWaypointIndex].Cmt
 		*/
 		gprmb.WaypointDest = fmt.Sprintf("%03d",nearestWaypointIndex+1)
 		gprmb.WaypointStart = fmt.Sprintf("%03d",nearestWaypointIndex)
-		gprmb.Lat = autopilotInstance.waypointsData[nearestWaypointIndex].Lat
-		gprmb.Lon = autopilotInstance.waypointsData[nearestWaypointIndex].Lon
+		gprmb.Lat = waypointsDataCopy[nearestWaypointIndex].Lat
+		gprmb.Lon = waypointsDataCopy[nearestWaypointIndex].Lon
 		gprmb.Distance = nearestWaypointDistance * METERS_TO_NM
 		// Field 12 is the closing speed on the waypoint, not the ground speed:
 		// only the component along the bearing shortens the remaining distance.
@@ -458,27 +509,21 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataC
 		// active is used, which is what a panel GPS does.
 		aircraftLat := float64(mySituation.GPSLatitude)
 		aircraftLon := float64(mySituation.GPSLongitude)
-		destLat := float64(autopilotInstance.waypointsData[nearestWaypointIndex].Lat)
-		destLon := float64(autopilotInstance.waypointsData[nearestWaypointIndex].Lon)
+		destLat := float64(waypointsDataCopy[nearestWaypointIndex].Lat)
+		destLon := float64(waypointsDataCopy[nearestWaypointIndex].Lon)
 		var originLat, originLon float64
 		if nearestWaypointIndex > 0 {
-			originLat = float64(autopilotInstance.waypointsData[nearestWaypointIndex-1].Lat)
-			originLon = float64(autopilotInstance.waypointsData[nearestWaypointIndex-1].Lon)
+			originLat = float64(waypointsDataCopy[nearestWaypointIndex-1].Lat)
+			originLon = float64(waypointsDataCopy[nearestWaypointIndex-1].Lon)
 		} else {
-			if autopilotInstance.legOriginValid == false {
-				autopilotInstance.legOriginLat = aircraftLat
-				autopilotInstance.legOriginLon = aircraftLon
-				autopilotInstance.legOriginValid = true
-			}
-			originLat = autopilotInstance.legOriginLat
-			originLon = autopilotInstance.legOriginLon
+			originLat, originLon = autopilotInstance.autopilotLegOrigin(route, aircraftLat, aircraftLon)
 		}
 		_, legCourse := common.Distance(originLat, originLon, destLat, destLon)
 		gprmb.LegCourse = legCourse
 
 		// The leg after this one, if the plan has another waypoint.
-		if nearestWaypointIndex+1 < len(autopilotInstance.waypointsData) {
-			next := autopilotInstance.waypointsData[nearestWaypointIndex+1]
+		if nearestWaypointIndex+1 < len(waypointsDataCopy) {
+			next := waypointsDataCopy[nearestWaypointIndex+1]
 			_, nextCourse := common.Distance(destLat, destLon, float64(next.Lat), float64(next.Lon))
 			gprmb.NextLegTrue = nextCourse
 			gprmb.HasNextLeg = true
@@ -493,7 +538,7 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataC
 			AltitudeFt:        float64(mySituation.GPSAltitudeMSL),
 			DistNM:            gprmb.Distance,
 			ClosingKt:         gprmb.Knots,
-			TargetEleFt:       float64(autopilotInstance.waypointsData[nearestWaypointIndex].Ele),
+			TargetEleFt:       float64(waypointsDataCopy[nearestWaypointIndex].Ele),
 			IsLastWaypoint:    gprmb.IsLastWaypoint,
 			VerticalAccuracyM: float64(mySituation.GPSVerticalAccuracy),
 			AngleDeg:          glide.DescentAngleDeg,
@@ -512,7 +557,7 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(waypointsDataC
 
 		if nearestWaypointDistance < AUTOPILOT_ARRIVAL_RADIUS_METERS {
 			gprmb.Arrived = GPRMB_ARRIVED_YES
-			autopilotInstance.autopilotEventAbeamPoint(nearestWaypointIndex)
+			autopilotInstance.autopilotEventAbeamPoint(route, nearestWaypointIndex)
 		}
 
 
@@ -532,9 +577,10 @@ func (autopilotInstance *AutopilotStratuxPlugin) stop() bool {
 	log.Println("Entered AutopilotStratuxPlugin stop() ...")
 	autopilotInstance.waypointsDataMutex.Lock()
 	autopilotInstance.status.Active = false
+	active := autopilotInstance.status.Active
 	autopilotInstance.waypointsDataMutex.Unlock()
 	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_DISENGAGE, Title: fmt.Sprintf("Autopilot disengaged"), Timestamp: time.Now()})
-	return autopilotInstance.status.Active
+	return active
 }
 
 func (autopilotInstance *AutopilotStratuxPlugin) start() bool {
@@ -543,9 +589,10 @@ func (autopilotInstance *AutopilotStratuxPlugin) start() bool {
 	if len(autopilotInstance.waypointsData) > 0 {
 		autopilotInstance.status.Active = true
 	}
+	active := autopilotInstance.status.Active
 	autopilotInstance.waypointsDataMutex.Unlock()
 	alerts.pushEvent(Alert{Type: EVENT_TYPE_AUTOPILOT_ENGAGE, Title: fmt.Sprintf("Autopilot engaged"), Timestamp: time.Now()})
-	return autopilotInstance.status.Active
+	return active
 }
 
 func (autopilotInstance *AutopilotStratuxPlugin) ShutdownFunc() bool {
