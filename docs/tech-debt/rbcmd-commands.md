@@ -1,21 +1,18 @@
 # `$RBCMD`: commands to RB devices, and who may send them
 
-**Status:** open, written 2026-12-23. RB-01 neither sends nor obeys `$RBCMD`; its `RB-SERIAL`
-input skips the sentence (`handleAttitudeSerialLine()`, `main/attitudesource.go`, test
-`TestRBCMDIsSkipped`). This document describes how the protocol works today in the devices
-that read it, what RB-01 would need to send it, and the decisions the owner has to make first:
-**who may send a command, and when** (section 7). Nothing here is to be built before them.
+**Status:** written 2026-12-23; the decisions were taken on 2026-12-23 and 2026-12-25 (section 7). RB-01 neither
+sends nor obeys `$RBCMD` yet: its serial inputs skip the sentence (`handleSerialLine()`,
+`main/remotesensor.go`, test `TestRBCMDIsSkipped`).
 
-**2026-12-23, owner:** the user may send custom commands (a free-text field as well as the
-forms), any device mapped in the configuration can be a target, and the design must be easy to
-extend. The implementation plan, built on the section 7 proposals as defaults, is
-[rbcmd-plan.md](rbcmd-plan.md). This changes 5.5 (free text is now wanted) and section 4 (every
-configured port, a port RB-01 does not read marked blind).
+**The reference is in rb-platform**, [docs/remote-commands.md](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md): the hello, the handshake, and one table
+of commands, devices and priorities. This document keeps what the table does not say: what each class of command can do
+wrong, and why it was decided so. The design of the sender is [rbcmd-plan.md](rbcmd-plan.md).
 
 Sources, read 2026-12-23:
 
 - rb-esp `docs/tech-debt/rbcmd-display-settings.md`: the proposal (2026-12-18) and the command
-  catalogue for RB-02 and the other displays. Not implemented in rb-esp `2bb67c4`.
+  catalogue for RB-02 and the other displays. Not implemented in rb-esp `2bb67c4`, and not published
+  (that folder is ignored by git): its commands are now in the rb-platform table.
 - rb-remote-sensor `docs/protocol.md` ("Input to the node") and `components/rs_core/src/rs_cmd.c`:
   the first implementation, in the RB-11 sensor and EMS nodes. "Whichever firmware implements it
   first fixes the details for both": RB-11 did.
@@ -33,16 +30,15 @@ $RBCMD,<command>[,<value>...]*hh<CR><LF>
 | 82 characters at most with CR LF | The NMEA limit; RB-11 `RS_CMD_LINE_MAX` 80 |
 | Upper case, exact match, `.` as the decimal point | No case folding in the parsers |
 | The exact number of values; out of range is **dropped**, never clamped | A clamped typo looks like success |
-| Absolute values only, no toggles and no `+1` | There is no ACK, so the sender may repeat: a repeat must be harmless |
+| Absolute values only, no toggles and no `+1` | A confirmation can be lost and the pilot sends again: a repeat must be harmless |
 | Unknown commands dropped silently, a line never partly applied | Old firmware meets new commands |
 
-**One way.** The device obeys and does not acknowledge. It works on a receive-only wire (the
-RB-02 UART has only RX connected). What a sender can see afterwards is indirect: the data the
-device already sends (`$RBATT` field 16 filled after a compass calibration, `$RBAIR` carrying
-the QNH, `$RBDSP` field 11 the screen shown) and, on RB-11, `$RBDIA` lines (the `ATTRATE` chosen,
-the calibration read back, the reason a calibration was refused).
+**Confirmed since 2026-12-25.** A device says each command it understands as `$RBDIA,0,SYS,<line>`: RB-11 does it today in
+the sensor node, RB-02 will when it obeys commands. It means understood, not succeeded. On a receive-only wire (the
+RB-02 UART has only RX connected) nothing comes back, and what a sender can see is indirect: `$RBATT`
+field 16 filled after a compass calibration, `$RBAIR` carrying the QNH, `$RBDSP` field 11 the screen shown.
 
-**Read-back is the exception** (RB-11, owner 2026-12-20): `$RBCMD,CALIBRATION` makes the node
+**Read-back** (RB-11, owner 2026-12-20): `$RBCMD,CALIBRATION` makes the node
 answer with two `$RBDIA,0,MAG,CALIBRATION=...` / `$RBDIA,0,AXIS,CALIBRATION=...` lines; sending
 those back with `$RBCMD` in place of `$RBDIA,0` writes them. That is how a calibration is
 saved and restored without a screen.
@@ -57,7 +53,7 @@ decisions hang on.
 |---|---|---|---|
 | **A. Presentation** | `SCR`, `SCRDEF`, `LIGHT`, `DEMO`, `UNITSPD`, `UNITQNH`, `UNITTEMP`, `GSCALE`, `GRESET`, `TIMER`, `HDG` (RB-02 heading source MAG/TRK/GYR, a centre tap in flight today) | What a display shows | A screen changes or goes dark (`LIGHT,0`) in flight |
 | **B. Altimeter setting** | `QNH`, `QNHAUTO` | The indicated altitude | A wrong QNH on the backup altimeter |
-| **C. Data correction, stored** | `MAGCAL,RESET` (deletes the compass calibration), `PANEL`, `FILT`, `ATTCOMP`, `LOOPMS`, `MAGMOUNT`, `MAGOFS`, `MAGVAR`, `MAGDIP`, `MAGFILT`, `BAROADJ`, `IASFILT`, `TCCAL`, `MAG,CALIBRATION=`, `AXIS,CALIBRATION=` | The attitude, heading, altitude, airspeed or engine temperatures every master and display then uses | A wrong horizon or heading, believed, kept after a power cycle |
+| **C. Data correction, stored** | `MAGCAL,RESET` (deletes the compass calibration), `PANEL`, `FILT`, `ATTCOMP`, `LOOPMS`, `MAGMOUNT`, `MAGOFS`, `MAGVAR`, `MAGDIP`, `MAGFILT`, `BAROADJ`, `IASFILT`, `TCCAL`, `EMSBAR` and `EMSNUM` (RB-04 engine colours: a wrong limit shows green on a hot engine), `MAG,CALIBRATION=`, `AXIS,CALIBRATION=` | The attitude, heading, altitude, airspeed or engine temperatures every master and display then uses | A wrong horizon or heading, believed, kept after a power cycle |
 | **D. Procedures** | `CAGE`, `PANELSET`, `IASZERO`, `MAGCAL,…` but `RESET`, `MAGSWING,…`, `MAGALIGN` | Start a calibration that samples the present state | Caged while turning, pitot zeroed with airspeed, compass fitted to a bad circle. The device keeps the checks its button has: not rotating, pressure under 150 Pa; on RB-11 `MAGCAL,START` needs a GPS fix and samples only above 55 km/h, `MAGALIGN` is refused below 55 km/h, without wings level or without a valid heading |
 | **E. Link and rate** | `GPSBAUD`, `GPSCOMP`, `NMEAOUT`, `BT`, `BTGPS`, `ATTRATE` | What and how the device sends or listens | The master loses the device's data (`NMEAOUT,0`), the GPS port goes off. `GPSCOMP,0`: on RB-11 roll and pitch go empty; on RB-02 only the GPS acceleration compensation goes off (an attitude change, so class C there) |
 | **F. Destructive** | `RESET,ALL,<serial>`, `OFF,<serial>` | Settings cleared, or deep sleep until a power cycle | The device lost for the rest of the flight. They carry the device serial so a stray or broadcast line cannot trigger them |
@@ -89,35 +85,18 @@ that relay (next point).
 - **The node never echoes or forwards** what it receives (RB-11 `docs/protocol.md`), and drops
   `$RB...` on its GPS port, so a command cannot loop back through it.
 - **No authentication on the wire.** Trust is the physical wiring. Whatever reaches the port is
-  obeyed, so the gatekeeper has to be the sender: RB-01. rb-esp's open decision 1 puts an
-  in-flight refusal in the device too (GPS speed). Both can hold: the device's check is the
-  last line for a PC sender, RB-01's the first for its own (section 7.2).
+  obeyed, so the gatekeeper has to be the sender: RB-01, by origin and confirmation. There is no refusal in
+  flight, in RB-01 or in the device (section 7.2). Each device keeps the checks its buttons have.
 
 ## 4. Which RB-01 port would carry it
 
-The ports RB-01 already reads a node on (`attitudeSerialInputs()`):
+Every serial port in the settings, except the GPS and the radios: [rbcmd-plan.md](rbcmd-plan.md) §2.
+A port that RB-01 does not read is marked blind. For a display, the new input setting "messages only" gives the hello
+and the confirmation without taking back RB-01's own data (§2.4 there).
 
-| Port | Today | To send |
-|---|---|---|
-| A serial output with `InputProtocol` `1` (`SerialOutputs`) | written by the output queue, read by `serialInputReader` | write through the same `serialConnection`, at the head of its queue, never dropped by `maxAge` |
-| `AttitudeSerialInDevice` | opened by `initAttitudeSerial()`, read only | the port is open read-write already; a writer would share it with `attitudeSerialReader` |
+## 5. What RB-01 would add
 
-A node RB-01 only sends to (no input set) has no way back for `$RBDIA`, so a command there is
-blind. Proposal: only ports RB-01 also reads.
-
-## 5. What RB-01 would add (not to build yet)
-
-1. `sendRBCMD(port, command string, values ...string) error`: builds and checksums the line,
-   refuses over 82 characters, characters outside the printable ASCII, a `$` or `*` in a value,
-   and any command not in an allow-list compiled into RB-01 (class by class, section 2).
-2. The gate (section 7): who asked, and whether the aircraft state allows the command's class.
-3. An entry for every command sent: the alert list as a silent info (`RBCMD <port>: <line>`)
-   and the flight log, so a changed horizon can be traced to the command that changed it.
-4. The answer: the `$RBDIA` lines of the next seconds (`main/rbdia.go` already lists them),
-   and for a read-back a parser of `CALIBRATION=` to store a copy in RB-01 (restoring a
-   replaced node).
-5. The caller: a REST endpoint (`POST /rbcmd`, local only) for the Settings page, not a free
-   text field. A Settings section per device type with the commands of its class.
+Moved to [rbcmd-plan.md](rbcmd-plan.md).
 
 ## 6. What the devices already decided
 
@@ -125,68 +104,47 @@ blind. Proposal: only ports RB-01 also reads.
   `IASZERO`, `MAGCAL` keep the button's checks.
 - RB-11: `ATTRATE` and `GPSCOMP` are not stored (back to 10 Hz and on at power-on); a good
   compass fit is applied and saved with no `ACCEPT`; display commands are dropped.
-- RB-11 PLAN Q8, "who sends `$RBCMD`": answered "PC tool first". That is the state today.
+- RB-11 PLAN Q8, "who sends `$RBCMD`": the PC tool today, RB-01 with RBP-008.
 
-## 7. Decisions for the owner
+## 7. Decisions
 
-Each with a proposal. Nothing in RB-01 sends a command until 7.1 and 7.2 are decided.
+7.1, 7.2 and 7.5 are decided. 7.3 and 7.4 are open, and RBP-008 does not need them.
 
-**7.1 Who may originate a command?**
+**7.1 Who may originate a command?** As proposed (RBP-008).
 
-| Originator | Proposal |
+| Originator | Rule |
 |---|---|
 | A PC on the device's own USB (`tools/rb11.py`, a terminal) | Allowed, every class: it is the installer on the ground with the device in hand |
-| The pilot, from RB-01 Settings | Allowed for the classes 7.2 permits, one command per action, confirmed on screen |
-| RB-01 by itself (no person) | Only class B as a follow (`QNH` to the backup when the pilot sets it on RB-01) and class E `ATTRATE`, and only if decided one by one. Never C, D, F |
-| A client on Wi-Fi or BLE (EFB, RB-06, a phone), RB-Cloud, RB-Sim | Never through RB-01 (section 3). RB-Sim talks to its own simulated devices |
+| The pilot, from RB-01 Settings | Allowed, every class, one command per action, confirmed on screen |
+| RB-01 by itself (no person) | Not in RBP-008. Later, only class B as a follow (`QNH` to the backup when the pilot sets it on RB-01) and class E `ATTRATE`, and only if decided one by one. Never C, D, F |
+| A client on Wi-Fi or BLE (EFB, RB-06, a phone), RB-Cloud, RB-Sim | Never forwarded by RB-01 (section 3). A browser on the network can use the settings page only if that is allowed on the RB-01 screen. RB-Sim talks to its own simulated devices |
 | Another RB device on the wire (RB-02 to RB-11) | Never: RB-01 does not relay |
 
-**7.2 When?** RB-01 knows the aircraft state better than a node, which cannot tell flight
-without GNSS. Proposal, with "on the ground" = GPS ground speed under 30 km/h and indicated
-airspeed under 55 km/h for 10 s, and unknown counted as flying:
+**7.2 When?** Decided by the owner, 2026-12-25: **no limits**. RB-01 sends every class on the ground, in flight and
+without a GPS fix. The proposal had been to refuse classes C, E and F in flight and to count an unknown state as
+flight. The consequence is in [rbcmd-plan.md](rbcmd-plan.md) §6.3 and goes into the FHA.
 
-| Class | On the ground | In flight |
-|---|---|---|
-| A presentation, G read | yes | yes |
-| B altimeter setting | yes | yes, by the pilot |
-| C data correction | yes | **no** |
-| D procedures | yes, except `MAGCAL,START` and `MAGALIGN` | only `MAGCAL,START` and `MAGALIGN`, which need flight, plus `MAGCAL,CANCEL` |
-| E link and rate | yes | **no**, but `ATTRATE` |
-| F destructive | yes, with the serial typed by the pilot | **no** |
-
-**7.3 Addressing.** Reserve `@<serial>` (rb-esp decision 5) now, in rb-esp and RB-11, so that
+**7.3 Addressing** (open)**.** Reserve `@<serial>` (rb-esp decision 5) now, in rb-esp and RB-11, so that
 two nodes on one hub or a node and an RB-02 on one wire can be told apart. Proposal: RB-01
-always addresses, once the nodes report their serial (a `$RBDIA,0,SYS,...` line).
+always addresses, once the nodes report their serial (the hello, field 5).
 This is firmware work, not a doc line (RB-11 session, 2026-12-23): today RB-11 drops
 `$RBCMD,@<serial>,...` silently as an unknown command; its parser takes at most 4 fields, so an
 addressed `PANEL`, `FILT` or `TCCAL` needs that limit raised; and an addressed
 `MAG,CALIBRATION=` with wide centres (±4912 µT, two decimals) can pass `RS_CMD_LINE_MAX` 80.
 The address needs a length budget, or a shorter form of the long commands.
 
-**7.4 Saving the device's calibration in RB-01.** Read back with `CALIBRATION` after every
+**7.4 Saving the device's calibration in RB-01** (open)**.** Read back with `CALIBRATION` after every
 successful fit and keep it per device serial, so that a replaced or reset node can be
-restored. Proposal: yes, with the restore a class C command (ground only).
+restored. Proposal: yes, with the restore a class C command, confirmed.
 
-**7.5 One catalogue.** rb-esp and RB-11 each keep a list, and they have started to differ
-(`ATTRATE` 2-100 in RB-11, not in rb-esp; `TCCAL` only in RB-11). Proposal: one table, in
-rb-esp's document, that RB-11 and RB-01 point to. The rb-esp session listed what that table has
-to settle (2026-12-23):
+**7.5 One catalogue.** Decided: the table in rb-platform `docs/remote-commands.md`. What it settles:
 
-- **Read-back.** rb-esp's scope says no ACK, no reply, no read command; RB-11 has `CALIBRATION`
-  answered in `$RBDIA`. The scope becomes per device.
-- **Frozen names.** rb-esp says names can change until the first release that reads them;
-  RB-11 has read them since, so the shared ones are fixed.
-- **`MAGCAL`.** rb-esp needs `ACCEPT`/`CANCEL`; RB-11 saves a good fit at once. Same command,
-  different meaning: name it per device or align one firmware.
-- **Mounting.** rb-esp `MAGMOUNT,<0-47>`, RB-11 `AXIS,CALIBRATION=...`: one concept, two forms.
-- **Addressing.** rb-esp decision 5 calls `@<serial>` optional, 7.3 here wants it always;
-  `@` + 12 hex + comma takes 14 of the 80 characters (7.3).
+- **Read-back and confirmation:** both devices confirm; only RB-11 has `CALIBRATION`.
+- **Names:** those RB-11 reads are fixed.
+- **`MAGCAL`:** RB-02 needs `ACCEPT`/`CANCEL`, RB-11 saves a good fit at once. Kept, and written there as a difference.
+- **Mounting:** `MAGMOUNT` in both, `AXIS` in RB-11 only.
+- **Addressing:** reserved, not built.
 
 ## 8. Tests to write with the implementation
 
-- `sendRBCMD`: checksum, length limit, refused characters, commands outside the allow-list.
-- The gate: each class against the ground/flight states of 7.2, unknown state counts as flying.
-- No relay: a `$RBCMD` arriving on UDP, BLE, a FLARM input or an `RB-SERIAL` input never reaches
-  any output (already true by the allow-lists; pin it).
-- One port: a command written to one serial output appears on no other output and no network client.
-- On a real RB-11: `CALIBRATION` read back, written back, the node's `$RBDIA` confirms.
+[rbcmd-plan.md](rbcmd-plan.md) §10.

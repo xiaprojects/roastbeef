@@ -207,10 +207,10 @@ unknown, the third the turn rate unknown. The first three have no magnetometer; 
 the vector (21.5, −1.25, 40.75) µT and magnetic heading 268.4°, the fifth the same vector with
 the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 
-## 5. `$RBDIA` and `$RBCMD` — node messages and commands
+## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
-RB-01 does not send either. The `RB-SERIAL` input (§1) reads `$RBDIA`; it skips `$RBCMD`.
-Both come from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
+RB-01 does not send any of them today. The `RB-SERIAL` input (§1) reads `$RBDIA`; it skips `$RBCMD`
+and `$RBDSP`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
 
@@ -247,5 +247,14 @@ entry in the alert list and the flight log, titled `<component>: <text>`:
 
 ### `$RBCMD` — a command to a node
 
-RB-01 neither obeys nor sends it. How it works, the commands, and the open decisions on who
-may send one and when: [`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).
+RB-01 neither obeys nor sends it today. The table of commands, devices and priorities:
+[rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md). The plan to send it:
+[`docs/tech-debt/rbcmd-plan.md`](../tech-debt/rbcmd-plan.md). What each class can do wrong:
+[`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).
+
+### `$RBDSP` — the hello
+
+The RB-02 family sends it at boot and every 10 s (rb-esp 1.7.4, 14 fields): product line, software version, serial
+number, health. RB-01 skips it today. Planned (RBP-008): RB-01 reads it and shows the device, two fields are added
+(protocol version, command groups), and RB-11 and RB-01 send their own. Fields:
+[rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md#the-hello). It never decides whether data is valid.

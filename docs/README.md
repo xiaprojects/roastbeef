@@ -30,11 +30,12 @@ hardware integration). User-facing how-tos live in the
     `$RBATT`/`$RBAIR`, the attitude and air data RB-01 sends a slave display (RB-09); what
     its `RB-SERIAL` input reads from a node: `$RBEMS`/`$RBCYL` as EMS data, `$RBDIA` as alerts.
   - [tech-debt/rbcmd-commands.md](tech-debt/rbcmd-commands.md) — `$RBCMD`, commands to RB
-    devices: how they work, and the open decisions on who may send them and when.
+    devices: what each class can do wrong, and the decisions taken. The command table itself is in
+    rb-platform `docs/remote-commands.md`.
   - [tech-debt/magnetometer-setup.md](tech-debt/magnetometer-setup.md) — magnetometer:
     calibration state, axis discovery, settings page (plan, steps 1 to 3 and 6 built)
   - [tech-debt/rbcmd-plan.md](tech-debt/rbcmd-plan.md) — the plan to send `$RBCMD` from RB-01:
-    any configured port, a JSON catalogue, custom commands, the flight-state gate, answers.
+    the hello `$RBDSP`, any configured port, a JSON catalogue, custom commands, confirmation, answers.
 - **[http-api.md](http-api.md)** — the full HTTP + WebSocket JSON API.
 - **[settings-reference.md](settings-reference.md)** — every `stratux.conf` / `/getSettings`
   field.
@@ -84,6 +85,9 @@ re-verify before acting.
 - **[tech-debt/modernization.md](tech-debt/modernization.md)** — outdated dependencies,
   deprecated language/stdlib usage, EOL frameworks (AngularJS), and aging build/CI/packaging
   tooling, with a prioritized backlog and suggested sequencing.
+- **[tech-debt/usb-firmware-update.md](tech-debt/usb-firmware-update.md)** — plan to update the
+  firmware of RB-02 and RB-11 devices over USB from the OTA page, and the roadmap: cloud
+  download, two partitions, signed images, Wi-Fi. Not built.
 - **[tech-debt/dead-code.md](tech-debt/dead-code.md)** — functions, types, and fields that are
   defined but never referenced.
 - **[tech-debt/avionics-standards-open-source.md](tech-debt/avionics-standards-open-source.md)** —
