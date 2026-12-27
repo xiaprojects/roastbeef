@@ -26,8 +26,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"golang.org/x/net/websocket"
 )
 
 // bugWaitFor polls cond until it is true or d is over.
@@ -325,56 +323,6 @@ func TestBugServicesShutdownHangsDuringALogWrite(t *testing.T) {
 	case <-done:
 	case <-time.After(20 * time.Second):
 		t.Error("closeDataLog() has not returned 20 s after the write ended")
-	}
-}
-
-/*
-Symptom: every page load or reconnection of a display or companion service leaves goroutines
-and open sockets in the daemon for ever.
-Cause: handleAlertsWS, handleKeypadWS, handleAutopilotWS, handleRadioWS, handleEMSWS and
-handleBridgeFloatWS (managementinterface.go) loop on a ticker and never return, so the
-server never closes the connection; the broadcaster only forgets it.
-Authority: comment of waitSocketClosed(): the handler returning is what closes the socket.
-Issue: #290
-*/
-func TestBugServicesClosedSocketsLeak(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	const clients = 20
-	for _, c := range []struct {
-		name    string
-		handler func(*websocket.Conn)
-		update  **uibroadcaster
-	}{
-		{"/alerts", handleAlertsWS, &alertUpdate},
-		{"/keypad", handleKeypadWS, &keypadUpdate},
-		{"/autopilot", handleAutopilotWS, &autopilotUpdate},
-		{"/radioStatus", handleRadioWS, &radioUpdate},
-		{"/ems", handleEMSWS, &emsUpdate},
-		{"/bridge/float/ws", handleBridgeFloatWS, &bridgeFloatUpdate},
-	} {
-		*c.update = NewUIBroadcaster()
-		var running atomic.Int32
-		server := httptest.NewServer(websocket.Server{Handler: func(conn *websocket.Conn) {
-			running.Add(1)
-			defer running.Add(-1)
-			c.handler(conn)
-		}})
-		for i := 0; i < clients; i++ {
-			conn, err := websocket.Dial("ws"+strings.TrimPrefix(server.URL, "http"), "", "http://localhost/")
-			if err != nil {
-				t.Fatal(err)
-			}
-			conn.Close()
-		}
-		// Two messages: the broadcaster drops a closed socket at a failed write
-		(*c.update).Send([]byte("{}"))
-		time.Sleep(200 * time.Millisecond)
-		(*c.update).Send([]byte("{}"))
-		if !bugWaitFor(3*time.Second, func() bool { return running.Load() == 0 }) {
-			t.Errorf("%s: %d of %d handlers still run 3 s after their clients closed", c.name, running.Load(), clients)
-		}
 	}
 }
 

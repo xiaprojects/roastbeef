@@ -96,10 +96,7 @@ var keypadUpdate *uibroadcaster
 // Keypad WS Code
 func handleKeypadWS(conn *websocket.Conn) {
 	keypadUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 
 /*
@@ -114,10 +111,7 @@ var alertUpdate *uibroadcaster
 // Alerts WS Code
 func handleAlertsWS(conn *websocket.Conn) {
 	alertUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 
 /*
@@ -953,10 +947,7 @@ var autopilotUpdate *uibroadcaster
 // Autopilot WS Code
 func handleAutopilotWS(conn *websocket.Conn) {
 	autopilotUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 
 func handleAutopilotGet(w http.ResponseWriter, r *http.Request) {
@@ -1388,22 +1379,7 @@ var radioUpdate *uibroadcaster
 
 func handleRadioWS(conn *websocket.Conn) {
 	radioUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		// Send status via polling.
-		// Disabled because it is managed by interrupt on WebSocket or setEMS
-		if(false){
-			radio.radioDataMutex.Lock()
-			update, _ := json.Marshal(&radio.radioData)
-			radio.radioDataMutex.Unlock()
-			_, err := conn.Write(update)
-			if err != nil {
-				//			log.Printf("Web client disconnected.\n")
-				break
-			}
-		}
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 
 func handleRadioGet(w http.ResponseWriter, r *http.Request) {
@@ -1717,12 +1693,8 @@ func handleChecklistRest(w http.ResponseWriter, r *http.Request) {
  * Addons Bridge
  */
 func handleBridgeFloatWS(conn *websocket.Conn) {
-	//	log.Printf("Web client connected.\n")
 	bridgeFloatUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 func handleBridgeStringWS(conn *websocket.Conn) {
 	//	log.Printf("Web client connected.\n")
@@ -1780,36 +1752,8 @@ func handleBridgeFloatSetRequest(w http.ResponseWriter, r *http.Request) {
  * EMS REST API
  */
 func handleEMSWS(conn *websocket.Conn) {
-	//	log.Printf("Web client connected.\n")
 	emsUpdate.AddSocket(conn)
-	timer := time.NewTicker(1 * time.Second)
-	for {
-		// The below is not used, but should be if something needs to be streamed from the web client ever in the future.
-		/*		var msg SettingMessage
-				err := websocket.JSON.Receive(conn, &msg)
-				if err == io.EOF {
-					break
-				} else if err != nil {
-					log.Printf("handleStatusWS: %s\n", err.Error())
-				} else {
-					// Use 'msg'.
-				}
-		*/
-
-		// Send status via polling.
-		// Disabled because it is managed by interrupt on WebSocket or setEMS
-		if(false){
-			ems.emsDataMutex.Lock()
-			update, _ := json.Marshal(&ems.emsData)
-			ems.emsDataMutex.Unlock()
-			_, err := conn.Write(update)
-			if err != nil {
-				//			log.Printf("Web client disconnected.\n")
-				break
-			}
-		}
-		<-timer.C
-	}
+	waitSocketClosed(conn)
 }
 
 // AJAX call - /getEMS. Responds with current EMS status
