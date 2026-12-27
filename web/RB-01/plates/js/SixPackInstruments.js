@@ -226,8 +226,10 @@ function SixPackInstrumentSpeed($rootScope, $scope, $state, $http, $interval) {
 
     if($scope.Speed.pilotValue < $scope.Speed.minSpeed) {
       $scope.Speed.speedDegree = ($scope.Speed.startSpeedDegree + 90) + "deg";
+    } else if($scope.Speed.pilotValue > $scope.Speed.maxSpeed) {
+      $scope.Speed.speedDegree = ($scope.Speed.endSpeedDegree + 90) + "deg";
     } else {
-      $scope.Speed.speedDegree = (($scope.Speed.pilotValue-$scope.Speed.minSpeed) * ratio + $scope.Speed.startSpeedDegree + 90) + "deg";
+      $scope.Speed.speedDegree = (($scope.Speed.pilotValue-$scope.Speed.minSpeed) / ratio + $scope.Speed.startSpeedDegree + 90) + "deg";
     }
   };
   if(window.situation !== undefined) {
