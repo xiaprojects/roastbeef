@@ -1174,8 +1174,8 @@ func handleUpdatesInstallPostRequest(w http.ResponseWriter, r *http.Request) {
 
 	} else if err != nil {
 		log.Printf("handleUpdatesInstallPostRequest:error: %s\n", err.Error())
-	} else {
-		ota.ApplyUpdate(msg)
+	} else if err := ota.ApplyUpdate(msg); err != nil {
+		log.Printf("handleUpdatesInstallPostRequest: %s", err)
 	}
 }
 
