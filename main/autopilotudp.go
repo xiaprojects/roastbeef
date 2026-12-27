@@ -130,8 +130,15 @@ func ParseGPRMB(nmea string) (*GPRMBData, error) {
 	rng, _ := strconv.ParseFloat(data[10], 64)
 	brg, _ := strconv.ParseFloat(data[11], 64)
 	vel, _ := strconv.ParseFloat(data[12], 64)
-	lat, _ := parseLatLon(data[6], data[7], true)
-	lon, _ := parseLatLon(data[8], data[9], false)
+	// Without a position there is no waypoint: 0N 0E must never stand in for it
+	lat, err := parseLatLon(data[6], data[7], true)
+	if err != nil || !(math.Abs(lat) <= 90) || (data[7] != "N" && data[7] != "S") {
+		return nil, fmt.Errorf("invalid GPRMB latitude: %q %q", data[6], data[7])
+	}
+	lon, err := parseLatLon(data[8], data[9], false)
+	if err != nil || !(math.Abs(lon) <= 180) || (data[9] != "E" && data[9] != "W") {
+		return nil, fmt.Errorf("invalid GPRMB longitude: %q %q", data[8], data[9])
+	}
 
 	return &GPRMBData{
 		Status:        data[1],
@@ -333,10 +340,18 @@ func legCourseFromGPRMB(xtkNM float64, steer string, distNM float64, brg float64
 	passed through as received). autopilotExternalCheck in autopilot.go ends
 	the external source after AUTOPILOT_EXTERNAL_TIMEOUT of silence.
 	Nothing here depends on the attitude source or a heading.
+
+	A sentence with status V (warning) or without a position is not flown: it
+	leaves the route and the engagement as they are, and an external source that
+	was live counts as silent from then on.
 */
 func parseAndManageGPRMB(nmeaSentence string) {
 	gprmb, error := ParseGPRMB(nmeaSentence)
-	if error == nil {
+	if error != nil || gprmb.Status != GPRMB_STATUS_OK {
+		autopilot.waypointsDataMutex.Lock()
+		autopilot.externalWarningAt = time.Now()
+		autopilot.waypointsDataMutex.Unlock()
+	} else {
 		gprmb.LegCourse = legCourseFromGPRMB(gprmb.XTRKDistance, gprmb.Steer, gprmb.Distance, gprmb.TrueBearing)
 		gprmb.IsLastWaypoint = true // no plan is received, only the active waypoint
 		autopilot.waypointsDataMutex.Lock()
@@ -359,6 +374,22 @@ func parseAndManageGPRMB(nmeaSentence string) {
 		//autopilotUpdate.SendJSON(autopilot.status)
 		autopilot.waypointsDataMutex.Unlock()
 	}
+}
+
+// Must this external sentence be kept from the outputs? Yes for the guidance of
+// a navigator whose $GPRMB cannot be flown, while the internal autopilot steers:
+// a receiver would get its warnings mixed with RB's own valid sentences.
+func externalSentenceBlocked(nmeaSentence string) bool {
+	if !strings.HasPrefix(nmeaSentence, "$GPRMB") && !strings.HasPrefix(nmeaSentence, "$GPAPB") && !strings.HasPrefix(nmeaSentence, "$PGRMH") {
+		return false
+	}
+	if autopilot.waypointsDataMutex == nil { // before InitFunc
+		return false
+	}
+	autopilot.waypointsDataMutex.Lock()
+	defer autopilot.waypointsDataMutex.Unlock()
+	internal := globalSettings.Autopilot_Enabled && autopilot.status.Active && !autopilot.status.External
+	return internal && time.Since(autopilot.externalWarningAt) <= AUTOPILOT_EXTERNAL_TIMEOUT
 }
 
 func (autopilotInstance *AutopilotUDPStratuxPlugin) udpListener() {
@@ -414,7 +445,9 @@ func (autopilotInstance *AutopilotUDPStratuxPlugin) udpListener() {
 							parseAndManageGPRMB(nmeaSentence)
 						}
 						//fmt.Println(nmeaSentence)
-						sendNetFLARM(nmeaSentence+"\n", time.Second, 0)
+						if !externalSentenceBlocked(nmeaSentence) {
+							sendNetFLARM(nmeaSentence+"\n", time.Second, 0)
+						}
 					}
 				}
 

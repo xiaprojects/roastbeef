@@ -314,6 +314,8 @@ For reference, the on-path vertical speed at 100 kt on 3° is −531 ft/min.
 - **Source arbitration** stays as it is. An external `$GPRMB` received on UDP/BLE stops the
   internal autopilot (`parseAndManageGPRMB` clears `Active`), so internal and passed-through
   `$PGRMH`/`$GPRMB` never interleave. The internal generator emits only while `Active`.
+  An external `$GPRMB` with status `V` or without a position does not take over (#267). While
+  RB-01 steers, the `$GPRMB`, `$GPAPB` and `$PGRMH` of such a navigator are not passed through.
 
 ## 8. Fixes in the existing code path
 

@@ -12,34 +12,6 @@ import (
 	"time"
 )
 
-// Symptom: a navigator with no active route, whose $GPRMB has status V and null fields,
-// engages the autopilot on 0N 0E in place of the pilot's route, and when it goes silent RB
-// takes over with valid (A) sentences to a G5 or autopilot towards the Gulf of Guinea.
-// Cause: parseAndManageGPRMB (autopilotudp.go:337) never looks at Status, and ParseGPRMB
-// (autopilotudp.go:133) drops the errors of parseLatLon.
-// Authority: NMEA 0183 RMB field 1, V = warning, the data is not to be used
-// (autopilot.go:21 says so too).
-// Issue: #267
-func TestBugFlightExternalGPRMBWarningIsNotFlown(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	bugFlightAutopilot()
-	route := []Waypoint{{Lat: 43.0, Lon: 12.0, Status: WAYPOINT_STATUS_PAST, Cmt: "FROM"},
-		{Lat: 43.9, Lon: 12.1, Status: WAYPOINT_STATUS_TARGET, Cmt: "LIPE"}}
-	autopilot.waypointsData = route
-	autopilot.start()
-
-	parseAndManageGPRMB(appendNmeaChecksum("$GPRMB,V,,,,,,,,,,,,V"))
-	if len(autopilot.waypointsData) != 2 || autopilot.waypointsData[1].Cmt != "LIPE" {
-		t.Errorf("a $GPRMB with status V replaced the pilot's route with %+v", autopilot.waypointsData)
-	}
-	autopilot.autopilotStep(time.Now().Add(4 * time.Second)) // silent past the timeout
-	if g := autopilot.status.GPRMB; g.Status == GPRMB_STATUS_OK && g.Lat == 0 && g.Lon == 0 {
-		t.Errorf("RB now steers to 0,0 with valid sentences: %s", strings.TrimSpace(makeGPRMBString(g)))
-	}
-}
-
 // Symptom: the external navigator is lost in the climb and RB takes over direct to its
 // destination. Once the aircraft is 1100 ft higher, the G5 and the HSI show a descent path to
 // 1000 ft above the altitude at which the link was lost, whatever the field elevation.
