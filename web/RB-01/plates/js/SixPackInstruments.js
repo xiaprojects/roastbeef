@@ -1223,13 +1223,14 @@ function SixPackInstrumentVariometer($rootScope, $scope, $state, $http, $interva
 
   // The same source as the attitude plate's strip (RB-HLR-ALT-200): the barometric
   // rate while the barometer is current, else the GPS rate; with neither the needle
-  // holds and the gauge is crossed out. The label names the source (RB-HLR-ALT-280)
+  // holds and the gauge is crossed out. The label names the source (RB-HLR-ALT-280).
+  // The needle stops at full scale: past it the dial reads the other way (RB-HLR-ALT-290)
   $scope.updateSituation = (situation) => {
     const shown = globalVerticalSpeed(situation);
     $scope.Variometer.valid = shown !== undefined;
     $scope.Variometer.source = shown?.source ?? "";
     if($scope.Variometer.valid) {
-      $scope.Variometer.varioDegree = shown.fpm / 2000 * 180 + "deg";
+      $scope.Variometer.varioDegree = Math.max(-2000, Math.min(2000, shown.fpm)) / 2000 * 180 + "deg";
     }
   };
   if(window.situation !== undefined) {

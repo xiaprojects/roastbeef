@@ -416,6 +416,21 @@ could not tell which was shown (#259). The label stays in level flight, where th
 no digits. The altitude trend vectors (RB-HLR-ALT-210, -230) take the same rate and have no
 label of their own; the G5 Viewer, a comparison page, has none either.
 
+### RB-HLR-ALT-290 — The vertical speed indications stop at full scale
+
+**The system shall show a vertical speed beyond ±2000 ft/min at the full scale mark of its
+own side, on the attitude plate's strip and on the variometer gauge.**
+
+- **Parent:** none
+- **Source:** FHA-VSI-1; `web/RB-01/plates/js/SixPackInstruments.js`
+  `SixPackInstrumentVariometer()`, `updateVariometer()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the dial of the gauge is a full circle with ±2000 at the bottom, so a needle that
+goes on past it reads as the opposite: until #269 a climb of 3000 ft/min was drawn at 1000
+down. The digits of the strip keep the real value; the gauge has none.
+
 ## Altitude trend
 
 ### RB-HLR-ALT-210 — The altitude trend vector points at the altitude six seconds ahead
