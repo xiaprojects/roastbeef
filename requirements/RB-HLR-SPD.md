@@ -244,6 +244,26 @@ indicated airspeed failed for the lack of a fix.**
 limit (RB-HLR-SIT-070, 3 s) and its open finding (RB-HLR-SIT-080). The top bar's slot
 has no failure marking; not specified, for the review.
 
+### RB-HLR-SPD-270 — The speed gauge needle matches the dial scale and stops at its ends
+
+**The system shall position the speed gauge needle at the angle corresponding to the
+displayed speed on the dial's configured range and sweep, held at the start angle below
+the minimum speed and at the end angle at or above the maximum speed, while keeping the
+real speed in the numeric readout.**
+
+- **Parent:** none
+- **Source:** FHA-SPD-3, FHA-SPD-4; `web/RB-01/plates/js/SixPackInstruments.js`
+  `SixPackInstrumentSpeed()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the gauge dial is configured per aircraft with a speed range and an angular sweep.
+Until #276 the needle multiplied by speed-per-degree instead of dividing, which was hidden
+on the shipped 50–400 over 350° dial (ratio 1) but pointed at the wrong mark on any other
+ratio, and had no upper stop past the maximum speed. The upper stop is taken at the end of
+the scale (`maxSpeed` at `endSpeedDegree`), because the last printed tick number can be
+lower than `maxSpeed`.
+
 ## Speed trend
 
 ### RB-HLR-SPD-240 — The speed trend vector points at the speed six seconds ahead

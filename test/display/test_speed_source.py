@@ -182,6 +182,77 @@ def check_top_bar_label(res, d, unit, pilot):
               "top bar speed IAS in %s" % unit, t)
 
 
+def needle_deg(d):
+    """The speed needle's angle on the dial's scale (the needle picture points left at 0)."""
+    return d.page.eval(
+        "(function(){var n = document.querySelector(%r);"
+        " return n ? parseFloat(n.style.transform.replace('rotate(', '')) - 90 : null;})()"
+        % (GAUGE + " .speed-fi_needle")
+    )
+
+
+# The speed gauge needle must point at the value on the dial's own scale for any
+# configured range and sweep, and stop at minSpeed and maxSpeed (#276).
+# Covers: RB-HLR-SPD-270
+def check_gauge_needle(res, d):
+    saved = d.page.eval("JSON.stringify(window.aircraftData)")
+    mult = d.page.eval("window.aircraftData.units.speedConversionFromKmh.multiply")
+    seq = 30
+
+    def to_kt(pilot_speed):
+        kt = round(pilot_speed / (KT_TO_KMH * mult), 1)
+        return kt, kt * KT_TO_KMH * mult
+
+    def load_dial(min_s, max_s, start_deg, end_deg):
+        d.show("hsi", "#hsi")
+        d.page.eval(
+            "(function(){"
+            " var g = Object.assign({}, window.aircraftData.GPSGroundSpeed, {"
+            "   minSpeed: %r, maxSpeed: %r, startSpeedDegree: %r, endSpeedDegree: %r,"
+            "   raw: -1"
+            " });"
+            " window.aircraftData = Object.assign({}, window.aircraftData, {GPSGroundSpeed: g});"
+            "})()" % (min_s, max_s, start_deg, end_deg)
+        )
+        d.show("speed", GAUGE + " .speed-label")
+
+    try:
+        dials = [
+            ("0-200 over 330 deg", 0, 200, 0, 330, [0, 50, 100, 150, 200, 260]),
+            ("40-240 over 300 deg", 40, 240, 20, 320, [20, 40, 140, 240, 300]),
+            ("shipped 50-400 over 350 deg", 50, 400, 0, 350, [30, 50, 150, 250, 400, 450]),
+        ]
+        for name, min_s, max_s, start_deg, end_deg, speeds in dials:
+            load_dial(min_s, max_s, start_deg, end_deg)
+            for v in speeds:
+                seq += 1
+                kt, actual = to_kt(v)
+                d.fly(frames=4, interval=0.25, **frame(seq, gs=kt, ias=kt))
+                published(d, seq)
+                d.page.pump(0.3)
+                clamped = max(min_s, min(max_s, actual))
+                want = start_deg + (clamped - min_s) * (end_deg - start_deg) / (max_s - min_s)
+                got = needle_deg(d)
+                digits = text(d, GAUGE + " .speed-value").strip()
+                res.check(
+                    got is not None and abs(got - want) < 0.5 and digits == str(int(actual)),
+                    "%s at %d: needle %.1f deg, digits %d" % (name, v, want, int(actual)),
+                    "got=%.2f want=%.2f digits=%r" % (got if got is not None else -999, want, digits),
+                )
+
+        # Ground speed without a GPS fix is still marked failed on a custom dial
+        load_dial(0, 200, 0, 330)
+        seq += 1
+        kt, _ = to_kt(100)
+        d.fly(frames=4, interval=0.25, **frame(seq, gs=kt, ias=0, fix=0))
+        published(d, seq)
+        d.page.pump(0.3)
+        failed = d.page.eval("!!document.querySelector(%r)" % (GAUGE + " .attitude-fail"))
+        res.check(failed, "custom dial: GS with fix quality 0 marked failed", failed)
+    finally:
+        d.page.eval("window.aircraftData = %s;" % saved)
+
+
 def main():
     res = Result()
     with Display() as d:
@@ -190,6 +261,7 @@ def main():
         unit, pilot = pilot_unit(d)
         check_gauge_label(res, d, unit, pilot)
         check_gauge_arcs(res, d)
+        check_gauge_needle(res, d)
         check_tape_label(res, d, unit, pilot)
         check_no_fix(res, d)
         check_top_bar_label(res, d, unit, pilot)
