@@ -117,7 +117,7 @@ Decisions:
 - **The tilt comes from gravity, not from the AHRS** (the plan said AHRS). In the test the AHRS is 2 to 3° off just
   after a turn, with that gyro and no GPS speed; at a dip of 60° this is about 5° of heading.
 - **The position is needed** for the sign of the dip, which is what tells a mirrored chip. It comes from
-  `MagDip`, or from any GPS fix since the start. Within 10° of dip of the magnetic equator the sign is not used.
+  `MagDip`, or from the World Magnetic Model at any GPS fix since the start (#298). Within 10° of dip of the magnetic equator the sign is not used.
 - **The calibration is not touched.** The firmware also moves its horizontal centre to fit the points; here a wrong
   centre shows as deviation, or as a mismatch when it is large.
 - **An error common to all points** (a compass rose turned, the unit held 3° off each time) cannot be told from

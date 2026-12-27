@@ -241,7 +241,9 @@ func magSwingDip() (dip float64, ok bool) {
 		if !fix {
 			return 0, false
 		}
-		_, dip = common.GeomagneticDipole(float64(lat), float64(lng))
+		if _, dip, ok = localMagField(lat, lng); !ok {
+			return 0, false
+		}
 	}
 	if math.Abs(dip) < magSwingMinDip {
 		dip = 0

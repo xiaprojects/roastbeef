@@ -440,28 +440,3 @@ func HeadingFromMagQ(
 	last := NormalizeHeadingDeg(lastMagHeading)
 	return NormalizeHeadingDeg(last + smoothAlpha*HeadingDiffDeg(heading, last))
 }
-
-// Centred-dipole model of the geomagnetic field (IGRF-13 epoch 2020): the
-// dipole's north geomagnetic pole and the field at the geomagnetic equator.
-const (
-	dipolePoleLatDeg = 80.65
-	dipolePoleLonDeg = -72.68
-	dipoleEquatorUT  = 29.8
-)
-
-// GeomagneticDipole returns the magnitude in uT and the inclination in
-// degrees (positive down) of the earth's field at a position, from the
-// centred-dipole approximation.  Away from the magnetic anomalies it is
-// within about 5 degrees of dip and 10% of magnitude of the real field -
-// enough to reference an AHRS to when nothing better is configured.  Central
-// Italy: 46.2 uT / 62 deg against 46.5 uT / 59 deg measured.
-func GeomagneticDipole(latDeg, lonDeg float64) (fieldUT, dipDeg float64) {
-	const d = math.Pi / 180
-	// Geomagnetic latitude: the angle from the dipole equator.
-	sinLatM := math.Sin(latDeg*d)*math.Sin(dipolePoleLatDeg*d) +
-		math.Cos(latDeg*d)*math.Cos(dipolePoleLatDeg*d)*math.Cos((lonDeg-dipolePoleLonDeg)*d)
-	latM := math.Asin(math.Max(-1, math.Min(1, sinLatM)))
-	fieldUT = dipoleEquatorUT * math.Sqrt(1+3*sinLatM*sinLatM)
-	dipDeg = math.Atan(2*math.Tan(latM)) / d
-	return
-}

@@ -34,7 +34,7 @@
 	                                local field (-field, -dip) and held there
 	  -field uT -dip deg    local geomagnetic field magnitude and inclination;
 	                        default MagField/MagDip from -settings, else the
-	                        centred dipole at the flight's mean GPS position,
+	                        World Magnetic Model at the flight's mean position,
 	                        as kalmanField does
 	  -decl deg             declination, added to magnetic headings so they
 	                        compare with the GPS (true) track
@@ -108,6 +108,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/xiaprojects/goflying/ahrs"
 	"github.com/xiaprojects/roastbeef/common"
+	"github.com/xiaprojects/roastbeef/earthfield"
 )
 
 type row struct {
@@ -521,8 +522,8 @@ func main() {
 	cS := flag.String("c", "0.3081,-0.0117,1.0101", "accel calibration C")
 	dS := flag.String("d", "-6.4,0.5565,-0.5565", "gyro calibration D")
 	magMode := flag.String("mag", "pinned", "magnetometer use in the Kalman filter: none, free, pinned")
-	field := flag.Float64("field", 0, "local field magnitude, uT (0: MagField from -settings, else the dipole at the flight's position)")
-	dip := flag.Float64("dip", 0, "local field inclination, deg (positive down; 0: MagDip from -settings, else the dipole's)")
+	field := flag.Float64("field", 0, "local field magnitude, uT (0: MagField from -settings, else the World Magnetic Model at the flight's position)")
+	dip := flag.Float64("dip", 0, "local field inclination, deg (positive down; 0: MagDip from -settings, else the model's)")
 	decl := flag.Float64("decl", 3.5, "declination, deg east")
 	accelSign := flag.Float64("accelsign", -1, "with -provider=false: sign applied to accel for the Kalman filter")
 	magEnvS := flag.String("magenv", "", "override the logged mag calibration envelope: minX,maxX,minY,maxY,minZ,maxZ")
@@ -619,7 +620,7 @@ func main() {
 		os.Exit(1)
 	}
 	// The local field as kalmanField finds it: the settings, else the
-	// centred dipole at the GPS position (here the flight's mean).
+	// World Magnetic Model at the GPS position (here the flight's mean).
 	if !set["field"] && !set["dip"] {
 		if unit.MagField > 0 && unit.MagDip != 0 {
 			*field, *dip = unit.MagField, unit.MagDip
@@ -632,7 +633,12 @@ func main() {
 				}
 			}
 			if n > 0 {
-				*field, *dip = common.GeomagneticDipole(lat/float64(n), lon/float64(n))
+				f, err := earthfield.Default.Near(lat/float64(n), lon/float64(n), 0, time.Now())
+				if err != nil {
+					fmt.Fprintln(os.Stderr, err)
+					os.Exit(1)
+				}
+				*field, *dip = f.Total(), f.Inclination()
 			} else {
 				*field, *dip = 46.5, 59
 			}
