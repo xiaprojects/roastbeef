@@ -256,3 +256,112 @@ func TestCrossTrackNeverNegativeZero(t *testing.T) {
 		t.Fatalf("on the origin: cross-track %v, want 0 (the case above)", xtk)
 	}
 }
+
+const gprmbNoRoute = "$GPRMB,V,,,,,,,,,,,,V"
+
+// A $GPRMB with status V, or without a readable position, is not flown (#267): the pilot's
+// route stays, and RB never steers to 0N 0E in its place.
+func TestUnusableGPRMBIsNotFlown(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	bugFlightAutopilot()
+	for _, s := range []string{
+		gprmbNoRoute,
+		"$GPRMB,V,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V",
+		"$GPRMB,,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,,,,,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,,,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,,01117.8167,E,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,44xx.8501,N,01117.8167,E,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,44NaN,N,01117.8167,E,88.5,336.1,1.0,V",
+		"$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,99917.8167,E,88.5,336.1,1.0,V",
+	} {
+		// Without a route nothing is engaged
+		autopilot.waypointsData, autopilot.status = nil, AutopilotStatus{}
+		parseAndManageGPRMB(appendNmeaChecksum(s))
+		if autopilot.status.Active || autopilot.status.External || len(autopilot.waypointsData) != 0 {
+			t.Errorf("%s: engaged, %+v", s, autopilot.status)
+		}
+		// With one, it goes on being flown
+		autopilot.waypointsData = []Waypoint{{Lat: 43.0, Lon: 12.0, Status: WAYPOINT_STATUS_PAST, Cmt: "FROM"},
+			{Lat: 43.9, Lon: 12.1, Status: WAYPOINT_STATUS_TARGET, Cmt: "LIPE"}}
+		autopilot.start()
+		parseAndManageGPRMB(appendNmeaChecksum(s))
+		if autopilot.status.External || len(autopilot.waypointsData) != 2 || autopilot.waypointsData[1].Cmt != "LIPE" {
+			t.Errorf("%s: replaced the pilot's route with %+v", s, autopilot.waypointsData)
+		}
+		autopilot.autopilotStep(time.Now().Add(4 * time.Second)) // silent past the timeout
+		if g := autopilot.status.GPRMB; g.Status != GPRMB_STATUS_OK || math.Abs(float64(g.Lat)-43.9) > 0.001 {
+			t.Errorf("%s: RB steers to %.3f %.3f status %s, want LIPE at 43.9", s, g.Lat, g.Lon, g.Status)
+		}
+	}
+}
+
+// A live external source that turns to V counts as silent: its last valid solution stands
+// until the timeout, then the internal autopilot takes over its destination (#267).
+func TestExternalGPRMBTurnsToWarning(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	bugFlightAutopilot()
+	parseAndManageGPRMB("$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V*18")
+	last := autopilot.externalAt
+	parseAndManageGPRMB(appendNmeaChecksum(gprmbNoRoute))
+	autopilot.autopilotStep(last.Add(2 * time.Second))
+	if s := autopilot.status; !s.External || s.GPRMB.WaypointDest != "LIPE" {
+		t.Fatalf("2 s after the last A: External %t dest %q, want true LIPE", s.External, s.GPRMB.WaypointDest)
+	}
+	if externalSentenceBlocked(gprmbNoRoute) {
+		t.Error("the external source still steers, but its warning is kept from the outputs")
+	}
+	autopilot.autopilotStep(last.Add(AUTOPILOT_EXTERNAL_TIMEOUT + time.Millisecond))
+	if s := autopilot.status; s.External || !s.Active || s.GPRMB.WaypointDest != "LIPE" || s.GPRMB.Status != GPRMB_STATUS_OK {
+		t.Errorf("past the timeout: %+v, want RB direct to LIPE", s)
+	}
+}
+
+// While RB steers, the guidance of a navigator in warning is not forwarded: a coupled
+// autopilot would get V and A in turn (#267). Through the BLE input, which forwards like UDP.
+func TestWarningsAreNotMixedWithInternalGuidance(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	const (
+		apb = "$GPAPB,V,V,,,,,,,,,,,,"
+		vtg = "$GPVTG,1.0,T,1.0,M,100.0,N,185.2,K,A"
+	)
+	setup := func(active bool) {
+		bugFlightAutopilot()
+		autopilot.status, autopilot.externalWarningAt = AutopilotStatus{Active: active}, time.Time{}
+	}
+	forwarded := func(s string) bool {
+		s = appendNmeaChecksum(s)
+		bleRemoteWriteCommand(0, 0, []byte(s))
+		return isNmeaLoopBack(s, time.Now()) // sendNetFLARM remembers what it sends
+	}
+
+	setup(true)
+	if !forwarded(apb) {
+		t.Error("no $GPRMB in warning yet: $GPAPB must pass as before")
+	}
+	setup(true)
+	if forwarded(gprmbNoRoute) || forwarded(apb) {
+		t.Error("RB steers: the external warnings were forwarded among its own sentences")
+	}
+	if !forwarded(vtg) {
+		t.Error("$GPVTG is not guidance, it must pass")
+	}
+	if !forwarded("$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V") || !autopilot.status.External {
+		t.Error("the navigator is valid again: it must be forwarded and engage")
+	}
+	setup(false)
+	if !forwarded(gprmbNoRoute) {
+		t.Error("RB does not steer: the warning must pass as before")
+	}
+	globalSettings.Autopilot_Enabled = false
+	autopilot.status.Active = true
+	if externalSentenceBlocked(gprmbNoRoute) {
+		t.Error("internal autopilot disabled: nothing to mix with, the warning must pass")
+	}
+}

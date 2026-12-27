@@ -162,6 +162,9 @@ type AutopilotStratuxPlugin struct {
 	legOriginValid bool
 	// When the last external $GPRMB arrived, under waypointsDataMutex.
 	externalAt time.Time
+	// When the last external $GPRMB that cannot be flown arrived (status V, or
+	// no position), under waypointsDataMutex: externalSentenceBlocked.
+	externalWarningAt time.Time
 	// The waypoint list came from an external $GPRMB, so each Cmt is a
 	// waypoint ID the external device sent (SANSEPOLCRO): after a take-over
 	// the internal sentences name the waypoints with it instead of 001/002.

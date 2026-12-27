@@ -590,11 +590,12 @@ func bleRemoteWriteCommand(client bluetooth.Connection, offset int, value []byte
 			if isNmeaLoopBack(nmeaSentence, time.Now()) {
 			} else {
 				log.Printf("BLE client %d: received %s", client, nmeaSentence)
-				// TODO: correctly dispatch the message
-				defer sendNetFLARM(nmeaSentence, time.Second, 0)
-
 				if strings.HasPrefix(nmeaSentence, "$GPRMB") {
 					parseAndManageGPRMB(nmeaSentence)
+				}
+				// TODO: correctly dispatch the message
+				if !externalSentenceBlocked(nmeaSentence) {
+					defer sendNetFLARM(nmeaSentence, time.Second, 0)
 				}
 				if strings.HasPrefix(nmeaSentence, "$PGRMC") && len(radio.radioData) > 0 {
 					// TODO: multi radio...
