@@ -7,8 +7,9 @@ installed software version on the OTA page is **done** (item 1).
 ## How it works today
 
 1. The OTA page (`/RB-01/#/ota`) asks `GET /updates/available`. The daemon reads
-   `/boot/firmware/rb/rb-cloud.json` (`device_id`, `base_url`, `authorization`), asks RB-Cloud
-   for the component list, and compares each `version` with `/opt/stratux/<component>.version`
+   `/boot/firmware/rb/rb-cloud.json` (`device_id`, `base_url`, `authorization`, and the optional
+   `model`, see [ota-model-url.md](ota-model-url.md)), asks RB-Cloud for the component list of
+   that model, and compares each `version` with `/opt/stratux/<component>.version`
    (`main/ota.go`).
 2. `INSTALL` / `UPDATE` posts the row to `POST /updates/install`. `ApplyUpdate` starts, with
    `nohup` in the background, `/opt/stratux/bin/update_script.sh <url> "systemctl stop stratux"
