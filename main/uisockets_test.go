@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -300,5 +301,96 @@ func TestTimersRequestMatchesTheSocket(t *testing.T) {
 	withTimers(t)
 	if got, want := strings.TrimSpace(timersRequest("GET", "/timers", "").Body.String()), string(timersListJSON()); got != want {
 		t.Errorf("GET /timers %s, socket %s", got, want)
+	}
+}
+
+// Each of the six stream WebSockets must release its handler when the client closes,
+// while keeping idle open connections alive and continuing to broadcast to them (#290).
+func TestStreamSocketsReleaseOnClose(t *testing.T) {
+	const closedClients = 20
+	streams := []struct {
+		name    string
+		handler func(*websocket.Conn)
+		update  **uibroadcaster
+	}{
+		{"/alerts", handleAlertsWS, &alertUpdate},
+		{"/keypad", handleKeypadWS, &keypadUpdate},
+		{"/autopilot", handleAutopilotWS, &autopilotUpdate},
+		{"/radioStatus", handleRadioWS, &radioUpdate},
+		{"/ems", handleEMSWS, &emsUpdate},
+		{"/bridge/float/ws", handleBridgeFloatWS, &bridgeFloatUpdate},
+	}
+
+	waitFor := func(d time.Duration, cond func() bool) bool {
+		for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if cond() {
+				return true
+			}
+		}
+		return cond()
+	}
+
+	for _, c := range streams {
+		c := c
+		saved := *c.update
+		t.Cleanup(func() { *c.update = saved })
+		*c.update = NewUIBroadcaster()
+
+		var running atomic.Int32
+		server := httptest.NewServer(websocket.Server{Handler: func(conn *websocket.Conn) {
+			running.Add(1)
+			defer running.Add(-1)
+			c.handler(conn)
+		}})
+		t.Cleanup(server.Close)
+		wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
+
+		// One open client that never sends anything
+		keeper, err := websocket.Dial(wsURL, "", "http://localhost/")
+		if err != nil {
+			t.Fatalf("%s: dial keeper: %v", c.name, err)
+		}
+		t.Cleanup(func() { keeper.Close() })
+		if !waitFor(2*time.Second, func() bool { return running.Load() == 1 && (*c.update).HasSockets() }) {
+			t.Fatalf("%s: keeper did not subscribe", c.name)
+		}
+
+		// Connect and close 20 clients
+		for i := 0; i < closedClients; i++ {
+			conn, err := websocket.Dial(wsURL, "", "http://localhost/")
+			if err != nil {
+				t.Fatalf("%s: dial %d: %v", c.name, i, err)
+			}
+			conn.Close()
+		}
+
+		// Broadcasts drop closed sockets and must still reach the open client
+		(*c.update).Send([]byte(`{"seq":1}`))
+		var msg map[string]int
+		receiveJSON(t, keeper, &msg)
+		if msg["seq"] != 1 {
+			t.Fatalf("%s: keeper got %v, want seq 1", c.name, msg)
+		}
+
+		if !waitFor(3*time.Second, func() bool { return running.Load() == 1 }) {
+			t.Errorf("%s: %d handlers still run 3 s after %d clients closed (want only the 1 open keeper)",
+				c.name, running.Load(), closedClients)
+		}
+
+		// Idle open connection stays open with nothing sent by the client and still receives broadcasts
+		time.Sleep(200 * time.Millisecond)
+		if got := running.Load(); got != 1 {
+			t.Errorf("%s: idle open client did not stay open: %d handlers running, want 1", c.name, got)
+		}
+		(*c.update).Send([]byte(`{"seq":2}`))
+		receiveJSON(t, keeper, &msg)
+		if msg["seq"] != 2 {
+			t.Fatalf("%s: keeper after idle got %v, want seq 2", c.name, msg)
+		}
+
+		keeper.Close()
+		if !waitFor(3*time.Second, func() bool { return running.Load() == 0 }) {
+			t.Errorf("%s: %d handlers still run 3 s after keeper closed", c.name, running.Load())
+		}
 	}
 }
