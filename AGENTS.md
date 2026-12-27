@@ -120,7 +120,9 @@ Notes:
   `docs/tech-debt/terrain-alerts.md`, no `Covers:` tags yet), `wx_test.go` (the METAR/TAF proxy
   `GET /wx/*` against a fake provider: parameter checks, cache, rate limit, offline; WX-nnn ids
   from `docs/tech-debt/metar-taf.md`; the decoder is JavaScript, checked by
-  `test/display/test_weather_addon.py` and `node test/display/wxcrosscheck.js`). The sensor loops run on real tickers, each in a child process (`inChild`), in
+  `test/display/test_weather_addon.py` and `node test/display/wxcrosscheck.js`), `ota_test.go`
+  (the OTA requests against a fake RB-Cloud: the product model in the URLs, its default, a
+  refused model, server errors; `docs/tech-debt/ota-model-url.md`). The sensor loops run on real tickers, each in a child process (`inChild`), in
   parallel, so `go test ./main/` takes ~15 s. A known, undecided hazard is a test that
   measures it and `t.Skip`s with the numbers, so `go test -v ./main/` lists them. They are
   written requirements-style (one behaviour per test, robustness cases documented) — see
