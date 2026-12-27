@@ -601,23 +601,35 @@ func (dev *BMX160) readSensors() {
 	for {
 		select {
 		case t = <-clock.C: // Read accel/gyro data:
+			var err error
 			for p, reg := range acRegMap {
-				*p, gaError = dev.i2cRead2(reg)
-				if gaError != nil {
-					log.Println("BMX160 Warning: error reading gyro/accel")
+				if *p, err = dev.i2cRead2(reg); err != nil {
+					break // the cycle is lost: do not wait for the other registers
 				}
 			}
+			if (err != nil) != (gaError != nil) {
+				if err != nil {
+					log.Printf("BMX160 Warning: error reading gyro/accel: %s", err)
+				} else {
+					log.Println("BMX160: reading gyro/accel again")
+				}
+			}
+			gaError = err
 
 			curdata = makeData()
-			// Update accumulated values and increment count of gyro/accel readings
-			avg1 += float64(g1)
-			avg2 += float64(g2)
-			avg3 += float64(g3)
-			ava1 += float64(a1)
-			ava2 += float64(a2)
-			ava3 += float64(a3)
-			avtmp += float64(tmp)
-			n++
+			// Update accumulated values and increment count of gyro/accel readings.
+			// A failed read gives 0, not a measurement: with no good cycle since the
+			// last Read, makeAvgData reports an error instead of 0 g (RB-HLR-ATT-380)
+			if gaError == nil {
+				avg1 += float64(g1)
+				avg2 += float64(g2)
+				avg3 += float64(g3)
+				ava1 += float64(a1)
+				ava2 += float64(a2)
+				ava3 += float64(a3)
+				avtmp += float64(tmp)
+				n++
+			}
 			select {
 			case cBuf <- curdata: // We update the buffer every time we read a new value.
 			default: // If buffer is full, remove oldest value and put in newest.
