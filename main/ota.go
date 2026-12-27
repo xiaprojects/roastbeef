@@ -41,6 +41,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -77,6 +78,31 @@ type Config struct {
 	DeviceID      string `json:"device_id"`
 	BaseURL       string `json:"base_url"`
 	Authorization string `json:"authorization"`
+	Model         string `json:"model"` // the RB product, for the OTA packages: otaDefaultModel if missing
+}
+
+// RB-Cloud keeps the packages of each model apart and has no default: the unit must say
+// what it is (docs/tech-debt/ota-model-url.md)
+const otaDefaultModel = "RB-01"
+
+// What RB-Cloud accepts as a model, case-sensitive. The model also goes into the shell
+// command of ApplyUpdate, so nothing else may pass
+var otaModelPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
+
+// Replaced by the tests
+var otaConfigPath = rbCloudConfigPath
+
+// updatesURL is where the packages for this unit's model are, without the query
+func (config *Config) updatesURL() string {
+	return fmt.Sprintf("%s/updates/%s/%s", config.BaseURL, config.DeviceID, config.Model)
+}
+
+func (config *Config) updatesListURL() string {
+	return fmt.Sprintf("%s?Authorization=%s", config.updatesURL(), config.Authorization)
+}
+
+func (config *Config) updatesDownloadURL(file string) string {
+	return fmt.Sprintf("%s/%s/download?Authorization=%s", config.updatesURL(), file, config.Authorization)
 }
 
 // 1. FetchAvailableUpdates retrieves available updates from the remote API
@@ -86,10 +112,7 @@ func (otaInstance *OTAStratuxPlugin) FetchAvailableUpdates() ([]UpdateInfo, erro
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 
-	url := fmt.Sprintf("%s/updates/%s?Authorization=%s",
-		config.BaseURL, config.DeviceID, config.Authorization)
-
-	resp, err := http.Get(url)
+	resp, err := http.Get(config.updatesListURL())
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch updates: %w", err)
 	}
@@ -135,7 +158,7 @@ func (otaInstance *OTAStratuxPlugin) GetCurrentVersion(component string) (int, e
 
 // loadConfig reads the configuration from rb-cloud.json
 func (otaInstance *OTAStratuxPlugin) loadConfig() (*Config, error) {
-	configPath := "/boot/firmware/rb/rb-cloud.json"
+	configPath := otaConfigPath
 
 	data, err := ioutil.ReadFile(configPath)
 	if err != nil {
@@ -145,6 +168,13 @@ func (otaInstance *OTAStratuxPlugin) loadConfig() (*Config, error) {
 	var config Config
 	if err := json.Unmarshal(data, &config); err != nil {
 		return nil, fmt.Errorf("failed to parse config JSON: %w", err)
+	}
+	config.Model = strings.TrimSpace(config.Model)
+	if config.Model == "" {
+		config.Model = otaDefaultModel
+	}
+	if !otaModelPattern.MatchString(config.Model) {
+		return nil, fmt.Errorf("invalid model %q in %s", config.Model, configPath)
 	}
 
 	return &config, nil
@@ -178,7 +208,7 @@ func (otaInstance *OTAStratuxPlugin) ApplyUpdate(update UpdateInfo) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
-	fileURL := fmt.Sprintf("%s/updates/%s/%s/download?Authorization=%s", config.BaseURL, config.DeviceID, update.File, config.Authorization)
+	fileURL := config.updatesDownloadURL(update.File)
 
 	// Build the full nohup command as a single string
 	updateCmd := fmt.Sprintf(`/opt/stratux/bin/update_script.sh "%s" "systemctl stop stratux" "systemctl start stratux" "%s"`,
