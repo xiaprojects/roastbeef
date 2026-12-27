@@ -3,6 +3,7 @@
 A magenta bar growing from a zero line at mid strip, up for a climb and down for
 a sink, full scale at the same +/-2000 fpm as the variometer gauge, with the
 digits riding the tip of the bar and blanked near zero the way a PFD blanks them.
+The needle of the round gauge stops at full scale like the bar.
 
 Measured on the rendered rectangles rather than on the bound style, so the test
 covers the CSS as well as the arithmetic: the bar has to end up on the right side
@@ -127,6 +128,21 @@ def check_source_label(d, res, plate, ready):
     res.check(s["label"] == "BARO", "%s, it runs again: BARO" % plate, s)
 
 
+# Past full scale the round gauge's needle must not go on into the other half of the dial,
+# where +3000 fpm would read as -1000 (#269)
+# Covers: RB-HLR-ALT-290
+def check_needle_stops(d, res):
+    d.show("variometer", "[ui-view] .variometer")
+    for i, (fpm, want) in enumerate(((0, 0), (1000, 90), (-1000, -90), (2000, 180), (-2000, -180),
+                                     (2500, 180), (3000, 180), (-3000, -180), (6000, 180))):
+        s = frame(d, 140 + i, BaroSourceType=1, BaroVerticalSpeed=float(fpm))
+        res.check(abs(s["needle"] - want) < 0.1 and s["label"] == "BARO" and not s["failed"],
+                  "the gauge at %+d fpm: the needle at %+d degrees" % (fpm, want), s)
+    # The GPS rate, 50 ft/s = 3000 fpm, takes the same stop
+    s = frame(d, 150, BaroSourceType=0, GPSVerticalSpeed=50.0)
+    res.check(abs(s["needle"] - 180) < 0.1 and s["label"] == "GPS", "and with the GPS rate", s)
+
+
 # In level flight the strip has no digits: the label must still say where the zero comes from
 # Covers: RB-HLR-ALT-280
 def check_label_when_level(d, res):
@@ -236,6 +252,7 @@ def main():
 
         check_source_label(d, res, "attitude", ".attitude-vsi")
         check_source_label(d, res, "variometer", "[ui-view] .variometer")
+        check_needle_stops(d, res)
         check_label_when_level(d, res)
         check_label_place(d, res)
 
