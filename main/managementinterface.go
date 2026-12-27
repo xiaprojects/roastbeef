@@ -1131,8 +1131,10 @@ func handlePlaybackWS(conn *websocket.Conn) {
  *
  *
  */
+// GET /updates/remote?model=RB-11: the packages RB-Cloud has for a model, by default this unit's.
+// Nothing is compared with what is installed: Installed means nothing here
 func handleUpdatesRemoteGetRequest(w http.ResponseWriter, r *http.Request) {
-	updates, err := ota.FetchAvailableUpdates()
+	updates, err := ota.FetchAvailableUpdates(r.URL.Query().Get("model"))
 	if err != nil {
 		fmt.Fprintf(w, "[]\n")
 		log.Printf("%s", err)

@@ -105,11 +105,18 @@ func (config *Config) updatesDownloadURL(file string) string {
 	return fmt.Sprintf("%s/%s/download?Authorization=%s", config.updatesURL(), file, config.Authorization)
 }
 
-// 1. FetchAvailableUpdates retrieves available updates from the remote API
-func (otaInstance *OTAStratuxPlugin) FetchAvailableUpdates() ([]UpdateInfo, error) {
+// 1. FetchAvailableUpdates retrieves available updates from the remote API: the packages of
+// this unit, or with a model those of another product, as an RB-11 connected to it
+func (otaInstance *OTAStratuxPlugin) FetchAvailableUpdates(model string) ([]UpdateInfo, error) {
 	config, err := otaInstance.loadConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to load config: %w", err)
+	}
+	if model != "" {
+		if !otaModelPattern.MatchString(model) {
+			return nil, fmt.Errorf("invalid model %q in the request", model)
+		}
+		config.Model = model
 	}
 
 	resp, err := http.Get(config.updatesListURL())
@@ -182,7 +189,7 @@ func (otaInstance *OTAStratuxPlugin) loadConfig() (*Config, error) {
 
 // 3. GetAvailableUpdates fetches remote updates and compares with local versions
 func (otaInstance *OTAStratuxPlugin) GetAvailableUpdates() ([]UpdateInfo, error) {
-	remoteUpdates, err := otaInstance.FetchAvailableUpdates()
+	remoteUpdates, err := otaInstance.FetchAvailableUpdates("")
 	if err != nil {
 		return nil, err
 	}

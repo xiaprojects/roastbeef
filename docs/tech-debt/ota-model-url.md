@@ -27,6 +27,11 @@ Packages are split by product model, and the model is a required URL segment:
 - A model the server would not accept is refused before any request, with `invalid model` in the
   log. The value also goes into the shell command that starts the download.
 - `POST /cloud/config` keeps the field, as every key it does not know.
+- `GET /updates/remote?model=RB-11` lists the packages of another model, with the unit's own token.
+  The OTA page (`js/ota.js`) shows them in the *RB-11 Remote Sensor Updates* section. It is a list
+  only: the version running on the device is not known, and `POST /updates/install` always uses the
+  unit's own model. Installing on the device is the next step
+  ([usb-firmware-update.md](usb-firmware-update.md), roadmap A).
 
 ## Order of the release
 

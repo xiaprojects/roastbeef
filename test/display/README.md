@@ -100,7 +100,7 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_keypad_heading.py` | The heading plate: TAP cycles the source GPS > GYRO > MAG as the centre touch zone, PREV / NEXT inert |
 | `test_keypad_magnetometer.py` | The magnetometer addon (added to `/addons`): seven stops, RESET last but one and armed by a first TAP, deleted by a second; CONFIG opens and closes; on the glass |
 | `test_keypad_charts.py` | Charts: the chart list as an adjust stop (one reload per change, no Chart.js canvas error), KML, GPX, CSV through their buttons |
-| `test_keypad_ota.py` | OTA: each addon row is a stop and TAP opens it; INSTALL and UPDATE are not stops |
+| `test_keypad_ota.py` | OTA: each addon row is a stop and TAP opens it; INSTALL and UPDATE are not stops; the RB-11 section lists the packages of `/updates/remote?model=RB-11`, newest first, with no action |
 | `test_keypad_settings.py` | The settings addon: text, digits, arrows and Enter typed into its fields stay there and reach no keypad listener |
 | `test_keypad_airfields.py` | Airfields, written against the old model and kept through the move onto the helper: rows walked in order, TAP sets a direct-to the lit row and opens the HSI as a touch does; on the helper no direct-to on entry and the sort toggle first |
 | `test_keypad_autopilot.py` | The autopilot on the helper: stops HSI, HOME, the plan's waypoints, the airfields, nothing else; TAP on the HSI turns the approach direction 1 degree a click until the next TAP; TAP on HOME or a row flies direct to it, as a touch does, and the knob lands on the HSI |

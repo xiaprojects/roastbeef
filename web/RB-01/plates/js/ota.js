@@ -33,6 +33,8 @@
 angular.module('appControllers').controller('OtaCtrl', OtaCtrl);
 
 var URL_OTA_REMOTE_GET = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/available";
+// The packages RB-Cloud has for the product ?model=, not compared with what is installed
+var URL_OTA_MODEL_GET = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/remote?model=";
 var URL_OTA_REMOTE_POST = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/install";
 
 
@@ -90,6 +92,18 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.updateAvailable = false;
         }
 
+    });
+
+    // The remote sensors connected to this RB-01 have their own packages on RB-Cloud. Only the
+    // list for now: the version a device runs is not known here and nothing is installed on it
+    // (docs/tech-debt/usb-firmware-update.md, roadmap A)
+    $scope.remoteModel = "RB-11";
+    $scope.remoteUpdates = [];
+    $scope.remoteUpdatesLoading = true;
+    $http.get(URL_OTA_MODEL_GET + encodeURIComponent($scope.remoteModel)).then(function (response) {
+        $scope.remoteUpdates = angular.fromJson(response.data) || [];
+    }).finally(function () {
+        $scope.remoteUpdatesLoading = false;
     });
 
     // No install while moving: above 10 km/h GPS ground speed the INSTALL and UPDATE buttons

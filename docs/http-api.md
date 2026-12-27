@@ -240,6 +240,19 @@ Zeroes the pitot airspeed sensor: averages 2 s of differential pressure into the
 
 ### OTA Update
 
+#### `GET /updates/available`
+The RB-Cloud packages for this unit's model, as an array: `component`, `version`, `file`, `md5sum`, `size`, and `installed`, the version on this unit (`-1` when missing). `[]` also when RB-Cloud cannot be reached or refuses; the reason is in the daemon log.
+
+#### `GET /updates/remote?model=RB-11`
+The packages RB-Cloud has for another product, such as a remote sensor connected to this unit. Without `model`, those of this unit. The same array, but nothing is compared with what is installed: ignore `installed`. A model is letters, digits, `-` and `_`, at most 32 characters, case-sensitive; any other gives `[]`, as every error does.
+
+```sh
+curl 'http://192.168.10.1/updates/remote?model=RB-11'
+```
+
+#### `POST /updates/install`
+Installs one row of `/updates/available` on this unit, in the background. Never for a package of another model.
+
 #### `POST /updateUpload`
 Upload a `.deb` OTA update package directly via HTTP POST (multipart form).
 

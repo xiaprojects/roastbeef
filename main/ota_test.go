@@ -54,7 +54,7 @@ func TestOTAListWithoutAModelIsRB01(t *testing.T) {
 		*requests = nil
 		config["device_id"], config["base_url"], config["authorization"] = "I-TEST", server.URL+"/api", "TOKEN"
 		withOTAConfig(t, config)
-		updates, err := ota.FetchAvailableUpdates()
+		updates, err := ota.FetchAvailableUpdates("")
 		if err != nil || len(updates) != 1 || updates[0].File != "cloud-3-20261112" || updates[0].Version != 3 {
 			t.Errorf("%s: %+v, %v", name, updates, err)
 		}
@@ -68,7 +68,7 @@ func TestOTAListWithoutAModelIsRB01(t *testing.T) {
 func TestOTAListSendsTheConfiguredModel(t *testing.T) {
 	server, requests := otaServer(t)
 	withOTAConfig(t, map[string]string{"device_id": "I-TEST", "base_url": server.URL + "/api", "authorization": "TOKEN", "model": "RB-03"})
-	updates, err := ota.FetchAvailableUpdates()
+	updates, err := ota.FetchAvailableUpdates("")
 	if err != nil || len(updates) != 0 {
 		t.Errorf("%+v, %v", updates, err)
 	}
@@ -97,7 +97,7 @@ func TestOTARefusesAnInvalidModel(t *testing.T) {
 	server, requests := otaServer(t)
 	for _, model := range []string{"RB 01", "RB/01", "../RB-01", "RB-01?x=", `RB-01";id;"`, "$(id)", "RB-01'", "RB-01\nX", strings.Repeat("R", 33)} {
 		withOTAConfig(t, map[string]string{"device_id": "I-TEST", "base_url": server.URL + "/api", "authorization": "TOKEN", "model": model})
-		if _, err := ota.FetchAvailableUpdates(); err == nil || !strings.Contains(err.Error(), "invalid model") {
+		if _, err := ota.FetchAvailableUpdates(""); err == nil || !strings.Contains(err.Error(), "invalid model") {
 			t.Errorf("%q: list: %v", model, err)
 		}
 		if err := ota.ApplyUpdate(UpdateInfo{Component: "test", File: "test-1-20260101"}); err == nil || !strings.Contains(err.Error(), "invalid model") {
@@ -108,7 +108,7 @@ func TestOTARefusesAnInvalidModel(t *testing.T) {
 		t.Errorf("requests with an invalid model: %v", *requests)
 	}
 	withOTAConfig(t, map[string]string{"device_id": "I-TEST", "base_url": server.URL + "/api", "authorization": "TOKEN", "model": strings.Repeat("R", 32)})
-	if _, err := ota.FetchAvailableUpdates(); err != nil {
+	if _, err := ota.FetchAvailableUpdates(""); err != nil {
 		t.Errorf("32 characters: %v", err)
 	}
 }
@@ -150,5 +150,51 @@ func TestCloudConfigKeepsTheModel(t *testing.T) {
 	config, err := ota.loadConfig()
 	if err != nil || config.DeviceID != "I-NEW" || config.Model != "RB-03" {
 		t.Errorf("%+v, %v", config, err)
+	}
+}
+
+// GET /updates/remote?model=RB-11 lists the packages of a device connected to this unit; without
+// a model, those of the unit. The unit's own list and install do not change.
+func TestOTARemoteListOfAnotherModel(t *testing.T) {
+	var requests []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.URL.RequestURI())
+		if strings.HasSuffix(r.URL.Path, "/RB-11") {
+			w.Write([]byte(`[{"version":7,"component":"firmware","file":"firmware-7-20261220","md5sum":"ab","size":1700000}]`))
+		} else {
+			w.Write([]byte(`[{"version":3,"component":"cloud","file":"cloud-3-20261112","md5sum":"2c2e","size":4396}]`))
+		}
+	}))
+	defer server.Close()
+	withOTAConfig(t, map[string]string{"device_id": "I-TEST", "base_url": server.URL + "/api", "authorization": "TOKEN"})
+	get := func(handler http.HandlerFunc, target string) string {
+		recorder := httptest.NewRecorder()
+		handler(recorder, httptest.NewRequest("GET", target, nil))
+		return strings.TrimSpace(recorder.Body.String())
+	}
+	for _, c := range []struct {
+		handler             http.HandlerFunc
+		target, model, file string
+	}{
+		{handleUpdatesRemoteGetRequest, "/updates/remote?model=RB-11", "RB-11", "firmware-7-20261220"},
+		{handleUpdatesRemoteGetRequest, "/updates/remote", "RB-01", "cloud-3-20261112"},
+		{handleUpdatesAvailableGetRequest, "/updates/available", "RB-01", "cloud-3-20261112"},
+	} {
+		requests = nil
+		if got := get(c.handler, c.target); !strings.Contains(got, `"file":"`+c.file+`"`) {
+			t.Errorf("%s: %s", c.target, got)
+		}
+		if want := "/api/updates/I-TEST/" + c.model + "?Authorization=TOKEN"; len(requests) != 1 || requests[0] != want {
+			t.Errorf("%s: requested %v, want %s", c.target, requests, want)
+		}
+	}
+	requests = nil
+	for _, model := range []string{"..%2FRB-11", "RB%2011", "RB-11%3Fx=", strings.Repeat("R", 33)} {
+		if got := get(handleUpdatesRemoteGetRequest, "/updates/remote?model="+model); got != "[]" {
+			t.Errorf("%s: %s", model, got)
+		}
+	}
+	if len(requests) != 0 {
+		t.Errorf("requests with an invalid model: %v", requests)
 	}
 }

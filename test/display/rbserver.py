@@ -266,7 +266,8 @@ class FakeStratux:
                 "Points": [{"Name": n, "Taken": False, "Pitch": 0, "Roll": 0, "Turn": 0}
                            for n in ("north", "east", "south", "west")]},
             "/magnetometer": {}, "/checklist/default/status": {},
-            "/updates/available": [],   # ota.js:67 does db.forEach - must be an array
+            "/updates/available": [],   # ota.js does db.forEach - must be an array
+            "/updates/remote": [],      # ?model=RB-11, the same page
             "/tiles/tilesets": [],
             # The daemon serves /playback from Go, but web/playback/ is also a real
             # directory - without this entry the static handler wins and the UI

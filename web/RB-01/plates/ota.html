@@ -111,3 +111,52 @@
         </div>
     </div>
 </div>
+<!-- The space below lets the last rows scroll up into the round 480x480 glass -->
+<div class="col-xs-12" style="overflow: hidden;padding-bottom: 30cqmin;">
+    <div class="panel-group">
+        <div class="panel panel-default" id="otaRemoteUpdates">
+            <div class="panel-heading" style="text-align: center;">
+                {{remoteModel}} Remote Sensor Updates
+            </div>
+            <div class="panel-body text-center" style="overflow:hidden;padding:0px;">
+                <div id="otaRemoteEmpty" ng-show="remoteUpdates.length == 0" style="padding:4px;font-size: 4cqmin;">
+                    <span ng-show="remoteUpdatesLoading">Looking for updates...</span>
+                    <span ng-hide="remoteUpdatesLoading">No updates found. An internet connection is needed to look for them.</span>
+                </div>
+                <table ng-show="remoteUpdates.length > 0" style="width:100%;margin: 0px;padding:0px;">
+                    <tr
+                        style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            Component
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            Version
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            Package
+                        </td>
+                    </tr>
+                    <tr ng-repeat="update in remoteUpdates | orderBy:['component', '-version', '-file']"
+                        class="otaRemoteUpdate"
+                        style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            {{update.component}}
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            {{update.version}}
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            {{update.file}}
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
