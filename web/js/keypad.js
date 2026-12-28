@@ -135,6 +135,7 @@ function KeypadService($scope,$state, settings) {
             console.log(msg);
             var k = JSON.parse(msg.data);
             if(k.key=="")return;
+            if(k.targetId)return; // for one RB-01 display: this page is never one
             switch (k.status) {
                 case 0: // KeyRelease
                     // Key has being relesed

@@ -1579,10 +1579,11 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         }
     };
 
-    // ---- Display: the attitude indicator's colours on this display, from a
-    // template or by hand (ATTITUDE_COLOR_TEMPLATES in js/global.js). Saving
-    // repaints every attitude ball at once; a colour edited by hand makes it
-    // "custom".
+    // ---- Display: this display's name (services/servicedisplay.js), which voice
+    // commands and the displays addon call it by, and the attitude indicator's
+    // colours, from a template or by hand (ATTITUDE_COLOR_TEMPLATES in
+    // js/global.js). Saving repaints every attitude ball at once; a colour
+    // edited by hand makes it "custom".
     $scope.attitudeTemplates = ATTITUDE_COLOR_TEMPLATES;
     $scope.attitudeColorFields = [
         { key: "sky", label: "Sky" },
@@ -1607,8 +1608,13 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
 
     const displaySection = {
         local: true, name: "this display (browser storage)",
-        load: attitudeColorsLoad,
-        store: attitudeColorsStore,
+        load: function () {
+            return angular.extend({ displayName: displayNameGet() }, attitudeColorsLoad());
+        },
+        store: function (obj) {
+            displayNameStore(obj.displayName);
+            attitudeColorsStore(obj);
+        },
         normalize: function (db) { return db; },
         serialize: angular.toJson,
         applyLive: function () {

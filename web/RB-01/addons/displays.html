@@ -1,0 +1,42 @@
+<div ui-content-for="title">Displays</div>
+<!-- The connected displays (GET /display) and a remote control for the selected one, js/displays.js -->
+<div class="addonDisplaysView">
+    <div class="addonDisplaysList">
+        <div ng-repeat="d in rows track by d.id" class="addonDisplaysRow" data-keypad="tap" data-keypad-name="{{title(d)}}"
+            ng-click="select(d)" ng-class="{addonDisplaysSelected: d.id == selectedId, addonDisplaysSilent: d.silent}">
+            <div class="addonDisplaysMain">
+                <div class="addonDisplaysName">{{title(d)}}
+                    <span ng-if="d.own" class="label label-info">THIS DISPLAY</span>
+                    <span ng-if="d.twice" class="label label-warning">SAME NAME TWICE</span></div>
+                <div class="addonDisplaysDetail">{{d.address}} &middot; {{d.size}} &middot; beeper {{d.audio ? 'on' : 'off'}},
+                    alert sounds {{d.audioAlerts ? 'on' : 'off'}}<span ng-if="d.panels"> &middot; open: {{d.panels}}</span></div>
+                <div class="addonDisplaysNote" ng-if="d.onSettings">on Settings: does not take commands</div>
+            </div>
+            <div class="addonDisplaysPage">{{d.page}}<br /><small>{{d.seconds}} s ago</small></div>
+        </div>
+        <div ng-if="loaded && rows.length == 0" class="addonDisplaysEmpty">No display is connected</div>
+    </div>
+    <div class="addonDisplaysActions">
+        <div class="addonDisplaysHint" ng-if="!selected">Select a display to control it</div>
+        <div class="addonDisplaysHint" ng-if="selected">To <b>{{title(selected)}}</b></div>
+        <div class="addonDisplaysKeys">
+            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="left" ng-disabled="!canPress()"
+                ng-click="press('KEYPAD_MAPPING_PREV', 'Left')">&#9668;</button>
+            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="push" ng-disabled="!canPress()"
+                ng-click="press('KEYPAD_MAPPING_TAP', 'Push')">PUSH</button>
+            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="right" ng-disabled="!canPress()"
+                ng-click="press('KEYPAD_MAPPING_NEXT', 'Right')">&#9658;</button>
+        </div>
+        <div class="addonDisplaysKeys">
+            <select class="form-control" data-keypad="adjust" data-keypad-name="screen" ng-disabled="!canShow()"
+                ng-model="command.screen" ng-options="s for s in screens"></select>
+            <button type="button" class="btn btn-primary" data-keypad="tap" data-keypad-name="show" ng-disabled="!canShow()"
+                ng-click="show()">SHOW</button>
+        </div>
+        <div class="addonDisplaysResult">
+            <span ng-if="error" class="addonDisplaysError">{{error}}</span>
+            <span ng-if="!error && sentError" class="addonDisplaysError">{{sentError}}</span>
+            <span ng-if="!error && sent">{{sent}}</span>
+        </div>
+    </div>
+</div>

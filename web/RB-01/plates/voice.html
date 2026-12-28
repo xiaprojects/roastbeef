@@ -34,10 +34,10 @@
 <a ng-click="voiceToggleWakeWord()" class="btn btn-lg" data-keypad="tap"
     ng-class="voiceWakeWord && voiceAvailable !== false ? 'btn-info' : 'btn-default'">WAKE WORD {{voiceWakeWord && voiceAvailable !== false ? 'ON' : 'OFF'}}</a>
 </div>
-<div style="text-align: center;">
-<a ng-click="setName('primario')" class="btn btn-default" data-keypad="tap">PRIMARIO</a>
-<a ng-click="setName('secondario')" class="btn btn-default" data-keypad="tap">SECONDARIO</a>
-<a ng-click="setName('display')" class="btn btn-default" data-keypad="tap">DISPLAY</a>
+<!-- Set in Settings > Display -->
+<div class="voiceDisplayName" style="text-align: center;">
+<span ng-if="displayName">This display: <b>{{displayName}}</b></span>
+<span ng-if="!displayName">This display has no name: it obeys every voice command</span>
 </div>
 <div style="text-align: center;">
 <a ng-click="enableAudio()" class="btn btn-default" data-keypad="tap">Enable Audio</a>

@@ -93,10 +93,10 @@ var bridgeStringUpdate *uibroadcaster
 // Keypad WS
 var keypadUpdate *uibroadcaster
 
-// Keypad WS Code
+// Keypad WS Code. Keys and voice commands go out, the heartbeats of the displays come in
 func handleKeypadWS(conn *websocket.Conn) {
 	keypadUpdate.AddSocket(conn)
-	waitSocketClosed(conn)
+	readDisplaySocket(conn)
 }
 
 /*
@@ -3263,6 +3263,7 @@ func managementInterface() {
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	http.HandleFunc("/cloud/flights", handleCloudFlights)
 	http.HandleFunc("/devices", handleDevicesGet) // the RB devices on the serial ports, from their hello (rbdsp.go)
+	http.HandleFunc("/display", handleDisplayGet) // the connected displays, from their heartbeat (displays.go)
 	http.HandleFunc("/quorum", handleQuorumGet) // the sources compared, for the sensors addon (quorum.go)
 	http.HandleFunc("/quorum/offsets", handleQuorumOffsetsGet) // measured from a flight log (quorumoffsets.go)
 	// Storage: free space per device, clean recordings and flight logs (storage.go)

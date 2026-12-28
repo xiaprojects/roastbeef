@@ -658,8 +658,22 @@
                 </div>
             </div>
         </div>
-        <!-- Display: the attitude indicator's colours on this display, browser storage -->
+        <!-- Display: the name and the attitude indicator's colours of this display, browser storage -->
         <div class="panel-group col-sm-12" ng-if="section == 'display' && display">
+            <div class="panel panel-default">
+                <div class="panel-heading">Display Name</div>
+                <div class="panel-body">
+                    <form name="DisplayNameForm" novalidate>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Name<br /><small>empty: no name</small></label>
+                            <div class="col-xs-7"><input type="text" class="form-control" maxlength="32"
+                                ng-model="display.displayName" /></div>
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">Voice commands reach this display by this name. Known to voice: primario,
+                        secondario, display. A display with no name obeys every voice command.</div>
+                </div>
+            </div>
             <div class="panel panel-default">
                 <div class="panel-heading">Attitude Colours</div>
                 <div class="panel-body">

@@ -1,0 +1,96 @@
+/* Styles for the displays addon (the connected displays, a remote control for one).
+   js/main.js loads addons/<name>.css alongside <name>.html and js/<name>.js.
+
+   The list scrolls, the controls stay under it. Nothing to press sits in the zones of the
+   navigation buttons (css/style.css: 72 px at the middle of each edge, they take presses also
+   after they fade); on the round 480x480 panel everything is inside the circle. */
+
+.addonDisplaysView {
+    width: 100%;
+    height: 100cqh;
+    min-height: 240px;
+    position: relative;
+    overflow: hidden;
+    container-type: size;
+    background: #000;
+    color: #fff;
+}
+
+.addonDisplaysList {
+    position: absolute;
+    left: 76px;
+    right: 76px;
+    top: 74px;
+    bottom: 262px;
+    overflow-y: auto;
+}
+
+.addonDisplaysRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 54px;
+    padding: 4px 8px;
+    border: 1px solid #444;
+    border-radius: 6px;
+    margin-bottom: 6px;
+    cursor: pointer;
+}
+
+.addonDisplaysSelected { background: #0d3a5c; border-color: #4ab4f0; }
+.addonDisplaysSilent { opacity: 0.45; }
+
+.addonDisplaysMain { flex: 1; min-width: 0; }
+.addonDisplaysName { font-size: 20px; font-weight: bold; }
+.addonDisplaysName .label { font-size: 11px; vertical-align: middle; }
+.addonDisplaysDetail { font-size: 13px; color: #bbb; }
+.addonDisplaysNote { font-size: 13px; color: #ffff00; }
+
+.addonDisplaysPage {
+    font-size: 18px;
+    font-weight: bold;
+    text-align: right;
+    max-width: 45%;
+    overflow-wrap: anywhere;
+}
+.addonDisplaysPage small { color: #bbb; font-weight: normal; }
+
+.addonDisplaysEmpty { text-align: center; color: #aaa; font-size: 18px; margin-top: 24px; }
+
+.addonDisplaysActions {
+    position: absolute;
+    left: 76px;
+    right: 76px;
+    bottom: 76px;
+    height: 180px;
+    text-align: center;
+}
+
+.addonDisplaysKeys {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.addonDisplaysKeys .btn { min-width: 84px; height: 48px; font-size: 18px; }
+.addonDisplaysKeys select.form-control { width: 176px; height: 48px; font-size: 18px; }
+
+.addonDisplaysHint, .addonDisplaysResult { height: 24px; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.addonDisplaysError { color: #ff6060; font-weight: bold; }
+
+/* No top and bottom navigation buttons at 480 px of height or less */
+@container (height <= 480px) {
+    .addonDisplaysList { top: 4px; bottom: 182px; }
+    .addonDisplaysActions { bottom: 2px; height: 176px; }
+}
+
+/* The round panel, 480x480: the list and the controls inside the circle */
+@container (aspect-ratio < 1.1) and (height <= 480px) {
+    .addonDisplaysList { left: 82px; right: 82px; top: 62px; bottom: 236px; }
+    .addonDisplaysActions { left: 100px; right: 100px; bottom: 56px; height: 176px; }
+    .addonDisplaysKeys .btn { min-width: 72px; }
+    .addonDisplaysKeys select.form-control { width: 140px; }
+    .addonDisplaysName { font-size: 17px; }
+    .addonDisplaysPage { font-size: 15px; }
+    .addonDisplaysDetail, .addonDisplaysNote { font-size: 12px; }
+}

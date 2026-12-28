@@ -81,7 +81,7 @@ LoopbackSocket.prototype = {
     constructor: LoopbackSocket,
 
     send: function (data) {
-        // The HMI never writes to a socket, only REST
+        // The HMI writes only its heartbeat (services/servicedisplay.js): no daemon here to list it
     },
 
     close: function () {
