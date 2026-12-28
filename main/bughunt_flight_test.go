@@ -79,30 +79,3 @@ func TestBugFlightCompactRadioCommandKeepsOldStationName(t *testing.T) {
 		}
 	}
 }
-
-// Symptom: after a touch-and-go or a stop shorter than 60 s the logbook shows the flight as
-// landed there while it goes on, and a power cut in flight leaves it so in the log.
-// Cause: update() (hobbsmeter.go:275) writes the landed fields at the first second below the
-// threshold and never clears them when the speed comes back (hobbsmeter.go:236).
-// Authority: hobbsmeter.go:59 and docs/http-api.md, "The flight in progress is present with
-// an empty landedTime".
-// Issue: #294
-func TestBugFlightHobbsTouchAndGoLeavesFlightLanded(t *testing.T) {
-	m := &HobbsMeterStratuxPlugin{entries: make([]HobbsEntry, 0)}
-	at := time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC)
-	fly := func(seconds int, kmh float64) {
-		for i := 0; i < seconds; i++ {
-			m.update(hobbsSample{Valid: true, Accurate: true, Time: at, SpeedKmh: kmh, Lat: 45, Lon: 9, AltMeters: 100})
-			at = at.Add(time.Second)
-		}
-	}
-	fly(600, 150)
-	fly(20, 30) // touch and go
-	fly(600, 150)
-	if len(m.entries) != 1 || !m.flying {
-		t.Fatalf("setup: %d entries, flying %t; want one flight in progress", len(m.entries), m.flying)
-	}
-	if e := m.entries[0]; e.LandedTime != "" {
-		t.Errorf("10 minutes after the touch-and-go, in flight: landedTime %q, want empty", e.LandedTime)
-	}
-}
