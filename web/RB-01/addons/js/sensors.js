@@ -165,9 +165,11 @@ function sensorsBuild(set, st, sit, ems, situationAge, quorum, quorumStoppedMs) 
     if (!set.GPS_Enabled) out.push(sensorsOff("gps", "GPS", "GPS_Enabled"));
     else {
         const s = sensorsLine("gps", "GPS", true);
-        if (!st.GPS_connected) { s.State = "fail"; s.Text = "NOT FOUND"; s.Reason = "no GPS receiver connected"; }
+        const backup = st.GPS_Source == "RB-SERIAL"; // main/gpsbackup.go: the position is the remote device's
+        if (!st.GPS_connected && !backup) { s.State = "fail"; s.Text = "NOT FOUND"; s.Reason = "no GPS receiver connected"; }
         else {
-            s.Chip = SENSORS_GPS_TYPES[(st.GPS_detected_type || 0) & 0x0f] || "";
+            s.Chip = backup ? "Backup, " + st.GPS_Backup_Device
+                : SENSORS_GPS_TYPES[(st.GPS_detected_type || 0) & 0x0f] || "";
             sensorsStale(s, situationAge("GPSLastValidNMEAMessageTime"), SENSORS_STALE_MS.gps);
             if (s.State == "ok" && !sit.GPSFixQuality) {
                 s.State = "warn"; s.Text = "NO FIX"; s.Reason = (sit.GPSSatellites || 0) + " satellites in use";

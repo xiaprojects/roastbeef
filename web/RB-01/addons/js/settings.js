@@ -169,9 +169,10 @@ var SETTINGS_CONF_TYPES = {
         "IMU_Sensor_Enabled", "BMP_Sensor_Enabled", "MS4525DO_Enabled", "Ping_Enabled", "Pong_Enabled", "OGNI2CTXEnabled",
         "Camera_Enabled", "Audio_Enabled", "Alerts_Tts", "Autopilot_Enabled", "AutopilotUdp_Enabled",
         "Keypad_Enabled", "Radio_Enabled", "EMS_Enabled", "SwitchBoard_Enabled",
-        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Callouts_Enabled"
+        "Terrain_Enabled", "Terrain_Alerts_Enabled", "Callouts_Enabled", "GPS_Backup_RBSerial"
     ],
-    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh", "AttitudeSerialInBaud"],
+    int: ["PPM", "AltitudeOffset", "PWMDutyMin", "AutopilotUdp_Port", "Terrain_Alerts_MinSpeedKmh", "AttitudeSerialInBaud",
+        "GPS_Backup_StartDelaySec"],
     float: ["Dump1090Gain", "AirspeedScale", "AirspeedZeroOffset",
         "Quorum_PitchDeg", "Quorum_RollDeg", "Quorum_HeadingDeg", "Quorum_AltitudeFt",
         "Quorum_AirspeedKt", "Quorum_AirspeedMinKt", "Quorum_SetSec", "Quorum_ClearSec"],
@@ -855,6 +856,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         $scope.$applyAsync(function () {
             $scope.remoteSensors = Array.isArray(st.RemoteSensors) ? st.RemoteSensors : [];
             $scope.airspeedSource = st.Airspeed_Source || "";
+            $scope.gpsBackup = { device: st.GPS_Backup_Device || "", ready: st.GPS_Backup_Ready === true,
+                used: st.GPS_Source == "RB-SERIAL" };
             $scope.magChip = typeof st.Mag_Chip === "string" ? st.Mag_Chip : null;
             refreshAttitudeSources();
         });
@@ -868,6 +871,14 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     });
     $scope.remoteSensorAge = function (r) {
         return r.AgeMs < 0 ? "never" : (r.AgeMs / 1000).toFixed(1) + " s";
+    };
+    // The GNSS backup as the daemon has it now (main/gpsbackup.go), not the unsaved switch.
+    $scope.gpsBackupState = function () {
+        const b = $scope.gpsBackup;
+        if (!b || b.device == "") {
+            return "position from the remote device when the own GPS has no fix";
+        }
+        return b.device + ": " + (b.used ? "in use now" : b.ready ? "ready" : "not ready, no 3D fix from it");
     };
     $scope.addRemoteSensor = function () {
         $scope.ahrs.RemoteSensorDevices.push({ Device: "", Baud: 115200 });
@@ -1012,7 +1023,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
 
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
         "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud",
-        "RemoteSensorDevices", "Quorum_Offsets"].concat(QUORUM_KEYS), {
+        "RemoteSensorDevices", "GPS_Backup_RBSerial", "GPS_Backup_StartDelaySec", "Quorum_Offsets"].concat(QUORUM_KEYS), {
         normalize: function (obj, db) {
             obj.MagAxes = magAxesOf(db);
             obj.MagAxesFound = obj.MagAxes[0] == ""; // turned: not one of the choices
@@ -1024,6 +1035,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             obj.AttitudeSourcePriority = attitudeSlots(obj.AttitudeSourcePriority);
             if (!(obj.AttitudeSerialInBaud > 0)) {
                 obj.AttitudeSerialInBaud = 115200; // what the daemon assumes when unset
+            }
+            if (db.GPS_Backup_StartDelaySec === undefined) {
+                obj.GPS_Backup_StartDelaySec = 10; // a daemon older than the page
             }
             QUORUM_KEYS.forEach(function (key) {
                 if (!(obj[key] > 0)) {

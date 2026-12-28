@@ -97,6 +97,7 @@ type SituationData struct {
 	GPSLastValidNMEAMessageTime time.Time // time valid NMEA message last seen
 	GPSLastValidNMEAMessage     string    // last NMEA message processed.
 	GPSLastAccuracyTime         time.Time // time of last GNGST
+	GPSSource                   string    // the receiver of this position: OWN, or RB-SERIAL for the backup (gpsbackup.go)
 	GPSPositionSampleRate       float64   // calculated sample rate of GPS positions
 
 	// From pressure sensor.
@@ -300,6 +301,10 @@ func initGPSSerial() bool {
 		var chip string = globalSettings.GpsManualChip
 		device = globalSettings.GpsManualDevice
 		targetBaudRate = globalSettings.GpsManualTargetBaud
+		if gpsPortIsRemote(device) {
+			logDbg("GPS - %s is read as a remote sensor, not opened as the own GPS\n", device)
+			return false
+		}
 		baudrates = []int{115200, 38400, 9600, 230400, 500000, 1000000, 2000000}
 
 		switch chip {
@@ -359,7 +364,7 @@ func initGPSSerial() bool {
 		baudrates = []int{4800, 38400, 9600}
 		device = "/dev/prolific0"
 		globalStatus.GPS_detected_type = GPS_TYPE_PROLIFIC
-	} else if _, err := os.Stat("/dev/serialin"); err == nil && !serialHeld("/dev/serialin") {
+	} else if _, err := os.Stat("/dev/serialin"); err == nil && !serialHeld("/dev/serialin") && !gpsPortIsRemote("/dev/serialin") {
 		device = "/dev/serialin"
 		globalStatus.GPS_detected_type = GPS_TYPE_SERIAL
 		// OGN Tracker uses 115200, SoftRF 38400
@@ -1175,15 +1180,25 @@ func processNMEALine(l string) (sentenceUsed bool) {
 	return processNMEALineLow(l, false)
 }
 
+// processNMEALineLow takes a sentence of the own GPS.
 func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 	mySituation.muGPS.Lock()
+	defer mySituation.muGPS.Unlock()
+	if body, ok := validateNMEAChecksum(l); ok && !ownGPSSentence(strings.Split(body, ","), stratuxClock.Time) {
+		return false // the backup is in use
+	}
+	return processNMEALineLocked(l, fakeGpsTimeToCurr, false)
+}
+
+// processNMEALineLocked is the parser, for a caller that holds muGPS. backup: the sentence
+// comes from the backup receiver (gpsbackup.go).
+func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUsed bool) {
 	TraceLog.Record(CONTEXT_NMEA, []byte(l))
 
 	defer func() {
 		if sentenceUsed || globalSettings.DEBUG {
 			registerSituationUpdate()
 		}
-		mySituation.muGPS.Unlock()
 	}()
 	// Simulate in-flight moving GPS, useful in combination with demo traffic in gen_gdl90.go
 	/*defer func() {
@@ -1232,7 +1247,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		}
 
 		// use RMC / GGA message detection to sense "NMEA" type.
-		if (globalStatus.GPS_detected_type & 0xf0) == 0 {
+		if !backup && (globalStatus.GPS_detected_type & 0xf0) == 0 {
 			globalStatus.GPS_detected_type |= GPS_PROTOCOL_NMEA
 		}
 
@@ -1315,6 +1330,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 
 		// Timestamp.
 		tmpSituation.GPSLastFixLocalTime = stratuxClock.Time
+		tmpSituation.GPSSource = gpsSourceName(backup)
 
 		updateGPSPerf = true
 		thisGpsPerf.msgType = x[0]
@@ -1358,7 +1374,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		}
 
 		// use RMC / GGA message detection to sense "NMEA" type.
-		if (globalStatus.GPS_detected_type & 0xf0) == 0 {
+		if !backup && (globalStatus.GPS_detected_type & 0xf0) == 0 {
 			globalStatus.GPS_detected_type |= GPS_PROTOCOL_NMEA
 		}
 
@@ -1394,8 +1410,11 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 			if err == nil && gpsTime.After(time.Date(2016, time.January, 0, 0, 0, 0, 0, time.UTC)) { // Ignore dates before 2016-JAN-01.
 				tmpSituation.GPSLastGPSTimeStratuxTime = stratuxClock.Time
 				tmpSituation.GPSTime = gpsTime
-				stratuxClock.SetRealTimeReference(gpsTime)
-				if time.Since(gpsTime) > 300*time.Millisecond || time.Since(gpsTime) < -300*time.Millisecond {
+				setClock := gpsMaySetClock(backup, stratuxClock.Time)
+				if setClock {
+					stratuxClock.SetRealTimeReference(gpsTime)
+				}
+				if setClock && (time.Since(gpsTime) > 300*time.Millisecond || time.Since(gpsTime) < -300*time.Millisecond) {
 					setStr := gpsTime.Format("20060102 15:04:05.000") + " UTC"
 					log.Printf("setting system time from %s to: '%s'\n", time.Now().Format("20060102 15:04:05.000"), setStr)
 					var err error
@@ -1440,6 +1459,7 @@ func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 		}
 
 		tmpSituation.GPSLastFixLocalTime = stratuxClock.Time
+		tmpSituation.GPSSource = gpsSourceName(backup)
 
 		// ground speed in kts (field 7)
 		groundspeed, err := strconv.ParseFloat(x[7], 32)
@@ -2195,7 +2215,7 @@ func gpsAttitudeSender() {
 	timer := time.NewTicker(100 * time.Millisecond) // ~10Hz update.
 	for {
 		<-timer.C
-		if !(globalStatus.GPS_connected || globalStatus.IMUConnected) {
+		if !(gpsConnected() || globalStatus.IMUConnected) {
  			myGPSPerfStats = make([]gpsPerfStats, 0) // reinitialize statistics on disconnect / reconnect
  		} else {
 			mySituation.muGPSPerformance.Lock()
@@ -2205,7 +2225,7 @@ func gpsAttitudeSender() {
 
 		// Not while the settings list an external attitude source (NETWORK, a serial one): two
 		// writers would fight over the same fields (RB-HLR-ATT-030).
-		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && globalStatus.GPS_connected) &&
+		for !globalSettings.IMU_Sensor_Enabled && (globalSettings.GPS_Enabled && gpsConnected()) &&
 			!externalAttitudeListed() {
 			<-timer.C
 
@@ -2263,10 +2283,6 @@ func updateConstellation() {
 	mySituation.GPSSatellitesSeen = uint16(seen)
 }
 
-func isGPSConnected() bool {
-	return stratuxClock.Since(mySituation.GPSLastValidNMEAMessageTime) < 5*time.Second
-}
-
 /*
 isGPSValid returns true only if a valid position fix has been seen in the last 3 seconds,
 and if the GPS subsystem has recently detected a GPS device.
@@ -2276,7 +2292,7 @@ If false, 'GPSFixQuality` is set to 0 ("No fix"), as is the number of satellites
 
 func isGPSValid() bool {
 	isValid := false
-	if (stratuxClock.Since(mySituation.GPSLastFixLocalTime) < 3*time.Second) && globalStatus.GPS_connected && mySituation.GPSFixQuality > 0 {
+	if (stratuxClock.Since(mySituation.GPSLastFixLocalTime) < 3*time.Second) && gpsConnected() && mySituation.GPSFixQuality > 0 {
 		isValid = true
 	} else {
 		mySituation.GPSFixQuality = 0

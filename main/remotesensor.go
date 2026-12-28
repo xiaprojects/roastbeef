@@ -333,7 +333,7 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 // handleSerialLine takes one line of dev: $RBATT feeds the attitude functions, $RBAIR the
 // barometer (RB-HLR-ALT-260) and the airspeed and OAT, $RBEMS and $RBCYL the EMS data as
 // POST /setEMS does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go), $RBDSP says which device it is
-// (rbdsp.go) and is no data. Other names,
+// (rbdsp.go) and is no data, the GNSS sentences the backup position (gpsbackup.go). Other names,
 // $RBCMD included, are skipped. A read may hold several sentences, and the RB-02 console
 // can put ESP log text in front of one: split on '$' as the FLARM reader does. Whatever
 // has no valid checksum is dropped silently.
@@ -350,7 +350,9 @@ func handleSerialLine(dev, line string, now time.Time) {
 			continue
 		}
 		fields := strings.Split(body, ",")
-		if s, ok := parseRBATT(fields); ok {
+		if isGNSSSentence(fields[0]) {
+			processBackupNMEA(dev, "$"+msg, fields, now) // gpsbackup.go
+		} else if s, ok := parseRBATT(fields); ok {
 			applyRBATT(dev, s, now)
 		} else if fields[0] == "RBAIR" {
 			if a, ok := parseRBAIR(fields); ok {

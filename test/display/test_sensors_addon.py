@@ -292,6 +292,13 @@ def main():
                   "a stopped GPS reads STALE, red, with its age", gps)
         feed.update(ages={"GPSLastValidNMEAMessageTime": 0.1})
 
+        # The own GPS is unplugged and the remote device gives the position (main/gpsbackup.go).
+        feed.update(status={"GPS_connected": False, "GPS_Source": "RB-SERIAL", "GPS_Backup_Device": "/dev/ttyACM2"})
+        d.page.wait("document.querySelector('[ui-view] .addonSensorsList').textContent.includes('Backup, /dev/ttyACM2')", timeout=5, label="GPS backup")
+        gps = by_name(d.page.eval(ROWS))["GPS"]
+        res.check(gps["text"] == "OK" and gps["dot"] != "rgb(255, 0, 0)", "the backup GPS in use reads OK and is named", gps)
+        feed.update(status={"GPS_connected": True, "GPS_Source": "OWN", "GPS_Backup_Device": ""})
+
         # The sources compared with each other, from GET /quorum.
         res.check(Q not in d.page.eval(GROUPS), "no Cross-check group on a daemon without GET /quorum", d.page.eval(GROUPS))
         d.srv.settings["AttitudeSourcePriority"] = ["INTERNAL", "NETWORK", RB11, BARO11, DEAD11]

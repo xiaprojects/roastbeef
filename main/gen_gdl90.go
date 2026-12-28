@@ -968,7 +968,11 @@ func updateStatus() {
 		globalStatus.GPS_solution = "Unknown"
 	}
 
-	if !(globalStatus.GPS_connected) || !(isGPSConnected()) { // isGPSConnected looks for valid NMEA messages. GPS_connected is set by gpsSerialReader and will immediately fail on disconnected USB devices, or in a few seconds after "blocked" comms on ttyAMA0.
+	ownReceiving, backupReceiving := gpsReceiversNow(stratuxClock.Time) // main/gpsbackup.go
+	if !(globalStatus.GPS_connected) || !ownReceiving { // ownReceiving looks for valid NMEA messages. GPS_connected is set by gpsSerialReader and will immediately fail on disconnected USB devices, or in a few seconds after "blocked" comms on ttyAMA0.
+		globalStatus.GPS_connected = false // pollGPS looks for it again
+	}
+	if !globalStatus.GPS_connected && !backupReceiving {
 
 		mySituation.muSatellite.Lock()
 		Satellites = make(map[string]SatelliteInfo)
@@ -979,8 +983,8 @@ func updateStatus() {
 		mySituation.GPSSatellitesTracked = 0
 		mySituation.GPSFixQuality = 0
 		globalStatus.GPS_solution = "Disconnected"
-		globalStatus.GPS_connected = false
 	}
+	globalStatus.GPS_Source = gpsSourceNow()
 
 	globalStatus.GPS_satellites_locked = mySituation.GPSSatellites
 	globalStatus.GPS_satellites_seen = mySituation.GPSSatellitesSeen
@@ -1288,6 +1292,9 @@ type settings struct {
 	GpsManualDevice	     string         // default: /dev/ttyAMA0
     GpsManualChip        string         // ublox8, ublox9, ublox
 	GpsManualTargetBaud  int            // default: 115200
+	// GNSS backup (main/gpsbackup.go)
+	GPS_Backup_RBSerial      bool // use the GNSS of the RB-SERIAL device when the own GPS has no fix; default: false
+	GPS_Backup_StartDelaySec int  // seconds after start to wait for the own first fix, 0 to 600; default: 10
 	FlarmSerialInDevice  string         // dedicated FLARM traffic serial-in device, e.g. /dev/flarmin or /dev/ttyUSB1; empty = disabled
 	FlarmSerialInBaud    int            // baud for FlarmSerialInDevice; default: 38400
 	// Attitude source priority (main/attitudesource.go): ordered list of INTERNAL, NETWORK, RB-SERIAL
@@ -1388,6 +1395,9 @@ type status struct {
 	RemoteSensors                              []RemoteSensorStatus // every serial input: what it offers now, once a second (main/remotesensor.go)
 	Airspeed_Source                            string // the airspeed source: INTERNAL (pitot), a serial source, "" for none or the bridge
 	GPS_solution                               string
+	GPS_Source                                 string // the receiver of the position: OWN, RB-SERIAL (the backup), "" without a valid fix (main/gpsbackup.go)
+	GPS_Backup_Ready                           bool   // the backup receiver has a 3D fix now and can be used, in use or not
+	GPS_Backup_Device                          string // the device of the backup, "" while GPS_Backup_RBSerial is off or no device is configured
 	GPS_detected_type                          uint
 	GPS_NetworkRemoteIp                        string // for NMEA via TCP from OGN tracker: display remote IP to configure the OGN tracker
 	Uptime                                     int64
@@ -1590,6 +1600,8 @@ func defaultSettings() {
 	globalSettings.GpsManualDevice = "/dev/ttyAMA0"
 	globalSettings.GpsManualTargetBaud = 115200
 	globalSettings.GpsManualChip = "ublox"
+	globalSettings.GPS_Backup_RBSerial = false
+	globalSettings.GPS_Backup_StartDelaySec = gpsBackupStartDelayDefault
 	globalSettings.FlarmSerialInDevice = "" // off unless user sets it in stratux.conf
 	globalSettings.FlarmSerialInBaud = 38400
 	globalSettings.AttitudeSourcePriority = []string{ATT_SRC_INTERNAL}
@@ -1619,6 +1631,7 @@ func readSettings() {
 	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
 	globalSettings.RemoteSensorDevices = validRemoteSensorDevices(globalSettings.RemoteSensorDevices)
 	globalSettings.Quorum_Offsets = validQuorumOffsets(globalSettings.Quorum_Offsets)
+	globalSettings.GPS_Backup_StartDelaySec = validGPSBackupStartDelay(globalSettings.GPS_Backup_StartDelaySec)
 	applyQuorumDefaults()
 	log.Printf("read in settings.\n")
 }

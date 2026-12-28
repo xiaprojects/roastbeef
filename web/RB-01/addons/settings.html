@@ -267,6 +267,17 @@
                             <label class="control-label col-xs-5">Remote Sensors<br /><small>RB-02 / RB-11 on USB serial</small></label>
                             <a ng-click="addRemoteSensor()" class="btn col-xs-7"><i class="fa fa-plus"></i> Add a device</a>
                         </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">GNSS Backup<br /><small>{{gpsBackupState()}}</small></label>
+                            <div class="col-xs-7"><ui-switch ng-model="ahrs.GPS_Backup_RBSerial"></ui-switch></div>
+                        </div>
+                        <div class="form-group addonSettingsRow" ng-if="ahrs.GPS_Backup_RBSerial">
+                            <label class="control-label col-xs-5">GNSS Backup Wait<br /><small>seconds after start, default 10</small></label>
+                            <input class="col-xs-7" type="number" step="1" min="0" max="600" ng-model="ahrs.GPS_Backup_StartDelaySec" />
+                        </div>
+                        <div class="addonSettingsHint" ng-if="ahrs.GPS_Backup_RBSerial">When the GPS of RB-01 has no fix, the position
+                            comes from the RB-02 device above, or from the first $RBATT input when that is empty. Any device with its
+                            own receiver and a 3D fix is accepted. There is no alert: the Sensors page shows the source.</div>
                     </form>
                     <table class="table table-condensed" ng-if="remoteSensors.length > 0">
                         <tr><th>Device</th><th>Sends now</th><th>Has sent</th><th>Last</th></tr>

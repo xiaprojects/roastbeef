@@ -150,13 +150,15 @@ function gnssdiagVerdict(set, st, sit, age, sats) {
     }
     if (set && set.GPS_Enabled === false) return v("off", "OFF", "GPS_Enabled is off in the settings");
     if (!st) return v("fail", "NO DATA", "no status from the daemon");
-    if (!st.GPS_connected) return v("fail", "NOT FOUND", "no GNSS receiver connected");
+    const backup = st.GPS_Source == "RB-SERIAL"; // main/gpsbackup.go: the position is the remote device's
+    if (!st.GPS_connected && !backup) return v("fail", "NOT FOUND", "no GNSS receiver connected");
     if (age < 0) return v("fail", "NO DATA", "receiver found, nothing received yet");
     if (age > GNSSDIAG_STALE_MS) return v("fail", "STALE", "receiver silent for " + Math.round(age / 1000) + " s");
 
     // What makes the position itself doubtful, or explains why there is none, comes first.
     const positioned = !!sit.GPSFixQuality;
-    const rf = gnssdiagReported(st.GNSS_RF_AgeMs), nav = gnssdiagReported(st.GNSS_Status_AgeMs);
+    // The reports are about the own receiver: they say nothing of a position from the backup.
+    const rf = !backup && gnssdiagReported(st.GNSS_RF_AgeMs), nav = !backup && gnssdiagReported(st.GNSS_Status_AgeMs);
     if (nav && st.GNSS_Spoofing >= 2) return v("fail", "SPOOFING", "false satellite signals indicated: do not trust the position", true, positioned);
     if (rf && st.GNSS_Antenna == 3) return v("fail", "ANTENNA", "antenna short circuit", true, positioned);
     if (rf && st.GNSS_Antenna == 4) return v("fail", "ANTENNA", "antenna not connected", true, positioned);
@@ -181,7 +183,7 @@ function gnssdiagVerdict(set, st, sit, age, sats) {
     if (mean < GNSSDIAG_SIGNAL_FAIR) {
         return v("warn", "WEAK", "signals " + mean.toFixed(0) + " dB-Hz: check antenna and sky view", true, true);
     }
-    return v("ok", "OK", (GNSSDIAG_FIX[sit.GPSFixQuality] || "Fix") + " · " + used + " of " + received + " used · ±"
+    return v("ok", backup ? "BACKUP" : "OK", (GNSSDIAG_FIX[sit.GPSFixQuality] || "Fix") + " · " + used + " of " + received + " used · ±"
         + accuracy.toFixed(1) + " m", true, true);
 }
 
@@ -213,6 +215,8 @@ function gnssdiagData(st, sit, verdict, age) {
     const check = !raim ? [NA, ""] : s.GNSS_RAIM_FailedSat ? ["Faulty " + s.GNSS_RAIM_FailedSat, "gnssdiagFair"]
         : s.GNSS_RAIM_ErrorH >= 0 ? ["Passed", "gnssdiagGood"] : ["Not possible", "gnssdiagFair"];
     const checked = raim && s.GNSS_RAIM_ErrorH >= 0;
+    // While the remote device gives the position, these are still about RB-01's own receiver.
+    const own = s.GPS_Source == "RB-SERIAL" ? " (own GPS)" : "";
     return [
         { name: "Fix", rows: [
             row("Type", cur ? GNSSDIAG_FIX[sit.GPSFixQuality] || "Unknown" : NA),
@@ -234,7 +238,7 @@ function gnssdiagData(st, sit, verdict, age) {
             row("Vertical", num(fix, sit.GPSVerticalSpeed * 60, 0, " ft/min")), // ft/s
             row("UTC", timeOk ? time.toISOString().slice(11, 19) : NA),
             row("Date", timeOk ? time.toISOString().slice(0, 10) : NA)] },
-        { name: "Interference", rows: [
+        { name: "Interference" + own, rows: [
             row("Jamming", jam[0], jam[1]),
             row("Narrow-band", rf ? cw + " of 255" : NA, !rf ? "" : cw > GNSSDIAG_CW_STRONG ? "gnssdiagBad" : cw >= GNSSDIAG_CW_QUIET ? "gnssdiagFair" : "gnssdiagGood"),
             row("Noise", rf ? String(s.GNSS_Noise) : NA),
@@ -242,11 +246,14 @@ function gnssdiagData(st, sit, verdict, age) {
             row("Spoofing", spoof[0], spoof[1]),
             row("Antenna", ant[0], ant[1]),
             row("Antenna power", power[0])] },
-        { name: "Integrity", rows: [
+        { name: "Integrity" + own, rows: [
             row("RAIM check", check[0], check[1]),
             row("Error horiz. 1σ", num(checked, s.GNSS_RAIM_ErrorH, 1, " m")),
             row("Error vert. 1σ", num(checked, s.GNSS_RAIM_ErrorV, 1, " m"))] },
         { name: "Receiver", rows: [
+            row("Position from", !fix ? NA : st && st.GPS_Source == "RB-SERIAL" ? "Backup" : "Own GPS"),
+            row("Backup", !st || !st.GPS_Backup_Device ? "Off" : st.GPS_Backup_Ready ? "Ready" : "Not ready",
+                st && st.GPS_Backup_Device ? st.GPS_Backup_Ready ? "gnssdiagGood" : "gnssdiagFair" : ""),
             row("Type", st && st.GPS_connected ? GNSSDIAG_RECEIVERS[type & 0x0f] || "Unknown" : NA),
             row("Tracked", cur ? String(sit.GPSSatellitesTracked) : NA),
             row("Fix rate", num(fix && sit.GPSPositionSampleRate > 0, sit.GPSPositionSampleRate, 1, " Hz")),

@@ -269,3 +269,73 @@ each later loss.**
 The 3 s are counted from the GPS turning invalid, which is itself 3 s after the last fix:
 6 s from the last fix to the alert. Before the first fix there is no alert — a unit
 powered up in a hangar is not failing.
+
+## Backup receiver
+
+The GNSS of the `RB-SERIAL` device, for example an RB-11 with a receiver. Off by default. Design:
+[`../docs/tech-debt/gnss-backup-rb-serial.md`](../docs/tech-debt/gnss-backup-rb-serial.md).
+
+**The change is not announced** (owner, 2026-12-28): no alert, the source is a status field.
+With the backup in use the AHRS and the RB-11's own attitude are corrected by the same
+receiver, so if it is wrong they may agree, and the sensor quorum cannot see it.
+
+### RB-HLR-SIT-170 — When the backup receiver is used
+
+**While `GPS_Backup_RBSerial` and `GPS_Enabled` are on, the system shall take the position
+from the `RB-SERIAL` device, whichever product it is, when the own GPS has no fix, if its RMC
+(status A), GGA (quality above 0) and GSA (mode 3, naming at least one satellite) are each
+younger than 3 s; until the own GPS has had its first fix, not before
+`GPS_Backup_StartDelaySec` (0 to 600, default 10) seconds after start. Otherwise it shall not use the GNSS sentences of a remote sensor.**
+
+- **Parent:** RB-SYS-SIT-050
+- **Source:** `main/gpsbackup.go` `selectGPSBackup()`, `gnssHealth`; issue #316
+- **Verification:** test
+- **Derived:** no
+
+The own GPS has no fix when it is not connected, when its last RMC or GGA says so, or when its
+last position is 3 s old. The device is not asked what it is (owner, 2026-12-28), and a
+`SIM-BENCH` node, whose position is simulated, is accepted too. The satellites are asked for
+because of loops on the wire: RB-01 sends a constant `$GPGSA` with mode 3 and no satellite, and
+its own RMC, GGA and GSA coming back would otherwise hold its last position for ever.
+
+### RB-HLR-SIT-180 — Return to the own GPS
+
+**The system shall return to the own GPS when it has had a fix for 10 s without a break, or at
+once when it has a fix and the backup is no longer ready.**
+
+- **Parent:** RB-SYS-SIT-050
+- **Source:** `main/gpsbackup.go` `selectGPSBackup()`
+- **Verification:** test
+- **Derived:** no
+
+10 s, as for the attitude sources: a receiver at the limit of its signal must not move the
+position between two receivers every second.
+
+### RB-HLR-SIT-190 — One receiver at a time
+
+**The system shall apply the RMC, GGA, GSA, GST and GSV sentences of one receiver at a time,
+shall take no other sentence from the backup, shall go on reading the other sentences of the
+own GPS port, shall name the receiver with each position, and shall discard at each change what
+was computed over several fixes.**
+
+- **Parent:** none
+- **Source:** `main/gpsbackup.go` `ownGPSSentence()`, `processBackupNMEA()`, `resetGPSDerived()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: two receivers a few metres apart, applied in turn, read as a turn and a climb.
+
+### RB-HLR-SIT-200 — The backup does not disturb the own GPS or the clock
+
+**While the backup is on, the system shall not open as its own GPS a port it reads as a remote
+sensor. The backup shall set the system clock only if the own GPS has given no time since start
+and its firmware image is not a `BENCH` one.**
+
+- **Parent:** none
+- **Source:** `main/gpsbackup.go` `gpsPortIsRemote()`, `gpsMaySetClock()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived: two readers on one port take each other's bytes (measured 2026-12-28: about 40 % of
+the `$RB` sentences lost), and an RB-11 has the same name, `/dev/serialin`, as a serial GPS. The
+time of a `BENCH` image may be simulated.

@@ -1,6 +1,6 @@
 # GNSS backup from the `RB-SERIAL` device: implementation plan
 
-**Status:** plan, written 2026-12-28. Nothing is built. The owner decides the points in §9 first. **Safety impact: yes**, the
+**Status:** built 2026-12-28 with the owner's decisions of the same day (§9), tried on a PC with a real RB-11, not on a unit and not flown. Issue #316. **Safety impact: yes**, the
 position is used by nearly every function.
 
 When RB-01's own GPS has no fix, RB-01 uses the GNSS sentences of one remote device, the one that
@@ -39,13 +39,15 @@ attitude source.
 
 ## 3. Which devices are accepted
 
-All of these must be true:
+Any device (owner, §9). RB-01 does not check which RB it is, nor its firmware image, and the `$RBDSP` hello is not needed. Two conditions: the
+setting is on (§7, default **off**), and the device reports a 3D fix (§4).
 
-| # | Condition | Why |
-|---|---|---|
-| 1 | The setting is on (§7). Default **off** | a position from a new source must be asked for |
-| 2 | The device said `$RBDSP` product `11` in the last 30 s | an RB-02, an RB-09 or a loop on the wire can return RB-01's own `$GPRMC`. RB-01 would then follow its own old position |
-| 3 | The image name in `$RBDSP` does not contain `BENCH` | those images send a simulated position |
+**A loop on the wire** can return RB-01's own `$GPRMC`, `$GPGGA` and `$GPGSA`. RB-01 would then hold its own last position for ever, as a valid
+one. So the GSA must name at least one satellite: RB-01's is a constant with none. This does not depend on the product. **Do not put satellites
+in RB-01's own `$GPGSA`** without a new protection here.
+
+A `BENCH` image is accepted too: its simulated values are already announced by the node's own `$RBDIA` messages, which RB-01 shows as pop-ups.
+One limit: when the device says it runs a `BENCH` image, its time never sets the system clock (§5, 6).
 
 What each RB-11 image gives:
 
@@ -54,41 +56,44 @@ What each RB-11 image gives:
 | `GNSS-TTL` | its own receiver | **yes** |
 | `GNSS-USB` | none: it uses RB-01's | no. If RB-01's GPS fails, both lose it |
 | `NOGNSS`, `EMS-K9` | none | no |
-| `BENCH`, `EMS-BENCH`, `SIM-BENCH` | none, or simulated | refused |
+| `BENCH`, `EMS-BENCH` | none | no |
+| `SIM-BENCH` | simulated position and time | yes, for tests |
 
 ## 4. When it changes over
 
 Two states, `OWN` and `BACKUP`. "Own GPS" is any present input: serial, or network on TCP 30011.
 
-**The backup is ready** when, for 10 s without a break, the device sends RMC with status `A` and GGA with quality above 0,
-neither older than 3 s.
+**The backup is ready** when the device reports a 3D fix now: RMC with status `A`, GGA with quality above 0 and GSA with mode 3
+that names satellites, none older than 3 s. A sentence that says "no fix" ends it at once. There is no waiting time and no check of the distance from the last own
+position: with a 3D fix, RB-01 uses it.
+
+**The own GPS is good** when it is connected, its last RMC `A` or GGA with a fix is less than 3 s old, and its last RMC and GGA do not say
+"no fix".
 
 | From → to | Condition |
 |---|---|
-| `OWN` → `BACKUP` | own GPS invalid (`isGPSValid()` rule: no fix for 3 s, or fix quality 0), and the backup is ready and plausible |
-| `BACKUP` → `OWN` | own GPS good for 10 s without a break (as `attitudeReturnHold`), or at once if the backup fails and own GPS has a fix |
+| `OWN` → `BACKUP` | own GPS not good, and the backup is ready |
+| `BACKUP` → `OWN` | own GPS good for 10 s without a break (as `attitudeReturnHold`), or at once if the backup is no longer ready and own GPS is good |
 | both bad | stay as it is; the position becomes invalid as today |
 
-- **At start** RB-01 waits 120 s for its own first fix before it uses the backup. Otherwise each cold start would raise an alert.
-- **Plausible:** if own GPS had a fix less than 60 s ago, the first backup position must be nearer than 1 NM plus the distance
-  flown since then at the last ground speed. If not, the backup is refused and an alert says so. Without a recent own fix there
-  is nothing to compare with.
-- **The time to change** must be short enough that "GPS fix lost" (`main/gpsfixalert.go`, 3 s after the fix became invalid) is not
-  raised when the backup is ready.
+- **At start** RB-01 waits `GPS_Backup_StartDelaySec` (default 10 s, from the start of the daemon) for its own first fix before it uses the
+  backup. After the first own fix the wait is over: a later loss changes over at once.
+- **The change is transparent:** no alert, no sound. "GPS fix lost" (`main/gpsfixalert.go`, 3 s after the fix became invalid) is not raised
+  when the backup is ready.
 
 ## 5. How it works
 
 ```
 own GPS reader ──┐
-TCP 30011 ───────┼─► ownGPSLine(line) ──► health of own GPS
+TCP 30011 ───────┼─► processNMEALine(line) ──► health of own GPS
 baud detection ──┘          │
                             ├─ GNSS sentence and state BACKUP ─► dropped
-                            └─ else ─► processNMEALine()        (as today)
+                            └─ else ─► parsed as today
 
-handleSerialLine(dev) ─► GNSS sentence, dev is RB-SERIAL, §3 ok
-                            └─► backupGPSLine(line) ──► health of the backup
+handleSerialLine(dev) ─► GNSS sentence, dev is RB-SERIAL
+                            └─► processBackupNMEA(line) ──► health of the backup
                                       ├─ state OWN    ─► dropped
-                                      └─ state BACKUP ─► processNMEALine()
+                                      └─ state BACKUP ─► the same parser
 ```
 
 New file `main/gpsbackup.go`. The choice of the state is a pure function of the two healths and the time, so that it can be tested
@@ -111,20 +116,19 @@ These are the places where a simple "also call `processNMEALine()`" would fail:
 | 1 | `isGPSValid()` (`gps.go`) | false whenever `GPS_connected` is false, so an unplugged own GPS makes the backup invalid | accept `BACKUP` as connected |
 | 2 | `updateStatus()` (`gen_gdl90.go`) | clears fix and satellites when own GPS is not connected | the same |
 | 3 | `updateStatus()`, `isGPSConnected()` | a silent own GPS is found through `GPSLastValidNMEAMessageTime`. The backup would keep that time fresh, and the own GPS would never be opened again | a separate time for the last sentence of the own GPS |
-| 4 | `detectOpenSerialPort()` | parses a sentence of the own GPS during baud detection, every 4 s while it is searched for | go through `ownGPSLine()` |
+| 4 | `detectOpenSerialPort()` | parses a sentence of the own GPS during baud detection, every 4 s while it is searched for | it counts as a sentence of the own GPS |
 | 5 | `GPS_detected_type` | says what the own GPS is, and is reset at each new search | the backup never writes it; the source goes in a new field |
-| 6 | RMC sets the system clock (`date -s`) | the two receivers could move the clock back and forth | the backup sets it only if own GPS has given no time since start |
+| 6 | RMC sets the system clock (`date -s`) | the two receivers could move the clock back and forth | the backup sets it only if own GPS has given no time since start, and never from a `BENCH` image |
 | 7 | GSA accuracy | the HDOP estimate waits until the last GST is 10 s old | clear `GPSLastAccuracyTime` at each change |
+| 8 | `initGPSSerial()` | opens `/dev/serialin`, which on a unit is the RB-11: two readers on one port (§1) | with the setting on, it never opens a port read as a remote sensor |
 
 At each change also clear the vertical speed (`gpsVSpeed`), `myGPSPerfStats` and `Satellites`: a slope or a turn computed across two
 receivers is false.
 
 ## 6. What the pilot sees, and who uses the position
 
-- **Alert** `gps-source`: `GPS: own receiver lost, position from RB-11`. It closes on return to own GPS. System errors are shown
-  without a special sentence; a spoken one needs a new row in five languages.
-- **Alert** `gps-backup-refused`, with the reason: position too far.
-- **`/status`:** `GPS_Source`: `OWN`, `RB-SERIAL` or empty; `GPS_Backup_Ready`: true or false. The second one lets the pilot check
+- **No alert** for the change of source, in either direction (owner, §9). "GPS fix lost" still comes when both are lost.
+- **`/status`:** `GPS_Source`: `OWN`, `RB-SERIAL`, or empty while there is no valid position; `GPS_Backup_Ready`: true or false. The second one lets the pilot check
   the backup **before** it is needed.
 - **`/situation` and flight log:** `GPSSource`, so a flight can be analysed.
 - **Settings and the `sensors` and `gnssdiag` addons:** source in use, and whether the backup is ready. The diagnostics of `gnssdiag` stay those
@@ -142,45 +146,62 @@ safety analysis.
 | Key | Type | Default | Meaning |
 |---|---|---|---|
 | `GPS_Backup_RBSerial` | bool | `false` | use the GNSS sentences of the `RB-SERIAL` device when RB-01's own GPS has no fix |
+| `GPS_Backup_StartDelaySec` | int | `10` | seconds after the start of the daemon to wait for the own first fix, 0 to 600 |
 
 In Settings > AHRS, beside Remote Sensors, with the name of the device that will be used. `GPS_Enabled` `false` turns off the backup too.
 
-On a unit, the udev rule for the RB-11 comes first. Today `debian/10-stratux.rules` calls it `/dev/serialin`, and an RB-01 without a
-u-blox opens it as its **own** GPS: the "both on one port" case of §1.
+On a unit, `debian/10-stratux.rules` calls the RB-11 `/dev/serialin`. An RB-01 without a u-blox would open it as its **own** GPS, the "both on
+one port" case of §1: §5, 8 prevents it.
+
+**`RB-SERIAL` follows the configuration, not what is connected.** With more than one device, a new serial output with `InputProtocol` `1` and an
+earlier path changes the device it stands for, and the backup with it. The settings page shows the device in use.
 
 ## 8. Steps
 
-Each step is one pull request that leaves `make check` green. Requirements first, in `requirements/RB-HLR-SIT.md`, from the next free number (`RB-HLR-SIT-170`).
+Built in one change (owner). Requirements `RB-HLR-SIT-170` to `RB-HLR-SIT-200`.
 
 | Step | Content | Tests |
 |---|---|---|
-| 1 | The own GPS through `ownGPSLine()`, with its own health and time (§5, 3 and 4). **No change in behaviour** | present GPS tests unchanged; silent and unplugged own GPS is opened again |
-| 2 | Health of the backup, §3 conditions, `GPS_Backup_Ready`, the setting. The position is not used yet | each condition alone; the wrong device; a `BENCH` image; an RB-02 |
-| 3 | The change of source, resets, alerts, `GPS_Source`, flight log | the state table of §4, both ways; jump refused; no "GPS fix lost" when ready; clock; traffic on the own port still read; race detector |
+| 1 | Health and time of the own GPS (§5, 3 and 4). No change in behaviour with the setting off | present GPS tests unchanged |
+| 2 | Health of the backup, §3 conditions, `GPS_Backup_Ready`, the settings | each condition alone; the wrong device; any product; RB-01's own output returned |
+| 3 | The change of source, resets, `GPS_Source`, flight log | the state table of §4, both ways; no "GPS fix lost" when ready; clock; traffic on the own port still read; race detector |
 | 4 | Settings page and addons, `docs/http-api.md`, `docs/settings-reference.md` | display tests |
 | 5 | Bench, then flight | below |
 
-End to end without hardware: own GPS on TCP 30011, the RB-11 on a pseudo-terminal as in `main/serialinput_test.go`, then close the
-TCP connection.
+End to end without a unit: `test/integration/test_gpsbackup.py`, own GPS on TCP 30011, the RB-11 on a pseudo-terminal or a real board with
+`--device`.
+
+**Measured 2026-12-28 on a PC,** real RB-11 board with the `RB-11-C3-SIM-BENCH` image on USB, own GPS simulated on TCP:
+
+| Event | Result |
+|---|---|
+| start with no own GPS | backup in use 11 s after start |
+| own GPS connected | back to it after 11 s |
+| own GPS silent | first backup position 3.4 s later |
+| own GPS disconnected | first backup position 0.4 s later |
+
+Not done: a unit, a `GNSS-TTL` node with a real receiver, a u-blox as the own GPS, a flight.
 
 **Bench,** with a `GNSS-TTL` node: unplug the own GPS, cover its antenna, plug it in again, start without it, unplug the node while it
 is in use. Note the time without a position each time.
 
-**Flight:** first with step 2 only. The log shows how often the backup was ready and how far the two positions were.
+**Flight:** the log shows how often the backup was ready (`status`, `GPS_Backup_Ready`) and which source each fix came from
+(`mySituation`, `GPSSource`).
 
-## 9. Questions for the owner
+## 9. Decisions of the owner, 2026-12-28
 
-| # | Question | Proposed |
+| # | Question | Decision |
 |---|---|---|
-| 1 | Does the autopilot stay engaged on the backup position? | yes, with the alert |
-| 2 | How to try the `SIM-BENCH` board, refused by §3? | accept `BENCH` images only when the daemon does not run as root, so on a PC and never on a unit |
-| 3 | Wait of 120 s at start before the backup? | yes |
-| 4 | Limit of 1 NM for the first backup position? | yes, then correct it from the flight of step 2 |
-| 5 | A spoken sentence for `gps-source`? | not in the first version |
+| 1 | Does the autopilot stay engaged on the backup position? | yes. The change is transparent, without an alert |
+| 2 | Which devices | all, with no check of the product. `BENCH` images are not refused: the node already shows a `$RBDIA` pop-up |
+| 3 | Wait at start before the backup | a setting, default 10 s |
+| 4 | Limit of distance for the first backup position | none: change over when the backup has a 3D fix |
+| 5 | A spoken sentence | no |
+| 6 | One explicit device path in place of the `RB-SERIAL` device | no, `GPS_Backup_RBSerial` stays a bool |
 
 ## 10. Done when
 
-- With a ready `GNSS-TTL` node, losing the own GPS leaves the position valid again within 4 s, with `gps-source` raised and no "GPS fix lost".
+- With a ready `GNSS-TTL` node, losing the own GPS leaves the position valid again within 4 s, with no alert.
 - With the setting off, every present GPS test passes unchanged and no GNSS sentence of a remote device is parsed.
 - No test or bench run ever shows sentences of both receivers applied in the same state.
 - The tests, the bench and the flight are reported separately: built, bench, flown.

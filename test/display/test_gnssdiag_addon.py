@@ -229,6 +229,18 @@ def check_page(d, res, feed, satellites):
     feed.update(status={"GPS_connected": True}, ages={"GPSLastValidNMEAMessageTime": 0.1})
     wait_head(d, res, "OK", "13 of 16", "a receiver that comes back")
 
+    # The remote device gives the position (main/gpsbackup.go): said so, and a fault of the own receiver is not one of the position.
+    feed.update(status={"GPS_connected": False, "GPS_Source": "RB-SERIAL", "GPS_Backup_Device": "/dev/ttyACM2",
+                        "GPS_Backup_Ready": True, "GNSS_Antenna": 4})
+    wait_head(d, res, "BACKUP", "13 of 16", "the backup in use, own antenna open")
+    show(d, "DATA")
+    p = d.page.eval(PAIRS)
+    res.check(p.get("Receiver/Position from") == "Backup" and p.get("Receiver/Backup") == "Ready"
+              and p.get("Interference (own GPS)/Antenna") == "OPEN", "DATA names the receiver, and whose faults these are", p)
+    feed.update(replace_status=copy.deepcopy(STATUS))
+    wait_head(d, res, "OK", "13 of 16", "and back on the own GPS")
+    show(d, "LIST")
+
     # The knob: the buttons, then the rows
     stops = d.page.eval(kt.STOPS)
     res.check(stops[:6] == VIEWS + ["used only"] and len(stops) == 6 + len(satellites), "the knob reaches the buttons and every row", stops[:8])

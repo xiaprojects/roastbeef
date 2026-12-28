@@ -2073,6 +2073,18 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						globalSettings.OGNI2CTXEnabled = val.(bool)
 					case "GPS_Enabled":
 						globalSettings.GPS_Enabled = val.(bool)
+					case "GPS_Backup_RBSerial":
+						if b, ok := val.(bool); ok {
+							globalSettings.GPS_Backup_RBSerial = b
+						} else {
+							log.Printf("handleSettingsSetRequest:GPS_Backup_RBSerial: expected a bool, got %v\n", val)
+						}
+					case "GPS_Backup_StartDelaySec":
+						if f, ok := val.(float64); ok && f >= 0 && f <= gpsBackupStartDelayMax {
+							globalSettings.GPS_Backup_StartDelaySec = int(f)
+						} else {
+							log.Printf("handleSettingsSetRequest:GPS_Backup_StartDelaySec: %v refused, not 0 to %d\n", val, gpsBackupStartDelayMax)
+						}
 					case "IMU_Sensor_Enabled":
 						globalSettings.IMU_Sensor_Enabled = val.(bool)
 						if !globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected {

@@ -94,6 +94,8 @@ Notes:
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
   `rbdsp_test.go` (the hello `$RBDSP` of an RB-02 or RB-11, `GET /devices`, a hello is not data),
+  `gpsbackup_test.go` (the GNSS of the `RB-SERIAL` device as a backup: when the source changes and
+  goes back, any device accepted, two receivers never mixed; `docs/tech-debt/gnss-backup-rb-serial.md`),
   `firmware_test.go` (an RB-Cloud package installed on a device with a fake `esptool`, the hold on its port; `main/firmware.go`),
   `displays_test.go` (the heartbeat of each display on `/keypad`, `GET /display`, a command for one display),
   `quorum_test.go` (the sensor quorum on the live sources: what votes, isolation per
@@ -179,6 +181,11 @@ Notes:
   `python3 test_gnssdiag.py` runs the real daemon on a pseudo-terminal with a simulated u-blox M8
   that answers UBX only once the daemon has enabled it, and checks the `GNSS_` fields of
   `/getStatus`, that the NMEA loses nothing, and the flight log's `status` and `alerts` rows.
+- **GNSS backup integration test** in `test/integration/` (no root):
+  `python3 test_gpsbackup.py` runs the real daemon (race detector on) with an own GPS on TCP 30011
+  and a simulated RB-11 on a pseudo-terminal, loses the own GPS by silence and by disconnection, and
+  checks that every position is of the receiver `GPSSource` names. `--device /dev/ttyACM0` uses a
+  real RB-11 whose image sends GNSS.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,

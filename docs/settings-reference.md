@@ -72,6 +72,8 @@ See [hardware/sdr-and-bands.md](hardware/sdr-and-bands.md),
 | `GpsManualDevice` | string | *Advanced.* Serial device path. Default `/dev/ttyAMA0`. |
 | `GpsManualChip` | string | *Advanced.* Chip: `ublox6`, `ublox7`, `ublox8`, `ublox9`, `ublox10`, or `ublox` (generic). Other/empty → unconfigured. |
 | `GpsManualTargetBaud` | int | *Advanced.* Target baud after reconfig. Default `115200`. |
+| `GPS_Backup_RBSerial` | bool | Default `false`. When RB-01's own GPS has no fix, use the GNSS sentences of the `RB-SERIAL` device (see `AttitudeSerialInDevice`), any device with its own receiver and a 3D fix. No alert: the source is `GPS_Source` in `/status`. RB-01 goes back to its own GPS after 10 s of good fixes. Needs `GPS_Enabled`. While on, a port read as a remote sensor is not opened as the own GPS; if it already was, restart after changing the setting. A `SIM-BENCH` image is accepted too: its position is simulated. `docs/tech-debt/gnss-backup-rb-serial.md`. Set in RB-01 Settings > AHRS. |
+| `GPS_Backup_StartDelaySec` | int | Default `10`, 0 to 600. Seconds after the start of the daemon to wait for the own GPS's first fix before the backup is used. After that first fix a loss changes over at once. |
 
 See [hardware/gps.md](hardware/gps.md) for autodetection and chip support.
 

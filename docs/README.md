@@ -111,6 +111,9 @@ re-verify before acting.
 - **[tech-debt/krt2-remote-interface.md](tech-debt/krt2-remote-interface.md)** — KRT2: the
   serial reader, the full command set, a KRT2 addon, VOL/SQ sync from the radio plate and
   the VOX UI; also an `NMEA` radio bug that writes to the GPS port.
+- **[tech-debt/autopilot-terrain-agl.md](tech-debt/autopilot-terrain-agl.md)** — proposal: the
+  autopilot's height limits today, route and ending points, and a terrain floor along the
+  whole path.
 - **[tech-debt/terrain-alerts.md](tech-debt/terrain-alerts.md)** — spoken terrain alerts:
   the requirements (TER-nnn), what step 1 in `main/terrain.go` builds and leaves out, and how
   it was checked against recorded flights and the real daemon.
@@ -164,8 +167,8 @@ re-verify before acting.
 - **[tech-debt/dynon-d180-ems.md](tech-debt/dynon-d180-ems.md)** — plan: engine data from a Dynon
   FlightDEK-D180 over RS-232: frame format, wiring, the work, open questions. Replaces the
   removed `EMSDrivers/` prototype.
-- **[tech-debt/gnss-backup-rb-serial.md](tech-debt/gnss-backup-rb-serial.md)** — plan: the GNSS of
-  the `RB-SERIAL` device (RB-11) as a backup when RB-01's own GPS has no fix. Not built.
+- **[tech-debt/gnss-backup-rb-serial.md](tech-debt/gnss-backup-rb-serial.md)** — the GNSS of
+  the `RB-SERIAL` device (RB-11) as a backup when RB-01's own GPS has no fix: the design. Not flown.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 - **[tech-debt/hobbs-provisional-landing.md](tech-debt/hobbs-provisional-landing.md)** — after a

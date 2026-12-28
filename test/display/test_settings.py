@@ -43,7 +43,7 @@ CONF_TYPES = {
     "MagAxisMappingX": list, "MagAxisMappingY": list, "MagAxisMappingZ": list,
     "IMUMapping": list, "GLimits": str, "AltitudeOffset": int,
     "AttitudeSourcePriority": list, "AttitudeSerialInDevice": str, "AttitudeSerialInBaud": int,
-    "RemoteSensorDevices": list,
+    "RemoteSensorDevices": list, "GPS_Backup_RBSerial": bool, "GPS_Backup_StartDelaySec": int,
     "Quorum_PitchDeg": float, "Quorum_RollDeg": float, "Quorum_HeadingDeg": float, "Quorum_AltitudeFt": float,
     "Quorum_AirspeedKt": float, "Quorum_AirspeedMinKt": float, "Quorum_SetSec": float, "Quorum_ClearSec": float,
     "Quorum_Offsets": list,
@@ -434,6 +434,23 @@ def ahrs_test(d, res):
               and body.get("AttitudeSourcePriority") == ["INTERNAL", "RB-SERIAL", "NETWORK", "SERIAL:/dev/ttyACM3"]
               and body.get("Quorum_HeadingDeg") == 8,
               "a remote device, its slot and a threshold are posted", json.dumps(body))
+
+    # The GNSS backup (main/gpsbackup.go): off, and its wait hidden, until switched on.
+    wait_input = "!!document.querySelector('[ui-view] [ng-model=\"ahrs.GPS_Backup_StartDelaySec\"]')"
+    res.check(d.page.eval(SCOPE + ".ahrs.GPS_Backup_RBSerial") is False and not d.page.eval(wait_input),
+              "the GNSS backup is off by default")
+    d.page.eval(SCOPE + ".ahrs.GPS_Backup_RBSerial = true; " + SCOPE + ".$apply()")
+    d.page.pump(0.3)
+    res.check(d.page.eval(SCOPE + ".ahrs.GPS_Backup_StartDelaySec") == 10, "its wait reads 10 s")
+    set_input(d, "ahrs.GPS_Backup_StartDelaySec", "601")
+    disabled, why = blocked(d)
+    res.check(disabled and "GPS_Backup_StartDelaySec" in why, "a wait above 600 s blocks Save", why)
+    set_input(d, "ahrs.GPS_Backup_StartDelaySec", "20")
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body == {"GPS_Backup_RBSerial": True, "GPS_Backup_StartDelaySec": 20}, "the backup and its wait are posted",
+              json.dumps(body))
     d.shot("settings_ahrs")
 
 
