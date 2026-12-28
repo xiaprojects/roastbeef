@@ -166,6 +166,48 @@ func TestHobbsTouchAndGoStaysOneFlight(t *testing.T) {
 	}
 }
 
+// After a touch-and-go or brief slow phase, the open flight clears its provisional
+// landing fields as soon as speed returns above the threshold and marks the log dirty
+// so any flush taken during the slow phase is overwritten; the real landing still wins (#294).
+func TestHobbsTouchAndGoClearsLandedFieldsInFlight(t *testing.T) {
+	f := newHobbsFlight()
+	f.run(120, 100, true) // 2 min
+	f.run(30, 30, true)   // touch-and-go roll, 30 s below threshold
+	f.meter.dirty = false // simulate a periodic save during the slow phase
+	f.run(1, 100, true)   // speed back above threshold
+
+	if len(f.meter.entries) != 1 || !f.meter.flying {
+		t.Fatalf("entries=%d flying=%v, want one open flight", len(f.meter.entries), f.meter.flying)
+	}
+	e := f.meter.entries[0]
+	if e.LandedTime != "" || e.LandedLatitude != 0 || e.LandedLongitude != 0 || e.LandedAltitudeMeters != 0 {
+		t.Fatalf("in flight after touch-and-go: landed fields (%q, %v, %v, %v), want cleared",
+			e.LandedTime, e.LandedLatitude, e.LandedLongitude, e.LandedAltitudeMeters)
+	}
+	if !f.meter.dirty {
+		t.Fatalf("dirty=false after clearing provisional landing fields, want true")
+	}
+
+	f.run(119, 100, true) // complete 2 more min in flight
+	if e := f.meter.entries[0]; e.LandedTime != "" {
+		t.Fatalf("still in flight: landedTime=%q, want empty", e.LandedTime)
+	}
+	landing := f.second
+	f.run(hobbsLandingDebounceSec+5, 10, true)
+	if len(f.meter.entries) != 1 || f.meter.flying || f.landed != 1 {
+		t.Fatalf("entries=%d flying=%v landed=%d, want one closed flight", len(f.meter.entries), f.meter.flying, f.landed)
+	}
+	e = f.meter.entries[0]
+	if e.HobbsTimeMinutes != 4 {
+		t.Fatalf("minutes=%d, want 4", e.HobbsTimeMinutes)
+	}
+	if e.LandedTime != hobbsStamp(landing) || e.LandedLatitude != 45+float64(landing)/1e6 ||
+		e.LandedLongitude != 9+float64(landing)/1e6 || e.LandedAltitudeMeters != float64(landing) {
+		t.Fatalf("final landed fields (%q, %v, %v, %v), want those of second %d",
+			e.LandedTime, e.LandedLatitude, e.LandedLongitude, e.LandedAltitudeMeters, landing)
+	}
+}
+
 // Two flights separated by more than the landing debounce give two entries.
 func TestHobbsTwoFlights(t *testing.T) {
 	f := newHobbsFlight()
