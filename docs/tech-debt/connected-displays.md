@@ -129,20 +129,35 @@ touch or knob.
 
 Files `addons/displays.html`, `.css`, `js/displays.js`. `GET /addons` finds them by itself.
 
-**List**, from `GET /display` every 2 s while the page is open: name (or "no name" and the
-address), size, sound, page, open panels, last seen. The display you are on is marked "this
-display". A name used twice is marked. A row that goes silent turns grey, then leaves at 60 s.
+Redesigned 2026-12-28 for turbulence (concept A, "Big sides", chosen by the owner): large keys, no
+scrolling, no drop-down list. On a 7 inch 1024x600 panel, an assumed size, no key is under 15 mm.
 
-"Last known page" is `page` of the last heartbeat. It is shown for up to 60 s after a display
-goes silent.
+**Displays**, from `GET /display` every 2 s: one key each at the top, three at most; with more, the
+third is `MORE` and shows the next two. This display is last and marked. The address appears when a
+name is missing or used twice. A display silent for 25 s turns grey, then leaves at 60 s.
 
-**Actions**, after touching a row to select it:
+**Middle:** the selected display's page, address, size, sound and open panels.
+
+**Actions**, after selecting a display:
 
 | Control | Sends |
 |---|---|
-| `◄`, `PUSH`, `►` | `source: "remote"` and the first key of `KEYPAD_MAPPING_PREV`, `_TAP`, `_NEXT` in `keypad.json` |
-| Screen list, `SHOW` | `source: "voice"` and the screen word, the message rbvoice sends |
+| Side keys, each with the name of the page it opens | `source: "remote"` and the first key of `SwipeLeft`, `SwipeRight` in `keypad.json` |
+| knob `◄`, `PUSH`, knob `►` | `source: "remote"` and the first key of `KEYPAD_MAPPING_PREV`, `_TAP`, `_NEXT` |
+| `SCREENS`, then a screen | `source: "voice"` and the screen word, the message rbvoice sends |
+| `UNDO` | the direct key of the page before, or the opposite swipe if it has none |
+| `CLOSE` | nothing: opens `#/addons` here |
 
+- The page names come from `navigation.json` and `keypad.json`, for the shape (`width`, `height`) of
+  the selected display.
+- A page asked for is grey until the display reports it; the next press already counts from it. After
+  5 s without it the page says so and shows the real one.
+- A second press of a page key, `PUSH` or a screen within 400 ms is a bounced finger: ignored.
+- `UNDO` goes back one page only, and is off once somebody else has moved that display.
+- The navigation arrows of this display are hidden here: the keys use the edges, and an arrow for this
+  display beside a key for another one is easy to confuse.
+- Round 480x480 panel: one key goes through the displays, `SCREENS` is a wheel of three. No knob keys
+  and no `UNDO`, for lack of room.
 - The screens are the words of three or more lower-case letters in `directKey` of `keypad.json`,
   18 today: speed, synthview, airfields, autopilot, timers, radio, ems, checklist, voice, map,
   radar, altimeter, turnslip, attitude, gmeter, resources, heading, variometer. Single letters
@@ -151,17 +166,15 @@ goes silent.
   either. Adding them is a change to `keypad.json` alone.
 - Nothing is sent without a selection. If the selected display leaves the list, the selection is
   dropped and does not move to another one.
-- The result is seen in the list: the new page comes back within about 3 s. The page does not
-  claim success before that.
 - Every control is a knob stop (`KeypadFocus`), like the other addons.
 
 **Two traps**
 
 1. **Loop.** `PUSH` sent to a display that is on this same page would press its own `PUSH`, which
-   sends another. So a display showing `#/addons/displays` ignores `source: "remote"` knob keys.
+   sends another. So a display showing `#/addons/displays` ignores `source: "remote"` keys, the change of page included.
    Screens still work.
 2. **Settings.** The keypad is off on the Settings page (F10), so a display there obeys neither
-   keys nor screens. The row says "on Settings: does not take commands".
+   keys nor screens. The page says "On Settings: takes no command".
 
 ## 7. Steps
 

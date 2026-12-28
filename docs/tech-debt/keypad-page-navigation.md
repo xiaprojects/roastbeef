@@ -388,7 +388,7 @@ Stops are listed in focus order. "Direct" means no focus, per rule 3 of 3.1.
 | `alerts` | Browse, done 2026-11-18 | Each row. TAP = replay its sound | When the alert popup of `ALERTS-NAVIGATION-UI-PROPOSAL.md` is built, TAP acknowledges first (3.5) |
 | `charts` | Browse + edit, done 2026-11-18 | Chart `<select>` (adjust), KML, GPX, CSV, download | Delete the dead listener |
 | `voice` | Browse, done 2026-11-18 | PUSH TO TALK, WAKE WORD, Enable Audio | The name buttons left on 2026-12-28: the name is in Settings > Display |
-| addon `displays` | Browse + edit, done 2026-12-28 | Each display row (TAP = select), ◄, PUSH, ►, screen (adjust), SHOW | A remote knob key does nothing on this page: PUSH would press itself |
+| addon `displays` | Browse, done 2026-12-28 | Each display (TAP = select), MORE, page left, page right, ◄, PUSH, ►, SCREENS (each screen, CANCEL), UNDO, CLOSE | A remote knob key does nothing on this page: PUSH would press itself |
 | `resources` | Browse, done 2026-11-18 | Each thumbnail. TAP = zoom; while zoomed, TAP = back and PREV / NEXT = previous / next image | |
 | `map` | Direct, done 2026-11-18 (zoom) | PREV / NEXT = zoom out / in. TAP = centre on the aircraft, not built | `map.js` and `map.html` are LF. Pan stays touch only |
 | `radar` | Direct, done 2026-11-18 | PREV / NEXT = range down / up, or altitude band narrower / wider. TAP = switch range / altitude band (owner, 2026-11-18) | Read `radar.js` for the range setter first |

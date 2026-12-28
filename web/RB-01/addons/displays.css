@@ -1,9 +1,11 @@
 /* Styles for the displays addon (the connected displays, a remote control for one).
    js/main.js loads addons/<name>.css alongside <name>.html and js/<name>.js.
 
-   The list scrolls, the controls stay under it. Nothing to press sits in the zones of the
-   navigation buttons (css/style.css: 72 px at the middle of each edge, they take presses also
-   after they fade); on the round 480x480 panel everything is inside the circle. */
+   Made for turbulence (docs/tech-debt/connected-displays.md, section 6): keys of 15 mm or more on
+   a 7 inch 1024x600 panel, nothing to scroll. The keys reach the edges of the panel, so the
+   navigation arrows, which would take their presses, are not there on this page: CLOSE leaves it. */
+
+.app:has(.addonDisplaysView) > .fabNavigation { display: none; }
 
 .addonDisplaysView {
     width: 100%;
@@ -16,81 +18,111 @@
     color: #fff;
 }
 
-.addonDisplaysList {
-    position: absolute;
-    left: 76px;
-    right: 76px;
-    top: 74px;
-    bottom: 262px;
-    overflow-y: auto;
+.addonDisplaysMain {
+    height: 100cqh;
+    padding: 6px;
+    display: grid;
+    grid-template-rows: 19cqh minmax(0, 1fr) 23cqh;
+    gap: 8px;
 }
 
-.addonDisplaysRow {
+.addonDisplaysTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.addonDisplaysPages { display: grid; grid-template-columns: 30cqw minmax(0, 1fr) 30cqw; gap: 8px; min-height: 0; }
+.addonDisplaysKeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+
+.addonDisplaysKey {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    min-height: 54px;
-    padding: 4px 8px;
-    border: 1px solid #444;
-    border-radius: 6px;
-    margin-bottom: 6px;
-    cursor: pointer;
+    justify-content: center;
+    gap: 0.6cqh;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 2px;
+    overflow: hidden;
+    border: 2px solid #5a5a5a;
+    border-radius: 10px;
+    background: #1c1c1c;
+    color: #fff;
+    line-height: 1.15;
+    touch-action: manipulation;
 }
+.addonDisplaysKey:active { filter: brightness(1.7); }
+.addonDisplaysKey:disabled { opacity: 0.4; }
+.addonDisplaysKey b, .addonDisplaysKey small {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.addonDisplaysKey b { font-size: min(2.4cqw, 6cqh); }
+.addonDisplaysKey small { font-size: max(13px, min(1.7cqw, 4cqh)); }
+.addonDisplaysKey .fa { font-size: min(6cqw, 11cqh); line-height: 0.9; }
+/* The knob's ring inside the key: its neighbours are too near for one outside */
+.addonDisplaysKey.keypadFocus { outline: 5px solid #ff0000; outline-offset: -5px; }
 
+.addonDisplaysBlue { background: #1565b0; border-color: #4ab4f0; }
+.addonDisplaysBlue b { font-size: min(3.2cqw, 6cqh); }
+.addonDisplaysBlue .fa { font-size: min(16cqw, 24cqh); }
 .addonDisplaysSelected { background: #0d3a5c; border-color: #4ab4f0; }
 .addonDisplaysSilent { opacity: 0.45; }
+.addonDisplaysCancel { background: #3a3a3a; border-color: #fff; }
 
-.addonDisplaysMain { flex: 1; min-width: 0; }
-.addonDisplaysName { font-size: 20px; font-weight: bold; }
-.addonDisplaysName .label { font-size: 11px; vertical-align: middle; }
-.addonDisplaysDetail { font-size: 13px; color: #bbb; }
-.addonDisplaysNote { font-size: 13px; color: #ffff00; }
-
-.addonDisplaysPage {
-    font-size: 18px;
-    font-weight: bold;
-    text-align: right;
-    max-width: 45%;
-    overflow-wrap: anywhere;
-}
-.addonDisplaysPage small { color: #bbb; font-weight: normal; }
-
-.addonDisplaysEmpty { text-align: center; color: #aaa; font-size: 18px; margin-top: 24px; }
-
-.addonDisplaysActions {
-    position: absolute;
-    left: 76px;
-    right: 76px;
-    bottom: 76px;
-    height: 180px;
+.addonDisplaysNow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.2cqh;
+    min-width: 0;
+    overflow: hidden;
     text-align: center;
 }
-
-.addonDisplaysKeys {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-.addonDisplaysKeys .btn { min-width: 84px; height: 48px; font-size: 18px; }
-.addonDisplaysKeys select.form-control { width: 176px; height: 48px; font-size: 18px; }
-
-.addonDisplaysHint, .addonDisplaysResult { height: 24px; font-size: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.addonDisplaysNow > div { max-width: 100%; }
+.addonDisplaysName { font-size: min(2.6cqw, 5cqh); color: #4ab4f0; font-weight: bold; overflow-wrap: anywhere; }
+.addonDisplaysPage { font-size: min(5cqw, 9cqh); font-weight: bold; line-height: 1.05; overflow-wrap: anywhere; }
+.addonDisplaysWaiting { color: #8a8a8a; }
+.addonDisplaysNote { font-size: max(15px, min(1.9cqw, 4cqh)); }
 .addonDisplaysError { color: #ff6060; font-weight: bold; }
+.addonDisplaysDetail { font-size: max(13px, min(1.4cqw, 3cqh)); color: #bbb; }
 
-/* No top and bottom navigation buttons at 480 px of height or less */
-@container (height <= 480px) {
-    .addonDisplaysList { top: 4px; bottom: 182px; }
-    .addonDisplaysActions { bottom: 2px; height: 176px; }
+.addonDisplaysScreens {
+    height: 100cqh;
+    padding: 6px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(0, 1fr);
+    gap: 8px;
+}
+.addonDisplaysScreens .addonDisplaysCancel { grid-column: span 2; }
+
+/* A tablet held upright, or both side panels open: two rows of keys */
+@container (aspect-ratio < 1.1) {
+    .addonDisplaysMain { grid-template-rows: 14cqh minmax(0, 1fr) 28cqh; }
+    .addonDisplaysKeys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .addonDisplaysScreens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .addonDisplaysScreens .addonDisplaysCancel { grid-column: auto / -1; }
+    .addonDisplaysKey b { font-size: min(4.4cqw, 6cqh); }
 }
 
-/* The round panel, 480x480: the list and the controls inside the circle */
-@container (aspect-ratio < 1.1) and (height <= 480px) {
-    .addonDisplaysList { left: 82px; right: 82px; top: 62px; bottom: 236px; }
-    .addonDisplaysActions { left: 100px; right: 100px; bottom: 56px; height: 176px; }
-    .addonDisplaysKeys .btn { min-width: 72px; }
-    .addonDisplaysKeys select.form-control { width: 140px; }
-    .addonDisplaysName { font-size: 17px; }
-    .addonDisplaysPage { font-size: 15px; }
-    .addonDisplaysDetail, .addonDisplaysNote { font-size: 12px; }
-}
+/* The round panel: the glass cuts the keys at the edges, their text stays inside the circle */
+.addonDisplaysRound .addonDisplaysMain { padding: 0; gap: 6px; grid-template-rows: 116px minmax(0, 1fr) 116px; }
+.addonDisplaysRound .addonDisplaysKey { border-radius: 0; }
+.addonDisplaysRound .addonDisplaysKey b { font-size: 24px; }
+.addonDisplaysRound .addonDisplaysKey small { font-size: 16px; }
+.addonDisplaysRound .addonDisplaysTop { padding: 26px 110px 0; }
+.addonDisplaysRound .addonDisplaysBottom { padding: 0 110px 26px; }
+.addonDisplaysRound .addonDisplaysPages { grid-template-columns: 142px minmax(0, 1fr) 142px; gap: 6px; }
+.addonDisplaysRound .addonDisplaysPages .addonDisplaysBlue b { font-size: 18px; }
+.addonDisplaysRound .addonDisplaysBlue .fa { font-size: 100px; }
+.addonDisplaysRound .addonDisplaysPages .addonDisplaysKey:first-child { padding-left: 12px; }
+.addonDisplaysRound .addonDisplaysPages .addonDisplaysKey:last-child { padding-right: 12px; }
+.addonDisplaysRound .addonDisplaysWheel { grid-template-columns: 142px minmax(0, 1fr); }
+.addonDisplaysRound .addonDisplaysWheel .addonDisplaysBlue b { font-size: 34px; }
+.addonDisplaysRound .addonDisplaysKeys { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 60px; }
+.addonDisplaysRound .addonDisplaysKeys .addonDisplaysKey { padding-bottom: 26px; }
+.addonDisplaysRound .addonDisplaysKeys .addonDisplaysKey:first-child { align-items: flex-end; padding-right: 26px; }
+.addonDisplaysRound .addonDisplaysKeys .addonDisplaysKey:last-child { align-items: flex-start; padding-left: 26px; }
+.addonDisplaysRound .addonDisplaysName, .addonDisplaysRound .addonDisplaysDetail { display: none; }
+.addonDisplaysRound .addonDisplaysPage { font-size: 30px; }
