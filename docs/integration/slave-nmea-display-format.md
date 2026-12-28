@@ -209,8 +209,8 @@ the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 
 ## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
-RB-01 does not send any of them today. The `RB-SERIAL` input (§1) reads `$RBDIA`; it skips `$RBCMD`
-and `$RBDSP`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
+RB-01 does not send any of them today. The `RB-SERIAL` input (§1) reads `$RBDIA` and `$RBDSP`; it skips
+`$RBCMD`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
 
@@ -255,6 +255,6 @@ RB-01 neither obeys nor sends it today. The table of commands, devices and prior
 ### `$RBDSP` — the hello
 
 The RB-02 family sends it at boot and every 10 s (rb-esp 1.7.4, 14 fields): product line, software version, serial
-number, health. RB-01 skips it today. Planned (RBP-008): RB-01 reads it and shows the device, two fields are added
-(protocol version, command groups), and RB-11 and RB-01 send their own. Fields:
+number, health. rb-esp 1.7.5 adds four (protocol version, command groups, chip, image name) and RB-11 sends it too.
+RB-01 reads it (`main/rbdsp.go`, 2026-12-27) and shows the device in Settings > AHRS, `GET /devices`; it does not send its own yet. Fields:
 [rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md#the-hello). It never decides whether data is valid.

@@ -66,7 +66,9 @@
  *                  (main/ahrstrim.go), refused in flight. The installation
  *                  offsets of the compared sources (Quorum_Offsets) can be
  *                  filled from a flight log: GET /quorum/offsets
- *                  (main/quorumoffsets.go).
+ *                  (main/quorumoffsets.go). Connected Devices shows the RB-02
+ *                  or RB-11 on each serial port, from GET /devices
+ *                  (main/rbdsp.go), every 5 s while the section is open.
  *   Receiver       ownship Mode S codes, watch list, PPM, dump1090 gain, the
  *                  bearingless target circle, the traffic source in the
  *                  callsign, and the serial outputs (one post per port).
@@ -143,6 +145,8 @@ var URL_KEYPAD_SETTINGS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/settings/keypad.
 var URL_CALIBRATE_AIRSPEED = URL_HOST_PROTOCOL + URL_HOST_BASE + "/calibrateAirspeed";
 var URL_TRIM_AHRS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/trimAHRS";
 var URL_QUORUM_OFFSETS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/quorum/offsets";
+var URL_DEVICES = URL_HOST_PROTOCOL + URL_HOST_BASE + "/devices";
+var DEVICES_POLL_MS = 5000;
 var URL_CLOUD_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/status";
 var URL_CLOUD_CONFIG = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/config";
 var URL_CLOUD_FLIGHTS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/cloud/flights";
@@ -871,6 +875,31 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     $scope.removeRemoteSensor = function (i) {
         $scope.ahrs.RemoteSensorDevices.splice(i, 1);
     };
+
+    // ---- Connected Devices: what each serial port's device says it is, GET /devices. A
+    // daemon without it, or no answer, leaves the list empty and the panel hidden.
+    $scope.serialDevices = [];
+    var devicesBusy = false;
+    $scope.deviceProduct = function (product) {
+        return "RB-" + (product < 10 ? "0" : "") + product;
+    };
+    function readDevices() {
+        if ($scope.section != "ahrs" || devicesBusy) {
+            return;
+        }
+        devicesBusy = true;
+        $http.get(URL_DEVICES, { params: { "_": Date.now() }, timeout: DEVICES_POLL_MS }).then(function (response) {
+            $scope.serialDevices = Array.isArray(response.data) ? response.data : [];
+        }, function () {
+            $scope.serialDevices = [];
+        }).finally(function () {
+            devicesBusy = false;
+        });
+    }
+    const devicesTimer = $interval(readDevices, DEVICES_POLL_MS);
+    $scope.$on("$destroy", function () {
+        $interval.cancel(devicesTimer);
+    });
 
     // The serial output ports set to parse $RBATT (InputProtocol 1): the other input of
     // RB-02 serial, in place of the RB-02 device (attitudeSerialInputs,
@@ -2090,6 +2119,9 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         }
         if (section == "storage") {
             $scope.checkStorage();
+        }
+        if (section == "ahrs") {
+            readDevices();
         }
     };
 

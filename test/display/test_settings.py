@@ -437,6 +437,61 @@ def ahrs_test(d, res):
     d.shot("settings_ahrs")
 
 
+# Covers: RB-HLR-CMD-130
+def devices_test(d, res):
+    """Connected Devices: the RB device on each serial port, from GET /devices (main/rbdsp.go)."""
+    panel = lambda: d.page.eval("(function(){var p=Array.from(document.querySelectorAll(%s)).find(p=>p.querySelector("
+                                "'.panel-heading').textContent=='Connected Devices');return p?p.innerText:null;})()"
+                                % json.dumps(VIEW + ".panel"))
+    entry = lambda device, **kv: dict({"device": device, "available": False, "source": "none", "ageMs": -1, "product": 0,
+                                       "version": "", "serial": "", "features": "", "protocol": 0, "groups": "0",
+                                       "chip": "", "image": ""}, **kv)
+    calls = []
+    answer = [
+        entry("/dev/serialout_nmea0", available=True, source="hello", ageMs=3100, product=2, version="1.7.5",
+              serial="F412FA9C1E20", features="TMIAGU", protocol=1, groups="21F", chip="esp32s3",
+              image="RB-02-TOUCH-30hz-USB-2.8-20MHz"),
+        entry("/dev/ttyACM2", available=True, source="hello", ageMs=100, product=11, version="<b>1.0</b>",
+              serial="A1B2C3D4E5F6", protocol=1, groups="2AF0", chip="esp32c3", image="RB-11-C3-GY91-GNSS-USB"),
+        entry("/dev/ttyACM3")]
+    logged = len(d.js_errors())
+    res.check(panel() is None, "no Connected Devices when no port is configured", panel())
+    d.srv.rest["/devices"] = lambda: calls.append(1) or answer
+    tab(d, "Receiver")
+    d.page.pump(6)
+    res.check(not calls, "the devices are not asked for in another section", "%d calls" % len(calls))
+    tab(d, "AHRS")
+    d.page.pump(0.6)
+    text = panel() or ""
+    res.check(all(m in text for m in ("RB-02 1.7.5", "F412FA9C1E20", "RB-02-TOUCH-30hz-USB-2.8-20MHz", "TMIAGU", "esp32s3",
+                                      "21F", "/dev/serialout_nmea0", "RB-11", "A1B2C3D4E5F6")),
+              "product, version, serial number and model of each device", text)
+    res.check("<b>1.0</b>" in text, "a version with HTML in it is shown as text", text)
+    res.check("Not available" in text and "/dev/ttyACM3" in text, "a port with no device says so", text)
+    for size in ((480, 480), (800, 480), (1024, 600)):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        d.page.pump(0.3)
+        over = d.page.eval("Array.from(document.querySelectorAll(%s)).filter(e => e.scrollWidth > e.clientWidth + 1 || "
+                           "e.getBoundingClientRect().right > innerWidth).length" % json.dumps(VIEW + ".addonSettingsDevice"))
+        res.check(over == 0, "the devices fit %dx%d" % size, over)
+        d.page.eval("document.querySelector(%s).scrollIntoView({block:'center'})" % json.dumps(VIEW + ".addonSettingsDevice"))
+        d.shot("settings_devices_%dx%d" % size)
+    d.page.send("Emulation.clearDeviceMetricsOverride")
+    answer[0] = entry("/dev/serialout_nmea0")
+    d.page.pump(6)
+    text = panel() or ""
+    res.check(len(calls) >= 2 and "1.7.5" not in text and "F412FA9C1E20" not in text and text.count("Not available") >= 2,
+              "a device gone leaves no old version on the screen", text)
+    del d.srv.rest["/devices"]
+    d.page.pump(6)
+    res.check(panel() is None, "no Connected Devices on a daemon without GET /devices", panel())
+    d.srv.rest["/devices"] = []       # answered from here on
+    d.page.pump(0.5)
+    new = d.js_errors()[logged:]
+    res.check(all("status of 404" in e for e in new), "nothing but the browser's own 404 line in the console", new[:2])
+    d.devices_refused = len(new)
+
+
 def trim_test(d, res):
     """Attitude Trim: each press is one POST /trimAHRS (main/ahrstrim.go), not part of Save."""
     tab(d, "AHRS")
@@ -1214,6 +1269,8 @@ def main():
     d = Display(window="1024,768")
     # The captured /addons list is from an aircraft without this addon.
     d.srv.rest["/addons"] = d.srv.rest["/addons"] + [ADDON, MAG_ADDON]
+    d.srv.rest["/devices"] = []           # devices_test takes it away and counts the 404s
+    d.devices_refused = 0
     with d:
         d.page.wait("!!angular.element(document.body).injector().get('$state').get('settings')",
                     timeout=25, label="addon registered")
@@ -1227,14 +1284,14 @@ def main():
 
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
-                             autopilot_test, ahrs_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
+                             autopilot_test, ahrs_test, devices_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)
         # The browser logs the refusals asked for: cloud_editor_test 400, trim_test 409, offsets_test 404, no more
         errors = [e for e in d.js_errors() if "status of 400" not in e and "status of 409" not in e
                   and "status of 404" not in e]
-        refusals = len(d.js_errors()) - len(errors)
+        refusals = len(d.js_errors()) - len(errors) - d.devices_refused
         res.check(not errors and refusals <= 3, "no JS errors in the whole run", d.js_errors()[:2])
 
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))

@@ -298,6 +298,22 @@
                         sensor gives none, or when Internal is listed below it.</div>
                 </div>
             </div>
+            <div class="panel panel-default" ng-if="serialDevices.length > 0">
+                <div class="panel-heading">Connected Devices</div>
+                <div class="panel-body">
+                    <div class="addonSettingsDevice" ng-repeat="d in serialDevices track by d.device">
+                        <div><b>{{d.available ? deviceProduct(d.product) : 'Not available'}}</b>
+                            <span ng-if="d.available">{{d.version || 'version not known'}}</span>
+                            <small class="pull-right">{{d.device}}</small></div>
+                        <div ng-if="d.available"><small>Serial {{d.serial || '-'}} &middot; Model {{d.image || '-'}} &middot;
+                            Chip {{d.chip || '-'}} &middot; Features {{d.features || '-'}} &middot;
+                            Protocol {{d.protocol || '-'}} &middot; Commands {{d.groups}}</small></div>
+                    </div>
+                    <div class="addonSettingsHint">The RB-02 family and the RB-11 say what they are every 10 s, on the ports
+                        RB-01 reads: the devices of Attitude Source, and the serial outputs set to Input: $RBATT in Receiver.
+                        Not available: nothing heard for 30 s, the port is not read, or older software.</div>
+                </div>
+            </div>
             <div class="panel panel-default">
                 <div class="panel-heading">Sensor Comparison</div>
                 <div class="panel-body">

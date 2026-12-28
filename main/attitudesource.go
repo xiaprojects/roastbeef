@@ -590,6 +590,7 @@ var (
 func refreshAttitudeSerialOutputs() {
 	var ports []string
 	for dev, out := range globalSettings.SerialOutputs {
+		noteSerialOutput(dev) // for GET /devices, whatever it reads
 		if validSerialInputProtocol(out.InputProtocol) == SERIAL_INPUT_RBATT {
 			ports = append(ports, dev)
 		}

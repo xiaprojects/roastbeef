@@ -3262,6 +3262,7 @@ func managementInterface() {
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	http.HandleFunc("/cloud/flights", handleCloudFlights)
+	http.HandleFunc("/devices", handleDevicesGet) // the RB devices on the serial ports, from their hello (rbdsp.go)
 	http.HandleFunc("/quorum", handleQuorumGet) // the sources compared, for the sensors addon (quorum.go)
 	http.HandleFunc("/quorum/offsets", handleQuorumOffsetsGet) // measured from a flight log (quorumoffsets.go)
 	// Storage: free space per device, clean recordings and flight logs (storage.go)

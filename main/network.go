@@ -185,6 +185,7 @@ func serialOutWatcher() {
 						globalSettings.SerialOutputs[serialDev] = serialConnection{DeviceString: serialDev, Baud: 38400, Capability: proto, Queue: NewMessageQueue(1024)}
 						log.Printf("detected new serial output, setting up now: %s. Default baudrate 38400.\n", serialDev)
 						config = globalSettings.SerialOutputs[serialDev]
+						noteSerialOutput(serialDev)
 
 						saveSettings()
 					} else {

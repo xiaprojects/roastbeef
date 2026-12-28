@@ -102,6 +102,9 @@ re-verify before acting.
 - **[tech-debt/keypad-page-navigation.md](tech-debt/keypad-page-navigation.md)** — plan for
   operating every RB-01 page with the three keypad functions (previous, tap, next): page
   inventory, what works today, per-page proposal and highlight, priorities, costs and tests.
+- **[tech-debt/connected-displays.md](tech-debt/connected-displays.md)** — plan: each display
+  sends a heartbeat, `GET /display` lists them, a name field in Settings, and an addon page that
+  sends a key or a page to one display. Not built.
 - **[tech-debt/radio-active-status.md](tech-debt/radio-active-status.md)** — the radio plate's
   ACTIVE shows the command, not the radio, and a dead receiver stays on its plate as if alive.
 - **[tech-debt/krt2-remote-interface.md](tech-debt/krt2-remote-interface.md)** — KRT2: the
@@ -162,6 +165,9 @@ re-verify before acting.
   removed `EMSDrivers/` prototype.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
+- **[tech-debt/hobbs-provisional-landing.md](tech-debt/hobbs-provisional-landing.md)** — after a
+  touch-and-go and a power cut, the logbook file can keep a landing that was not one: when it
+  happens, options, acceptance criteria. Not built.
 
 ## Certification
 

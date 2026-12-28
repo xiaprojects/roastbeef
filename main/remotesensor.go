@@ -300,7 +300,7 @@ func setSingleSystemError(ident, msg string) {
 // ---- input ---------------------------------------------------------------------------
 
 // RemoteSensorDevice is one entry of RemoteSensorDevices: a serial device RB-01 opens and
-// reads $RBATT, $RBAIR, $RBEMS, $RBCYL and $RBDIA on.
+// reads $RBATT, $RBAIR, $RBEMS, $RBCYL, $RBDIA and $RBDSP on.
 type RemoteSensorDevice struct {
 	Device string
 	Baud   int // 0 = 115200
@@ -332,7 +332,8 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 
 // handleSerialLine takes one line of dev: $RBATT feeds the attitude functions, $RBAIR the
 // barometer (RB-HLR-ALT-260) and the airspeed and OAT, $RBEMS and $RBCYL the EMS data as
-// POST /setEMS does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go). Other names,
+// POST /setEMS does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go), $RBDSP says which device it is
+// (rbdsp.go) and is no data. Other names,
 // $RBCMD included, are skipped. A read may hold several sentences, and the RB-02 console
 // can put ESP log text in front of one: split on '$' as the FLARM reader does. Whatever
 // has no valid checksum is dropped silently.
@@ -364,6 +365,8 @@ func handleSerialLine(dev, line string, now time.Time) {
 			ems.postFrame(v)
 		} else if d, ok := parseRBDIA(fields); ok {
 			applyRBDIA(d, now)
+		} else if h, ok := parseRBDSP(fields); ok {
+			applyRBDSP(dev, h, now)
 		}
 	}
 }

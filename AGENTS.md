@@ -93,6 +93,7 @@ Notes:
   `barosource_test.go` (the barometer on the same list: the `$RBAIR` parser, the EFIS
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
+  `rbdsp_test.go` (the hello `$RBDSP` of an RB-02 or RB-11, `GET /devices`, a hello is not data),
   `quorum_test.go` (the sensor quorum on the live sources: what votes, isolation per
   function, silent alerts, `GET /quorum`, the flight log tables; the vote itself is in
   package `quorum/`; `docs/tech-debt/sensor-quorum.md`),
