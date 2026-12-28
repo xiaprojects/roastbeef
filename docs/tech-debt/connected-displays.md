@@ -1,6 +1,9 @@
 # Connected displays: heartbeat, `GET /display`, names and remote control
 
-**Status: plan, 2026-12-28, owner decisions of the same day in §10. Nothing built.**
+**Status: steps 1 to 6 built 2026-12-28, not tried on a unit (§8 open). Owner
+decisions of the same day in §10.**
+
+§1 describes the state before.
 
 Every browser display tells the daemon who it is every 10 s. The daemon keeps the list, a new
 addon page shows it and can send a key or a page to one display. The display name is set in
@@ -45,7 +48,7 @@ On the existing `/keypad` socket, one text frame:
 | `page` | `document.location.hash` without its `?...` part |
 | `panels` | Open ones among `left`, `right`, `top`, `bottom`. Side panels from `Ui.isActive()`, not localStorage, which is not restored at start. Bars count only if `barsAllowed` |
 
-**When:** at socket open, every 10 s, and within 1 s of a change of page, name, panel, sound or
+**When:** within 1 s of the socket opening, every 10 s, and within 1 s of a change of page, name, panel, sound or
 size. The extra sends keep "current page" from being up to 10 s old. At most one frame per second.
 
 New file `web/RB-01/services/servicedisplay.js` builds the frame. `servicekeypad.js` owns the
@@ -53,7 +56,8 @@ socket and sends it; if the socket is not open the frame is skipped, never queue
 also after reconnections.
 
 A browser slows the timers of a hidden tab to about one a minute, so a tablet with the HMI in the
-background can leave the list. That is acceptable: nobody is looking at it.
+background can leave the list. That is acceptable: nobody is looking at it. Two tabs of one browser
+share the id and the name, and count as one display.
 
 ## 3. Daemon
 
@@ -95,7 +99,9 @@ heartbeats).
 {"source": "remote", "targetId": "k3f9a1c27b", "target": "", "key": "2", "status": 0}
 ```
 
-- With `targetId`, only the display with that `id` acts, whatever the names are.
+- With `targetId`, only the display with that `id` acts, whatever the names are. The others do not
+  even show it on their Voice page.
+- The legacy web page (`web/js/keypad.js`) shares the socket and ignores messages with `targetId`.
 - Without it, the filter works as today. rbvoice needs no change.
 - **Update order:** a display still running the old JavaScript ignores `targetId` and would act on
   the message. Reload all displays after the update.

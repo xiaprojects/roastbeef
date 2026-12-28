@@ -43,7 +43,8 @@ RB-ICD-<IFACE>-<nnn>     interface requirement
   `ALT` altimetry, `SPD` speed, `HDG` heading, `TRF` traffic, `ALR` alerts, `EMS` engine,
   `SIT` the situation (GPS fix and fused state), `QRM` the sensor quorum (several sources
   of one function compared, docs/tech-debt/sensor-quorum.md), `CMD` RB devices and the
-  commands to them (docs/tech-debt/rbcmd-plan.md), `SYS` whole-unit behaviour.
+  commands to them (docs/tech-debt/rbcmd-plan.md), `DSP` the connected displays
+  (docs/tech-debt/connected-displays.md), `SYS` whole-unit behaviour.
 - `<nnn>` is a zero-padded three-digit number, allocated in steps of 10 within a file so
   related requirements can be inserted later without renumbering.
 - **Identifiers are permanent.** A requirement that is withdrawn keeps its number and is
