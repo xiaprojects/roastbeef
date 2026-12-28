@@ -1,7 +1,7 @@
 """The voice plate on the knob helper, through the real key paths.
 
-docs/tech-debt/keypad-page-navigation.md 3.4: PUSH TO TALK, WAKE WORD, PRIMARIO, SECONDARIO,
-DISPLAY (the name this display answers to), then Enable Audio; TAP is a touch on the button.
+docs/tech-debt/keypad-page-navigation.md 3.4: PUSH TO TALK, WAKE WORD, then Enable Audio;
+TAP is a touch on the button. The name of the display is shown, not set: Settings > Display does.
 PUSH TO TALK is red and does nothing while no voice recognition runs (rb-platform RBP-001-30).
 """
 
@@ -12,7 +12,8 @@ from plates import Result
 
 READY = "[ui-view] [data-keypad]"
 STORE = "[localStorage.getItem('displayName'), localStorage.getItem('Display_Audio_Enabled')]"
-WANT = ["PUSH TO TALK", "WAKE WORD ON", "PRIMARIO", "SECONDARIO", "DISPLAY", "Enable Audio"]
+NAME = "document.querySelector('[ui-view] .voiceDisplayName').textContent.replace(/\\s+/g, ' ').trim()"
+WANT = ["PUSH TO TALK", "WAKE WORD ON", "Enable Audio"]
 BRIDGE_ON = {"voice_recognition": 1, "voice_tts": 1, "voice_wakeword": 1, "voice_trigger": 0}
 BUTTONS = """[...document.querySelectorAll('[ui-view] [data-keypad]')].slice(0, 2)
     .map(e => [e.textContent.trim(), ['btn-danger', 'btn-primary', 'btn-success', 'btn-info', 'btn-default']
@@ -68,18 +69,16 @@ def main():
         kt.check_entry(d, res, "voice", lambda: d.page.eval(STORE))
         kt.check_walk(d, res, "voice", WANT, plate="voice")
         kt.check_socket(d, res, "voice")
-        got = []
-        for k, value in ((3, "secondario"), (4, "display"), (2, "primario")):
-            kt.go_to(d, k)
-            d.key(kt.TAP)
-            got.append(d.page.eval(STORE)[0])
-        res.check(got == ["secondario", "display", "primario"], "TAP on a name sets it", got)
-        kt.go_to(d, 5)
+        got = d.page.eval(NAME)
+        res.check(got == "This display has no name: it obeys every voice command", "no name: the page says it", got)
+        kt.go_to(d, 2)
         d.key(kt.TAP)
         res.check(d.page.eval(STORE)[1] == "true", "TAP on Enable Audio enables it", d.page.eval(STORE))
-        d.page.eval("localStorage.removeItem('displayName')")
-        d.page.eval("document.querySelectorAll('[ui-view] [data-keypad]')[3].click()")
-        res.check(d.page.eval(STORE)[0] == "secondario", "as a touch does", d.page.eval(STORE))
+        res.check(d.page.eval(STORE)[0] is None, "no control of the page sets a name", d.page.eval(STORE))
+        d.page.eval("localStorage.setItem('displayName', 'Tablet sx')")
+        d.show("emsegt", None)
+        kt.route(d, "voice", READY, len(WANT))
+        res.check(d.page.eval(NAME) == "This display: Tablet sx", "with a name: the page shows it", d.page.eval(NAME))
         kt.check_return(d, res, "voice", "voice", READY)
         res.check(not kt.errors(d, "voice"), "no JS error", kt.errors(d, "voice")[:3])
         d.page.eval("localStorage.removeItem('displayName')")

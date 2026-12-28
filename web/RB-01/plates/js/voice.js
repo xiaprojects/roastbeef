@@ -98,9 +98,8 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
         window.localStorage.setItem("Display_Audio_GLoad_Enabled", true);
     }
 
-    $scope.setName = function (displayName) {
-        window.localStorage.setItem("displayName", displayName);
-    }
+    // Read only: the name is set in Settings > Display
+    $scope.displayName = displayNameGet();
 
     /*****************************************************
      *  Voice control on the addons bridge (rbvoice bridge.py)
@@ -190,7 +189,7 @@ function VoiceCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.utterances = [];
     });
 
-    // The knob: PUSH TO TALK, WAKE WORD, PRIMARIO, SECONDARIO, DISPLAY, Enable Audio; TAP is a touch on the button
+    // The knob: PUSH TO TALK, WAKE WORD, Enable Audio; TAP is a touch on the button
     // (docs/tech-debt/keypad-page-navigation.md 3.4)
     $scope.keypadFocus = new KeypadFocus($scope, $state, name);
     /*****************************************************

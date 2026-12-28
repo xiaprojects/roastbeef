@@ -998,6 +998,35 @@ def display_test(d, res):
     res.check(d.page.eval(ATTITUDE_VARS) == list(ATTITUDE_TEMPLATES["pfd"]),
               "a template name alone is enough", d.page.eval(ATTITUDE_VARS))
     d.page.eval("window.localStorage.removeItem('Display_Attitude_Colors')")
+    display_name_check(d, res)
+
+
+# Covers: RB-HLR-DSP-060
+def display_name_check(d, res):
+    """Display: the name, in localStorage as the voice filter and the heartbeat read it."""
+    stored = "window.localStorage.getItem('displayName')"
+    d.page.eval("window.localStorage.setItem('displayName', 'secondario')")
+    press(d, "Reload")
+    res.check(d.page.eval(SCOPE + ".display.displayName") == "secondario",
+              "the name set before, by the old Voice buttons too, is shown")
+    colours = d.page.eval("window.localStorage.getItem('Display_Attitude_Colors')")
+    before = count(d)
+    set_input(d, "display.displayName", "  Tablet sx ")
+    res.check(badge(d) == "MODIFIED" and d.page.eval(stored) == "secondario",
+              "a typed name waits for Save", (badge(d), d.page.eval(stored)))
+    save(d)
+    res.check(d.page.eval(stored) == "Tablet sx", "Save stores it, outer spaces removed", d.page.eval(stored))
+    res.check(count(d) == before, "the name posts nothing to the daemon")
+    d.page.pump(1.6)
+    sent = d.srv.heartbeats[-1][1]["name"]
+    res.check(sent == "Tablet sx", "the heartbeat carries it at once, no reload", sent)
+    set_input(d, "display.displayName", "")
+    save(d)
+    res.check(d.page.eval(stored) is None, "an empty name removes it", d.page.eval(stored))
+    res.check(json.loads(d.page.eval("window.localStorage.getItem('Display_Attitude_Colors')"))["template"] == "classic"
+              if colours is None else d.page.eval("window.localStorage.getItem('Display_Attitude_Colors')") == colours,
+              "the colours stay as they were")
+    d.page.eval("window.localStorage.removeItem('Display_Attitude_Colors')")
 
 
 # GET /cloud/status as main/cloud.go answers it, connected and refused.

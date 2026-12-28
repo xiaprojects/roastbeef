@@ -28,6 +28,7 @@ import (
 type KeyEvent struct {
 	Source	string	`json:"source"`
 	Target	string	`json:"target"`
+	TargetID	string	`json:"targetId,omitempty"` // one display by its id (displays.go), whatever its name
 	Key		string	`json:"key"`
 	Input	string	`json:"in"`
 	Output	string	`json:"out"`

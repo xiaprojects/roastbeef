@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import select
 import socket
 import struct
 import sys
@@ -286,6 +287,8 @@ class FakeStratux:
             addon for addon in captured.get("/addons", [])
             if os.path.exists(os.path.join(self.web_dir, "RB-01", addon.get("js", "")))
             and os.path.exists(os.path.join(self.web_dir, "RB-01", addon.get("html", "")))]
+        self.heartbeats = []
+        self.rest["/display"] = self.displays
         # Endpoints the real daemon serves under a path prefix
         self.rest_prefixes = {
             "/charts/view/": {}, "/charts/export/": {}, "/alert/": {},
@@ -557,6 +560,11 @@ class FakeStratux:
         elif path in WS_MIRRORS:
             self._send(sock, self._rest_body(WS_MIRRORS[path]))
 
+        if path == "/keypad":
+            self._read_displays(sock)
+            handler.close_connection = True
+            return
+
         # Hold the connection open; the UI reconnects if we return.
         try:
             while not getattr(self._server, "_BaseServer__shutdown_request", False):
@@ -565,6 +573,30 @@ class FakeStratux:
                 time.sleep(0.1)
         except OSError:
             pass
+
+    def _read_displays(self, sock):
+        """The /keypad socket also carries the displays' heartbeats (main/displays.go):
+        keep each (time, frame) in self.heartbeats until the browser leaves."""
+        buf = [b""]
+        try:
+            while not getattr(self._server, "_BaseServer__shutdown_request", False):
+                if not buf[0] and not select.select([sock], [], [], 0.1)[0]:
+                    continue
+                msg, buf = _read_client_frame(sock, buf)
+                if msg is None:
+                    break
+                self.heartbeats.append((time.monotonic(), json.loads(msg)))
+        except (OSError, ValueError):
+            pass
+
+    def displays(self):
+        """GET /display as main/displays.go answers it: heard in the last 60 s, by id."""
+        now, listed = time.monotonic(), {}
+        for t, frame in list(self.heartbeats):
+            if now - t <= 60:
+                info = {k: v for k, v in frame.items() if k not in ("type", "id")}
+                listed[frame["id"]] = dict(info, address="127.0.0.1", ageMs=int((now - t) * 1000))
+        return listed
 
     def _send(self, sock, payload):
         try:

@@ -218,6 +218,10 @@ function KeypadService($scope, $http, $state) {
             console.log(msg);
             var k = JSON.parse(msg.data);
             if (k.key == "") return;
+            // For one display, by its id: nothing of it reaches the others, not even the voice event
+            if (k.targetId && !displayIsTarget(k)) {
+                return;
+            }
             // Adding Remote Keypad and Voice Recognition
             if(k.hasOwnProperty("source") && k.source == "voice")
             {
@@ -227,16 +231,14 @@ function KeypadService($scope, $http, $state) {
             if (keypadIsDisabled()) {
                 return; // a page made for typing has the keypad off (F10)
             }
-            if(k.hasOwnProperty("target") && k.target !="" && localDisplayGetFlag("displayName")!=false)
-            {
-                if(k.target!=localDisplayGetFlag("displayName")){
-                    console.log("Remote command is not for this display");
-                    return;
-                }
-                else
-                {
-
-                }
+            if (!displayIsTarget(k)) {
+                console.log("Remote command is not for this display");
+                return;
+            }
+            // The knob keys of the displays addon do nothing on that addon: its own PUSH would
+            // press itself without end (docs/tech-debt/connected-displays.md, section 6)
+            if (k.source == "remote" && displayPage() == DISPLAY_ADDON_PAGE) {
+                return;
             }
             switch (k.status) {
                 case 0: // KeyRelease

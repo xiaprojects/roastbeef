@@ -381,6 +381,9 @@ app.controller('MainCtrl', function ($scope, $http, $state, $timeout) {
 	$scope.barsAllowed = window.innerHeight > 480;
 	$scope.uiSidebarTop = localDisplayGetFlag("uiSidebarTop")  == "true";
 	$scope.uiSidebarBottom = localDisplayGetFlag("uiSidebarBottom")  == "true";
+	if (($scope.displayService === undefined) || ($scope.displayService === null)) {
+		$scope.displayService = new DisplayService($scope);
+	}
 
 	/**
 	 * toggleBar: show or hide a bar, for the FABs, the hide keys and the menu

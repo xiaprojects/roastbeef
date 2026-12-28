@@ -104,7 +104,7 @@ re-verify before acting.
   inventory, what works today, per-page proposal and highlight, priorities, costs and tests.
 - **[tech-debt/connected-displays.md](tech-debt/connected-displays.md)** — plan: each display
   sends a heartbeat, `GET /display` lists them, a name field in Settings, and an addon page that
-  sends a key or a page to one display. Not built.
+  sends a key or a page to one display. Built 2026-12-28, not on the bench.
 - **[tech-debt/radio-active-status.md](tech-debt/radio-active-status.md)** — the radio plate's
   ACTIVE shows the command, not the radio, and a dead receiver stays on its plate as if alive.
 - **[tech-debt/krt2-remote-interface.md](tech-debt/krt2-remote-interface.md)** — KRT2: the

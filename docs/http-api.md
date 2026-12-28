@@ -24,6 +24,14 @@ And what a **u-blox** receiver reports about itself, for the RB-01 `gnssdiag` ad
 #### `GET /devices`
 The RB device (RB-02 family, RB-11) on each configured serial port, from its hello `$RBDSP` (`main/rbdsp.go`): a list with one entry per port, serial outputs included, sorted by `device`. `available` is true for 30 s after a hello, and `source` is then `"hello"`; otherwise it is `"none"`, `ageMs` is -1 and every other value is empty or 0. `product` is the product line (2 = RB-02, 11 = RB-11), `version` the software version, `serial` the serial number, `image` the firmware model, `chip`, `features` (letters), `protocol` the command protocol version and `groups` the command groups it obeys, hexadecimal. A port is heard only if RB-01 reads it: `AttitudeSerialInDevice`, `RemoteSensorDevices`, or a serial output with `InputProtocol` `1`. It says who the device is, not whether its data is valid. Field meaning: rb-platform `docs/remote-commands.md`. For the RB-01 settings page, which asks every 5 s.
 
+#### `GET /display`
+The browser displays connected to this RB-01 (`main/displays.go`): a dictionary by display id with those heard in the last 60 s, `{}` if none. `name` (`""` = not set), `width` and `height` of the browser window, `audio` (the beeper) and `audioAlerts` (the alert sounds), `page` (`"#/map"`), `panels` (the open ones of `left`, `right`, `top`, `bottom`), `address` (IP) and `ageMs` since the last heartbeat. For the RB-01 `displays` addon.
+
+It is filled by the **heartbeat** each display writes on the `/keypad` WebSocket every 10 s and at a change (`web/RB-01/services/servicedisplay.js`): `{"type": "heartbeat", "id": "…", "name", "width", "height", "audio", "audioAlerts", "page", "panels"}`, 4096 bytes at most. Anything else written there is ignored.
+
+#### `PUT /remote/voice`
+Sent on to every display on the `/keypad` WebSocket, for rbvoice and the `displays` addon: `{"source": "voice", "target": "primario", "key": "map", "status": 0}`. `key` is a key or a screen word of `settings/keypad.json`; `status` 0 is a press, 2 a hold. A display with a name ignores another `target` (letter case apart); one without a name, and a message with an empty `target`, match everything. With `targetId` (optional, an id of `GET /display`) only that display acts, whatever the names. `source` `"remote"` marks a knob key of the addon: a display showing the addon ignores it.
+
 #### `GET /quorum`
 The sources of each function as of the last comparison (`main/quorum.go`, 5 times a second), for the RB-01 `sensors` addon, which asks once a second while it is open. `{"Functions": [...]}`, empty before the first vote; one entry each for `Horizon`, `Heading`, `Baro`, `Airspeed`, with the columns of the flight log table `quorum` and in `Sources` those of `quorum_source` (`docs/tech-debt/sensor-quorum.md` §5.6).
 
