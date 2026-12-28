@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/xiaprojects/roastbeef/common"
 )
 
 // The golden vectors from docs/integration/pgrmh-format.md section 5. They are
@@ -183,14 +185,15 @@ func TestExternalSenderVectorIsWellFormed(t *testing.T) {
 	}
 }
 
-func TestVnavWorkedExample(t *testing.T) {
+func vnavExample() vnavInputs {
 	// docs/integration/nmea-navigation-output.md section 6.4: 8.0 NM before
-	// LIRJ at 3500 ft, closing 100 kt, last waypoint Ele 30 ft, defaults.
-	v := vnavSolution(vnavInputs{
-		AltitudeFt: 3500, DistNM: 8.0, ClosingKt: 100,
-		TargetEleFt: 30, IsLastWaypoint: true, VerticalAccuracyM: 5,
-		AngleDeg: 3.0, ArrivalAglFt: 1000, ArrivalOffsetNM: 2.0})
+	// LIRJ at 3500 ft, closing 100 kt, last waypoint Ele 30 ft, 3 degrees.
+	return vnavInputs{AltitudeFt: 3500, DistNM: 8.0, ClosingKt: 100, AltitudeKnown: true,
+		TargetFt: 30, EndFt: 30, VerticalAccuracyM: 5, AngleDeg: 3.0}
+}
 
+func TestVnavWorkedExample(t *testing.T) {
+	v := vnavSolution(vnavExample())
 	if !v.Active {
 		t.Fatalf("the worked example is past top of descent and must be active: %+v", v)
 	}
@@ -199,9 +202,9 @@ func TestVnavWorkedExample(t *testing.T) {
 		got  *float64
 		want float64
 	}{
-		{"field 3 VNAV error", v.ErrorFt, 559},
-		{"field 4 VS to target", v.VsToTargetFpm, -686},
-		{"field 5 VS to waypoint", v.VsToWptFpm, -515},
+		{"field 3 VNAV error", v.ErrorFt, 923},
+		{"field 4 VS to target", v.VsToTargetFpm, -723},
+		{"field 5 VS to waypoint", v.VsToWptFpm, -723},
 	} {
 		if c.got == nil {
 			t.Errorf("%s is null, want %v", c.name, c.want)
@@ -211,42 +214,45 @@ func TestVnavWorkedExample(t *testing.T) {
 			t.Errorf("%s = %.2f, want %v", c.name, *c.got, c.want)
 		}
 	}
-
-	// And the sentence the example prints.
 	got := makePGRMHString(PGRMHData{
 		Valid: true, VertSpeedFpm: ptr(-500), VnavErrorFt: v.ErrorFt,
 		VsToTargetFpm: v.VsToTargetFpm, VsToWptFpm: v.VsToWptFpm, DtkTrue: ptr(232.1)})
-	if want := "$PGRMH,A,-500,559,-686,-515,,232,*1A\r\n"; got != want {
+	if want := "$PGRMH,A,-500,923,-723,-723,,232,*"; !strings.HasPrefix(got, want) {
 		t.Errorf("worked example\n got %q\nwant %q", got, want)
 	}
 }
 
-func TestVnavInactiveCases(t *testing.T) {
-	base := vnavInputs{
-		AltitudeFt: 3500, DistNM: 8.0, ClosingKt: 100,
-		TargetEleFt: 30, IsLastWaypoint: true, VerticalAccuracyM: 5,
-		AngleDeg: 3.0, ArrivalAglFt: 1000, ArrivalOffsetNM: 2.0}
+// The owner's rule (2026-12-28): one 3 degree path to the destination itself, 1000 ft
+// above it at 3.14 NM and down to 0 ft.
+func TestVnavPathReachesTheDestination(t *testing.T) {
+	for _, c := range []struct{ nm, aboveFt float64 }{{3.14, 1000}, {2, 637}, {0.64, 204}, {0.27, 86}, {0.05, 16}} {
+		in := vnavExample()
+		in.ClosingKt, in.DistNM, in.AltitudeFt = 80, c.nm, 30+c.aboveFt
+		v := vnavSolution(in)
+		if !v.Active || math.Abs(*v.ErrorFt) > 1 {
+			t.Errorf("%.2f NM out, %.0f ft above: %+v, want active and on the path", c.nm, c.aboveFt, v)
+		}
+	}
+}
 
+func TestVnavInactiveCases(t *testing.T) {
 	cases := []struct {
 		name  string
 		patch func(*vnavInputs)
 	}{
-		// Section 6.1: Ele 0 means "no altitude", and descending to 0 ft MSL
-		// or to 1000 ft MSL at a high field would fly into terrain.
-		{"no target altitude", func(i *vnavInputs) { i.TargetEleFt = 0 }},
+		{"no altitude known", func(i *vnavInputs) { i.AltitudeKnown = false }},
 		// Section 6.3 item 2: descent only, never a climb profile.
-		{"below the target", func(i *vnavInputs) { i.AltitudeFt = 500 }},
-		{"barely above the target", func(i *vnavInputs) { i.AltitudeFt = 1030 + 50 }},
+		{"below the end", func(i *vnavInputs) { i.AltitudeFt = 20 }},
+		{"at the end", func(i *vnavInputs) { i.AltitudeFt = 30 }},
 		// Section 6.3 item 3: more than a minute before top of descent.
 		{"far before top of descent", func(i *vnavInputs) { i.DistNM = 40 }},
-		// Section 6.3 item 3: past the target point.
-		{"past the target point", func(i *vnavInputs) { i.DistNM = 1.0 }},
+		{"on the waypoint", func(i *vnavInputs) { i.DistNM = 0 }},
 		// Section 6.3 item 4.
 		{"too slow", func(i *vnavInputs) { i.ClosingKt = 20 }},
 		{"vertical accuracy too poor", func(i *vnavInputs) { i.VerticalAccuracyM = 40 }},
 	}
 	for _, c := range cases {
-		in := base
+		in := vnavExample()
 		c.patch(&in)
 		v := vnavSolution(in)
 		if v.Active || v.ErrorFt != nil || v.VsToTargetFpm != nil {
@@ -255,24 +261,115 @@ func TestVnavInactiveCases(t *testing.T) {
 	}
 }
 
-// Section 6.3: field 5 needs only enable, a known target altitude and the
-// closing-speed check, so it survives cases that switch fields 3 and 4 off.
+// Just before a waypoint in the middle of a descent the aircraft can be below that
+// waypoint's altitude: the cue stays, says below, and never asks for a climb.
+func TestVnavKeepsTheCueThroughAWaypoint(t *testing.T) {
+	in := vnavExample()
+	in.TargetFt, in.EndFt, in.DistNM, in.AltitudeFt = 600, 30, 0.3, 580
+	v := vnavSolution(in)
+	if !v.Active || *v.ErrorFt >= 0 || *v.VsToTargetFpm != 0 || *v.VsToWptFpm != 0 {
+		t.Errorf("below the path before a middle waypoint: %+v, want active, negative error, rates 0", v)
+	}
+}
+
+// Section 6.3: field 5 needs only a known altitude and the closing-speed check,
+// so it survives cases that switch fields 3 and 4 off.
 func TestVnavFieldFiveIndependentOfProfile(t *testing.T) {
-	v := vnavSolution(vnavInputs{
-		AltitudeFt: 3500, DistNM: 40, ClosingKt: 100,
-		TargetEleFt: 30, IsLastWaypoint: true, VerticalAccuracyM: 5,
-		AngleDeg: 3.0, ArrivalAglFt: 1000, ArrivalOffsetNM: 2.0})
+	in := vnavExample()
+	in.DistNM = 40
+	v := vnavSolution(in)
 	if v.Active {
 		t.Fatalf("40 NM out is before top of descent, fields 3 and 4 must be off")
 	}
 	if v.VsToWptFpm == nil {
 		t.Fatalf("field 5 must still be available")
 	}
-	if want := (1030.0 - 3500.0) / (40.0 / 100.0 * 60.0); math.Abs(*v.VsToWptFpm-want) > 0.01 {
+	if want := (30.0 - 3500.0) / (40.0 / 100.0 * 60.0); math.Abs(*v.VsToWptFpm-want) > 0.01 {
 		t.Errorf("field 5 = %.2f, want %.2f", *v.VsToWptFpm, want)
 	}
 }
 
+func TestVnavRouteTarget(t *testing.T) {
+	// 0.05 degrees of latitude is 3.0 NM: 956 ft at 3 degrees
+	w := func(lat float32, ele int32) Waypoint { return Waypoint{Lat: lat, Lon: 12, Ele: ele} }
+	for _, c := range []struct {
+		name        string
+		route       []Waypoint
+		target, end float64
+		known       bool
+	}{
+		{"the destination itself", []Waypoint{w(43, 700)}, 700, 700, true},
+		{"no altitude at all", []Waypoint{w(43, 0), w(43.05, 0)}, 0, 0, false},
+		{"none here, from the next that has one", []Waypoint{w(43, 0), w(43.05, 700)}, 1656, 700, true},
+		{"its own counts, the descent goes on", []Waypoint{w(43, 1500), w(43.05, 0), w(43.1, 700)}, 1500, 700, true},
+		{"a climb after it ends the descent", []Waypoint{w(43, 1500), w(43.05, 3000), w(43.1, 700)}, 1500, 1500, true},
+		{"below sea level is an altitude", []Waypoint{w(43, -7)}, -7, -7, true},
+	} {
+		target, end, known := vnavRouteTarget(c.route, 0, 3)
+		if math.Abs(target-c.target) > 3 || math.Abs(end-c.end) > 3 || known != c.known {
+			t.Errorf("%s: %.0f, %.0f, %t; want %.0f, %.0f, %t", c.name, target, end, known, c.target, c.end, c.known)
+		}
+	}
+}
+
+// The three points of a circuit, base, final and threshold, on an east-west runway,
+// flown by the real routine: each leg in turn, the vertical cue on every one, and on
+// the last one down to the threshold.
+func TestAutopilotCircuitDownToTheThreshold(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	autopilotInFlight()
+	const lat, lon, eleFt = 43.0, 12.0, 700.0
+	k := VNAV_FEET_PER_NM * math.Tan(common.Radians(3))
+	at := func(x, y float64) (float32, float32) { // NM before the threshold (landing east), NM to the left
+		return float32(lat + y/60), float32(lon - x/60/math.Cos(common.Radians(lat)))
+	}
+	wp := func(x, y, leftNM float64, status int32, cmt string) Waypoint {
+		la, lo := at(x, y)
+		return Waypoint{Lat: la, Lon: lo, Ele: int32(math.Round(eleFt + leftNM*k)), Status: status, Cmt: cmt}
+	}
+	autopilot.waypointsData = []Waypoint{wp(-0.3, 0.7, 3.14, WAYPOINT_STATUS_PAST, "HERE"),
+		wp(1.22, 0.7, 1.92, WAYPOINT_STATUS_TARGET, "BASE"), wp(1.22, 0, 1.22, 0, "FINAL"), wp(0, 0, 0, 0, "THR")}
+	autopilot.status = AutopilotStatus{Active: true}
+	legs := []struct{ x0, y0, x1, y1, course, left0 float64 }{
+		{0.0, 0.7, 1.22, 0.7, 270, 3.14}, {1.22, 0.7, 1.22, 0, 180, 1.92}, {1.22, 0, -0.1, 0, 90, 1.22}}
+	names, last := []string{}, 9999.0
+	for _, leg := range legs {
+		length := math.Hypot(leg.x1-leg.x0, leg.y1-leg.y0)
+		for s := 0.0; s < length; s += 80.0 / 3600 {
+			r := s / length
+			la, lo := at(leg.x0+r*(leg.x1-leg.x0), leg.y0+r*(leg.y1-leg.y0))
+			aboveFt := (leg.left0 - s) * k
+			mySituation.GPSLatitude, mySituation.GPSLongitude = la, lo
+			mySituation.GPSAltitudeMSL, mySituation.GPSGroundSpeed = float32(eleFt+aboveFt), 80
+			mySituation.GPSTrueCourse = float32(leg.course)
+			autopilot.autopilotStep(time.Now())
+			_, status := autopilotSnapshot()
+			if status.GPRMB.Status != GPRMB_STATUS_OK {
+				continue
+			}
+			if n := len(names); n == 0 || names[n-1] != status.To.Cmt {
+				names = append(names, status.To.Cmt)
+			}
+			if status.To.Cmt == "THR" && leg.course == 90 && aboveFt > 0 {
+				if !status.GPRMB.Vnav.Active || math.Abs(*status.GPRMB.Vnav.ErrorFt) > 5 {
+					t.Fatalf("on final, %.0f ft above: %+v, want on the path", aboveFt, status.GPRMB.Vnav)
+				}
+				last = aboveFt
+			}
+		}
+	}
+	if strings.Join(names, " ") != "BASE FINAL THR" {
+		t.Errorf("targets %v, want BASE FINAL THR", names)
+	}
+	if last > 10 {
+		t.Errorf("last vertical cue %.0f ft above the threshold, want it down to 0", last)
+	}
+	if route, status := autopilotSnapshot(); route[3].Status != WAYPOINT_STATUS_PAST || status.GPRMB.Status != GPRMB_STATUS_WARNING {
+		t.Errorf("past the threshold: %+v, $GPRMB %s; want it past, V", route[3], status.GPRMB.Status)
+	}
+}
 
 // The builder is the glue between the navigation solution and the sentence:
 // it decides which fields are null. The encoder tests above cover formatting,
@@ -372,29 +469,16 @@ func TestReadGlideProfile(t *testing.T) {
 		t.Errorf("no glide block = %+v, want the defaults %+v", got, d)
 	}
 
-	// A full block is taken as written.
+	// The angle is taken as written. The arrival height and distance of an older file
+	// are ignored: the path ends on the destination.
 	write(`{"glide":{"descentAngleDeg":4.5,"arrivalAglFt":1500,"arrivalOffsetNM":3}}`)
-	if got := (readGlideProfile()); got.DescentAngleDeg != 4.5 || got.ArrivalAglFt != 1500 || got.ArrivalOffsetNM != 3 {
-		t.Errorf("full block = %+v", got)
-	}
-
-	// A partial block keeps what it sets and defaults the rest.
-	write(`{"glide":{"descentAngleDeg":5}}`)
-	got := readGlideProfile()
-	if got.DescentAngleDeg != 5 || got.ArrivalAglFt != d.ArrivalAglFt || got.ArrivalOffsetNM != d.ArrivalOffsetNM {
-		t.Errorf("partial block = %+v", got)
-	}
-
-	// An explicit zero is a choice, not an omission: cross the threshold at
-	// field elevation. It must survive where a missing field would default.
-	write(`{"glide":{"arrivalAglFt":0}}`)
-	if got := readGlideProfile(); got.ArrivalAglFt != 0 || got.DescentAngleDeg != d.DescentAngleDeg {
-		t.Errorf("explicit zero = %+v, want ArrivalAglFt 0 with the other defaults", got)
+	if got := readGlideProfile(); got != (glideProfile{4.5}) {
+		t.Errorf("full block = %+v, want 4.5 degrees", got)
 	}
 
 	// Out-of-range values fall back per field: a 45 degree "descent" is a typo,
 	// not a flight path.
-	write(`{"glide":{"descentAngleDeg":45,"arrivalAglFt":-500,"arrivalOffsetNM":999}}`)
+	write(`{"glide":{"descentAngleDeg":45}}`)
 	if got := readGlideProfile(); got != d {
 		t.Errorf("out of range = %+v, want the defaults %+v", got, d)
 	}
@@ -498,7 +582,7 @@ var autopilotReplacements = []struct {
 	{"external $GPRMB", func() {
 		parseAndManageGPRMB("$GPRMB,A,8.77,L,LIQQ,LIPE,4431.8501,N,01117.8167,E,88.5,336.1,1.0,V*18")
 	}, []Waypoint{{Lat: 43.1853, Lon: 12.1367, Ele: 3500, Status: WAYPOINT_STATUS_PAST, Cmt: "LIQQ"},
-		{Lat: 44.530834, Lon: 11.296945, Ele: 3500, Status: WAYPOINT_STATUS_TARGET, Cmt: "LIPE"}}, "LIPE"},
+		{Lat: 44.530834, Lon: 11.296945, Ele: 0, Status: WAYPOINT_STATUS_TARGET, Cmt: "LIPE"}}, "LIPE"},
 }
 
 func autopilotSameRoute(got, want []Waypoint) bool {

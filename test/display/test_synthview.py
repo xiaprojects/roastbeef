@@ -1,9 +1,12 @@
 """Synthetic vision: terrain, traffic and the autopilot guidance tunnel."""
 
+import json
+import math
 import sys
 import time
 
 from plates import Display, Result
+from test_guidance import HOOK
 
 # North-bound climb, then a right turn east.
 ROUTE = [
@@ -34,6 +37,42 @@ FRAME_PROBE = """(() => {
         climbs: f[f.length-1].position.y > f[0].position.y
     };
 })()"""
+
+
+# Level at 1000 ft from A, then 3 degrees down to B, which has no altitude, and on to
+# the ground at C: no floor above the terrain, and no other angle in between.
+DESCENT = [
+    {"Lat": 45.02, "Lon": 10.00, "Ele": 1000, "Status": 2, "Cmt": "A"},
+    {"Lat": 45.06, "Lon": 10.00, "Ele": 0, "Status": 1, "Cmt": "B"},
+    {"Lat": 45.06, "Lon": 10.03, "Ele": 150, "Status": 0, "Cmt": "C"},
+]
+
+# Frame positions, and what one metre of height and the waypoints are in the scene
+DESCENT_PROBE = """(() => {
+    const sc = angular.element(document.querySelector('#synthviewFrame')).scope();
+    const f = []; window.__rbScene.traverse(o => { if (o.userData && o.userData.rbGuidance) f.push(o); });
+    const at = %s.map(w => window.__rbTerrain.plan(w.Lat, w.Lon).map(v => v * window.__rbSetup.cellSize));
+    return {frames: f.map(o => [o.position.x, o.position.y, o.position.z]), at: at,
+            metre: sc.remote.rendering ? sc.remote.rendering.sceneY(1) : null};
+})()"""
+
+
+def descent_errors(probe, route, angle=3.0):
+    """Metres each frame is off the path: level at A's altitude, then down to C's altitude."""
+    k, ft = math.tan(math.radians(angle)), 0.3048
+    leg = [math.hypot((b["Lat"] - a["Lat"]) * 111195.0,
+                      (b["Lon"] - a["Lon"]) * 111195.0 * math.cos(math.radians(a["Lat"])))
+           for a, b in zip(route, route[1:])]
+    a, b, c = probe["at"]
+    errors, heights = [], []
+    for x, y, z in probe["frames"]:
+        first = abs(x - b[0]) < 1.0 and (z - b[1]) * (a[1] - b[1]) >= 0
+        left = (leg[1] + leg[0] * math.hypot(x - b[0], z - b[1]) / math.hypot(a[0] - b[0], a[1] - b[1])) if first \
+            else leg[1] * math.hypot(x - c[0], z - c[1]) / math.hypot(b[0] - c[0], b[1] - c[1])
+        want = min(route[0]["Ele"] * ft, route[2]["Ele"] * ft + left * k)
+        heights.append(y / probe["metre"])
+        errors.append(abs(heights[-1] - want))
+    return errors, heights
 
 
 def enter_synthview(d):
@@ -91,6 +130,20 @@ def main():
         d.page.pump(0.5)
         res.check(d.page.eval("window.__rbTunnelGroups") == settled,
                   "identical plan does not rebuild")
+
+        # The descent: the path the daemon steers to, exactly (vnavRouteTarget)
+        built = d.page.eval("window.__rbTunnelGroups")
+        d.page.eval(HOOK)
+        d.srv.route = [dict(w) for w in DESCENT]
+        d.srv.push_autopilot(Active=True, To={k: DESCENT[1][k] for k in ("Lat", "Lon", "Ele", "Cmt")})
+        d.fly(frames=3, interval=0.3, **START)
+        d.page.wait("window.__rbTunnelGroups > %d && !!window.__rbSetup" % built, timeout=15, label="descent")
+        errors, heights = descent_errors(d.page.eval(DESCENT_PROBE % json.dumps(DESCENT)), DESCENT)
+        res.check(len(errors) > 10 and max(errors) < 5, "descent drawn level, then 3 degrees to the point",
+                  "%d frames, %.1f m off at most" % (len(errors), max(errors or [-1])))
+        res.check(abs(max(heights) - 304.8) < 1 and min(heights) < 90, "no floor above the terrain",
+                  "%.0f m down to %.0f m" % (max(heights), min(heights)))
+        d.shot("synthview_descent")
 
         # An empty flight plan must clear the tunnel, not throw
         d.srv.route = []

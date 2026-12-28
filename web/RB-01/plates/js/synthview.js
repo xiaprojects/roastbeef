@@ -1513,7 +1513,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             const positive = (value, fallback) => {
                 return (typeof value === "number" && isFinite(value) && value > 0) ? value : fallback;
             };
-            // Zero is a legal value for these two, unlike the divisors below
+            // Zero is a legal value here, unlike the divisors below
             const atLeastZero = (value, fallback) => {
                 return (typeof value === "number" && isFinite(value) && value >= 0) ? value : fallback;
             };
@@ -1528,7 +1528,6 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                 "maxLegs": positive(configured.maxLegs, 3),
                 "maxBoxes": positive(configured.maxBoxes, 60),
                 "maxRangeCells": positive(configured.maxRangeCells, 12),
-                "minAglMeters": atLeastZero(configured.minAglMeters, 300),
                 "tiltWithPath": configured.tiltWithPath === true
             };
         }
@@ -1573,58 +1572,25 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             });
         }
 
-        // Vertical profile. Ele is int32 feet and is very often 0 (GPX imports carry
-        // no altitude), so gaps are interpolated by cumulative ground distance
-        // between the waypoints that do have one. Everything is clamped to a terrain
-        // clearance floor so the tunnel can never be drawn into a hillside.
-        generateGuidanceElevations(route, guidance, terrain, fallbackElevation) {
-            var elevations = [];
-            var distances = [0];
-            var anchors = [];
-
-            for (var i = 0; i < route.length; i++) {
-                elevations.push(route[i].Ele > 0 ? route[i].Ele * 0.3048 : null);
-                if (elevations[i] != null) {
-                    anchors.push(i);
+        // The path's altitude at every waypoint, metres. As vnavRouteTarget() in
+        // main/autopilot.go: a waypoint's own Ele (feet) counts, one without (0: GPX
+        // imports carry none) lies on the descent path to the next that has one. It is
+        // never above the altitude held so far, so before the descent the path is level.
+        // No terrain floor: the frames show the path the autopilot steers to
+        // (docs/tech-debt/autopilot-terrain-agl.md).
+        generateGuidanceElevations(route, slope, fallbackElevation) {
+            const elevations = [];
+            let held = Number.isFinite(fallbackElevation) ? fallbackElevation : 0;
+            for (let i = 0; i < route.length; i++) {
+                let along = 0;
+                let j = i;
+                while (j < route.length && !route[j].Ele) {
+                    if (j + 1 < route.length) along += guidanceLegMeters(route[j], route[j + 1]);
+                    j++;
                 }
-                if (i > 0) {
-                    distances.push(distances[i - 1] + guidanceLegMeters(route[i - 1], route[i]));
-                }
-            }
-
-            if (anchors.length == 0) {
-                for (var i = 0; i < route.length; i++) {
-                    elevations[i] = fallbackElevation;
-                }
-            }
-            else {
-                // Hold the outermost known altitudes level beyond the anchors
-                for (var i = 0; i < anchors[0]; i++) {
-                    elevations[i] = elevations[anchors[0]];
-                }
-                for (var i = anchors[anchors.length - 1] + 1; i < route.length; i++) {
-                    elevations[i] = elevations[anchors[anchors.length - 1]];
-                }
-                // Interpolate the gaps between two known altitudes
-                for (var a = 0; a < anchors.length - 1; a++) {
-                    const from = anchors[a];
-                    const to = anchors[a + 1];
-                    const span = distances[to] - distances[from];
-                    for (var i = from + 1; i < to; i++) {
-                        const ratio = span > 0 ? (distances[i] - distances[from]) / span : 0;
-                        elevations[i] = elevations[from] + (elevations[to] - elevations[from]) * ratio;
-                    }
-                }
-            }
-
-            // Terrain clearance floor. Written inverted so a NaN sneaking in from a
-            // missing fallback elevation is clamped too: NaN positions would break
-            // frustum culling through the bounding sphere.
-            for (var i = 0; i < route.length; i++) {
-                const floor = terrain.elevationByLatLon(route[i].Lat, route[i].Lon) + guidance.minAglMeters;
-                if (!(elevations[i] >= floor)) {
-                    elevations[i] = floor;
-                }
+                if (j === i) held = route[i].Ele * 0.3048;
+                else if (j < route.length) held = Math.min(held, route[j].Ele * 0.3048 + along * slope);
+                elevations.push(held);
             }
             return elevations;
         }
@@ -1649,7 +1615,8 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             const width = guidance.widthCells * setup.cellSize;
             const spacing = guidance.spacingCells * setup.cellSize;
             const maxRange = guidance.maxRangeCells * setup.cellSize;
-            const elevations = this.generateGuidanceElevations(route, guidance, terrain, fallbackElevation);
+            const slope = guidanceSlope(window.aircraftData);
+            const elevations = this.generateGuidanceElevations(route, slope, fallbackElevation);
 
             // Start on the leg actually being flown: the one ENTERING the active
             // target, not the one leaving it.
@@ -1686,11 +1653,8 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                 const toXY = terrain.plan(to.Lat, to.Lon);
                 const x0 = fromXY[0] * setup.cellSize;
                 const z0 = fromXY[1] * setup.cellSize;
-                const y0 = this.sceneY(elevations[leg]);
                 const dx = toXY[0] * setup.cellSize - x0;
                 const dz = toXY[1] * setup.cellSize - z0;
-                const dyMeters = elevations[leg + 1] - elevations[leg];
-                const dy = this.sceneY(dyMeters);
 
                 const horizontal = Math.hypot(dx, dz);
                 const legMeters = guidanceLegMeters(from, to);
@@ -1703,9 +1667,6 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
 
                 // ShapeGeometry faces +Z, and Ry(yaw)*(0,0,1) == (sin yaw,0,cos yaw)
                 const yaw = Math.atan2(hx, hz);
-                // True flight path angle, from real metres: using the world-space dy
-                // would over-tilt the frames by the vertical exaggeration.
-                const tilt = guidance.tiltWithPath ? -Math.atan2(dyMeters, legMeters) : 0;
 
                 while (nextFrame < walked + horizontal) {
                     if (group.children.length >= guidance.maxBoxes) break;
@@ -1713,10 +1674,12 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
 
                     const ratio = (nextFrame - walked) / horizontal;
                     const frame = new THREE.Mesh(this.guidanceGeometry, this.guidanceMaterial);
-                    frame.position.set(x0 + dx * ratio, y0 + dy * ratio, z0 + dz * ratio);
+                    const path = guidancePathAt(elevations[leg], elevations[leg + 1], legMeters, ratio, slope);
+                    frame.position.set(x0 + dx * ratio, this.sceneY(path.meters), z0 + dz * ratio);
                     frame.rotation.order = 'YXZ';
                     frame.rotation.y = yaw;
-                    frame.rotation.x = tilt;
+                    // The true flight path angle: the world-space one is exaggerated
+                    frame.rotation.x = guidance.tiltWithPath ? -Math.atan(path.slope) : 0;
                     frame.scale.set(width, width, 1);
                     frame.renderOrder = 1;
                     group.add(frame);
@@ -2320,6 +2283,23 @@ function guidanceLegMeters(from, to) {
         (to.Lat - from.Lat) * 111132.0,
         (to.Lon - from.Lon) * 111320.0 * Math.cos(latMid)
     );
+}
+
+// Metres of descent per metre flown, from the aircraft's glide.descentAngleDeg: the
+// range and the default are readGlideProfile()'s in main/autopilot.go.
+function guidanceSlope(aircraft) {
+    const deg = aircraft && aircraft.glide ? aircraft.glide.descentAngleDeg : null;
+    return Math.tan(toRadians(typeof deg === "number" && deg >= 1 && deg <= 9 ? deg : 3));
+}
+
+// The path `ratio` of the way along a leg from altitude `from` to `to`: level, then
+// down the slope that ends on the waypoint, as VNAV steers. A climb is a straight line.
+function guidancePathAt(from, to, legMeters, ratio, slope) {
+    if (to >= from) {
+        return { meters: from + (to - from) * ratio, slope: (to - from) / legMeters };
+    }
+    const down = to + legMeters * (1 - ratio) * slope;
+    return down < from ? { meters: down, slope: -slope } : { meters: from, slope: 0 };
 }
 
 // Cheap change detector for the flight plan. Status must be part of it: waypoint

@@ -67,7 +67,6 @@
         "maxLegs": 3,
         "maxBoxes": 60,
         "maxRangeCells": 12,
-        "minAglMeters": 300,
         "tiltWithPath": false
     },
     "glideRange": {

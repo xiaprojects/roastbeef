@@ -1,6 +1,7 @@
 # Terrain Clearance (AGL) along the Whole Autopilot Path
 
-**Status: proposal, 2026-12-28. Nothing built.** Owner: xiaprojects.
+**Status, 2026-12-28: the exact 3° path is built** ([decisions](#decided-and-built-2026-12-28)); **the
+terrain check along the path is not.** Owner: xiaprojects.
 
 **Question this answers:** the autopilot applies several fixed limits near the ground. When does
 each one apply, why, and what happens if we change it? And how do we keep the guided path a
@@ -32,7 +33,7 @@ Measured on 2026-12-28 with `web/settings/db.airfields.json` and the Europe grid
 The random pairs include the Alps and give no planned altitude: a pilot's own route with real
 altitudes does better. The figures show that nothing in the code prevents it.
 
-## The limits today
+## The limits before 2026-12-28
 
 | Limit | Value, where | When it applies | Why it is there | Concern if removed or changed |
 |---|---|---|---|---|
@@ -95,7 +96,7 @@ no 300 m floor, the 3° path rules                inside 3.1 NM
 above the terrain (decision D3), there is no vertical guidance from that direction, and the
 display says `TERRAIN`. The path is never bent steeper to fit.
 
-**4. The descent ends at the ending point only for a runway.** An ordinary direct-to an airfield
+**4. (Not kept: see the decisions below.) The descent ends at the ending point only for a runway.** An ordinary direct-to an airfield
 keeps 1000 ft and 2 NM. Only a target sent as a runway threshold (the AP button of
 `rb-radar-altimeter`) descends to it. The waypoint needs a new field for this: position,
 altitude, status and name cannot say it.
@@ -136,15 +137,73 @@ altitude, status and name cannot say it.
 
 Steps 1 and 2 only change what is drawn. From step 3 the output to a G5 or an autopilot changes.
 
-## Decisions for the owner
+## Owner's proposal and simulation (2026-12-28)
+
+**Proposed by the owner.** Where it differs from the sections above, this is the newer proposal:
+
+1. One 3° path to the exact destination, passing 1000 ft at 3.14 NM (1000 ft / tan 3°).
+2. The terrain check along the path comes later, and makes the whole path safer.
+3. The pink rectangles show the exact path, without the 300 m floor.
+4. The same 3.14 NM for any destination.
+5. To join a circuit, the traffic pattern page sends three points: base, final, threshold.
+
+**How it was simulated.** 151 runs, 147 of them circuits: a simple aircraft model (25° bank at
+most, 1 Hz guidance) steered by the daemon's own `autopilotRoutine()`. "Today" also uses the real
+`vnavSolution()`; the proposed descent is a prototype. Terrain: 556 airfields, 652 runway ends,
+4000 random pairs of fields 20 to 80 NM apart, on the 0.01° grid. The last 1 NM is not judged,
+because the grid is too coarse there.
+
+| Checked | Today | Proposed |
+|---|---|---|
+| Straight-in, guidance ends at | 1100 ft | 200 ft (the limit chosen for the run) |
+| Three-point circuit, height on final | level at 500 ft: **no descent guidance on final** | 3° to 200 ft |
+| Any direction, 10 NM out: path through terrain | 13 % | **21 %** |
+| Straight final to a runway, from 10 NM: through terrain | not offered | 18 % |
+| Three-point circuit, 1 NM final: through terrain | not offered | **10 %**; 612 of 652 ends have a clear side |
+| Rectangles, 3500 ft above the higher field: through terrain | 33 % | 50 % with today's straight slope, **27 %** drawn level and then 3° down |
+
+**Findings**
+
+- **Length of the final:** (3.14 NM − side distance) / 2, so 1.22 NM for a 0.7 NM circuit. The
+  descent then starts abeam the threshold, as pilots are taught, at 1000 ft.
+- **Speed:** with 1.25 NM of final, the aircraft is lined up 1.06 NM out at 80 kt. At 100 kt with
+  15 kt of tailwind on base it is lined up only 0.26 NM out, below the 200 ft limit.
+- **Corners:** a waypoint is reached 500 m early, so the turns cut the corners, the real path is
+  shorter, and the aircraft must descend at about 700 ft/min for a while instead of 425.
+- **Intermediate points:** today's VNAV stops 100 ft above each one. The path must be computed on
+  the distance left along the whole route, not point by point.
+
+## Decided and built (2026-12-28)
+
+The owner decided, after the simulation:
+
+| # | Decision | What it means |
+|---|---|---|
+| 1 | One 3° path for **every** destination, runway or not | `arrivalAglFt` and `arrivalOffsetNM` are removed. The path passes 1000 ft at 3.14 NM and ends on the point |
+| 2 | **All** the guidance is sent out, the descent too | `$PGRMH` carries the descent to a G5 or a coupled autopilot, down to the destination |
+| 3 | Guidance continues to **0 ft** | No 100 ft end of cue, no 200 ft minimum. The last waypoint is flown to until it is abeam, not left 500 m before |
+| 4 | Rectangles on the exact path | `guidance.minAglMeters` is removed. Drawn level, then 3° down, as VNAV steers |
+| 5 | The circuit is three points: base, final, threshold | Sent by the AP button of `rb-radar-altimeter` |
+
+Built the same day, not yet flown nor tried on a unit: `vnavRouteTarget()` and `vnavSolution()` in
+`main/autopilot.go`, `generateGuidanceElevations()` in `synthview.js`, the simulator service, and
+the AP button. Bug #268 is fixed with it: after an external navigator is lost, no descent is guided,
+because its destination has no altitude. The limits table above describes the code before this change.
+
+**What this accepts until the terrain check exists:** a direct-to from a random direction guides
+through the terrain in about 1 case out of 5 (21 % from 10 NM out, 13 % before), and the
+rectangles are drawn inside the hillside there. The independent terrain alerts are unchanged, but
+they are silent within 2 NM and 500 ft of a field.
+
+**Still open**
 
 | # | Question | Proposed |
 |---|---|---|
-| D1 | The rule: ending point only if it is also the last waypoint | Yes |
-| D2 | One floor of 300 m for the whole route, set in one place | Yes, `guidance.minAglMeters` moved to the aircraft's `glide` block |
-| D3 | Margin over the terrain inside 3.1 NM | To be measured on real approaches before choosing |
-| D4 | Aircraft below the floor | Show `MIN ALT` and the altitude; no climb sent to a coupled autopilot |
-| D5 | Lowest height of runway guidance | 200 ft, then none: look outside |
+| O1 | The 300 m floor along the route, with the ending point rule above | On the roadmap (owner). Steps 1 to 3 above |
+| O2 | Margin over the terrain inside 3.1 NM | To be measured on real approaches before choosing |
+| O3 | Aircraft below the floor | Show `MIN ALT` and the altitude; no climb sent to a coupled autopilot |
+| O4 | GPS height near the ground: the 30 m accuracy limit is loose for the last 300 ft | A stricter limit near the destination |
+| O5 | Requirements and hazard analysis for a descent sent to 0 ft | Before the release |
 
 ## Done when
 

@@ -166,7 +166,8 @@ function daemonAutopilotRoutine(situation) {
     gprmb.Distance = to.meters * DAEMON_METERS_TO_NM;
     gprmb.TrueBearing = to.bearing;
     gprmb.Knots = (situation.GPSGroundSpeed || 0) * Math.cos((to.bearing - (situation.GPSTrueCourse || 0)) * Math.PI / 180);
-    gprmb.LegCourse = daemonDistance(origin.Lat, origin.Lon, wp.Lat, wp.Lon).bearing;
+    const leg = daemonDistance(origin.Lat, origin.Lon, wp.Lat, wp.Lon);
+    gprmb.LegCourse = leg.bearing;
     if (index + 1 < wps.length) {
         gprmb.NextLegTrue = daemonDistance(wp.Lat, wp.Lon, wps[index + 1].Lat, wps[index + 1].Lon).bearing;
         gprmb.HasNextLeg = true;
@@ -177,10 +178,14 @@ function daemonAutopilotRoutine(situation) {
     gprmb.Steer = xtk < 0 ? "R" : "L";
     gprmb.XTRKDistance = Math.abs(xtk);
     if (to.meters < DAEMON_ARRIVAL_RADIUS_M) {
-        // autopilotEventAbeamPoint
         gprmb.Arrived = "A";
-        wp.Status = DAEMON_WAYPOINT_PAST;
-        if (index + 1 < wps.length) wps[index + 1].Status = DAEMON_WAYPOINT_TARGET;
+        // The last waypoint is flown to until it is abeam
+        const passed = Math.cos((to.bearing - leg.bearing) * Math.PI / 180) <= 0;
+        if (gprmb.HasNextLeg || passed || leg.meters < DAEMON_ARRIVAL_RADIUS_M) {
+            // autopilotEventAbeamPoint
+            wp.Status = DAEMON_WAYPOINT_PAST;
+            if (index + 1 < wps.length) wps[index + 1].Status = DAEMON_WAYPOINT_TARGET;
+        }
     }
     return gprmb;
 }
