@@ -436,7 +436,7 @@ func TestPressureSenderCountsConsecutiveFailures(t *testing.T) {
 // failed read: the altitude and its measurement time stand, so the barometer goes
 // stale for the display and the ADS-B estimate instead of reading as live, and the
 // sensor is dropped after 51 such reads, for pollSensors to look for it again. On
-// I-RVDX, 2026-12-06, a BMP280 on a dead I2C bus served 2798 ft as current for 58 min.
+// The test aircraft, 2026-12-06, a BMP280 on a dead I2C bus served 2798 ft as current for 58 min.
 // Covers: RB-HLR-ALT-038, RB-HLR-ALT-050
 func TestPressureSenderStaleSensor(t *testing.T) {
 	if !inChild(t) {

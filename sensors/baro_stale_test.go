@@ -62,7 +62,7 @@ func TestFreshness(t *testing.T) {
 // measured (BMPData.T), and keeps handing them out while the chip does not
 // answer. A sample whose time has not moved for BaroStaleAfter is a failed
 // read, as is one before the driver's first measurement (T negative). On
-// 2026-12-06 a frozen 2798 ft was served as live for 58 min on I-RVDX.
+// 2026-12-06 a frozen 2798 ft was served as live for 58 min on the test aircraft.
 // Covers: RB-HLR-ALT-038
 func TestBMP280StaleSample(t *testing.T) {
 	bmp := &BMP280{running: true}

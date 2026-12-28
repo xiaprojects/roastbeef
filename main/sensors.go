@@ -1462,7 +1462,7 @@ func accelCorrect(a [3]float64) (c [3]float64) {
 // constraint fixes its offset almost one for one - and that is the offset
 // that drifts (temperature, re-mounting) while the gains stay put. Without a
 // gain from a flight fit, the gain stays 1 and the G-meter error drops from
-// the ~8 % a divide-by-|C| gives to ~3 % (I-RVDX, 2026-10-17 flights).
+// the ~8 % a divide-by-|C| gives to ~3 % (the test aircraft, 2026-10-17 flights).
 func accelRestOffset(a [3]float64) (axis int, offset float64, err error) {
 	for i := 1; i < 3; i++ {
 		if math.Abs(a[i]) > math.Abs(a[axis]) {

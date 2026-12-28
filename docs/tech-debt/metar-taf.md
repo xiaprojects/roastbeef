@@ -51,7 +51,7 @@ plan.
 What the RB-01 page adds:
 
 1. **A check of the aircraft's own sensors against the station**: OAT now (§7), baro altitude
-   and dew point later (§10). No competitor does this, and on I-RVDX the OAT thermocouple is
+   and dew point later (§10). No competitor does this, and on the test aircraft the OAT thermocouple is
    known to be degrading (journal 2026-11-14).
 2. **Crosswind and headwind for the runways in `db.airfields.json`**, with the runway closest
    to the wind marked, coloured against a crosswind limit (§11 Q4).
@@ -245,7 +245,7 @@ All keys start `wx_`, so they never clash with the EMS senders, the EFIS or `rb-
 
 ## 7. OAT ground check
 
-The OAT probe (`outsidetemperature`, `$RBEMS`, MAX31856 on I-RVDX) has no second source today.
+The OAT probe (`outsidetemperature`, `$RBEMS`, MAX31856 on the test aircraft) has no second source today.
 On the ground the METAR gives one, with known limits.
 
 It runs in the page (decision A) on the EMS stream and the situation the HMI already receives,
@@ -321,7 +321,7 @@ Layout, top to bottom:
 | Decoder edge cases | `test/display/fixtures/wx/hand.json` (`wxHandCheck`) | 36 cases: RVR, minimum visibility, VV, m/s, inHg, US fractions over two groups, AUTO with nothing observed, recent weather, trends with NSW, calm, SPECI, wind shear, CB, NIL, an unknown group, a trailing `=`, the weather bits; TAF BECMG/TEMPO/FM/PROB/PROB TEMPO/TX/TN/AMD/NIL, the worst of a window, the end of each prevailing period; DDHH across a month and a year, hour 24; the station code; the category limits at exactly 3000 ft, 3 SM and 5 SM. |
 | Proxy | `main/wx_test.go` | A fake provider (`httptest`): fixed paths, unknown product and method (WX-001), 13 bad parameter cases (WX-002, WX-006), cache and age (WX-003), the rate limit with and without an old answer (WX-003), 429/5xx/no connection served from the cache as offline (WX-004), 204, a provider 400, the 1 MiB cap, the User-Agent (WX-005), the cache bound. No real network in `make check`. |
 | Page, bridge, console, OAT | `test/display/test_weather_addon.py` | `rbserver.py` serves the recorded reports, their times moved to a few minutes ago: list order and radius, category in text, LIRZ as the reference, the decoded LIRZ on `/bridge/float` (base 36 station, every key), no repost of an unchanged report (WX-020), only `wx_` numbers, nothing from the OAT check; each raw report once on the console (WX-022); detail, runways, TAF, raw; pin and unpin; a daemon without `/wx` (WX-043); the OAT card pass/check/fail/heat-soaked/no OAT/too far/too high/too old/in flight; the knob walk (WX-040); on the glass and a tap on each control reaching it, not a navigation button, at 480×480, 800×480, 1024×600 and 1280×800 (WX-041). |
-| Real data | bench and I-RVDX | **Not done.** Run the OAT check on several ground runs with the engine running and note the deltas from the page, before fixing the thresholds or deciding to log them. |
+| Real data | bench and the test aircraft | **Not done.** Run the OAT check on several ground runs with the engine running and note the deltas from the page, before fixing the thresholds or deciding to log them. |
 
 ## 10. Steps
 
@@ -368,7 +368,7 @@ the station distance from when the list was fetched (now the live position); on 
 Not done:
 
 - The daemon has not called the real provider through `/wx/*` (only a fake provider and `curl`).
-- Not run on the bench unit or on I-RVDX; no OAT ground run measured.
+- Not run on the bench unit or on the test aircraft; no OAT ground run measured.
 - Bridge "none" values: a missing temperature, dew point, QNH, visibility, wind speed or station
   elevation is posted as −999; a missing ceiling as −1; no gust as 0; no TAF as `wx_taf_valid_to` 0.
 - Headers `X-WX-Age` / `X-WX-Offline` are read by the page; the fake backend does not send them,

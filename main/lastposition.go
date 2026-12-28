@@ -138,7 +138,7 @@ func applyLastPosition(p lastPosition) bool {
 // departure fields while it has none (a power cut before the landing was flushed). The
 // file is hand-editable, so the newest entry is searched for, not assumed last. Under a
 // minute is not a flight: hobbsmeter.go drops such a leg, but a log written before it
-// did may still hold one (I-RVDX 2026-10-17 16:49Z, a hangar power-up "landed" at
+// did may still hold one (the test aircraft 2026-10-17 16:49Z, a hangar power-up "landed" at
 // 2492 m).
 func lastPositionFromHobbs(entries []HobbsEntry) (lastPosition, bool) {
 	var best lastPosition

@@ -100,7 +100,7 @@ report, not a fix).
 
 ## 2. What is on this machine
 
-**Repositories** (all under `/home/stefano/`, all git unless noted):
+**Repositories** (all under `~/`, all git unless noted):
 
 | Repo | Content | Role in certification |
 |---|---|---|

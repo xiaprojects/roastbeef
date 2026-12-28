@@ -61,7 +61,7 @@ which documents change, and what stays out of scope (docs/tech-debt/<topic>.md).
 - [ ] Architecture
 - [ ] Implementation
 - [ ] Automation test
-- [ ] Hardware check: <the concrete test: bench RB-01, or a named flight on I-RVDX>
+- [ ] Hardware check: <the concrete test: bench RB-01, or a named flight on the test aircraft>
 - [ ] Deploy
 ```
 
@@ -171,7 +171,7 @@ Run the test from the checklist on real hardware, and record on the issue the un
 `Version`/`Build` it ran (`/getStatus`, without `-dirty`), the place, and what was seen:
 
 - **Bench:** the bench RB-01, with the working copy deployed.
-- **Flight:** I-RVDX. Name the flight log (`.sqlite`) and, where it matters, the time window
+- **Flight:** The test aircraft. Name the flight log (`.sqlite`) and, where it matters, the time window
   inside it.
 
 A behaviour that only a flight can show (attitude in turns, heading, airspeed scale, alerts in

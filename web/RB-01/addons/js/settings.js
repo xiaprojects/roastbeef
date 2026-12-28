@@ -126,7 +126,7 @@
  * curl "http://localhost/setSettings" -X POST -d '{"IMUMapping":[2,0]}'
  * curl "http://localhost/setSettings" -X POST -d '{"PPM":0,"WatchList":"LIRU LIRA"}'
  * curl "http://localhost/cloud/status"
- * curl "http://localhost/cloud/config" -X POST -d '{"device_id":"I-RVDX","authorization":"DEMO"}'
+ * curl "http://localhost/cloud/config" -X POST -d '{"device_id":"X-ABCD","authorization":"DEMO"}'
  * curl "http://localhost/cloud/flights"
  * curl "http://localhost/cloud/flights" -X POST -d '{"name":"flightlog-20261223101500.0042.sqlite","upload":false}'
  * curl "http://localhost/setSettings" -X POST -d '{"CloudUpload_Auto":false}'

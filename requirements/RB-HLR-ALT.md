@@ -113,7 +113,7 @@ failed read, and shall then set the chip's configuration again, at most once a s
 - **Derived:** no
 
 After a power-on or brown-out reset the chip sits in sleep mode, its configuration lost,
-and returns that value for ever: 9389 ft / 24.61 °C on I-RVDX, in both 2026-11-28 flights.
+and returns that value for ever: 9389 ft / 24.61 °C on the test aircraft, in both 2026-11-28 flights.
 Both values must match, as 24.61 °C alone is a temperature a working sensor reads.
 
 ### RB-HLR-ALT-035 — An impossible pressure is not used
@@ -165,7 +165,7 @@ leave the last accepted altitude and its measurement time unchanged.**
 
 The BMP280, BMP388 and BME680 drivers read the chip in a goroutine of their own and keep
 its last values when a read fails. Before this requirement they handed those values out as
-current, so a chip that stopped answering looked live for ever: on I-RVDX, 2026-12-06,
+current, so a chip that stopped answering looked live for ever: on the test aircraft, 2026-12-06,
 I2C1 failed at 14:29:30Z and the RB-01 served a frozen 2798 ft as the current pressure
 altitude for 58 min. The barometer never went stale (RB-HLR-ALT-070), the ADS-B estimate
 could not take over, and the ownship check against that altitude sent the aircraft's own
@@ -499,7 +499,7 @@ four write as before.**
 - **Verification:** test
 - **Derived:** yes
 
-Derived: an owner decision of 2026-12-11, flying I-RVDX with the I2C barometer
+Derived: an owner decision of 2026-12-11, flying the test aircraft with the I2C barometer
 disconnected and an RB-02 as attitude backup: "use the same priority of the AHRS". INTERNAL
 is added last rather than dropped, so a list written for the attitude never switches off a
 working barometer. Healthy means: `INTERNAL` enabled, connected and a plausible altitude

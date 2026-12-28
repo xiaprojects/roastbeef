@@ -158,7 +158,7 @@ what no public source has, and they need no licence.
    (`main/terrain.go`, TER inhibit near the destination field) also count these fields?
 5. Is a commercial openAIP agreement worth asking for, given the partner app (EasyVFR 4) already
    covers aeronautical data?
-6. Minimum runway length for I-RVDX, and whether a field without a known length should be
+6. Minimum runway length for the test aircraft, and whether a field without a known length should be
    listed after the ones with a sufficient length, or among them by arrival height.
 7. Should the terrain grid on the card extend past 47° N (Switzerland, Austria), so that
    border fields can be judged?

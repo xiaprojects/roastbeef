@@ -14,7 +14,7 @@ Sources, per row:
        press_alt_m, ias_mps. Always logged, independent of the published source.
   GPS  GPS track, MSL altitude, ground speed; bank and flight path angle derived from them.
 Baro: BMP (BaroSourceType 1) -> INT, ADS-B estimate (4) -> EST, RB-02 $RBAIR (6) -> SER.
-Airspeed: IndicatedAirSpeed is the EFIS ias_mps relayed by /bridge/float (no pitot on I-RVDX),
+Airspeed: IndicatedAirSpeed is the EFIS ias_mps relayed by /bridge/float (no pitot on the test aircraft),
 so only NET has an airspeed.
 
 Usage: extract.py OUTDIR  (writes OUTDIR/<flight>.csv for every flight in FLIGHTS)

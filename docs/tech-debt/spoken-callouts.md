@@ -216,7 +216,7 @@ callout is not something the pilot has to go back and look at.
 
 **Alert list space.** `EVENT_MAX_QUEUE` is 100, and when it is full the oldest events are
 dropped, active or not (RB-HLR-ALR-220). The repeat intervals above cap a steep turn at 6
-events a minute. Aerobatics (I-RVDX flies them) can still push real alerts out of the list.
+events a minute. Aerobatics (the test aircraft flies them) can still push real alerts out of the list.
 A display flag does not prevent this, because it only silences that display: the daemon
 still raises the event. For an aerobatic flight, the pilot turns `Callouts_Enabled` off or
 raises `Callouts_BankDeg` to 60°. The replay of an aerobatic flight measures how much of the

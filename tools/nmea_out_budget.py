@@ -8,10 +8,10 @@ values, so the byte counts are real lengths. Rates come from the code:
   autopilot RMB/APB/BOD/XTE/PGRMH 1 Hz when a route is active.
 Usage: python3 -I tools/nmea_out_budget.py flightlog.sqlite [min_gs_kt]
 """
-import math, sqlite3, sys, statistics as st
+import math, os, sqlite3, sys, statistics as st
 from collections import defaultdict
 
-OWN = 0x300A61
+OWN = int(os.environ.get("OWN_ICAO", "0"), 16)  # the aircraft's own Mode S address, hex: left out of the traffic
 db = sqlite3.connect(sys.argv[1])
 min_gs = float(sys.argv[2]) if len(sys.argv) > 2 else 40.0
 

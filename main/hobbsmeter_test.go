@@ -250,7 +250,7 @@ func TestHobbsInvalidFixIsIgnored(t *testing.T) {
 
 // A fix too poor to trust its ground speed never opens a flight, however long it
 // reports a speed above the threshold, and one such second in the middle of a takeoff
-// restarts the debounce. (I-RVDX, 2026-10-17 16:49Z: the RB-01 powered up in the
+// restarts the debounce. (the test aircraft, 2026-10-17 16:49Z: the RB-01 powered up in the
 // hangar logged a 0-minute flight climbing from 839 m to 2492 m.)
 func TestHobbsPoorFixDoesNotTakeOff(t *testing.T) {
 	f := newHobbsFlight()

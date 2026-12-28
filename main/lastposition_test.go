@@ -290,7 +290,7 @@ func TestLastPositionHobbsOpenFlight(t *testing.T) {
 	checkPosition(t, p, ok, 43.0, 12.0, 700, time.Date(2026, time.September, 27, 10, 0, 0, 0, time.UTC))
 }
 
-// An entry of under a minute is not a flight and is passed over: the I-RVDX log of
+// An entry of under a minute is not a flight and is passed over: the test aircraft log of
 // 2026-10-17 ends with a hangar power-up that "landed" at 2492 m, 23 minutes after the
 // real landing.
 func TestLastPositionHobbsLegUnderAMinute(t *testing.T) {

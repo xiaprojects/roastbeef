@@ -113,6 +113,6 @@ readout's middle (`synthview.js` `updateTrendVectors`, `css/SynthView.css`):
 ## Not verified
 
 - Flight. The geometry and the gates are tested against the rendered page. Nobody has yet
-  watched the damping, the 30 kt gate or the drift on I-RVDX.
+  watched the damping, the 30 kt gate or the drift on the test aircraft.
 - On units with no magnetometer the attitude plate always shows the vertical-only marker.
   How that reads in flight has not been checked.

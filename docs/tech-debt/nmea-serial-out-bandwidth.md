@@ -1,7 +1,7 @@
 # NMEA serial out: what is sent, how often, how many bytes
 
 First analysis for splitting the NMEA output channel. The data comes from the 2026-11-20 and
-2026-11-21 flights of I-RVDX (`test-data/20261121/flightlog-*.sqlite`). Each sentence is
+2026-11-21 flights of the test aircraft (`test-data/20261121/flightlog-*.sqlite`). Each sentence is
 rebuilt from the flight's own values with [tools/nmea_out_budget.py](../../tools/nmea_out_budget.py),
 so the byte counts are real lengths. The rates come from the code.
 

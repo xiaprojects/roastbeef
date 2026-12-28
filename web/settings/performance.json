@@ -1,7 +1,7 @@
 {
     "version": 1,
-    "aircraft": "I-RVDX",
-    "notes": "Sample trained on I-RVDX (fixed pitch propeller, carburettor, 3 EGT probes, internal AHRS) from 4 flights with the airspeed board, above 70 kt (no flaps). CRUISE is well determined (61 level segments, one segment within 0.7 %) and FUEL has a clean baseline. ATTITUDE is limited by the internal AHRS pitch (about 0.6 deg between segments). CLIMB and ENGINE come from 12 climb segments, none known to be at full throttle: low confidence until full power climbs are trained with detector.climbMinRpm set. Retrain for any other aircraft: docs/performance/training-from-sqlite.md",
+    "aircraft": "X-ABCD",
+    "notes": "Sample trained on the test aircraft (fixed pitch propeller, carburettor, 3 EGT probes, internal AHRS) from 4 flights with the airspeed board, above 70 kt (no flaps). CRUISE is well determined (61 level segments, one segment within 0.7 %) and FUEL has a clean baseline. ATTITUDE is limited by the internal AHRS pitch (about 0.6 deg between segments). CLIMB and ENGINE come from 12 climb segments, none known to be at full throttle: low confidence until full power climbs are trained with detector.climbMinRpm set. Retrain for any other aircraft: docs/performance/training-from-sqlite.md",
     "trainedAt": "2026-11-25",
     "trainedFrom": [
         "flightlog-20260927175640.0159.sqlite",

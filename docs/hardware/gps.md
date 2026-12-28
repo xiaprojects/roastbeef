@@ -86,7 +86,7 @@ To read the receiver's firmware version and check it for clone signs, see
 [gps-authenticity.md](gps-authenticity.md). The u-blox 8 in the RB-01 reference unit is a
 probable clone (ROM 2.01, no flash, no Galileo).
 
-### RB-01 reference installation (I-RVDX)
+### RB-01 reference installation (the test aircraft)
 
 - The u-blox 8 receiver is wired to the Raspberry Pi **GPIO TTL UART pins**, not to USB. The
   receiver sits inside the RB-01, in the instrument panel.

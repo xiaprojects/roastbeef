@@ -1,6 +1,6 @@
 # Quorum replay
 
-Replays recorded I-RVDX flights for the sensor quorum,
+Replays recorded test aircraft flights for the sensor quorum,
 [docs/tech-debt/sensor-quorum.md](../../docs/tech-debt/sensor-quorum.md) §5.3, and measures
 the open points T1 (two-source tie-breaker), T2 (regime inhibits) and T4 (slow drift).
 
@@ -106,7 +106,7 @@ The default 5° pitch threshold is about where these offsets sit. As logged, the
 SER-NET horizons are over threshold **27-42 % of clean cruise**, which is 53 and 37 debounced
 events. **With the offset removed and the latency term applied, that drops to 1 event each
 in cruise.** The quorum therefore needs each source aligned first: caging, or a per-source
-pitch offset. Without that, the Garmin pitch value cannot be used on I-RVDX. This is a
+pitch offset. Without that, the Garmin pitch value cannot be used on the test aircraft. This is a
 finding for the plan, not a threshold to tune.
 
 ### 2. Nuisance per regime (T2)

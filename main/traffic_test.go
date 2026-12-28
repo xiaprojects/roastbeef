@@ -11,7 +11,7 @@
 	    dump978/uat2text, prints for the same frame. It shares no code with
 	    parseDownlinkReport.
 	  - 1090 lines are dump1090's :30006 JSON as logged in the es_messages table of
-	    test-data/flightlog-20260913111200.0341.sqlite (I-RVDX, central Italy).
+	    test-data/flightlog-20260913111200.0341.sqlite (the test aircraft, central Italy).
 	  - The GDL90 traffic report is the worked N825V example of the GDL 90 Data
 	    Interface Specification (560-1058-00 Rev A), every field of which was
 	    re-derived from the ICD's encoding rules.
@@ -600,7 +600,7 @@ func TestIcao2RegCoversTheFAARegistry(t *testing.T) {
 }
 
 // Real aircraft that broadcast their registration as callsign: two GA aircraft in the
-// 2015 Michigan UAT log and three US business jets over Italy in the I-RVDX 1090 log.
+// 2015 Michigan UAT log and three US business jets over Italy in the test aircraft 1090 log.
 // Covers: RB-HLR-TRF-100, RB-HLR-TRF-110
 func TestIcao2RegMatchesBroadcastRegistrations(t *testing.T) {
 	for icao, want := range map[uint32]string{

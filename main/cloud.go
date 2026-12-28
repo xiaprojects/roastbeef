@@ -27,7 +27,7 @@
 
 	The token is never sent back whole: only its first and last characters.
 
-	POST /cloud/config {"device_id": "I-RVDX", "authorization": "eyJ…"} writes
+	POST /cloud/config {"device_id": "X-ABCD", "authorization": "eyJ…"} writes
 	the aircraft and its device token into rb-cloud.json, keeping every other
 	key. An empty authorization keeps the token already there. base_url is
 	set to RB-Cloud only when the file has none (or the template's). A token
@@ -37,7 +37,7 @@
 
 	Test with:
 	curl "http://localhost/cloud/status"
-	curl -X POST -d '{"device_id":"I-RVDX","authorization":"DEMO"}' "http://localhost/cloud/config"
+	curl -X POST -d '{"device_id":"X-ABCD","authorization":"DEMO"}' "http://localhost/cloud/config"
 */
 
 package main

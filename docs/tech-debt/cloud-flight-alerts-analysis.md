@@ -60,7 +60,7 @@ Tables, as seen in `test-data/20261121/flightlog-20261121114456.0767.sqlite` (18
 | `ems` | 9,377 | per POST to `/setEMS`, partial maps (see below) | engine probes and the RB unit's own telemetry (`pmic_*`, `cpu_*`, `uptime_seconds`, `clouduploaded`) |
 | `bridgefloat` | 46,422 | ~1 Hz per channel | external ADAHRS (`pitch_deg`, `roll_deg`, `ias_mps`, `tas_mps`, `oat_c`, `accel_*`, `gps_*`, `ahrs_quality_pct`, `ahrs_flags`), VOR/LOC/GS (`vorstatus`, `locstatus`, `gsstatus`, …), SDR radio (`sdrradiostatus`, `sdrradiofault`, …), `mag_tx_*`, `oat_tx_*` |
 | `traffic` | 9,278 | per target update | proximity alarms (radar), own-ship filtering |
-| `es_messages` | 67,220 | raw 1090 | own Mode S loopback `300A61` on I-RVDX; not needed for alerts |
+| `es_messages` | 67,220 | raw 1090 | own Mode S loopback `123456` on the test aircraft; not needed for alerts |
 | `timestamp` | 9,787 | 1 per second bucket | `StratuxClock_value`, `GPSClock_value`, `PreferredTime_value`: the link from `timestamp_id` to UTC |
 | `alerts` | — | one row per raise / reopen / close | **the alerts the display was sent**, logs from 2026-11-24 on (§2.1) |
 | `startup` | 1 | 1 per daemon start | **more than one row = the daemon restarted while writing this log** |
@@ -90,7 +90,7 @@ Sentinels and quirks:
   glitches included.
 - `status.Build` has been seen stale (it read `6e608922`/2.1.1 on a binary that was newer). Use it
   as a hint only.
-- `AHRSGLoad` from the GY-85 on I-RVDX overstates G by about 8 % (`AHRSGLoad ≈ 1.081·n − 0.089`).
+- `AHRSGLoad` from the GY-85 on the test aircraft overstates G by about 8 % (`AHRSGLoad ≈ 1.081·n − 0.089`).
   For the G buzzer rebuild, also report the external unit's `accel_norm_mps2 / 9.81`.
 - The aircraft flies aerobatics. Extreme attitude that the accelerometer, the vertical speed and the
   IAS bleed all agree on is real, not an AHRS fault (§4.6).
@@ -275,13 +275,13 @@ The daemon's alert types are `EVENT_TYPE_*` in [main/alerts.go](../../main/alert
 | (none, `addSystemError`) | `WARNING! SQLite logging is behind…` | datalog.go: a write took > 10 s | appended to `Errors` without an alert. Visible in the data as a hole in **all** tables at once while `m=+` jumps | inferred |
 | `RADIO_COMMAND_NOT_OK` (12) | `Radio … Set fail` | managementinterface.go, on a pilot's radio command | not in the log. Related: `bridgefloat.sdrradiofault` (§4.5) | — |
 | `AUTOPILOT_*` (8–11), `TIMER` (2), `STARTUP_INFO` (7) | `Autopilot engaged`, `Abeam: …`, `Timer N fired`, `Startup` | autopilot.go, timers.go, alerts.go | info only. `STARTUP_INFO` = each `startup` row. Autopilot: `status.AutopilotUDPReceivingMessages` hints that it was in use | info / inferred |
-| `UI_TRAFFIC` (browser) | traffic tone + spoken altitude difference | radar.js: target inside half the radar radius (default 10 NM → 5 NM) and within the altitude threshold (`RadarLimits`), up to 5 tones per entry | from `traffic`: horizontal distance from own position at that second, `|Alt − own baro| ≤ RadarLimits` (default from settings, use 2000 ft if unknown); exclude own-ship `300A61`/own-ship list; re-arm when the target goes beyond ¾ of the radius (§4.4) | rebuilt-approx |
-| `UI_GMETER` (browser) | G-meter buzzer | gps.js `beepWithGLoadFactor`, limits `GLimits` (default `-1.76 4.4`) | `mySituation.AHRSGLoad` outside the limits (and outside the quiet range); also report `accel_norm_mps2/9.81` from `bridgefloat`, because the RB G reads ~8 % high on I-RVDX | rebuilt-approx |
+| `UI_TRAFFIC` (browser) | traffic tone + spoken altitude difference | radar.js: target inside half the radar radius (default 10 NM → 5 NM) and within the altitude threshold (`RadarLimits`), up to 5 tones per entry | from `traffic`: horizontal distance from own position at that second, `|Alt − own baro| ≤ RadarLimits` (default from settings, use 2000 ft if unknown); exclude own-ship `123456`/own-ship list; re-arm when the target goes beyond ¾ of the radius (§4.4) | rebuilt-approx |
+| `UI_GMETER` (browser) | G-meter buzzer | gps.js `beepWithGLoadFactor`, limits `GLimits` (default `-1.76 4.4`) | `mySituation.AHRSGLoad` outside the limits (and outside the quiet range); also report `accel_norm_mps2/9.81` from `bridgefloat`, because the RB G reads ~8 % high on the test aircraft | rebuilt-approx |
 
 ### 4.1 EMS rules (exact rebuild)
 
 The rule logic is in `validateRules()`, `ruleValue()`, `ruleColor()` in [main/ems.go](../../main/ems.go).
-The rules file is `rbvoice-aircraft-rules.json` (`EMS_RULES_JSON_NAME`). Current I-RVDX rules
+The rules file is `rbvoice-aircraft-rules.json` (`EMS_RULES_JSON_NAME`). Current test aircraft rules
 ([web/settings/rbvoice-aircraft-rules.json](../../web/settings/rbvoice-aircraft-rules.json), uncommitted, 2026-11-22 review):
 
 | Rule | Algorithm | Probes | Yellow | Red | Raises alerts |
@@ -362,7 +362,7 @@ not as `GPSFixQuality = 0` rows (all three latest flights: 0 rows with quality 0
 
 Rebuild the radar.js rule per second: own position from `mySituation`, each `traffic` row with
 `Position_valid = 1` and an age under ~10 s, distance ≤ radius/2 (5 NM by default), altitude
-difference ≤ threshold, **excluding own-ship** (`Icao_addr` = `0x300A61` on I-RVDX, plus the own-ship
+difference ≤ threshold, **excluding own-ship** (`Icao_addr` = `0x123456` on the test aircraft, plus the own-ship
 list in settings). One episode per target entry, re-armed only after the target goes beyond ¾ of
 the radius. The radar radius and threshold are the pilot's display settings and are not logged.
 Show the defaults used in `evidence`. FLARM targets: none on 11-20 and 11-21 (FLARM-in reconnects

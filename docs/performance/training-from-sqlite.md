@@ -2,7 +2,7 @@
 
 For owners and developers who train the performance reference of an aircraft from its
 RB-01 flight logs. It covers what a log holds, how to choose flights, the training command,
-and routines for looking at the data yourself. Every output shown below is real: I-RVDX,
+and routines for looking at the data yourself. Every output shown below is real: the test aircraft,
 autumn 2026, the logs in `test-data/`.
 
 Requirements: Python 3 with numpy, and Node.js (the trainer runs the HMI's own engine,
@@ -122,7 +122,7 @@ Rules of thumb:
 
 ```sh
 python3 tools/performance/perf_train.py \
-    --aircraft I-RVDX \
+    --aircraft X-ABCD \
     --out web/RB-01/settings/performance.json \
     --segments-out segments.jsonl \
     test-data/flightlog-20260927175640.0159.sqlite \
@@ -224,7 +224,7 @@ print("EGT spread p50 %.0f p90 %.0f C" % tuple(np.percentile([s["egtSpreadC"] fo
 print("RPM jitter p50 %.1f p90 %.1f rpm" % tuple(np.percentile([s["rpmJitter"] for s in segs if s["rpmJitter"]], [50, 90])))
 ```
 
-Output from the I-RVDX segments, run before the 70 kt floor was set:
+Output from the test aircraft segments, run before the 70 kt floor was set:
 
 ```
 1300-1399 rpm  TAS  56.9 kt ± 0.0  (1 segments)
@@ -285,11 +285,11 @@ as `fuelpressure` is in the logs.
 
 ## 7. Pitfalls seen in real logs
 
-- **Broken OAT probe**: I-RVDX logs hold `outsidetemperature` values up to 950 °C (an open
+- **Broken OAT probe**: the test aircraft logs hold `outsidetemperature` values up to 950 °C (an open
   thermocouple). Values outside −60…60 °C are dropped, so DENSITY reads NO OAT then.
 - **Airspeed calibration changes**: a re-zeroed or rescaled pitot moves every IAS. Do not
   mix flights from before and after.
-- **The AHRS pitch offset**: the internal AHRS of I-RVDX reads about 4° nose-low in cruise.
+- **The AHRS pitch offset**: the internal AHRS of the test aircraft reads about 4° nose-low in cruise.
   Training absorbs a constant offset, but not one that changes between flights.
 - **`GPSVerticalSpeed` is 0** on RB-01 logs. The tools use `BaroVerticalSpeed`.
 - **Restarts inside a log**: the daemon clock starts again, and the extractor starts its

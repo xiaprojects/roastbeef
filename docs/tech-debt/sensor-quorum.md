@@ -266,7 +266,7 @@ a common cause between its horizon and its heading, not between it and RB-01.
 | Shared item | Sources affected | Note |
 |---|---|---|
 | I2C1 bus and 3.3 V on RB-01 | internal IMU, mag, BMP | One voter, never three |
-| Tail USB hub with its 12→5 V supply (I-RVDX) | every RB-11 on that hub, the VOR dongle | Two RB-11 on one hub are not independent for power loss; spread them or accept it in writing |
+| Tail USB hub with its 12→5 V supply (the test aircraft) | every RB-11 on that hub, the VOR dongle | Two RB-11 on one hub are not independent for power loss; spread them or accept it in writing |
 | Static port | internal BMP (cabin), RB-11 baro, EFIS | A blocked static fools all; GPS altitude is the only dissimilar check (§3.4) |
 | Airframe magnetic field | every magnetometer | A common error, not detectable by voting between magnetometers |
 | Attitude used to tilt-compensate a remote MAG vector | remote heading depends on RB-01's horizon | §3.5 |
@@ -332,7 +332,7 @@ The thresholds are settings (owner, 2026-12-23), defaults from §1.3, in `stratu
 | `Quorum_ClearSec` | 5 | s of continuous agreement before it clears |
 
 - The down-vector angle has no gimbal problem, so the horizon vote keeps working through
-  I-RVDX's aerobatics where roll is undefined near ±90° pitch.
+  the test aircraft's aerobatics where roll is undefined near ±90° pitch.
 - **Latency term:** threshold + |rate| × |age difference| between the two samples, so a 10 Hz
   RB-11 against the internal 20 Hz AHRS does not miscompare in a 90°/s roll.
 - **Installation offsets first** (replay, 2026-12-23, `tools/quorum_replay/README.md`): in
