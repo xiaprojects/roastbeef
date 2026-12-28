@@ -231,6 +231,15 @@ func (hobbsInstance *HobbsMeterStratuxPlugin) update(s hobbsSample) bool {
 			hobbsInstance.above = 0
 			return false
 		}
+		if hobbsInstance.flying && hobbsInstance.below > 0 {
+			// Speed came back before the landing debounce elapsed: clear the
+			// provisional landing fields so the open flight stays unlanded.
+			leg := &hobbsInstance.entries[len(hobbsInstance.entries)-1]
+			leg.LandedTime = ""
+			leg.LandedLatitude = 0
+			leg.LandedLongitude = 0
+			leg.LandedAltitudeMeters = 0
+		}
 		hobbsInstance.below = 0
 		hobbsInstance.above++
 		if !hobbsInstance.flying {
