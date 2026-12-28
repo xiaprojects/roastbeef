@@ -94,6 +94,7 @@ Notes:
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
   `rbdsp_test.go` (the hello `$RBDSP` of an RB-02 or RB-11, `GET /devices`, a hello is not data),
+  `firmware_test.go` (an RB-Cloud package installed on a device with a fake `esptool`, the hold on its port; `main/firmware.go`),
   `displays_test.go` (the heartbeat of each display on `/keypad`, `GET /display`, a command for one display),
   `quorum_test.go` (the sensor quorum on the live sources: what votes, isolation per
   function, silent alerts, `GET /quorum`, the flight log tables; the vote itself is in

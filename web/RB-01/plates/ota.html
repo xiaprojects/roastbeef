@@ -123,6 +123,27 @@
                     <span ng-show="remoteUpdatesLoading">Looking for updates...</span>
                     <span ng-hide="remoteUpdatesLoading">No updates found. An internet connection is needed to look for them.</span>
                 </div>
+                <div id="otaRemoteConfirm" ng-show="pendingRemote" class="alert alert-info"
+                    style="margin: 0px;padding:4px;font-size: 4cqmin;">
+                    <div>Install {{pendingRemote.component}} version {{pendingRemote.version}} on:</div>
+                    <select id="otaRemoteDevice" ng-model="remote.device" style="max-width:100%;color:#fff;background-color:#000;"
+                        ng-options="d.device as remoteDeviceName(d) for d in remoteDevices">
+                        <option value="">Select the device</option>
+                    </select>
+                    <div ng-show="remoteDevices.length == 0">No device: add its serial port in Settings, AHRS.</div>
+                    <div>At your own risk: RB-01 does not check that this software is right for the device.
+                        Only on the ground. Do not remove power or the cable.</div>
+                    <button id="otaRemoteConfirmInstall" ng-click="confirmRemote()" ng-disabled="!remote.device" class="btn btn-danger">CONFIRM</button>
+                    <button id="otaRemoteCancel" ng-click="cancelRemote()" class="btn btn-default">CANCEL</button>
+                </div>
+                <div id="otaRemoteStatus" ng-show="remoteStatus.state && remoteStatus.state != 'idle'" class="alert"
+                    ng-class="{running: 'alert-info', done: 'alert-success', failed: 'alert-danger'}[remoteStatus.state]"
+                    style="margin: 0px;padding:4px;font-size: 4cqmin;">
+                    <div>{{remoteStatus.file}} on {{remoteStatus.device}}</div>
+                    <div>{{remoteStatus.state}}: {{remoteStatus.message}}</div>
+                    <pre ng-show="remoteStatus.state == 'failed' && remoteStatus.log"
+                        style="max-height:40cqmin;overflow:auto;text-align:left;font-size: 3cqmin;">{{remoteStatus.log}}</pre>
+                </div>
                 <table ng-show="remoteUpdates.length > 0" style="width:100%;margin: 0px;padding:0px;">
                     <tr
                         style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
@@ -133,6 +154,10 @@
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
                             Version
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            Actions
                         </td>
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
@@ -149,6 +174,10 @@
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
                             {{update.version}}
+                        </td>
+                        <td
+                            style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
+                            <button ng-click="installRemote(update)" ng-disabled="remoteStatus.state == 'running'" class="btn btn-default">INSTALL</button>
                         </td>
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">

@@ -631,6 +631,11 @@ func attitudeSerialManager() {
 		<-timer.C
 		now := stratuxClock.Time
 		want := remoteReadDevices()
+		for dev := range want {
+			if serialHeld(dev) {
+				delete(want, dev) // a firmware install has it (firmware.go)
+			}
+		}
 		for dev, rd := range readers {
 			select {
 			case <-rd.done:
@@ -663,7 +668,7 @@ func attitudeSerialManager() {
 		for _, dev := range inputs {
 			st := RemoteSensorStatus{Device: dev, Source: serialSourceName(dev), AgeMs: -1}
 			_, st.Opened = readers[dev]
-			if _, ok := want[dev]; !ok {
+			if _, ok := want[dev]; !ok && !serialHeld(dev) {
 				st.Opened = true // a serial output, opened by its writer
 			}
 			if r, ok := remoteSensors[dev]; ok {

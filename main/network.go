@@ -203,6 +203,9 @@ func serialOutWatcher() {
 					if config.Capability == 0 && !serialInputNeeded(config) {
 						needsConnect = false
 					}
+					if serialHeld(serialDev) { // a firmware install has it (firmware.go)
+						needsConnect = false
+					}
 					if activeConn, ok := clientConnections[serialDev]; ok {
 						if !activeConn.IsSleeping() {
 							needsConnect = false

@@ -87,7 +87,8 @@ re-verify before acting.
   tooling, with a prioritized backlog and suggested sequencing.
 - **[tech-debt/usb-firmware-update.md](tech-debt/usb-firmware-update.md)** — plan to update the
   firmware of RB-02 and RB-11 devices over USB from the OTA page, and the roadmap: cloud
-  download, two partitions, signed images, Wi-Fi. Not built.
+  download, two partitions, signed images, Wi-Fi. §12: an RB-11 updated by hand from
+  RB-Cloud (built 2026-12-28); the rest is not built.
 - **[tech-debt/dead-code.md](tech-debt/dead-code.md)** — functions, types, and fields that are
   defined but never referenced.
 - **[tech-debt/avionics-standards-open-source.md](tech-debt/avionics-standards-open-source.md)** —
@@ -163,6 +164,8 @@ re-verify before acting.
 - **[tech-debt/dynon-d180-ems.md](tech-debt/dynon-d180-ems.md)** — plan: engine data from a Dynon
   FlightDEK-D180 over RS-232: frame format, wiring, the work, open questions. Replaces the
   removed `EMSDrivers/` prototype.
+- **[tech-debt/gnss-backup-rb-serial.md](tech-debt/gnss-backup-rb-serial.md)** — plan: the GNSS of
+  the `RB-SERIAL` device (RB-11) as a backup when RB-01's own GPS has no fix. Not built.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 - **[tech-debt/hobbs-provisional-landing.md](tech-debt/hobbs-provisional-landing.md)** — after a

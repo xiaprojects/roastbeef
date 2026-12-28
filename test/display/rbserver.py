@@ -269,6 +269,7 @@ class FakeStratux:
             "/magnetometer": {}, "/checklist/default/status": {},
             "/updates/available": [],   # ota.js does db.forEach - must be an array
             "/updates/remote": [],      # ?model=RB-11, the same page
+            "/updates/remote/status": {"state": "idle"},
             "/tiles/tilesets": [],
             # The daemon serves /playback from Go, but web/playback/ is also a real
             # directory - without this entry the static handler wins and the UI

@@ -1,6 +1,10 @@
 # Firmware update of RB-02 and RB-11 devices over USB
 
-**Status:** plan, written 2026-12-25, with the owner's answers of 2026-12-25 and 26 (§9). Nothing is built.
+**Status:** plan, written 2026-12-25, with the owner's answers of 2026-12-25 and 26 (§9). **First step built 2026-12-28, not on a Raspberry Pi yet:**
+the user picks an RB-11 package of RB-Cloud and a device on the OTA page, and RB-01 installs it with `esptool`, all by hand and at the user's risk
+([§12.5](#125-part-2-through-rb-01)). The upload of a file and the guards of this plan are not built.
+
+- **Next: the simulated update of an RB-11** with a package from RB-Cloud, [§12](#12-simulated-update-of-an-rb-11-from-rb-cloud) (2026-12-28).
 
 - **The requirement** is RBP-009 in [rb-platform](https://github.com/xiaprojects/rb-platform). If this page and RBP-009 disagree, RBP-009 wins.
 - **You want to build it?** Start at [§11](#11-for-builders).
@@ -71,9 +75,9 @@ For each one the daemon follows the link to the real port and reads the USB data
 - The ESP32-P4 displays have a "USB to UART" connector, with another USB identity. They are
   listed, but untested (§8).
 
-The product, software version and serial number of a running device are in its hello `$RBDSP` (RB-02 today, RB-11
-with RBP-008). The identity table of [rbcmd-plan.md](rbcmd-plan.md) §3 will collect them. When it exists, the combobox shows them. Do not build a
-second table here.
+The product, software version, serial number, chip and image name of a running device are in its hello `$RBDSP`. RB-01 keeps the last
+one of each port and serves it at `GET /devices` (`main/rbdsp.go`). The combobox shows them. Do not build a second table here. For an
+RB-11 on its built-in USB, the serial number of the hello is the USB one without the colons.
 
 ### 4.2 Upload (step 3)
 
@@ -298,6 +302,10 @@ B needs new firmware in both families. D needs B and C to be safe.
 
 The image arrives from RB-Cloud instead of a file on a phone. Steps 4 to 7 do not change.
 
+**For RB-11 the packages are already on RB-Cloud**, one for each image, and `GET /updates/remote?model=RB-11` lists them. So RB-01
+downloads the package of the connected device directly. The format, the choice of the package and the test are in
+[§12](#12-simulated-update-of-an-rb-11-from-rb-cloud). The points below are the earlier idea, still open for RB-02:
+
 - An RB-01 OTA package puts the images and a list in one folder, for example `/opt/stratux/firmware/`. The page then
   offers "From the library" next to "Upload".
 - **The installed version does not fit as it is.** `/opt/stratux/<component>.version` holds one number for the whole unit,
@@ -338,8 +346,8 @@ Two different questions: *is this file really from us?* (signature) and *is it f
    chip, panel and variant match the device. Use the same key and tool as item 8 of
    [ota-improvements.md](ota-improvements.md).
 3. **The device must say what it is.** The hello `$RBDSP` of the RB-02 family already has the product, the display size, the version,
-   the features and the serial number; RB-01 will read it with RBP-008. Chip, exact board and pixel clock are missing, and RB-11 does not
-   send it yet.
+   the features and the serial number; RB-01 reads it. Chip, exact board and pixel clock are missing there. RB-11 sends version, serial number, chip
+   and image name.
 4. **C2, in the device,** together with B: the firmware checks the signature before it uses the new partition.
 
 ESP32 *Secure Boot* is **not** proposed: it burns fuses that cannot be restored, and it would stop builders from
@@ -446,3 +454,121 @@ sensor quorum ([#246](https://github.com/xiaprojects/roastbeef/issues/246)). Loo
 - **bench:** from a phone, an RB-02 and an RB-11 are updated and their data comes back; the RB-02 is set up and calibrated again; a cable pulled
   while writing is repaired with RETRY and no button; the other instruments work during all of it.
 - **flown:** a normal flight after an update, with no change in the behaviour of the ports.
+
+## 12. Simulated update of an RB-11 from RB-Cloud
+
+A rehearsal of roadmap item A with real parts and no aircraft: a real ESP32-C3 on USB, the real RB-Cloud, the real `esptool`. Only the
+flight data are simulated. First by hand (12.4), then the same cases through RB-01 (12.5).
+
+### 12.1 Components
+
+Checked on 2026-12-28, writing nothing to the board:
+
+| Component | What it is | State |
+|---|---|---|
+| Device | ESP32-C3 rev 1.1, 4 MB, on `/dev/ttyACM0`, USB `303a:1001`, serial `44:B1:76:1A:47:B0`. Runs the flight simulator `RB-11-C3-SIM-BENCH` of `../rb-remote-sensor` (`docs/simulator.md`) | Sends its hello every 10 s: product 11, version `c0b4df6-dirty`, chip `esp32c3` |
+| Package | RB-Cloud, model `RB-11`, component `C3-SIM-BENCH`, **version 1**, file `C3-SIM-BENCH-1-20261228`, 179275 bytes | Downloaded with the unit's token. Size and MD5 match the list |
+| Content | One file, `RB-11-C3-SIM-BENCH-c0b4df6-dirty.bin`, 358320 bytes, a merged image for `0x0` | SHA-256 `d99918e7…fb475a5` |
+| Token | `/boot/firmware/rb/rb-cloud.json` on the PC | Works. Never print it, nor a URL that contains it |
+| RB-01 | `stratuxrun` on the PC, `RemoteSensorDevices` = `/dev/ttyACM0` at 115200 | `GET /devices` shows the device, `GET /updates/remote?model=RB-11` shows the package |
+| `esptool` | 5.3.1 and 4.12.0, from the ESP-IDF folders | Both find the chip and restart it, without the button |
+
+### 12.2 What this shows
+
+| # | Fact | Consequence |
+|---|---|---|
+| S1 | **The board already contains version 1.** `verify-flash` of the package matches, byte for byte | Installing it now would prove nothing. The test must start from an older image (12.3) |
+| S2 | The hello has the git version (`c0b4df6-dirty`). The list has a whole number (`1`) | RB-01 cannot say "update available". Question Q1 |
+| S3 | The component is the image name of the hello without `RB-11-` | RB-01 can choose the package for the device by itself |
+| S4 | The `.bin` in the package is called `<image>-<version>.bin`, both as in the hello | After the download RB-01 can tell what it is about to install, and recognise it in the hello afterwards. `-dirty` is not unique: two different builds can have the same name |
+| S5 | `C3-GY91-GNSS-USB` version 2 has no hello in it | It cannot be the starting image, and a device that runs it is not recognised by RB-01 |
+| S6 | `/updates/install` unpacks a package over `/` of the RB-01 | **Never send it an RB-11 package.** It needs its own path (12.5) |
+| S7 | After a restart by `esptool` the port was again `/dev/ttyACM0` | Good for F11, but measured without writing and with no reader on the port |
+| S8 | The list of RB-11 packages is the same for every unit, and contains a simulator | A simulator must never be offered to a real node. The rule of S3 prevents it. Until then the OTA page only lists it |
+
+### 12.3 The starting image
+
+The same simulator, built with another version text. Then the only visible change is the version, as in a real update:
+
+```bash
+cd ../rb-remote-sensor                       # with ESP-IDF v5.5.5 active
+idf.py -B build/ota-start -DSDKCONFIG=build/ota-start/sdkconfig -DIDF_TARGET=esp32c3 \
+       -DRS_TEMPLATE=RB-11-C3-SIM-BENCH -DRS_VERSION=ota-start build
+idf.py -B build/ota-start -DSDKCONFIG=build/ota-start/sdkconfig -DIDF_TARGET=esp32c3 \
+       -DRS_TEMPLATE=RB-11-C3-SIM-BENCH -DRS_VERSION=ota-start merge-bin -o "$PWD/build/ota-start.bin"
+```
+
+It stays on the PC and is not published. It is also the file to go back to before each repetition.
+
+### 12.4 Part 1: by hand, no code in RB-01
+
+This is step 1 of §11 for RB-11, with the image from the cloud.
+
+| # | Step | Passed when |
+|---|---|---|
+| 1 | Save the settings of the device: `read-flash 0x200000 0x6000` | File of 24576 bytes |
+| 2 | Write the starting image of 12.3 at `0x0` | Hello: version `ota-start` |
+| 3 | Start RB-01 on the PC | `GET /devices`: available, version `ota-start` |
+| 4 | Get the list, take the row whose component is the image name without `RB-11-` | One row: `C3-SIM-BENCH`, version 1 |
+| 5 | Download, check size and MD5, unpack | One `.bin` and nothing else |
+| 6 | Stop RB-01 (there is no hold yet, §4.3) | No process in `/proc/*/fd` has the port |
+| 7 | Check that the port still has the same USB serial number, then `esptool`, command of §4.4 | Exit code 0. Record the time |
+| 8 | Start RB-01 again | Within 30 s `GET /devices` shows version `c0b4df6-dirty`, same serial number and image |
+| 9 | `verify-flash` with the package, and read the settings again | Image matches. Settings as before step 7; if not, find out whether the node saved them itself |
+
+Then the faults, each starting from step 2:
+
+| Case | Expected |
+|---|---|
+| One byte of the package changed | Refused at the MD5, nothing written |
+| Cable pulled at about 50 % | `esptool` fails. Cable back, same command again, no button: version 1 runs |
+| A file that is not firmware | Written, the device does not start. Version 1 written again repairs it, no button |
+| Another program has the port open | Found before writing |
+| `esptool` 4.12.0 instead of 5.3.1 | Same result, with the names of version 4 |
+
+### 12.5 Part 2: through RB-01
+
+**Built 2026-12-28, the smallest step** (owner: everything by hand and at the user's risk; automation and guards come later).
+`main/firmware.go`, the RB-11 section of the OTA page, [RB-HLR-FWU](../../requirements/RB-HLR-FWU.md):
+
+1. INSTALL on a row of the cloud list opens a panel. The user selects one of the configured serial devices and confirms.
+2. `POST /updates/remote/install` `{model, file, device}`. RB-01 reads the list again, downloads, checks the MD5 and takes the only `.bin` out.
+3. It holds the port (`remotesensor.go`, `network.go` and `gps.go` ask `serialHeld()`), waits until no process has it open, runs `esptool`, and gives the port back.
+4. The page shows the step and the result from `GET /updates/remote/status`.
+
+Run on the PC with the parts of 12.1, `esptool` 5.3.1: from the simulator to `C3-GY91-GNSS-USB` version 2 (the hello stops) and back to `C3-SIM-BENCH`
+version 1 (the hello returns). About 3 s each, 2 s of them in `esptool`. Afterwards `verify-flash` matched and the settings were unchanged. So the starting image of
+12.3 is needed only to see a version change.
+
+**Not checked, by decision:** the package against the device, ground or flight, the USB serial number, the return of the device. "done" is the word of `esptool`.
+
+**Not tried:** a Raspberry Pi, `esptool` 4 through RB-01, a cable pulled, a device on `/dev/serialout_nmea0`. If RB-01 reads the RB-11 as its GPS (F10), the
+install stops with "in use by stratuxrun" and writes nothing.
+
+What to add next, in any order. The first point replaces the address above when the upload of §4.2 is built:
+
+- **`POST /firmware/cloud`** with `{device, file}` gives the same answer as `POST /firmware/image`, so flash, status and RETRY of §7 do not change.
+- The daemon reads the list again and takes the MD5 and the size from there, not from the browser. `file` must be a row of that list.
+- The row must belong to the image name in the hello of that device (S3). A device with no recent hello gets no cloud package: use the
+  upload of §4.2, where D2 stays as decided.
+- The package must contain exactly one regular file, ending in `.bin`, at most 16 MB when unpacked. It is read as a stream into the folder of
+  §4.2: no name from the package becomes a path.
+- After the update the page compares the new hello with the name of the `.bin` (S4), and shows the old and the new version.
+
+Automatic tests: a false RB-Cloud (`httptest`), the simulated node `rb11_sim --flight` on a pseudo-terminal, and a false `esptool`. Cases: wrong MD5,
+two files, a path with `../`, a file not in the list, the package of another image, no hello. No real token and no real `.bin` in the repository.
+
+Then repeat 12.4 from the OTA page. RB-01 is not stopped this time: the other data must continue during the whole update.
+
+### 12.6 Not covered
+
+An RB-11 with real sensors and its calibration, the USB hub and the long cable of an aircraft, a Raspberry Pi, and every RB-02. The simulator sends a
+false position: never connect it to an RB-01 that is going to fly.
+
+### 12.7 Questions for the owner
+
+| # | Question | Proposal |
+|---|---|---|
+| Q1 | How does RB-01 know that the cloud version is newer? | Build the published images with the package number as version, so the hello says `1` and RB-01 can compare it. No change in RB-Cloud |
+| Q2 | May a package be built from a modified tree (`-dirty`)? | Only simulators. A published image for an aircraft comes from a commit |
+| Q3 | Does the simulator stay in the public list after the test? | Remove it, or keep it only if S3 is built first |

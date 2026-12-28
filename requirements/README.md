@@ -21,6 +21,7 @@ mechanical half of it.
 | [`RB-HLR-QRM.md`](RB-HLR-QRM.md) | Sensor quorum: one source per serial device, capabilities (phase 1) | software | `main/remotesensor_test.go` |
 | [`RB-HLR-CMD.md`](RB-HLR-CMD.md) | RB devices and commands: the identity of the device on each serial port (the hello `$RBDSP`) | software | `main/rbdsp_test.go`, `test/display/test_settings.py` |
 | [`RB-HLR-DSP.md`](RB-HLR-DSP.md) | Connected displays: heartbeat, list, name, commands for one display | software | `main/displays_test.go`, `test/display/test_displays.py`, `test/display/test_displays_addon.py`, `test/display/test_settings.py` |
+| [`RB-HLR-FWU.md`](RB-HLR-FWU.md) | Firmware of RB devices: a package of RB-Cloud installed over USB with `esptool` | software | `main/firmware_test.go`, `test/display/test_keypad_ota.py` |
 | [`RB-ICD-GDL.md`](RB-ICD-GDL.md) | GDL90 output: framing, ownship, AHRS messages | interface | `main/gen_gdl90_test.go`, `main/sensors_test.go` |
 | `untraced.txt` | The agreed budget of requirements with no test yet | — | — |
 
