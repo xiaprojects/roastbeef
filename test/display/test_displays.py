@@ -1,0 +1,125 @@
+"""What a display tells RB-01, and which messages of the /keypad socket it obeys.
+
+services/servicedisplay.js sends a heartbeat every 10 s and within about 1 s of a change; the
+daemon lists it at GET /display (main/displays.go). services/servicekeypad.js asks it whether a
+key or a voice command is for this display. docs/tech-debt/connected-displays.md
+"""
+
+import sys
+import time
+
+import keypadtest as kt
+from plates import Result
+
+UI = "angular.element(document.body).scope()"
+
+
+def frames(d):
+    return list(d.srv.heartbeats)
+
+
+def last(d, wait=1.7):
+    d.page.pump(wait)
+    return d.srv.heartbeats[-1][1]
+
+
+def store(d, key, value):
+    d.page.eval("localStorage.removeItem('%s')" % key if value is None
+                else "localStorage.setItem('%s', '%s')" % (key, value))
+
+
+# Covers: RB-HLR-DSP-050
+def check_heartbeat(d, res):
+    d.page.eval("window.location.hash = '#/timers'")
+    f = last(d)
+    res.check(set(f) == {"type", "id", "name", "width", "height", "audio", "audioAlerts", "page", "panels"},
+              "the heartbeat has every field", sorted(f))
+    res.check(f["type"] == "heartbeat" and len(f["id"]) == 16 and f["name"] == "", "its id, and no name yet", f)
+    res.check([f["width"], f["height"]] == d.page.eval("[window.innerWidth, window.innerHeight]"), "its size", f)
+    res.check(f["page"] == "#/timers", "its page, a change is sent at once", f["page"])
+    for key, field in (("Display_Audio_Enabled", "audio"), ("Display_Audio_Alerts_Enabled", "audioAlerts")):
+        got = []
+        for value in ("true", "false"):
+            store(d, key, value)
+            got.append(last(d)[field])
+        res.check(got == [True, False], "%s follows %s" % (field, key), got)
+    store(d, "displayName", "primario")
+    res.check(last(d)["name"] == "primario", "its name", frames(d)[-1][1]["name"])
+    for script, want in (("toggleBar('top')", ["top"]), ("togglePanel('uiSidebarRight')", ["right", "top"]),
+                         ("toggleBar('bottom')", ["right", "top", "bottom"]),
+                         ("togglePanel('uiSidebarLeft')", ["left", "right", "top", "bottom"])):
+        d.page.eval("%s.$apply('%s')" % (UI, script.replace("'", "\\'")))
+        got = last(d)
+        res.check(got["panels"] == want and got["page"] == "#/timers", "after %s: open panels %s" % (script, want), got)
+    for script in ("togglePanel('uiSidebarRight')", "togglePanel('uiSidebarLeft')", "toggleBar('top')", "toggleBar('bottom')"):
+        d.page.eval("%s.$apply('%s')" % (UI, script.replace("'", "\\'")))
+    res.check(last(d)["panels"] == [], "all closed again", frames(d)[-1][1]["panels"])
+    known = d.srv.displays()
+    res.check(list(known) == [f["id"]], "one id for the whole session", list(known))
+
+
+# Covers: RB-HLR-DSP-050
+def check_period(d, res):
+    """With nothing changing, one every 10 s; one timer only, also after a lost socket."""
+    d.page.eval("%s.keypadSocket.close()" % UI)
+    n = len(frames(d))
+    deadline = time.time() + 6
+    while len(frames(d)) == n and time.time() < deadline:
+        d.page.pump(0.1)
+    res.check(len(frames(d)) == n + 1, "a new socket starts with a heartbeat", len(frames(d)) - n)
+    d.page.pump(22)
+    times = [t for t, _ in frames(d)[n:]]
+    gaps = [round(b - a, 1) for a, b in zip(times, times[1:])]
+    res.check(len(gaps) == 2 and all(9 <= g <= 11.5 for g in gaps), "then one every 10 s", gaps)
+
+
+# Covers: RB-HLR-DSP-040, RB-HLR-DSP-070
+def check_filter(d, res):
+    own = d.srv.heartbeats[-1][1]["id"]
+
+    def obeys(name, start="#/timers", **message):
+        store(d, "displayName", name)
+        d.page.eval("window.location.hash = %r" % start)
+        d.page.pump(0.4)
+        d.srv.push("/keypad", dict({"source": "voice", "key": "map", "status": 0}, **message))
+        d.page.pump(0.4)
+        return d.hash().split("?")[0] == "#/map"
+
+    for name, message, want in (
+            (None, {"target": ""}, True), (None, {"target": "secondario"}, True),
+            ("primario", {"target": "primario"}, True), ("primario", {"target": "secondario"}, False),
+            ("primario", {"target": ""}, True), ("primario", {}, True), ("primario", {"target": "computer"}, False),
+            (" Tablet SX", {"target": "tablet sx"}, True),
+            ("primario", {"target": "", "targetId": own}, True), ("primario", {"target": "x", "targetId": own}, True),
+            ("primario", {"target": "primario", "targetId": "other"}, False),
+            (None, {"target": "", "targetId": "other"}, False)):
+        got = obeys(name, **message)
+        res.check(got == want, "named %r, message %s: %s" % (name, message, "obeyed" if want else "ignored"), got)
+
+    # Nothing of a message for another display reaches the voice page either
+    d.page.eval("window.heard = 0; addEventListener('voice', () => window.heard++)")
+    obeys("primario", target="primario", targetId="other")
+    quiet = d.page.eval("window.heard")
+    obeys("primario", target="secondario")
+    res.check([quiet, d.page.eval("window.heard")] == [0, 1],
+              "the voice event: not for another id, still for another name", (quiet, d.page.eval("window.heard")))
+    store(d, "displayName", None)
+
+
+def main():
+    res = Result()
+    d = kt.boot()
+    try:
+        d.srv.wait_for_client("/keypad", timeout=10)
+        check_heartbeat(d, res)
+        check_filter(d, res)
+        check_period(d, res)
+        res.check(not kt.errors(d, "timers"), "no JS error", kt.errors(d, "timers")[:3])
+    finally:
+        kt.close(d)
+    print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
+    return 1 if res.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

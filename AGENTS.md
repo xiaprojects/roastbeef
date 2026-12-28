@@ -94,6 +94,7 @@ Notes:
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
   `rbdsp_test.go` (the hello `$RBDSP` of an RB-02 or RB-11, `GET /devices`, a hello is not data),
+  `displays_test.go` (the heartbeat of each display on `/keypad`, `GET /display`, a command for one display),
   `quorum_test.go` (the sensor quorum on the live sources: what votes, isolation per
   function, silent alerts, `GET /quorum`, the flight log tables; the vote itself is in
   package `quorum/`; `docs/tech-debt/sensor-quorum.md`),
@@ -152,7 +153,9 @@ Notes:
   against `expected/<log>.json` derived from a specific recording). See its `README.md`.
   The home page's GPS tile (tracked/seen, red until a 3D fix) is covered by `test_home_gps_tile.py`.
   The sensors status addon is covered by `test_sensors_addon.py`, the GNSS diagnostics addon
-  (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. Marketing screenshots
+  (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. The connected
+  displays: `test_displays.py` (the heartbeat, which messages a display obeys) and
+  `test_displays_addon.py` (`#/addons/displays`). Marketing screenshots
   (not tests) come from `marketing.py` (released plates) and `marketing_upcoming.py`
   (features after the last release, each scene checked before it is shot, `captions.json`
   alongside); update the scene list in `marketing_upcoming.py` when a release ships.
@@ -324,7 +327,7 @@ rather than duplicating them: `web/synthview/` (Three.js synthetic vision — `G
   | `/autopilot` | `serviceautopilot.js` | autopilot status/modes |
   | `/ems` | `serviceems.js` | engine monitoring telemetry |
   | `/status` | `servicestatus.js` | system health (temp/CPU/errors) |
-  | `/keypad` | `servicekeypad.js` | hardware knob/keypad input |
+  | `/keypad` | `servicekeypad.js`, `servicedisplay.js` | hardware knob/keypad input, voice and remote commands; back: the heartbeat of each display |
   | `/radioStatus` | `serviceradio.js` | radio device status |
   | `/bridge/float/ws` | `servicebridge.js` | addon/probe numeric bridge |
 
