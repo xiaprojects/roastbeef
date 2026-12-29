@@ -120,7 +120,7 @@ func processCotMessage(msg string) {
 	ti.Track = event.Detail.Track.Course
 
 	// convert altitudes..
-	alt := event.Point.Hae * 3.28084 // to feet
+	alt := event.Point.Hae * 3.28084 - mySituation.GPSGeoidSep // to feet above sea level
 	if isGPSValid() && isTempPressValid() {
 		ti.Alt = int32(alt - mySituation.GPSAltitudeMSL + mySituation.BaroPressureAltitude)
 		ti.AltIsGNSS = false

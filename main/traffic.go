@@ -96,7 +96,7 @@ type TrafficInfo struct {
 	Lng                 float32   // decimal common.Degrees, east positive
 	Alt                 int32     // Pressure altitude, feet
 	GnssDiffFromBaroAlt int32     // GNSS altitude above WGS84 datum. Reported in TC 20-22 messages
-	AltIsGNSS           bool      // Pressure alt = 0; GNSS alt = 1
+	AltIsGNSS           bool      // Pressure alt = 0; GNSS alt = 1, feet above sea level (ellipsoidToMSL)
 	NIC                 int       // Navigation Integrity Category.
 	NACp                int       // Navigation Accuracy Category for Position.
 	Track               float32   // common.Degrees true
@@ -136,6 +136,8 @@ type TrafficInfo struct {
 	// by1090: when a 1090 message last gave the altitude (stratuxClock), see setFlarmAltitude.
 	// A struct without String(), so it is not in the flight log; not exported, so not in the JSON.
 	by1090 struct{ alt time.Time }
+	// byPing: the last altitude a Ping receiver sent, feet as received, see setPingAltitude.
+	byPing struct{ alt int32 }
 	//FIXME: Rename variables for consistency, especially "Last_".
 }
 
@@ -265,7 +267,7 @@ func isOwnshipTrafficInfo(ti TrafficInfo) (isOwnshipInfo bool, shouldIgnore bool
 			}
 			altDiff := 99999.0
 			if ti.AltIsGNSS && ti.Alt != 0 {
-				altDiff = math.Abs(float64(mySituation.GPSHeightAboveEllipsoid) - float64(ti.Alt))
+				altDiff = math.Abs(float64(mySituation.GPSAltitudeMSL) - float64(ti.Alt))
 			} else if isTempPressValid() && ti.Alt != 0 {
 				altDiff = math.Abs(float64(mySituation.BaroPressureAltitude - float32(ti.Alt)))
 			} else {
@@ -574,6 +576,16 @@ func isTrafficAlertable(ti TrafficInfo) bool {
 	return false
 }
 
+// ellipsoidToMSL is the height above sea level, feet, of a GNSS height above the WGS-84
+// ellipsoid. TrafficInfo.Alt with AltIsGNSS is above sea level for every source: the radar, the 3D
+// view, FLARM and GDL90 compare it with ownship's GPS altitude, which is. Until 2026-12-29 some
+// sources stored one height and some the other, 150 ft apart in Italy (#283).
+//
+// Requirement: RB-HLR-TRF-265
+func ellipsoidToMSL(feet float32) int32 {
+	return int32(feet - mySituation.GPSGeoidSep)
+}
+
 func makeTrafficReportMsg(ti TrafficInfo) []byte {
 	msg := make([]byte, 28)
 	// See p.16.
@@ -621,9 +633,8 @@ func makeTrafficReportMsg(ti TrafficInfo) []byte {
 	// GDL90 expects barometric altitude in traffic reports
 	var baroAlt int32
 	if ti.AltIsGNSS && isTempPressValid() {
-		// Convert from GPS geoid height to barometric altitude
-		baroAlt = ti.Alt - int32(mySituation.GPSGeoidSep)
-		baroAlt = baroAlt - int32(mySituation.GPSAltitudeMSL) + int32(mySituation.BaroPressureAltitude)
+		// Convert from height above sea level to barometric altitude
+		baroAlt = ti.Alt - int32(mySituation.GPSAltitudeMSL) + int32(mySituation.BaroPressureAltitude)
 	} else {
 		baroAlt = ti.Alt
 	}
@@ -1024,6 +1035,9 @@ func parseDownlinkReport(s string, signalLevel int) {
 
 		}
 	}
+	if ti.AltIsGNSS {
+		ti.Alt = ellipsoidToMSL(float32(ti.Alt))
+	}
 
 	ti.Track = track
 	ti.Speed = speed
@@ -1208,10 +1222,12 @@ func parseDump1090Message(buf string) {
 	// Altitude will be sent by dump1090 for ES ADS-B/TIS-B (DF=17 and DF=18)
 	// and Mode S messages (DF=0, DF = 4, and DF = 20).
 
-	ti.AltIsGNSS = newTi.AltIsGNSS
-
 	if newTi.Alt != nil {
 		ti.Alt = int32(*newTi.Alt)
+		ti.AltIsGNSS = newTi.AltIsGNSS // false in a message without an altitude, whatever the last one was
+		if ti.AltIsGNSS {
+			ti.Alt = ellipsoidToMSL(float32(ti.Alt))
+		}
 		ti.Last_alt = stratuxClock.Time
 		ti.by1090.alt = stratuxClock.Time
 	}

@@ -458,18 +458,113 @@ func TestTrafficReportAltitudeEncoding(t *testing.T) {
 	}
 }
 
-// A target that reports GNSS height (above the WGS-84 ellipsoid) is sent at the
-// pressure altitude ownship's own baro/GNSS offset gives it: height minus geoid
-// separation is MSL, shifted by ownship's (pressure altitude - GPS MSL).
+// A target with a GNSS height (above sea level, RB-HLR-TRF-265) is sent at the pressure
+// altitude ownship's own baro/GNSS offset gives it: shifted by ownship's (pressure
+// altitude - GPS MSL).
 // Covers: RB-HLR-TRF-270
 func TestTrafficReportConvertsGNSSHeightToPressureAltitude(t *testing.T) {
 	withTrafficState(t)
 	ownshipAt(45, 9, 3000)
 	mySituation.BaroPressureAltitude = 2800 // pressure altitude 200 ft below GPS MSL
 	mySituation.GPSGeoidSep = 150           // ellipsoid height 150 ft above MSL
-	p := gdl90Payload(t, makeTrafficReportMsg(TrafficInfo{Alt: 4150, AltIsGNSS: true}))
+	p := gdl90Payload(t, makeTrafficReportMsg(TrafficInfo{Alt: 4000, AltIsGNSS: true}))
 	if got := int(p[11])<<4 | int(p[12])>>4; got != (3800/25)+40 {
 		t.Fatalf("encoded %03X; want 3800 ft (%03X)", got, (3800/25)+40)
+	}
+}
+
+// Six sources give the GNSS height of an aircraft at 3750 ft above sea level, 3900 ft above the
+// ellipsoid. With and without a barometer, ownship at 3550 ft, all of them say 200 ft above: the
+// FLARM output, GDL90 and the radar page. Until 2026-12-29 FLARM and OGN were 150 ft too low
+// without a barometer, and the others too high on the radar page (#283).
+// Covers: RB-HLR-TRF-265, RB-HLR-TRF-270
+func TestTrafficGNSSHeightsAgree(t *testing.T) {
+	const es = `{"Icao_addr":4921900,"DF":17,"CA":5,"TypeCode":20,"SignalLevel":0.001,"Alt":3900,"AltIsGNSS":true,"Lat":43.01,"Lng":12.0,"Position_valid":true,"Speed_valid":false}`
+	for name, hear := range map[string]func(){
+		"FLARM": func() { flarmIn(t, "PFLAA,0,1732,-1000,61,1,4B1A2C,270,,51,2.5,8") },
+		"OGN MSL": func() {
+			parseOgnMessage(`{"sys":"OGN","addr":"4B1A2D","addr_type":1,"acft_type":"1","lat_deg":43.01,"lon_deg":12.0,"alt_msl_m":1143}`, true)
+		},
+		"OGN HAE": func() {
+			parseOgnMessage(`{"sys":"OGN","addr":"4B1A2D","addr_type":1,"acft_type":"1","lat_deg":43.01,"lon_deg":12.0,"alt_hae_m":1188.72}`, true)
+		},
+		"1090": func() { parseDump1090Message(es) },
+		"1090, then a message without altitude": func() {
+			parseDump1090Message(es)
+			parseDump1090Message(`{"Icao_addr":4921900,"DF":11,"SignalLevel":0.001,"Alt":null,"AltIsGNSS":false,"Position_valid":false,"Speed_valid":false}`)
+		},
+		"UAT": func() { parseInput(withUATByte(uatBasic, 9, func(b byte) byte { return b | 0x01 })) },
+		"CoT": func() {
+			processCotMessage(`<event uid="X"><point lat="43.01" lon="12.0" hae="1188.72"/><detail><track speed="50" course="90"/></detail></event>`)
+		},
+		"Ping": func() {
+			ti := TrafficInfo{Icao_addr: 0x4B1A2C, Position_valid: true, Lat: 43.01, Lng: 12, Last_seen: stratuxClock.Time, Last_source: TRAFFIC_SOURCE_1090ES}
+			setPingAltitude(&ti, 3900, true)
+			traffic[ti.Icao_addr] = ti
+		},
+	} {
+		for _, baro := range []bool{true, false} {
+			run := trafficCycleAt(t)
+			globalSettings.RadarRange = 10000 // the UAT frame is from Michigan
+			ownshipAt(43, 12, 3550)
+			mySituation.BaroPressureAltitude = 3350 // 1006 hPa
+			mySituation.GPSGeoidSep, mySituation.GPSHeightAboveEllipsoid = 150, 3700
+			if !baro {
+				mySituation.BaroLastMeasurementTime = time.Time{}
+			}
+			hear()
+			if len(traffic) != 1 {
+				t.Fatalf("%s: %d targets; want one", name, len(traffic))
+			}
+			c := run()
+			for icao, ti := range traffic {
+				if got := computeRelativeVertical(ti); got < 60 || got > 62 {
+					t.Errorf("%s, barometer %v: FLARM output %d m; want 61 above", name, baro, got)
+				}
+				own := map[bool]int{true: 3350, false: 3550}[baro]
+				p := gdl90Payload(t, makeTrafficReportMsg(ti))
+				if got := (int(p[11])<<4|int(p[12])>>4)*25 - 1000; got < own+175 || got > own+200 {
+					t.Errorf("%s, barometer %v: GDL90 %d ft; want 200 above own %d", name, baro, got, own)
+				}
+				if r, ok := c.radar[icao&0xFFFFFF]; !baro && (!ok || r.Alt < 3749 || r.Alt > 3751) {
+					t.Errorf("%s, no barometer: radar %v %d ft; want 3750", name, ok, r.Alt)
+				}
+			}
+		}
+	}
+}
+
+// A Ping receiver with a low signal repeats the last altitude: that is no news, also when the geoid
+// separation has changed since. A pressure altitude is taken as it is.
+// Covers: RB-HLR-TRF-265
+func TestPingAltitudeRepeatedIsNoNews(t *testing.T) {
+	withTrafficState(t)
+	mySituation.GPSGeoidSep = 150
+	var ti TrafficInfo
+	if !setPingAltitude(&ti, 3900, true) || ti.Alt != 3750 || !ti.AltIsGNSS {
+		t.Errorf("geometric 3900 ft: %d GNSS %v; want 3750 above sea level", ti.Alt, ti.AltIsGNSS)
+	}
+	mySituation.GPSGeoidSep = 149
+	if setPingAltitude(&ti, 3900, true) || ti.Alt != 3750 {
+		t.Errorf("the same altitude again is news, %d ft", ti.Alt)
+	}
+	if !setPingAltitude(&ti, 3800, false) || ti.Alt != 3800 || ti.AltIsGNSS {
+		t.Errorf("pressure altitude 3800 ft: %d GNSS %v", ti.Alt, ti.AltIsGNSS)
+	}
+}
+
+// The own transponder is recognised by a GNSS height too: 1900 ft from own GPS altitude above sea
+// level it is still ownship, beyond ownshipMaxAltDiffFt it is another aircraft.
+// Covers: RB-HLR-TRF-265
+func TestOwnshipCheckedAtGNSSHeight(t *testing.T) {
+	for alt, own := range map[int32]bool{3000: true, 4900: true, 1100: true, 5100: false, 900: false} {
+		withTrafficState(t)
+		ownshipAt(43, 12, 3000)
+		mySituation.GPSGeoidSep, mySituation.GPSHeightAboveEllipsoid = 150, 3150
+		globalSettings.OwnshipModeS = "4B1A2C"
+		if _, ignore := isOwnshipTrafficInfo(TrafficInfo{Icao_addr: 0x4B1A2C, Alt: alt, AltIsGNSS: true, Position_valid: true, Lat: 43, Lng: 12}); ignore != own {
+			t.Errorf("own address at %d ft: ignored %v; want %v", alt, ignore, own)
+		}
 	}
 }
 

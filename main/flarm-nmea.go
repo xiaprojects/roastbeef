@@ -108,8 +108,8 @@ func computeRelativeVertical(ti TrafficInfo) (relativeVertical int32) {
 		altf = mySituation.GPSAltitudeMSL
 	}
 	if ti.AltIsGNSS && isGPSValid() {
-		// Altitude coming from OGN. We set the geoid separation to 0 in the OGN config, so OGN reports ellipsoid alt - we need to compare to that
-		altf = mySituation.GPSHeightAboveEllipsoid
+		// A GNSS height, above sea level for every source (ellipsoidToMSL)
+		altf = mySituation.GPSAltitudeMSL
 	}
 	relativeVertical = int32(float32(ti.Alt)*0.3048 - altf*0.3048) // convert to meters
 	return

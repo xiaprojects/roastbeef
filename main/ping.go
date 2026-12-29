@@ -420,17 +420,13 @@ func mavLinkFormat(x []byte) {
 		altitudeFoot := int32(float32(mavLink.altitude) / 304.8)
 		if altitudeFoot > 0 && altitudeFoot < 70000 {
 			// Low signal may involve into a freeze location, update only if it really changes
-			if ti.Alt != altitudeFoot {
-				ti.Alt = altitudeFoot
+			if setPingAltitude(&ti, altitudeFoot, mavLink.altitude_type > 0) {
 				ti.Last_alt = stratuxClock.Time
 				ti.Last_seen = stratuxClock.Time
 				ti.Timestamp = time.Now().UTC()
 			}
 		} else {
 			signalLevelSimulated -= 5
-		}
-		if mavLink.altitude_type > 0 {
-			ti.AltIsGNSS = true
 		}
 		if mavLink.hor_velocity > 0 {
 			ti.Speed = uint16(float32(mavLink.hor_velocity) * 36 / 1852)
@@ -517,4 +513,22 @@ func pingUSBSerialReader() {
 	globalStatus.Ping_connected = false
 	log.Printf("Exiting PingUSB serial reader")
 	return
+}
+
+// setPingAltitude takes an altitude from a Ping receiver, feet, geometric when it is above the
+// WGS-84 ellipsoid. False when the receiver sent the same one before: with a low signal it repeats
+// the last. The comparison is of what it sent, as the geoid separation changes during the flight.
+//
+// Requirement: RB-HLR-TRF-265
+func setPingAltitude(ti *TrafficInfo, feet int32, geometric bool) bool {
+	if feet == ti.byPing.alt {
+		return false
+	}
+	ti.byPing.alt = feet
+	ti.Alt = feet
+	ti.AltIsGNSS = geometric
+	if geometric {
+		ti.Alt = ellipsoidToMSL(float32(feet))
+	}
+	return true
 }
