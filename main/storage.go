@@ -265,7 +265,7 @@ func isFlightLog(name string) bool {
 
 // flightLogInUse is the file name of the flight log being written, or "".
 func flightLogInUse() string {
-	if !dataLogStarted || dataLogFilef == "" {
+	if !dataLogStarted.Load() || dataLogFilef == "" {
 		return ""
 	}
 	return filepath.Base(dataLogFilef)

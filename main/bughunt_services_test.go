@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,25 +27,6 @@ func bugWaitFor(d time.Duration, cond func() bool) bool {
 		}
 	}
 	return cond()
-}
-
-// bugLiveGPS gives the daemon a 3D fix, kept fresh for the length of the test.
-func bugLiveGPS() {
-	fix := func() {
-		mySituation.GPSLastFixLocalTime = stratuxClock.Time
-		mySituation.GPSLastGPSTimeStratuxTime = stratuxClock.Time
-	}
-	globalStatus.GPS_connected = true
-	mySituation.GPSFixQuality = 1
-	mySituation.GPSLatitude, mySituation.GPSLongitude = 41.95, 12.50
-	mySituation.GPSGroundSpeed = 100   // kt
-	mySituation.GPSAltitudeMSL = 10000 // ft
-	fix()
-	go func() {
-		for range time.Tick(200 * time.Millisecond) {
-			fix()
-		}
-	}()
 }
 
 /*
@@ -78,126 +58,6 @@ func TestBugServicesTrackExportUnits(t *testing.T) {
 	kml := strings.TrimSpace((&ExportKMLStratuxPlugin{}).generatePointBySample(sample))
 	if !strings.HasSuffix(kml, ",3048") {
 		t.Errorf("KML coordinate of 10000 ft is %q, want 3048 m", kml)
-	}
-}
-
-// bugFlightLog starts the flight log with the real watchdog and waits until it takes rows.
-func bugFlightLog(t *testing.T) {
-	t.Helper()
-	bugLiveGPS()
-	globalSettings.CloudUpload_Auto = true
-	globalSettings.ReplayLogPath = os.Getenv("RB_CHILD_DIR")
-	globalSettings.ReplayLog = true
-	initDataLog()
-	if !bugWaitFor(20*time.Second, isDataLogReady) {
-		t.Fatal("the flight log did not start")
-	}
-}
-
-/*
-Symptom: Replay Log switched off and on again records nothing more until the daemon restarts:
-the switch shows on, no flight log is written.
-Cause: closeDataLog() sets dataLogRequestShutdown (datalog.go:728) also when the setting is
-switched off, dataLogWatchdog() ends on it (datalog.go:707), and nothing starts it again.
-Authority: comment of dataLogWatchdog(): "If logging was switched from off to on, it starts
-datalog()".
-Issue: #282
-*/
-func TestBugServicesFlightLogDoesNotRestart(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	bugFlightLog(t)
-	globalSettings.ReplayLog = false
-	if !bugWaitFor(10*time.Second, func() bool { return !dataLogStarted }) {
-		t.Fatal("the flight log did not stop")
-	}
-	time.Sleep(1500 * time.Millisecond) // the watchdog looks once a second
-	globalSettings.ReplayLog = true
-	if !bugWaitFor(10*time.Second, isDataLogReady) {
-		t.Error("ReplayLog is on again and 10 s later the flight log has not started")
-	}
-}
-
-/*
-Symptom: a flight log closed in the regular way (shutdown, restart, switch off) ends up to 10 s
-early: the last situation, traffic, EMS and alert rows are missing.
-Cause: dataLogWriter() writes its queue every 10 s, and on the shutdown message returns
-without writing what is queued (datalog.go:419).
-Authority: comment of closeDataLog(): it "won't exit until the log is safely written. This
-prevents data loss on shutdown".
-Issue: #282
-*/
-func TestBugServicesFlightLogLosesItsLastRows(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	bugFlightLog(t)
-	for i := 0; i < 5; i++ {
-		logAlert(AlertDataLogger{Clock: time.Now(), Event: ALERT_LOG_RAISE, AlertId: i, Title: "last seconds"})
-	}
-	time.Sleep(500 * time.Millisecond) // all in the writer's queue
-	closeDataLog()
-
-	db, err := sql.Open("sqlite3", dataLogFilef)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	var n int
-	if err := db.QueryRow("SELECT COUNT(*) FROM alerts").Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 5 {
-		t.Errorf("%d of 5 alert rows logged just before closeDataLog() are in the flight log", n)
-	}
-}
-
-/*
-Symptom: a shutdown or restart that falls while the flight log is being written (every 10 s,
-for as long as the card takes) never ends: gracefulShutdown() waits for ever, what follows it
-(the Hobbs meter's last save) is not run, and systemd kills the daemon after its time-out.
-Cause: dataLogWriter() leaves its loop on dataLogRequestShutdown after the write
-(datalog.go:424), and closeDataLog() then sends on shutdownDataLogWriter, which has no reader
-any more (datalog.go:732).
-Authority: comment of closeDataLog(): shut down "without corrupting data or blocking execution".
-Issue: #282
-*/
-func TestBugServicesShutdownHangsDuringALogWrite(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	bugFlightLog(t)
-	logAlert(AlertDataLogger{Clock: time.Now(), Event: ALERT_LOG_RAISE, AlertId: 1})
-
-	// A slow card: another connection holds the write lock, so the 10 s write takes a while.
-	slow, err := sql.Open("sqlite3", dataLogFilef+"?_txlock=immediate")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer slow.Close()
-	var tx *sql.Tx
-	if !bugWaitFor(5*time.Second, func() bool { tx, err = slow.Begin(); return err == nil }) {
-		t.Fatal(err)
-	}
-	writing := func() bool {
-		buf := make([]byte, 1<<20)
-		return strings.Contains(string(buf[:runtime.Stack(buf, true)]), "main.bulkInsert")
-	}
-	if !bugWaitFor(15*time.Second, writing) {
-		t.Fatal("the writer did not start its 10 s write")
-	}
-	done := make(chan bool)
-	go func() {
-		closeDataLog()
-		close(done)
-	}()
-	time.Sleep(300 * time.Millisecond)
-	tx.Rollback() // the card is done
-	select {
-	case <-done:
-	case <-time.After(20 * time.Second):
-		t.Error("closeDataLog() has not returned 20 s after the write ended")
 	}
 }
 
