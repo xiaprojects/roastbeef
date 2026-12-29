@@ -432,12 +432,12 @@ func makeAHRSLevilReport() {
 	if attitudeSourceNow() == ATT_SRC_NONE || !isAHRSValid() {
 		return
 	}
-	// Values if invalid
+	// Values if invalid. Angles and rates are tenths of a degree.
 	roll := int16(0)
 	pitch := int16(0)
-	hdg := int16(mySituation.GPSTrueCourse) // TODO: not really correct, but XCSoar doesn't accept empty string
+	hdg := common.RoundToInt16(float64(mySituation.GPSTrueCourse) * 10) // TODO: not really correct, but XCSoar doesn't accept empty string
 	slip_skid := int16(0)
-	yaw_rate := int16(mySituation.GPSTurnRate) // TODO: not really correct, but XCSoar doesn't accept empty string
+	yaw_rate := common.RoundToInt16(mySituation.GPSTurnRate * 10) // TODO: not really correct, but XCSoar doesn't accept empty string
 	g := int16(0)
 	if !isAHRSInvalidValue(mySituation.AHRSRoll) {
 		roll = common.RoundToInt16(mySituation.AHRSRoll * 10)

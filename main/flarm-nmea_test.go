@@ -24,6 +24,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/xiaprojects/goflying/ahrs"
 )
 
 // nmeaFields checks that s is one complete NMEA sentence - "$", body, "*", two hex
@@ -371,6 +373,41 @@ func TestLevilAHRSReportCarriesAChecksum(t *testing.T) {
 	mySituation.AHRSLastAttitudeTime = stratuxClock.Time.Add(-time.Second)
 	if makeAHRSLevilReport(); len(send()) != 0 {
 		t.Error("an attitude 1 s old was sent")
+	}
+}
+
+// With an attitude but no heading or turn rate, $RPYL carries the GPS track and turn rate, in
+// the same tenths of a degree: until 2026-12-29 they went out as whole degrees, and an EFB
+// showed 27 degrees on a track of 270 (#284).
+func TestLevilAHRSReportGPSSubstitutes(t *testing.T) {
+	for _, c := range []struct {
+		track             float32
+		turn              float64
+		heading, ahrsTurn float64
+		want              string
+	}{
+		{270, 3, ahrs.Invalid, ahrs.Invalid, "2700 30"},
+		{84.4, -2.96, ahrs.Invalid, ahrs.Invalid, "844 -30"},
+		{0, 0, ahrs.Invalid, ahrs.Invalid, "0 0"},
+		{270, 3, 123.4, ahrs.Invalid, "1234 30"},
+		{270, 3, 123.4, -1.5, "1234 -15"}, // both from the AHRS: no substitute
+	} {
+		withTrafficState(t)
+		send := captureFlarmOutput(t)
+		ownshipAt(43, 12, 3000)
+		globalStatus.IMUConnected = true
+		withAttitudeSource(t, ATT_SRC_INTERNAL)
+		publishAttitudeLocked(0, 0, c.heading, stratuxClock.Time)
+		mySituation.AHRSTurnRate = c.ahrsTurn
+		mySituation.GPSTrueCourse, mySituation.GPSTurnRate = c.track, c.turn
+		makeAHRSLevilReport()
+		sent := send()
+		if len(sent) != 1 {
+			t.Fatalf("sent %q; want one RPYL", sent)
+		}
+		if f := nmeaFields(t, sent[0]); f[3]+" "+f[5] != c.want {
+			t.Errorf("track %v turn %v, AHRS %v and %v: heading and turn rate %s %s; want %s", c.track, c.turn, c.heading, c.ahrsTurn, f[3], f[5], c.want)
+		}
 	}
 }
 
