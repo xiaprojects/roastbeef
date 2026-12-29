@@ -35,6 +35,11 @@ jobs:
       - name: make check
         run: ./docker_run.sh "cd data && make check"
 
+      # Also when make check has failed: its known failures must not hide a race.
+      - name: make check-race
+        if: ${{ !cancelled() }}
+        run: ./docker_run.sh "cd data && make check-race"
+
   # The RB-01 HMI suite (test/display/) is run locally only, never on GitHub:
   # cd test/display && ./run.py
 

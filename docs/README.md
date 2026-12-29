@@ -111,6 +111,8 @@ status line of each document says so.
   firmware of RB-02 and RB-11 devices over USB from the OTA page, and the roadmap: cloud
   download, two partitions, signed images, Wi-Fi. §12: an RB-11 updated by hand from
   RB-Cloud (built 2026-12-28); the rest is not built.
+- **[tech-debt/display-data-age.md](tech-debt/display-data-age.md)** — future work: the RB-01
+  pages check the age of the attitude and the GPS themselves, as they do for the barometer.
 - **[tech-debt/dead-code.md](tech-debt/dead-code.md)** — functions, types, and fields that are
   defined but never referenced.
 - **[tech-debt/avionics-standards-open-source.md](tech-debt/avionics-standards-open-source.md)** —

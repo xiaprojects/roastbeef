@@ -33,7 +33,7 @@ Two jobs run on every pull request and push to `master`:
 
 | Job | Runner | What |
 |---|---|---|
-| `check` | ubuntu 24.04 arm, inside the build container | `make check`: gofmt, `go vet`, `go test`, third-party hash verification |
+| `check` | ubuntu 24.04 arm, inside the build container | `make check`: gofmt, `go vet`, `go test`, third-party hash verification; then `make check-race`: the situation tests under the race detector |
 | `build` | ubuntu 24.04 arm | `make ddpkg` — the `.deb`, uploaded as an artifact |
 
 The RB-01 HMI suite (`test/display/`) is not run on GitHub: it runs locally only

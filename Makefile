@@ -76,6 +76,12 @@ check: libdump978.so
 	./scripts/provenance.sh --verify docs/certification/provenance.md
 	./scripts/trace.py --check
 
+# Tests under the race detector, a CI step of its own: the copy of the situation for the
+# displays (#313). Only these: other tests of main/ still report races.
+.PHONY: check-race
+check-race: libdump978.so
+	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go test -race -run '^TestSituation' ./main/
+
 # The simulator build's gate: vet and test main/ with the rbsim tag on, so the
 # simulator files are checked together with the daemon code they plug into.
 # Not part of check: CI builds and tests the flight daemon only.
