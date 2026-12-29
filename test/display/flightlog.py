@@ -362,8 +362,7 @@ CHECKPOINT_FIELDS = ("GPSGroundSpeed", "GPSAltitudeMSL", "GPSTrueCourse", "AHRSG
                      "GPSLatitude", "GPSLongitude", "GPSFixQuality")
 AIRBORNE_KT = 40.0          # ground speed above which the aircraft is flying
 # map.js admits and keeps a target while its Age is within the shared
-# TRAFFIC_MAX_AGE_SECONDS (59 s, js/global.js - the map's own 15 s constant
-# only drives the opacity fade) and ages it by wall clock from receipt; a
+# TRAFFIC_MAX_AGE_SECONDS (59 s, js/global.js) and ages it by wall clock from receipt; a
 # replay delivers a window in a burst, so the set it shows sits between
 # "surely still there" and "possibly still there".
 TRAFFIC_MUST_AGE, TRAFFIC_MAY_AGE, TRAFFIC_WINDOW = 54.0, 64.0, 10.0

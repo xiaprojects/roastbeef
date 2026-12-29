@@ -42,8 +42,6 @@ var MAP_KNOB_MIN_ZOOM = 2;
 var MAP_KNOB_MAX_ZOOM = 18;
 
 function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
-	let TRAFFIC_MAX_AGE_SECONDS = 15;
-
 	$scope.$parent.helppage = 'plates/radar-help.html';
 
 	$scope.aircraftSymbols = new ol.source.Vector();
@@ -440,7 +438,9 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		} else if (aircraft.TargetType === TARGET_TYPE_AIS) {
 			opacity = 1.0;
 		} else { // For other sources it's based on seconds
-			opacity = 1.0 - (aircraft.Age / TRAFFIC_MAX_AGE_SECONDS);
+			// TRAFFIC_MAX_AGE_SECONDS is also when isTrafficAged removes the target. A canvas ignores
+			// an opacity outside 0..1 and draws at full strength, so old traffic looked fresh (#270).
+			opacity = Math.min(1.0, Math.max(0.0, 1.0 - (aircraft.Age / TRAFFIC_MAX_AGE_SECONDS)));
 		}
 		aircraft.marker.getStyle().getImage().setOpacity(opacity);
 	}
