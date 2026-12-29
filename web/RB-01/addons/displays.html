@@ -1,42 +1,75 @@
 <div ui-content-for="title">Displays</div>
-<!-- The connected displays (GET /display) and a remote control for the selected one, js/displays.js -->
-<div class="addonDisplaysView">
-    <div class="addonDisplaysList">
-        <div ng-repeat="d in rows track by d.id" class="addonDisplaysRow" data-keypad="tap" data-keypad-name="{{title(d)}}"
-            ng-click="select(d)" ng-class="{addonDisplaysSelected: d.id == selectedId, addonDisplaysSilent: d.silent}">
-            <div class="addonDisplaysMain">
-                <div class="addonDisplaysName">{{title(d)}}
-                    <span ng-if="d.own" class="label label-info">THIS DISPLAY</span>
-                    <span ng-if="d.twice" class="label label-warning">SAME NAME TWICE</span></div>
-                <div class="addonDisplaysDetail">{{d.address}} &middot; {{d.size}} &middot; beeper {{d.audio ? 'on' : 'off'}},
-                    alert sounds {{d.audioAlerts ? 'on' : 'off'}}<span ng-if="d.panels"> &middot; open: {{d.panels}}</span></div>
-                <div class="addonDisplaysNote" ng-if="d.onSettings">on Settings: does not take commands</div>
+<!-- The connected displays (GET /display) and a remote control for the selected one, js/displays.js.
+     Large keys for turbulence: no scrolling, no list to open, each page key names its page -->
+<div class="addonDisplaysView" ng-class="{addonDisplaysRound: round}">
+
+    <div class="addonDisplaysMain" ng-if="!choosing">
+        <div class="addonDisplaysTabs" ng-if="!round">
+            <button type="button" ng-repeat="d in tabs track by d.id" class="addonDisplaysKey addonDisplaysTab" data-keypad="tap"
+                data-keypad-name="{{title(d)}}" ng-click="select(d)"
+                ng-class="{addonDisplaysSelected: d.id == selectedId, addonDisplaysSilent: d.silent}">
+                <b>{{title(d)}}</b>
+                <small>{{d.label}}<span ng-if="d.own"> &middot; THIS DISPLAY</span></small>
+                <small ng-if="d.twice || !d.name" class="addonDisplaysAddress">{{d.address}}</small>
+            </button>
+            <button type="button" ng-if="rows.length > 3" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="more" ng-click="more()">
+                <b>MORE</b><small>{{rows.length}} displays</small></button>
+        </div>
+        <button type="button" ng-if="round" class="addonDisplaysKey addonDisplaysTop" data-keypad="tap" data-keypad-name="display"
+            ng-disabled="rows.length == 0" ng-click="another()">
+            <b>{{selected ? title(selected) : 'DISPLAY'}}</b><small>{{selected ? 'next display' : 'press to select'}}</small></button>
+
+        <div class="addonDisplaysPages">
+            <button type="button" class="addonDisplaysKey addonDisplaysBlue" data-keypad="tap" data-keypad-name="page-left"
+                aria-label="Previous page" ng-disabled="!canPress()" ng-click="turnPage('SwipeLeft')">
+                <i class="fa fa-caret-left"></i><b>{{pageLeft}}</b></button>
+            <div class="addonDisplaysNow">
+                <div class="addonDisplaysName" ng-if="selected">{{title(selected)}}</div>
+                <div class="addonDisplaysPage" ng-if="selected" ng-class="{addonDisplaysWaiting: waiting}">{{pageNow}}</div>
+                <div class="addonDisplaysNote" ng-class="{addonDisplaysError: note.error}">{{note.text}}</div>
+                <div class="addonDisplaysDetail" ng-if="selected">{{selected.address}} &middot; {{selected.size}} &middot;
+                    beeper {{selected.audio ? 'on' : 'off'}}, alert sounds {{selected.audioAlerts ? 'on' : 'off'}}<span
+                    ng-if="selected.panels"> &middot; open: {{selected.panels}}</span></div>
             </div>
-            <div class="addonDisplaysPage">{{d.page}}<br /><small>{{d.seconds}} s ago</small></div>
+            <button type="button" class="addonDisplaysKey addonDisplaysBlue" data-keypad="tap" data-keypad-name="page-right"
+                aria-label="Next page" ng-disabled="!canPress()" ng-click="turnPage('SwipeRight')">
+                <i class="fa fa-caret-right"></i><b>{{pageRight}}</b></button>
         </div>
-        <div ng-if="loaded && rows.length == 0" class="addonDisplaysEmpty">No display is connected</div>
+
+        <div class="addonDisplaysKeys">
+            <button type="button" ng-if="!round" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="left" aria-label="Knob left"
+                ng-disabled="!canPress()" ng-click="press('KEYPAD_MAPPING_PREV', 'Knob left')"><i class="fa fa-caret-left"></i><small>knob</small></button>
+            <button type="button" ng-if="!round" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="push"
+                ng-disabled="!canPress()" ng-click="press('KEYPAD_MAPPING_TAP', 'Push')"><b>PUSH</b><small>knob</small></button>
+            <button type="button" ng-if="!round" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="right" aria-label="Knob right"
+                ng-disabled="!canPress()" ng-click="press('KEYPAD_MAPPING_NEXT', 'Knob right')"><i class="fa fa-caret-right"></i><small>knob</small></button>
+            <button type="button" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="screens"
+                ng-disabled="!canShow()" ng-click="choose(true)"><b>SCREENS</b><small>open any</small></button>
+            <button type="button" ng-if="!round" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="undo"
+                ng-disabled="!undoTo" ng-click="undo()"><b>UNDO</b><small>{{undoTo ? 'to ' + undoTo : 'nothing yet'}}</small></button>
+            <button type="button" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="close" ng-click="close()">
+                <b>CLOSE</b><small>this page</small></button>
+        </div>
     </div>
-    <div class="addonDisplaysActions">
-        <div class="addonDisplaysHint" ng-if="!selected">Select a display to control it</div>
-        <div class="addonDisplaysHint" ng-if="selected">To <b>{{title(selected)}}</b></div>
-        <div class="addonDisplaysKeys">
-            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="left" ng-disabled="!canPress()"
-                ng-click="press('KEYPAD_MAPPING_PREV', 'Left')">&#9668;</button>
-            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="push" ng-disabled="!canPress()"
-                ng-click="press('KEYPAD_MAPPING_TAP', 'Push')">PUSH</button>
-            <button type="button" class="btn btn-default" data-keypad="tap" data-keypad-name="right" ng-disabled="!canPress()"
-                ng-click="press('KEYPAD_MAPPING_NEXT', 'Right')">&#9658;</button>
+
+    <div class="addonDisplaysScreens" ng-if="choosing && !round">
+        <button type="button" ng-repeat="s in screens track by s.word" class="addonDisplaysKey" data-keypad="tap" data-keypad-name="{{s.word}}"
+            ng-click="show(s)"><b>{{s.label}}</b></button>
+        <button type="button" class="addonDisplaysKey addonDisplaysCancel" data-keypad="tap" data-keypad-name="cancel"
+            ng-click="choose(false)"><b>CANCEL</b></button>
+    </div>
+
+    <!-- The round panel: the screens on a wheel of three -->
+    <div class="addonDisplaysMain" ng-if="choosing && round">
+        <button type="button" class="addonDisplaysKey addonDisplaysTop" data-keypad="tap" data-keypad-name="up" ng-click="turnWheel(-1)">
+            <b>{{wheelAt(-1).label}}</b></button>
+        <div class="addonDisplaysPages addonDisplaysWheel">
+            <button type="button" class="addonDisplaysKey addonDisplaysCancel" data-keypad="tap" data-keypad-name="cancel"
+                ng-click="choose(false)"><b>BACK</b></button>
+            <button type="button" class="addonDisplaysKey addonDisplaysBlue" data-keypad="tap" data-keypad-name="show"
+                ng-click="show(wheelAt(0))"><b>{{wheelAt(0).label}}</b><small>press to open</small></button>
         </div>
-        <div class="addonDisplaysKeys">
-            <select class="form-control" data-keypad="adjust" data-keypad-name="screen" ng-disabled="!canShow()"
-                ng-model="command.screen" ng-options="s for s in screens"></select>
-            <button type="button" class="btn btn-primary" data-keypad="tap" data-keypad-name="show" ng-disabled="!canShow()"
-                ng-click="show()">SHOW</button>
-        </div>
-        <div class="addonDisplaysResult">
-            <span ng-if="error" class="addonDisplaysError">{{error}}</span>
-            <span ng-if="!error && sentError" class="addonDisplaysError">{{sentError}}</span>
-            <span ng-if="!error && sent">{{sent}}</span>
-        </div>
+        <button type="button" class="addonDisplaysKey addonDisplaysBottom" data-keypad="tap" data-keypad-name="down" ng-click="turnWheel(1)">
+            <b>{{wheelAt(1).label}}</b></button>
     </div>
 </div>
