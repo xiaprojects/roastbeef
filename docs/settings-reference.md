@@ -31,6 +31,7 @@ several of these fields configure.
 | `GPS_Enabled` | bool | GPS/GNSS receiver. |
 | `BMP_Sensor_Enabled` | bool | Barometric pressure sensor (BMP280/388/390). |
 | `IMU_Sensor_Enabled` | bool | IMU / AHRS sensor (ICM-20948, MPU-9250 family). |
+| `MS4525DO_Enabled` | bool | MS4525DO pitot-static airspeed sensor. Default `false`. RB-01 Settings → Hardware → *Airspeed Sensor*. |
 | `Radio_Enabled` | bool | Radio function: opens the serial ports of the radios and sends the SDR radio its last settings at start-up. |
 | `Radio` | array | Advanced, `stratux.conf` only, not settable through `/setSettings`. One object per radio: `Name`, `Driver` (`SERIAL`, `NMEA` or `SDR`), `Path` (the serial device, unused by `SDR`), and the state `POST /radio/{index}` changes, see [http-api.md](http-api.md). `SDR` drives the `rb-sdr-radio` daemon through the float bridge. |
 

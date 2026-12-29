@@ -3,7 +3,7 @@
 Status: every page has the knob (2026-11-18); open questions at the end of Status. Written 2026-11-15 from a read of the working tree; each finding names the file it was
 read from. Nothing here was run on hardware.
 
-Progress (2026-11-17, display tests only, uncommitted):
+Progress (2026-11-17, display tests only; committed since):
 
 - Phase 0a done: `servicekeypad.js` fixes F1, F2, F3, F6 and the keydown typo, D1 applied.
   Test: `test_keypad_service.py`.
@@ -158,9 +158,6 @@ plan must not break them, and section 3.5 says where they meet.
 - One page per commit, each with its test (section 6). Do not start a page before the previous
   page's test passes.
 - RB-01 JavaScript is CRLF, except `map.js` and `map.html`. Keep each file's line endings.
-- The working tree has uncommitted changes in `web/RB-01/plates/switchboard.html`,
-  `web/RB-01/css/Switchboard.css`, `web/RB-01/addons/vor.*` and `test/display/test_vor*.py`. Build
-  on them, do not revert them.
 - The display tests are local only. Run them one suite at a time (`cd test/display && ./run.py
   test_keypad_focus.py`); two Chromium suites together run out of memory on the 8 GB machine.
 - The 480×480 panel is round. A highlight must stay visible inside the circle.

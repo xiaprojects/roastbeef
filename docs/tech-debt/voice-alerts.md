@@ -4,7 +4,7 @@ Plan for rank 1 of the agreed priorities (`docs/product/competitor-features.md`,
 callouts wired to events, engine limit alerts included").
 
 **Status: plan, 2026-12-09, owner's decisions recorded. Step 3 built 2026-12-15, steps 4 and 4b
-built 2026-12-17 (uncommitted, not on the bench, not flown); the four rules are not in
+built 2026-12-17 (#233, not on the bench, not flown); the four rules are not in
 `../rbvoice` yet. Steps 1–2 for the engine rows still open. Built state: "Built 2026-12-17" below.**
 
 ## Owner's decisions (2026-12-09)

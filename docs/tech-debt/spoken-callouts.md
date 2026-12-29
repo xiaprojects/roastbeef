@@ -7,13 +7,15 @@ itself: bank, speed limits, altitude above ground, selected altitude and low spe
 
 **2026-12-09: partly superseded by [voice-alerts.md](voice-alerts.md)** — recorded Piper
 voices per alert row instead of the one chime; bank, speed and selected altitude as rbvoice
-rules (`ALTSEL`) with their probes in `main/ems.go`, not a separate `main/callouts.go`;
+rules (`ALTSEL`) with their probes in `main/callouts.go`;
 spoken once on entering; the 30–37 type reservation released. Still standing here: the
 owner's decisions below, the selected altitude bug on the tape, and the 500/1000 ft AGL
 callouts (not yet built as rules).
 
-**Status: plan, 2026-11-26. Nothing built yet. On by default; the owner reports back after
-the flight test.**
+**Status: bank, speed, low speed and selected altitude are built (2026-12-17, #233), as
+[voice-alerts.md](voice-alerts.md) describes, in `main/callouts.go`. Not on the bench, not flown.
+Not built: the 500/1000 ft AGL callouts. On by default; the owner reports back after the flight
+test. The design below is the plan of 2026-11-26.**
 
 ## Owner's decisions (2026-11-26)
 

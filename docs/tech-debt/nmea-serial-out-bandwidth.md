@@ -242,7 +242,7 @@ Keep `Autopilot_NavRateHz` (N5, 1–5 Hz) as specified, and make the UI estimate
 
 ## 7. Plan: capability `NETWORK_FLARM_NMEA_9600`
 
-**Status 2026-11-23: implemented as below (uncommitted), tests in `main/network_test.go` (routing, `$RPYL`, `$RBEMS`/`$RBCYL`) and
+**Status 2026-11-23: implemented as below, tests in `main/network_test.go` (routing, `$RPYL`, `$RBEMS`/`$RBCYL`) and
 `TestSlaveNMEADisplayLoop`. Not yet tried on the aircraft. §7.4 (pacing, traffic filter) is still open.**
 
 A reduced copy of `NETWORK_FLARM_NMEA` that a serial port can pick instead of the full one.

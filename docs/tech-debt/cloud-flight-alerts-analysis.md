@@ -12,8 +12,7 @@ Read first: `../rb-cloud/CLAUDE.md`, `../rb-cloud-php/CLAUDE.md` and
 [main/gen_gdl90.go](../../main/gen_gdl90.go), and the display side in
 [web/plates/js/radar.js](../../web/plates/js/radar.js) and [web/plates/js/gps.js](../../web/plates/js/gps.js).
 
-Status (2026-11-24): the daemon now writes every alert to the flight log (`alerts` table, §2.1;
-uncommitted). The cloud side (endpoint, page) is not built. This file is the plan, the alert
+Status (2026-11-24): the daemon now writes every alert to the flight log (`alerts` table, §2.1). The cloud side (endpoint, page) is not built. This file is the plan, the alert
 catalogue, the format of the `alerts` table and the detection algorithms, each tried on the latest
 flights in `test-data/`.
 
@@ -37,7 +36,7 @@ So the cloud gets the table in two ways, and every row says which (`source` colu
 
 | Track | What | Where | Confidence | Status |
 |---|---|---|---|---|
-| **B. Read the logged alerts** | Read the `alerts` table (§2.1) | `rb-cloud-php` | Exact: what the display was sent | daemon side done 2026-11-24, uncommitted |
+| **B. Read the logged alerts** | Read the `alerts` table (§2.1) | `rb-cloud-php` | Exact: what the display was sent | daemon side done 2026-11-24 |
 | **A. Rebuild** | Re-run each alert's trigger rule over the logged raw data | `rb-cloud-php` | Exact for EMS rules; approximate for the rest (see the catalogue) | not built |
 
 The endpoint reads the `alerts` table when it exists and falls back to the rebuild when it doesn't.
@@ -282,7 +281,7 @@ The daemon's alert types are `EVENT_TYPE_*` in [main/alerts.go](../../main/alert
 
 The rule logic is in `validateRules()`, `ruleValue()`, `ruleColor()` in [main/ems.go](../../main/ems.go).
 The rules file is `rbvoice-aircraft-rules.json` (`EMS_RULES_JSON_NAME`). Current test aircraft rules
-([web/settings/rbvoice-aircraft-rules.json](../../web/settings/rbvoice-aircraft-rules.json), uncommitted, 2026-11-22 review):
+([web/settings/rbvoice-aircraft-rules.json](../../web/settings/rbvoice-aircraft-rules.json), a git-ignored copy of the rbvoice file, 2026-11-22 review):
 
 | Rule | Algorithm | Probes | Yellow | Red | Raises alerts |
 |---|---|---|---|---|---|
@@ -538,7 +537,7 @@ separate decision.
 
 ## 8. Open questions for the owner
 
-1. The `alerts` table is in (§2.1, uncommitted). Log the settings and `status.Errors` too?
+1. The `alerts` table is in (§2.1). Log the settings and `status.Errors` too?
 2. Should the uploader send `rbvoice-aircraft-rules.json` and a settings snapshot (§5)?
 3. Should the `DIAG_` rows (problems not shown in flight) be on the same page, or only for the
    Professional version?

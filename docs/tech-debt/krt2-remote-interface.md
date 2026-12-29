@@ -8,7 +8,7 @@ Five improvements to the KRT2 support (`Driver: "SERIAL"`):
 4. VOL and SQ sync from the current radio plate.
 5. How VOX is handled in the UI.
 
-A first part of section 1, the receive side, is built (2026-12-01, uncommitted). It has
+A first part of section 1, the receive side, is built (2026-12-01, #207). It has
 not been tried on a radio. See [Status](#status) for what is done and what is still to do.
 
 ## Today
@@ -307,7 +307,7 @@ To decide (owner):
    and the same button takes it back.
 
 ## Status
-Built on 2026-12-01, uncommitted, not tried on a radio. The frames come from Rev. 002, not
+Built on 2026-12-01 (#207), not tried on a radio. The frames come from Rev. 002, not
 from a capture.
 
 ### Done

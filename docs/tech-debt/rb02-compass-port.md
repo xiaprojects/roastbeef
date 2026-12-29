@@ -1,7 +1,7 @@
 # RB-02 magnetic compass: port plan
 
-**Status:** plan written 2026-12-13, not implemented. Implementation is in **rb-esp** (RB-02
-firmware). This file and the fixtures in [`rb02-compass-port/`](rb02-compass-port/) are the
+**Status:** plan written 2026-12-13, **built in rb-esp** (RB-02 firmware, rb-esp #146 and #148,
+committed from 2026-12-13); its `docs/compass-calibration.md` lists what is not verified on hardware. This file and the fixtures in [`rb02-compass-port/`](rb02-compass-port/) were the
 brief for that work. Chip choice: [supported-sensor-chips.md](../hardware/supported-sensor-chips.md)
 (roastbeef).
 

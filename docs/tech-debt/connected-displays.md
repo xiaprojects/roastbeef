@@ -1,6 +1,7 @@
 # Connected displays: heartbeat, `GET /display`, names and remote control
 
-**Status: steps 1 to 6 built 2026-12-28, not tried on a unit (§8 open). Owner
+**Status: steps 1 to 6 built 2026-12-28 (PR #314), large keys for turbulence added 2026-12-29
+(PR #321); not tried on a unit (§8 open). Owner
 decisions of the same day in §10.**
 
 §1 describes the state before.
@@ -193,9 +194,6 @@ Issue first, then one commit per step, `make check` green at each.
 Test support: `rbserver.py` must keep the frames received on `/keypad` and serve `/display`. The
 simulator has no daemon, so its loopback socket must accept the frame and the addon page must show
 an empty list.
-
-Steps 2 and 4 touch `main/managementinterface.go` and the settings addon, which hold the
-uncommitted `$RBDSP` work: commit that first.
 
 ## 8. Bench acceptance
 

@@ -1,7 +1,7 @@
 # Top and bottom bars: redesign plan
 
-Status: plan, 2026-11-10. Phase 1 is handed to an implementer; the roadmap phases are not
-started. Owner: xiaprojects.
+Status: plan of 2026-11-10, **phase 1 built** (`web/RB-01/plates/js/bottom.js`, `css/bars.css`,
+`test/display/test_bars.py`). The roadmap (P1 to P6) is open. Owner: xiaprojects.
 
 This plan replaces section 4.2 of
 [ALERTS-NAVIGATION-UI-PROPOSAL.md](ALERTS-NAVIGATION-UI-PROPOSAL.md) (the always-visible 96 px

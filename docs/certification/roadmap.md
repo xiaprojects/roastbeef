@@ -40,9 +40,9 @@ self-contained and produces value even if the next one never happens.
 | Component | Reality | Consequence |
 |---|---|---|
 | Raspberry Pi OS (Linux kernel, systemd, Chromium) | Millions of lines of COTS with no requirements, tests or coverage; no DO-178C pedigree | Above DAL D this is a blocker. At D, arguable as **previously developed software** with **service history** (DO-178C §12.3.4) plus robustness testing. |
-| `stratuxrun` (Go 1.24, ~25 k LOC, one process, shared globals) | No qualified compiler, garbage collector, goroutine scheduler; statement coverage via `go test -cover`; no MC/DC tooling | Fine at D, workable at C, not realistic at B/A. Everything in one process shares the **highest DAL of that process** (no partitioning). |
+| `stratuxrun` (Go 1.27, ~25 k LOC, one process, shared globals) | No qualified compiler, garbage collector, goroutine scheduler; statement coverage via `go test -cover`; no MC/DC tooling | Fine at D, workable at C, not realistic at B/A. Everything in one process shares the **highest DAL of that process** (no partitioning). |
 | RB-01 HMI (AngularJS 1.4.6 EOL, Three.js, OpenLayers, ~12 k LOC) | Renders the safety-relevant data; runs in Chromium; addons inject arbitrary JS at runtime (`GET /addons`) | Display path assurance is the second-hardest problem after the OS. Addons must be **out** of the certified configuration. |
-| `dump978` (C, ~3.7 k LOC), `dump1090`, `rtl_ais` submodules | Source available; one known unbounded `strcpy` on RF input (`docs/tech-debt/modernization.md`) | Certifiable as PDS at D with a coding standard + robustness tests. |
+| `dump978` (C, ~3.7 k LOC), `dump1090`, `rtl_ais` submodules | Source available; one known buffer overflow on RF input, in the command-line tools only, not in `libdump978.so` (`docs/tech-debt/modernization.md`) | Certifiable as PDS at D with a coding standard + robustness tests. |
 | `ogn-rx-eu` prebuilt binary | No source / no process | Cannot be in the certified baseline. Scope out or replace. |
 | OTA (`main/ota.go`) | MD5 integrity only, no signature | Fails "software load control" (Table A-8) and DO-326A. Needs signed packages. |
 | Sensors (BMP388/ICM-20948 on a GY-91-class board) | Consumer/automotive grade, no aviation environmental data | DO-160 (Step 8) will decide; expect temperature/vibration findings. |

@@ -12,7 +12,9 @@ Nothing in this audit has been removed yet — it is a backlog of candidates for
 cleanup. **Before deleting any exported symbol, confirm it is not part of an
 intended public/API surface.**
 
-Last updated: 2026-06-06.
+Last updated: 2026-06-06. Re-checked 2026-12-29: **nothing has been removed**, every symbol below is
+still there. Four functions now have a unit test, so they are no longer without references, but
+production code still does not call them.
 
 ## dump978/ (C)
 
@@ -30,14 +32,14 @@ non-`static`. Both are actually used.
 
 `common/`, `uatparse/`, `godump978/`, `sensors/bmp388/`.
 
-### High confidence — zero references repo-wide
+### High confidence — no production caller
 
 | Location                         | Symbol           | Kind       |
 | -------------------------------- | ---------------- | ---------- |
-| `common/equations.go:288`        | `DistRectNorth`  | func       |
-| `common/equations.go:298`        | `DistRectEast`   | func       |
-| `common/equations.go:343`        | `IMin`           | func       |
-| `common/equations.go:350`        | `IMax`           | func       |
+| `common/equations.go:288`        | `DistRectNorth`  | func, tested only |
+| `common/equations.go:298`        | `DistRectEast`   | func, tested only |
+| `common/equations.go:374`        | `IMin`           | func, tested only |
+| `common/equations.go:381`        | `IMax`           | func, tested only |
 | `uatparse/uatdata.go:6`          | `UATMSG_TEXT`    | const      |
 | `uatparse/uatdata.go:7`          | `UATMSG_NEXRAD`  | const      |
 | `uatparse/uatdata.go:8`          | `UATMSG_AIRMET`  | const      |
@@ -54,7 +56,8 @@ non-`static`. Both are actually used.
 | `sensors/bmp388/registers.go:28` | `DRDYTemp`       | const      |
 
 These are exported from internal `main`-module packages (not a published
-library), so unreferenced exports are very likely safe to remove.
+library), so unreferenced exports are very likely safe to remove. For the four with a test, remove
+the test too, and move any `Covers:` tag it carries.
 
 ### Medium confidence — `uatparse/uatparse.go` struct fields
 
@@ -76,10 +79,10 @@ functions are not falsely flagged.
 
 | Location                         | Symbol                      | Notes                                                                                         | Confidence |
 | -------------------------------- | --------------------------- | --------------------------------------------------------------------------------------------- | ---------- |
-| `web/plates/js/developer.js:107` | `webUIRefresh()`            | `$scope` method, no template/JS callers.                                                      | High       |
-| `web/plates/js/settings.js:468`  | `pongUpdateRun()`           | Broken/orphaned (references undefined `inputfile`); template uses `uploadPongFile()` instead. | High       |
+| `web/plates/js/developer.js:121` | `webUIRefresh()`            | `$scope` method, no template/JS callers.                                                      | High       |
+| `web/plates/js/settings.js:511`  | `pongUpdateRun()`           | Broken/orphaned (references undefined `inputfile`); template uses `uploadPongFile()` instead. | High       |
 | `web/plates/js/status.js:336`    | `GetDeveloperModeClick()`   | `$scope` method, no callers.                                                                  | High       |
-| `web/plates/js/map.js:378`       | `aircraft.posHistroy = ...` | Typo'd property assignment (`posHistroy` vs `posHistory`); written, never read.               | Medium     |
+| `web/plates/js/map.js:378`, `web/RB-01/plates/js/map.js:521` | `aircraft.posHistroy = ...` | Typo'd property assignment (`posHistroy` vs `posHistory`); written, never read.               | Medium     |
 
 ## Go main/ package
 

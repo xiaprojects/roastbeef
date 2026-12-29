@@ -14,12 +14,12 @@ trees.
 | `Terrain_Enabled` | roastbeef | ~~`false`~~ `true` since 2026-11-24 | `main/gen_gdl90.go` `defaultSettings()`. Off, it also blanks the AGL slot of the top bar (`---`). **Resolved** |
 | `Terrain_Alerts_Enabled` | roastbeef | ~~`false`~~ `true` since 2026-11-24 | Same place. Tested by the owner and turned on. **Resolved** |
 | `Audio_Enabled` | roastbeef | `false` | The daemon plays alert sounds through `aplay` only with it on, so spoken terrain alerts need it; the display plays its own copy |
-| `MS4525DO_Enabled` | roastbeef | `false` | `defaultSettings()`. The comment on the field in `gen_gdl90.go` says "default: true", and `docs/hardware/sensors.md` says there is no enable setting: three statements, two of them wrong. The settings page switch is new in the working tree |
+| `MS4525DO_Enabled` | roastbeef | `false` | `defaultSettings()`. The comment on the field in `gen_gdl90.go` says "default: true", and `docs/hardware/sensors.md` said there was no enable setting. **Both documents corrected 2026-12-29**; the code comment is still wrong |
 | `Radio_Enabled` | roastbeef | `false` | The SDR radio is not driven until it is on |
 | `Autopilot_Enabled`, `AutopilotUdp_Enabled` | roastbeef | `false` | The guidance and VNAV output need them |
 | `SwitchBoard_Enabled` | roastbeef | `false` | The bottom bar's SWITCH key opens the plate either way |
 | `Keypad_Enabled` | roastbeef | `false` | `main/keypad.go` reads a USB keypad only with it on |
-| `loc.enabled` | rb-vor | `false` in `rbvor/config.py` `LOC_DEFAULTS`; `true` in the committed `config/rb-vor.json`; `false` again in the uncommitted working tree | The CHANGELOG says "shipped disabled" until a real localizer is decoded (plan L7, open item O23). Also, this repository's `ota/create_ota_package.sh` leaves `rb-vor.json` out of the package, so an OTA update does not change an existing unit's value |
+| `loc.enabled` | rb-vor | `false` in `rbvor/config.py` `LOC_DEFAULTS`; `true` in the shipped `config/rb-vor.json`, with `gs.enabled` | **Resolved** for a new unit: rb-vor enabled localizer and glideslope on 2026-11-28 (its CHANGELOG). Still, this repository's `ota/create_ota_package.sh` leaves `rb-vor.json` out of the package, so an OTA update does not change an existing unit's value |
 | `audio.device` | rb-sdr-radio | `""` (no sound card) | With it empty the radio records but plays nothing. Right for a Pi 5 without a sound card; an image with one must set it, shared with rbvoice through a `dmix` device |
 | `demod.noise_reduction_db`, `demod.detector` | rb-sdr-radio | `0` (off), `envelope` | Options by design, off until tried on air; the voice-band filter itself is always on |
 | Voice language | rbvoice | Italian: `rbvoice.sh` takes the last language block | The voice models are installed by the builder for their language (`make vosk-model`, `make piper-model`) |
@@ -34,10 +34,8 @@ defaults on.
    write the decision here.
 2. For the image route, put the settings file in `image_build/` so that the shipped values
    are reviewed with the code, and let an OTA update leave a pilot's own choice alone.
-3. Align the text with the code: the `MS4525DO_Enabled` comment, `docs/hardware/sensors.md`,
-   `docs/settings-reference.md` for the terrain settings, and the rb-vor CHANGELOG.
-4. For the terrain announcements, update the status line of `terrain-alerts.md` with what
-   was decided about its release gates before the default changes.
+3. Align the text with the code: the `MS4525DO_Enabled` comment in `main/gen_gdl90.go` is the one
+   left.
 
 ## Done when
 - Every row above has a decision and the code, the image and the docs agree with it.

@@ -197,10 +197,11 @@ km/h: airspeed goes with the square root of the pressure, so a fixed speed offse
 read wrong across the range or show speed when parked; the offset belongs in Pa, which is
 `AirspeedZeroOffset`.
 
-There is no enable setting: `pollSensors()` probes for the chip every ~4 s while none is
+Enabled by `MS4525DO_Enabled` (default **off**; RB-01 Settings → Hardware → *Airspeed Sensor*). While
+it is on, `pollSensors()` probes for the chip every ~4 s while none is
 connected (a miss is logged only in `DEBUG`) and takes it into use as soon as it answers like
-one; reported as `AirspeedConnected` in `/getStatus`. To stop using a fitted sensor, unplug
-it.
+one; reported as `AirspeedConnected` in `/getStatus`. To stop using a fitted sensor, turn
+the setting off.
 
 ## AHRS calibration & orientation
 

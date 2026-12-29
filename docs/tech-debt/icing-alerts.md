@@ -4,7 +4,7 @@ Plan and implementation record for warning the pilot about carburettor icing and
 using the sensors RB-01 already reads. Plan written 2026-11-25, revised the same day with the
 owner's decisions below.
 
-**Status: step 1 built (2026-11-25, uncommitted).** `main/icing.go` publishes the icing probes
+**Status: step 1 built (2026-11-25, #198).** `main/icing.go` publishes the icing probes
 into the EMS pipeline, the air quality addon shows them, and the shipped rules raise icing
 alerts (owner, 2026-11-25). Not yet checked against recorded flights or flown.
 

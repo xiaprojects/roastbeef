@@ -4,7 +4,7 @@ What the RB-01 `gnssdiag` addon (`#/addons/gnssdiag`) could not show when it was
 because the daemon did not read it from the receiver: interference, antenna faults, spoofing,
 integrity, dual frequency. What each needs, what is built and what is still open.
 
-**Status: phase 1 built 2026-12-19, uncommitted. Tested against a simulated receiver, not yet on
+**Status: phase 1 built 2026-12-19 (#237). Tested against a simulated receiver, not yet on
 the bench or the aircraft.** Phases 2 and 3 are open and need a receiver RB-01 does not have.
 
 ## 1. What was missing

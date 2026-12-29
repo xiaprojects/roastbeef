@@ -72,6 +72,9 @@ hardware integration). User-facing how-tos live in the
   - [hardware/gps-authenticity.md](hardware/gps-authenticity.md) — how to identify a u-blox
     receiver and spot a clone chip, with the RB-01 reference unit as an example.
   - [hardware/sensors.md](hardware/sensors.md) — barometric and IMU/AHRS sensors.
+  - [hardware/supported-sensor-chips.md](hardware/supported-sensor-chips.md) — every supported chip,
+    its address and detection order.
+  - [hardware/nvme-boot.md](hardware/nvme-boot.md) — booting from an NVMe drive.
   - [hardware/ogn-ais-receivers.md](hardware/ogn-ais-receivers.md) — OGN trackers (RX/TX),
     AIS, and external ADS-B receivers (Ping/Pong/UATRadio).
   - [hardware/power-budget.md](hardware/power-budget.md) — measured current of an RB-01 +
@@ -82,9 +85,28 @@ hardware integration). User-facing how-tos live in the
 Point-in-time audits tracking cleanup backlogs. Findings are candidates, not commitments —
 re-verify before acting.
 
+### Solved, or mostly (re-checked 2026-12-29)
+
+"Solved" means in the code and the tests. Several items still need the bench or a flight: the
+status line of each document says so.
+
+| Debt | State |
+|---|---|
+| [SVG-TO-DIV-MIGRATION.md](tech-debt/SVG-TO-DIV-MIGRATION.md) | Solved: RB-01 no longer uses SVG.js |
+| [ota-model-url.md](tech-debt/ota-model-url.md) | Solved in the daemon (#305); mind the order of the release |
+| [voice-ptt-availability.md](tech-debt/voice-ptt-availability.md) | Solved, not tried on a unit |
+| [glideslope-reception.md](tech-debt/glideslope-reception.md) | Built in `rb-vor` and on the plate; no real glideslope decoded yet |
+| [rb02-compass-port.md](tech-debt/rb02-compass-port.md) | Built in rb-esp |
+| [modernization.md](tech-debt/modernization.md) | Dependencies, toolchain, Trixie and CI tests solved; AngularJS, Go clean-up and scripts open |
+| [voice-off-alert-sound.md](tech-debt/voice-off-alert-sound.md) | Solved except a crashed rbvoice |
+| [top-bottom-bars.md](tech-debt/top-bottom-bars.md) | Phase 1 built, roadmap open |
+| [ota-improvements.md](tech-debt/ota-improvements.md) | Version and confirmation on the page done; rollback, progress, signature open |
+
+### All documents
+
 - **[tech-debt/modernization.md](tech-debt/modernization.md)** — outdated dependencies,
   deprecated language/stdlib usage, EOL frameworks (AngularJS), and aging build/CI/packaging
-  tooling, with a prioritized backlog and suggested sequencing.
+  tooling: what is solved since June 2026 and the backlog that is left.
 - **[tech-debt/usb-firmware-update.md](tech-debt/usb-firmware-update.md)** — plan to update the
   firmware of RB-02 and RB-11 devices over USB from the OTA page, and the roadmap: cloud
   download, two partitions, signed images, Wi-Fi. §12: an RB-11 updated by hand from
@@ -99,7 +121,7 @@ re-verify before acting.
   touch and external keypad, with mockups on the real HMI, competitor review and phased plan.
 - **[tech-debt/day-night-mode.md](tech-debt/day-night-mode.md)** — day/night on the RB-01
   display: measured light per page, why a night overlay and not a light theme, where the state
-  belongs, design, risks and tests. Not built.
+  belongs, design, risks and tests. Parked by the owner, not built.
 - **[tech-debt/keypad-page-navigation.md](tech-debt/keypad-page-navigation.md)** — plan for
   operating every RB-01 page with the three keypad functions (previous, tap, next): page
   inventory, what works today, per-page proposal and highlight, priorities, costs and tests.
@@ -148,8 +170,7 @@ re-verify before acting.
   addon (nearby, search, decode), the narrow `/wx/*` proxy to aviationweather.gov, the OAT
   ground check against the nearest METAR, and the `wx_*` float bridge keys the page posts to SQLite; built 2026-12-09 (decoder and OAT check in the addon JavaScript), not yet on the bench.
 - **[tech-debt/glideslope-reception.md](tech-debt/glideslope-reception.md)** — the glideslope
-  is announced and not built: what exists (localizer, GPS slope marks on the HSI) and what the
-  plate needs once `rb-vor` delivers it.
+  is built in `rb-vor` and on the VOR plate; open: a real signal and a dead receiver.
 - **[tech-debt/voice-switchboard-trim-flaps.md](tech-debt/voice-switchboard-trim-flaps.md)** —
   trim and flaps by voice through the switchboard: what must confirm and limit the action, and
   what is missing in rbvoice and here.
@@ -169,6 +190,42 @@ re-verify before acting.
   removed `EMSDrivers/` prototype.
 - **[tech-debt/gnss-backup-rb-serial.md](tech-debt/gnss-backup-rb-serial.md)** — the GNSS of
   the `RB-SERIAL` device (RB-11) as a backup when RB-01's own GPS has no fix: the design. Not flown.
+- **[tech-debt/attitude-source-priority.md](tech-debt/attitude-source-priority.md)** — attitude and
+  barometer fail-over between INTERNAL, NETWORK and RB-SERIAL. Built, not flown.
+- **[tech-debt/sensor-quorum.md](tech-debt/sensor-quorum.md)** — comparing the sources, isolating the
+  wrong one. Phases 1 to 4 built, not flown.
+- **[tech-debt/gnss-diagnostics.md](tech-debt/gnss-diagnostics.md)** — jamming, antenna and RAIM from
+  the u-blox receiver. Phase 1 built; dual frequency needs another receiver.
+- **[tech-debt/radar-altimeter.md](tech-debt/radar-altimeter.md)** — height callouts and the pattern
+  view with the `rb-radar-altimeter` addon. Built; the sensor is not chosen.
+- **[tech-debt/spoken-callouts.md](tech-debt/spoken-callouts.md)** — bank, speed and selected altitude
+  callouts: built; 500/1000 ft AGL not built.
+- **[tech-debt/hsi-autopilot-ux.md](tech-debt/hsi-autopilot-ux.md)** — the HSI and the autopilot page:
+  phase Z (correctness) built; layout and pilot engagement are proposals.
+- **[tech-debt/sensor-chip-support.md](tech-debt/sensor-chip-support.md)** — the sensor chips evaluated,
+  built and postponed.
+- **[tech-debt/nmea-serial-out-bandwidth.md](tech-debt/nmea-serial-out-bandwidth.md)** — what fits on a
+  9600 baud NMEA output.
+- **[tech-debt/cloud-upload-selection.md](tech-debt/cloud-upload-selection.md)** — which flights go to
+  RB-Cloud: the switch per flight is built, deleting from the cloud is not.
+- **[tech-debt/cloud-flight-alerts-analysis.md](tech-debt/cloud-flight-alerts-analysis.md)** — the alerts
+  of a flight in RB-Cloud: logged by the daemon, the cloud side is not built.
+- **[tech-debt/ota-improvements.md](tech-debt/ota-improvements.md)** — the OTA update: rollback, progress,
+  signature. Open. **[tech-debt/ota-model-url.md](tech-debt/ota-model-url.md)** — the product model in the URLs.
+- **[tech-debt/display-backlight.md](tech-debt/display-backlight.md)** — a script that sets the backlight in
+  percent. Not built.
+- **[tech-debt/pre-installation-measurements.md](tech-debt/pre-installation-measurements.md)** — bench
+  procedure and pass criteria; the limits are not measured yet.
+- **[tech-debt/wifi-settings-trixie.md](tech-debt/wifi-settings-trixie.md)** — why the legacy Wi-Fi settings
+  do not change the RB-01 access point.
+- **[tech-debt/rb02-compass-port.md](tech-debt/rb02-compass-port.md)** — the magnetic compass of the RB-02,
+  built in rb-esp.
+- **[tech-debt/synthview-terrain-rendering.md](tech-debt/synthview-terrain-rendering.md)** — the terrain of
+  the synthetic view. Built.
+- **[tech-debt/synthview-aircraft-models.md](tech-debt/synthview-aircraft-models.md)** — low-poly aircraft
+  models: tools and renders committed, the models are not in the repository.
+- **[tech-debt/SVG-TO-DIV-MIGRATION.md](tech-debt/SVG-TO-DIV-MIGRATION.md)** — the plan that removed SVG.js
+  from RB-01. Done.
 - **[tech-debt/shipped-defaults.md](tech-debt/shipped-defaults.md)** — defaults in the code that
   disagree with "every feature shipped enabled" in the 2.4.1 image.
 - **[tech-debt/hobbs-provisional-landing.md](tech-debt/hobbs-provisional-landing.md)** — after a
@@ -213,6 +270,9 @@ re-verify before acting.
 - **[product/competitor-features.md](product/competitor-features.md)** — RB-01 against
   Garmin G3X Touch, Dynon SkyView HDX, MGL iEFIS, Kanardia Nesis and Stratux: parity list,
   gap and differentiator matrix, and the ranked implementation priorities.
+
+- **[product/sensor-quorum-pilot.md](product/sensor-quorum-pilot.md)** — the sensor comparison,
+  explained for pilots.
 
 ## Doc conventions
 

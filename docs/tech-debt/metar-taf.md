@@ -5,7 +5,7 @@ lists the stations nearby, a daemon endpoint that fetches the reports over HTTPS
 a ground check of the OAT sensor against the nearest METAR, and the decoded values on the float
 bridge so every flight log keeps them in SQLite.
 
-**Status: built 2026-12-09, uncommitted, not yet run on the bench or the aircraft.** Plan written
+**Status: built 2026-12-09 (#218), not yet run on the bench or the aircraft.** Plan written
 and revised the same day with the owner's decisions below; what was built and how it was checked
 is in [§12](#12-built-2026-12-09). Open questions are in [§11](#11-open-questions).
 

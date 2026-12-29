@@ -1,8 +1,7 @@
 # Sensor quorum: compare three sources, isolate the wrong one, back up per function
 
-Status: **plan, 2026-12-23.** Owner decisions recorded in §8 the same day; open technical
-points in §10. Phases 1-4 of §7 built (1-3 2026-12-23, 4 2026-12-24); not on hardware, not
-flown.
+Status: **phases 1 to 4 built (#246, PR #250); phases 5 and 6 open.** Plan of 2026-12-23. Owner decisions recorded in §8 the same day; open technical
+points in §10. Not on hardware, not flown.
 
 Builds on [attitude-source-priority.md](attitude-source-priority.md) (fail-over when a source
 **stops**, §9 there puts "a source that is **wrong**" out of scope) and on RB-11 PLAN Phase 7
@@ -593,7 +592,7 @@ and one extra client, before and after, five minutes each. Pass: no measurable i
 5. **Silent flights**, review.
 6. **Annunciations on the plates**, BIT, requirements QRM-xxx with Covers tags, FHA update.
 
-Progress 2026-12-23 (uncommitted, `GOWORK=off make check` green, no bench, not flown):
+Progress 2026-12-23 (`GOWORK=off make check` green, no bench, not flown):
 phase 1 built (`main/remotesensor.go`, `main/quorumsettings.go`, `requirements/RB-HLR-QRM.md`,
 attitude doc §14); phase 2 built (`quorum/`, 23 tests, ~7 µs per step on x86, offsets and
 `GapSec` from the replay); phase 3 started (`tools/quorum_replay/`, pairs only: no recording

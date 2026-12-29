@@ -1,6 +1,6 @@
 # SVG.js to DIV migration: HSI, AHRS, Radar
 
-**Status (2026-11-17): phases A-D implemented, uncommitted.** RB-01 no longer loads
+**Status: solved. Phases A-D implemented 2026-11-17 and committed (#178)**; kept as the design record. RB-01 no longer loads
 SVG.js. Deviations from this plan: the autopilot ball shows the fail X only when
 pitch/roll are invalid (no timeout check); the synthview overlay heading tape follows
 GPS track; the HSI's GS labels show only while a glideslope is received
@@ -228,7 +228,7 @@ only find `GMeterRenderer` in `js/ahrs.js`. Then:
 - C: `plates/radar.html`, `plates/js/radar.js`, `css/Radar.css`
 - D: `index.html`, delete `js/ahrs.js` and `js/svg.min.js`, `css/ahrs.css`, `css/style.css`
 
-Not part of this work (outside RB-01): `docs/tech-debt/modernization.md:143-170` describes svg.js as "renders AHRS gauges"; after phase D it should say that RB-01 no longer uses it.
+Not part of this work (outside RB-01): `docs/tech-debt/modernization.md:143-170` now says that only the legacy web UI uses svg.js.
 
 Line endings: every RB-01 file is CRLF. Edit without converting (no Python text mode).
 Review with `git diff --ignore-cr-at-eol`.

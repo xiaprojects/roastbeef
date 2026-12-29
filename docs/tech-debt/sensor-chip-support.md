@@ -4,7 +4,7 @@ What is supported now, with chip IDs and addresses, is in
 [supported-sensor-chips.md](../hardware/supported-sensor-chips.md). The owner's decisions
 are at the end.
 
-## Build status (2026-12-09, uncommitted)
+## Build status (2026-12-09, #215)
 
 Phases 1 to 3 are built. The new drivers are tested on scripted I²C buses against the
 datasheets' worked examples where there is one (MS5611, BMP180, AN520 CRC); none has run

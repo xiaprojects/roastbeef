@@ -177,10 +177,10 @@ the median and 21 µs at the 99th percentile, and 0.26 s when it cut a window.
 - At the top of a vertical figure the ground speed drops below 45 kt (7 kt in the
   2026-06-14 10:19 flight), and nothing is evaluated there. TER-020's ground speed is a weak
   test of "on the ground".
-- Fixed 2026-12-16 (uncommitted): a warning that fell back to a caution raised the caution
+- Fixed 2026-12-16: a warning that fell back to a caution raised the caution
   with its sound. The caution that takes over from an open warning is now raised quiet:
   listed and logged, not sent on `/alerts`, not played, no `Tts` (TER-450).
-- Fixed 2026-12-16 (uncommitted): after a restart in flight with no baro, the first 5 s
+- Fixed 2026-12-16: after a restart in flight with no baro, the first 5 s
   were `NO_RATE` and the unavailable alert was announced. `NO_RATE` while the GPS slope
   fills announces nothing new; an unavailable alert already open stays open.
 - The minimum speed is GPS ground speed. At 180 km/h, a 115 kt cruise into a 20 kt headwind
@@ -189,15 +189,15 @@ the median and 21 µs at the 99th percentile, and 0.26 s when it cut a window.
   limit that high (below).
 - Around the minimum speed an alert closes and comes back, two evaluations later, as the
   speed crosses it. It comes back silent only within 10 s.
-- Changed 2026-12-16 (uncommitted): "landed", which re-arms the once-per-flight
+- Changed 2026-12-16: "landed", which re-arms the once-per-flight
   unavailable alert, is the `GROUND` phase (slow for 10 s), no longer any slow evaluation
   within 2 NM and 500 ft of a field. A slow circuit shorter than 10 s is the same flight.
   Still open: `GROUND` follows the minimum speed, so with `Terrain_Alerts_MinSpeedKmh` set
   high a circuit below it for 10 s still counts as a landing.
-- Fixed 2026-12-16 (uncommitted): in a `-trace` replay the alert function does not start,
+- Fixed 2026-12-16: in a `-trace` replay the alert function does not start,
   and each push logged "too early". Terrain now pushes nothing without it; the
   `Terrain_` status fields are still published.
-- Fixed 2026-12-16 (uncommitted), TER-500 in part: a terrain alert carries `DaemonPlays`
+- Fixed 2026-12-16, TER-500 in part: a terrain alert carries `DaemonPlays`
   while the daemon plays it (`Audio_Enabled` on, a sound, the sounds folder there), and the
   display then plays no sound for it. The daemon still does not check `aplay`'s result
   (TER-510).

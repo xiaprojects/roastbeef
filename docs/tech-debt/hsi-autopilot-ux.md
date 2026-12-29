@@ -1,6 +1,6 @@
 # HSI and autopilot page: correctness first, then layout and pilot engagement
 
-**Status: phase Z built 2026-12-11, uncommitted, not on the bench and not flown; D1–D6 applied as proposed and still open for the owner (§2.1). Phases A, B, C: proposal.** Owner: xiaprojects. Phase Z is handed to an
+**Status: phase Z built 2026-12-11, not on the bench and not flown; D1–D6 applied as proposed and still open for the owner (§2.1). Phases A, B, C: proposal.** Owner: xiaprojects. Phase Z is handed to an
 implementer session; phases A, B and C wait for the owner's decisions below. Written from a
 review of the code at `c46b26e4`+ and screenshots of the autopilot plate at 480×480 and 1280×800
 taken with `test/display` (fake backend, a direct-to set, synthetic situation).

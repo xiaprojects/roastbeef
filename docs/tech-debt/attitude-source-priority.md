@@ -1,6 +1,6 @@
 # Attitude source priority: INTERNAL, NETWORK, RB-SERIAL
 
-**Status:** built 2026-12-07, uncommitted (settings, `main/attitudesource.go`, gates, requirements
+**Status:** built 2026-12-07 (#213; settings, `main/attitudesource.go`, gates, requirements
 RB-HLR-ATT-390..460, tests, settings page). Owner answers recorded the same day (§10). Written
 to be handed to an implementing agent. Deviations and open points of the implementation: §11.
 

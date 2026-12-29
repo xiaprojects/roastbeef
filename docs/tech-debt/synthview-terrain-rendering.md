@@ -1,6 +1,6 @@
 # Synthetic view: terrain rendering improvements
 
-Status, 2026-11-22: **implemented** (uncommitted): P1 dome, P2 brown underside, P3 camera
+Status, 2026-11-22: **implemented**: P1 dome, P2 brown underside, P3 camera
 clearance, and the owner's S4 choice: haze + terrain lit by a sun 315° relative to the heading at
 15°, with **1024 PCF cast shadows** (section 13). Tested by `test/display/test_synthview_terrain.py`
 (16/16) and on the bench Pi 5 GPU. The strong-colour variants of section 7 and S1–S3 remain

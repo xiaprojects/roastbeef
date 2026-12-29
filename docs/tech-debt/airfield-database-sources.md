@@ -1,7 +1,7 @@
 # Airfield Database: Online Sources for Updates
 
 **Status: evaluation 2026-12-10; OurAirports rebuild script built and the Italian file rebuilt
-the same day (uncommitted).** Owner: xiaprojects.
+the same day (#219).** Owner: xiaprojects.
 
 **Question this answers:** `web/settings/db.airfields.json` (and the 239 country files in
 `web/settings/databases/airfields_with_freq/`) carry no source and no date, and nothing

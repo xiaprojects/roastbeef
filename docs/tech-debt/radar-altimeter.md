@@ -1,6 +1,6 @@
 # Radar Altimeter: Height Callouts, Addon Service and Traffic Pattern View
 
-**Status: approved 2026-12-15 with the proposals of section 2 as decisions (D1 open: the sensor is unknown, so a generic serial line driver is built). RB-01 side (steps 1, 2a, 2b) built the same day, uncommitted, not on the bench; the addon (steps 3–8) is being built in `../rb-radar-altimeter`. Built state: section 14.**
+**Status: approved 2026-12-15 with the proposals of section 2 as decisions (D1 open: the sensor is unknown, so a generic serial line driver is built). RB-01 side (steps 1, 2a, 2b) built the same day (#232), not on the bench; the addon (steps 3–8) is built and committed in `../rb-radar-altimeter`. Built state: section 14.**
 Owner: xiaprojects. A builder has fitted a radar altimeter that works well. This plan
 supports it in RB-01 and changes RB-01 itself as little as possible.
 
@@ -30,7 +30,7 @@ Where the work happens:
 | Piece | Where | What it gives us |
 |---|---|---|
 | `POST /alert` | `main/managementinterface.go` `handleAlertPost` | `{"Type": n, "Title": "...", "Tts": "..."}` raises an alert and returns `{"Id": n}`. `Type` must be a row of `alertsMapping.json` (`alertTypeDefined`), so **a new type needs only its row**, with no Go change |
-| Alert rows | `web/settings/alertsMapping.json`, `en-US` and `it-IT`, 31 rows each (0–30; row 30 `EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST` is uncommitted) | `Id`, `Text`, `Icon`, `Sound`. The row index is the event type |
+| Alert rows | `web/settings/alertsMapping.json`, `en-US` and `it-IT`, 31 rows each (0–30; row 30 `EVENT_TYPE_AUTOPILOT_EXTERNAL_LOST`, #230) | `Id`, `Text`, `Icon`, `Sound`. The row index is the event type |
 | Pi playback | `main/alerts.go` `pushEvent` | With `Audio_Enabled` on (off by default): `aplay <Audio_SoundsDir>/<Sound>.wav`, always from the `en-US` row, with no queue: each alert starts its own `aplay` ([daemon-alert-speaker.md](daemon-alert-speaker.md)) |
 | Chromium playback | `web/RB-01/services/servicealerts.js` `raiseAlert` | `sounds/<Sound>.mp3` from the row in the browser's language. One `audioproxy` element, so a new sound cuts the one playing. Gated by `Display_Audio_Alerts_Enabled`. **When `Tts` is filled the display stays silent** unless `Display_Audio_Alerts_WithTts_Enabled` is on (RB-HLR-ALR-350) |
 | `Tts` | `Alert.withTts`, `Alerts_Tts` (default on) | Absent `Tts` falls back to the row's `Text`, so rbvoice speaks it. `"Tts": ""` means nobody speaks it |
@@ -647,7 +647,7 @@ as soon as step 3 exists.
 - Dynon SkyView: [software updates](https://dynonavionics.com/skyview-software-updates.php), [forum: AGL on SkyView](https://forum.flydynon.com/threads/agl-on-skyview-display.13457)
 - ForeFlight: [AGL alert altitudes](https://foreflight.com/enhancements/agl-alert-altitudes), [12.7 visual approaches and traffic pattern](https://ipadpilotnews.com/?p=18607), [runway selection](https://ipadpilotnews.com/2015/01/10-tips-increase-runway-awareness-foreflight/)
 
-## 14. Built (2026-12-15, uncommitted)
+## 14. Built (2026-12-15)
 
 **roastbeef**
 
@@ -661,7 +661,7 @@ as soon as step 3 exists.
 
 | End-to-end test: real `stratuxrun` (alerts on, `Audio_Enabled`, null ALSA, `strace` on `aplay`), NMEA rebuilt from the flight logs into TCP :30011 at the recorded pace, the addon on `gps_field` | `test/integration/test_radar_altimeter.py` (local only; `RALT_KEEP=<dir>` keeps the logs) | 4 windows, 2026-12-15: Montemelino 200…10 (all 7), Delfina 200…20, Foligno 200…10, aerobatics over Foligno none. Every callout with `Tts ""`, none in `/getAlerts`, one `aplay` of the right `.wav` per callout |
 
-**../rb-radar-altimeter** (built by that repo's session, staged and not committed): Python daemon
+**../rb-radar-altimeter** (committed there): Python daemon
 (sources `radar` with a generic line driver, `gps_field`, `gps_grid`, `sim`; callout engine;
 alert pusher resolving the rows by `Id`; publisher; RALT-IF v1.0), plate `radaraltimeter`
 (SETUP, HEIGHT, PATTERN), `patternestimator.js`, `learn_patterns.py`, `replay_sqlite.py`,

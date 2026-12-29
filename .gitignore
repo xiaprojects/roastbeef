@@ -65,3 +65,4 @@ web/settings/replay.json
 tools/synthview-models/__pycache__/
 tools/airfields/__pycache__/
 tools/elevation/
+tools/performance/__pycache__/

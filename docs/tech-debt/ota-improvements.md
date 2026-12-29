@@ -2,7 +2,8 @@
 
 Status (2026-11-24): **open.** Opened by the owner on 2026-11-24 in reply to manual finding
 F10 (no rollback) and question Q-01B-e9525 (update duration and display indication). The
-installed software version on the OTA page is **done** (item 1).
+installed software version on the OTA page is **done** (item 1). Re-checked 2026-12-29: item 2 is done
+on the page only (O4); the other problems are still there.
 
 ## How it works today
 
@@ -14,7 +15,7 @@ installed software version on the OTA page is **done** (item 1).
 2. `INSTALL` / `UPDATE` posts the row to `POST /updates/install`. `ApplyUpdate` starts, with
    `nohup` in the background, `/opt/stratux/bin/update_script.sh <url> "systemctl stop stratux"
    "systemctl start stratux" <md5>`, logging to `/tmp/update-<component>.log`.
-3. The page goes back to the home page (`#/`) at once.
+3. The page asks to confirm first, then goes back to the home page (`#/`) at once.
 4. `update_script.sh` downloads the tar with `curl`, checks the **MD5**, stops stratux,
    extracts the tar **over `/`**, clears the Chromium cache and starts stratux.
 
@@ -25,7 +26,7 @@ installed software version on the OTA page is **done** (item 1).
 | O1 | **No rollback.** No copy of the replaced files, no A/B partition | A bad update leaves the unit broken until a previous package is applied again or the SD card is re-written | `update_script.sh:49-56` |
 | O2 | **No indication while updating** (Q-01B-e9525). The page returns to home; the update runs in the background with no progress, no end message, no error | Stratux is stopped during the install, so **every instrument shows no data** until it restarts, with nothing saying why. A failure is visible only in `/tmp/update-*.log`, lost at restart | `ota.js` `installUpdate`; `ota.go` `ApplyUpdate` |
 | O3 | **Duration unknown** (Q-01B-e9525) | The manual cannot tell the operator how long to wait. It depends on package size and link speed and was never measured | — |
-| O4 | **No confirmation, usable in flight.** One touch starts an install that blanks the instruments | A stray touch in flight stops the avionics | `ota.html`; manual finding 3 |
+| O4 | **Solved on the page (2026-11-28, #201):** INSTALL and UPDATE are off while the aircraft moves, and ask for a confirmation. **Open:** the daemon does not check, so `POST /updates/install` still works in flight | Another client can stop the avionics in flight | `ota.html`; manual finding 3 |
 | O5 | **`update_script.sh` is not installed where the daemon calls it.** `ApplyUpdate` runs `/opt/stratux/bin/update_script.sh`; the image has it in `/home/pi/`, and `make optinstall` does not copy it | `INSTALL` silently fails unless the script was copied by hand | `ota.go`; manual finding 2 |
 | O6 | **Read-only root.** The image runs the root filesystem as an overlay (`raspi-config nonint do_overlayfs 0`). Files extracted over `/` with the overlay on land in the RAM upper layer | The update may be lost at the next restart: **to verify on a unit** (`overlayctl status` before and after) | `generate_rb_from_clean_sdcard.sh`; `image_build_rb/update.sh` |
 | O7 | **MD5 only**, sent by the same server as the file | Detects a corrupt download, not a tampered one | `update_script.sh:27-36` |
@@ -38,7 +39,7 @@ installed software version on the OTA page is **done** (item 1).
    *Installed Software* panel with `Version <tag> (<build>)` from `GET /getStatus`
    (`web/RB-01/plates/ota.html`, `js/ota.js`). The operator compares it with the manual and
    with the GitHub release.
-2. **Block in flight and confirm.** Refuse `POST /updates/install` while the aircraft is moving
+2. **Block in flight and confirm. The page part is done (2026-11-28); the daemon check is not.** Refuse `POST /updates/install` while the aircraft is moving
    (GPS ground speed above the taxi limit, or `IndicatedAirSpeed` > 0), and ask for a
    confirmation on the page: "The instruments will stop for about N minutes. Install?".
 3. **Progress and result.** `update_script.sh` writes its step to

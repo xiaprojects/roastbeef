@@ -1,8 +1,10 @@
 # Synthetic view: low-poly aircraft model preset
 
-Status: implemented 2026-11-11, uncommitted, waiting for the owner's review of the renders
-in [synthview-aircraft-models/](synthview-aircraft-models/). The seven files pass
-`tools/synthview-models/check.py` and load in the RB-01 view with no loader error. Still
+Status: built 2026-11-11, **the models are not in the repository** (checked 2026-12-29). The tools
+(`tools/synthview-models/`) and the renders are committed; no `lowpoly_*.glb` is in
+`web/settings/glb/`, so nothing ships yet. Waiting for the owner's review of the renders
+in [synthview-aircraft-models/](synthview-aircraft-models/). When built, the seven files passed
+`tools/synthview-models/check.py` and loaded in the RB-01 view with no loader error. Still
 open: Q12 (source URL and licence of the three downloaded models) and the visibility of a
 white model against the horizon line. Owner: xiaprojects.
 

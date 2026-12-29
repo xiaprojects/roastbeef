@@ -1,6 +1,7 @@
 # Four fixes taken from the open Stratux pull requests
 
-Status (2026-12-25): **to do as soon as possible, nothing built.** The 10 pull requests open on
+Status (2026-12-25): **to do as soon as possible, nothing built** (same on 2026-12-29:
+all four problems are still in the code). The 10 pull requests open on
 `stratux/stratux` were read against this tree on 2026-12-25. None is merged as a whole. Four small
 pieces are worth porting by hand, in this order:
 
