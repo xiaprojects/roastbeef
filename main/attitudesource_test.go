@@ -969,6 +969,10 @@ func TestRemoteMagnetometerHeading(t *testing.T) {
 		t.Errorf("internal magnetometer lost: heading %v from %q, horizon %q, load %q; want 90 from RB-SERIAL, the rest INTERNAL",
 			mySituation.AHRSMagHeading, activeHeadingSource, activeAttitudeSource, activeLoadSource)
 	}
+	invalidateIMUOutputs() // the IMU switched off: the heading of the backup stays
+	if math.Abs(mySituation.AHRSMagHeading-90) > 0.1 {
+		t.Errorf("the backup's heading was replaced with %v", mySituation.AHRSMagHeading)
+	}
 	for i := 0; i < 100; i++ {
 		internal(true)
 		step(magOnly)
