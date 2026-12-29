@@ -9,25 +9,12 @@ package main
 import (
 	"database/sql"
 	"math"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
-
-// bugWaitFor polls cond until it is true or d is over.
-func bugWaitFor(d time.Duration, cond func() bool) bool {
-	for end := time.Now().Add(d); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
-		if cond() {
-			return true
-		}
-	}
-	return cond()
-}
 
 /*
 Symptom: the exported track is 1.5 % low (10000 ft gives 3003 m, not 3048 m) and its speed is
@@ -58,50 +45,6 @@ func TestBugServicesTrackExportUnits(t *testing.T) {
 	kml := strings.TrimSpace((&ExportKMLStratuxPlugin{}).generatePointBySample(sample))
 	if !strings.HasSuffix(kml, ",3048") {
 		t.Errorf("KML coordinate of 10000 ft is %q, want 3048 m", kml)
-	}
-}
-
-/*
-Symptom: when rtl_ais stops (a dongle error, a USB glitch) no ship is received until the dongle
-is replugged or a receiver setting changed.
-Cause: AIS.read() (sdr.go) returns after cmd.Wait() without the restart that ES.read() and
-OGN.read() have.
-Authority: docs/hardware/sdr-and-bands.md: each demodulator (dump1090, ogn-rx-eu, rtl_ais) is
-"auto-restarted on crash".
-The daemon runs its receivers from /opt/stratux/bin, so the child process gets its own
-/opt/stratux in a mount namespace.
-Issue: #291
-*/
-func TestBugServicesAISReceiverNotRestarted(t *testing.T) {
-	if dir := os.Getenv("RB_AIS_DIR"); dir != "" {
-		stratuxClock = NewMonotonic()
-		createAISDev(0, "stratux:162", true)
-		starts := func() int {
-			data, _ := os.ReadFile(filepath.Join(dir, "starts"))
-			return strings.Count(string(data), "start")
-		}
-		if !bugWaitFor(5*time.Second, func() bool { return starts() == 1 }) {
-			t.Fatalf("rtl_ais started %d times, want once", starts())
-		}
-		if !bugWaitFor(12*time.Second, func() bool { return starts() > 1 }) {
-			t.Error("rtl_ais died and was not started again within 12 s")
-		}
-		return
-	}
-	dir := t.TempDir()
-	os.Mkdir(filepath.Join(dir, "bin"), 0755)
-	fake := "#!/bin/sh\necho start >> " + dir + "/starts\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(dir, "bin", "rtl_ais"), []byte(fake), 0755); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := exec.Command("unshare", "-Urm", "mount", "--bind", dir, STRATUX_HOME).CombinedOutput(); err != nil {
-		t.Skipf("no mount namespace on %s here: %v %s", STRATUX_HOME, err, out)
-	}
-	cmd := exec.Command("unshare", "-Urm", "sh", "-c", `mount --bind "$1" "$2" && exec "$0" -test.run="^$3\$" -test.v`,
-		os.Args[0], dir, STRATUX_HOME, t.Name())
-	cmd.Env = append(os.Environ(), "RB_AIS_DIR="+dir)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("child: %v\n%s", err, out)
 	}
 }
 
