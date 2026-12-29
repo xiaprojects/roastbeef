@@ -25,12 +25,13 @@ import (
 // withFlightLog makes the log functions queue their rows in a channel the test reads,
 // as if the replay log were on and open, and puts the globals back afterwards.
 func withFlightLog(t *testing.T, replayLog bool) chan DataLogRow {
-	savedChan, savedReady, savedReplay := dataLogChan, dataLogReadyToWrite, globalSettings.ReplayLog
+	savedChan, savedReady, savedReplay := dataLogChan, dataLogReadyToWrite.Load(), globalSettings.ReplayLog
 	t.Cleanup(func() {
-		dataLogChan, dataLogReadyToWrite, globalSettings.ReplayLog = savedChan, savedReady, savedReplay
+		dataLogChan, globalSettings.ReplayLog = savedChan, savedReplay
+		dataLogReadyToWrite.Store(savedReady)
 	})
 	dataLogChan = make(chan DataLogRow, 64)
-	dataLogReadyToWrite = true
+	dataLogReadyToWrite.Store(true)
 	globalSettings.ReplayLog = replayLog
 	return dataLogChan
 }

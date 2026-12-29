@@ -1871,10 +1871,8 @@ func gracefulShutdown() {
 	log.Printf("gracefulShutdown --> pongKill()")
 
 	// Shut down data logging.
-	if dataLogStarted {
-		closeDataLog()
-	}
-	log.Printf("gracefulShutdown --> closeDataLog()")
+	endDataLog()
+	log.Printf("gracefulShutdown --> endDataLog()")
 
 	pprof.StopCPUProfile()
 	log.Printf("gracefulShutdown --> pprof()")

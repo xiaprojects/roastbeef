@@ -113,6 +113,8 @@ status line of each document says so.
   RB-Cloud (built 2026-12-28); the rest is not built.
 - **[tech-debt/display-data-age.md](tech-debt/display-data-age.md)** — future work: the RB-01
   pages check the age of the attitude and the GPS themselves, as they do for the barometer.
+- **[tech-debt/flight-log-write.md](tech-debt/flight-log-write.md)** — two faults in how the
+  flight log is written: a list without a lock, and rows outside the transaction.
 - **[tech-debt/traffic-lost-flarm-position.md](tech-debt/traffic-lost-flarm-position.md)** —
   future work: an aircraft whose position is lost while its transponder is still heard is
   missing for up to about a minute.
