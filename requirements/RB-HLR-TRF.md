@@ -451,11 +451,25 @@ example is byte-identical to the example.**
 - **Verification:** test
 - **Derived:** no
 
+### RB-HLR-TRF-265 — A GNSS height of a target is above sea level
+
+**The system shall hold the GNSS height of a target, from any source, above sea level,
+subtracting the geoid separation of own position from a height above the WGS-84 ellipsoid,
+and shall compare it with own GPS altitude above sea level.**
+
+- **Parent:** RB-SYS-TRF-050
+- **Source:** `main/traffic.go` `ellipsoidToMSL()`; issue #283; FHA-TRF-1
+- **Verification:** test
+- **Derived:** no
+
+The radar page, the 3D view and the FLARM and GDL90 outputs all take it as it is held. It
+matters without a barometer, when own altitude is the GPS one.
+
 ### RB-HLR-TRF-270 — GNSS height is converted to pressure altitude
 
-**The system shall transmit a target that reports GNSS height above the WGS-84 ellipsoid at
-the pressure altitude obtained by subtracting the geoid separation and applying own
-aircraft's pressure-altitude-minus-GPS-MSL offset.**
+**The system shall transmit a target that has a GNSS height at the pressure altitude obtained
+by applying own aircraft's pressure-altitude-minus-GPS-MSL offset to its height above sea
+level (RB-HLR-TRF-265).**
 
 - **Parent:** RB-SYS-TRF-050
 - **Source:** `main/gen_gdl90.go` `makeTrafficReportMsg()`
