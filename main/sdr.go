@@ -321,18 +321,21 @@ func (f *OGN) read() {
 	}
 }
 
+// rtlAISPath is the AIS receiver program. A variable for the tests.
+var rtlAISPath = STRATUX_HOME + "/bin/rtl_ais"
+
 func (e *AIS) read() {
 	defer e.wg.Done()
 	log.Println("Entered AIS read() ...")
-	cmd := exec.Command(STRATUX_HOME + "/bin/rtl_ais", "-T", "-k", "-p", strconv.Itoa(e.ppm), "-d", strconv.Itoa(e.indexID))
+	cmd := exec.Command(rtlAISPath, "-T", "-k", "-p", strconv.Itoa(e.ppm), "-d", strconv.Itoa(e.indexID))
 	stdout, _ := cmd.StdoutPipe()
 	stderr, _ := cmd.StderrPipe()
 
 	err := cmd.Start()
 	if err != nil {
-		log.Printf("Error executing " + STRATUX_HOME + "/bin/rtl_ais: %s\n", err)
+		log.Printf("Error executing %s: %s\n", rtlAISPath, err)
 		// don't return immediately, use the proper shutdown procedure
-		shutdownES = true
+		shutdownAIS = true
 		for {
 			select {
 			case <-e.closeCh:
@@ -399,12 +402,24 @@ func (e *AIS) read() {
 
 	cmd.Wait()
 
-	// we get here if A) the rvt_ais process died
+	// we get here if A) the rtl_ais process died
 	// on its own or B) cmd.Process.Kill() was called
 	// from within the goroutine, either way close
 	// the "done" channel, which ensures we don't leak
 	// goroutines...
 	close(done)
+
+	// Start a crashed rtl_ais again, as for dump1090 and ogn-rx-eu, but not after a shutdown,
+	// also one that comes during the pause. Until 2026-12-30 ships were gone until the dongle
+	// was plugged in again (#291).
+	select {
+	case <-e.closeCh:
+		return
+	case <-time.After(5 * time.Second):
+	}
+	log.Println("AIS: restarting crashed rtl_ais")
+	e.wg.Add(1)
+	go e.read()
 }
 
 func getPPM(serial string) int {
