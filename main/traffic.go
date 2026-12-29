@@ -327,7 +327,7 @@ func sendTrafficUpdates() {
 
 	var bestEstimate TrafficInfo
 	var highestAlarmLevel uint8
-	var highestAlarmTraffic TrafficInfo
+	var highestAlarmTraffic *TrafficInfo // nil: no alarm
 
 	if globalSettings.DEBUG && (stratuxClock.Time.Second()%15) == 0 {
 		log.Printf("List of all aircraft being tracked:\n")
@@ -400,7 +400,8 @@ func sendTrafficUpdates() {
 				thisMsgFLARM, validFLARM, alarmLevel := makeFlarmPFLAAString(ti)
 				if alarmLevel > highestAlarmLevel {
 					highestAlarmLevel = alarmLevel
-					highestAlarmTraffic = ti
+					threat := ti
+					highestAlarmTraffic = &threat
 				}
 
 				var trafficCallsign string

@@ -43,16 +43,30 @@ func appendNmeaChecksum(nmea string) string {
 	return fmt.Sprintf("%s*%02X", nmea, checksum)
 }
 
-func makeFlarmPFLAUString(ti TrafficInfo) (msg string) {
+// makeFlarmPFLAUString is the status sentence, with the most threatening target. nil: there is
+// none, and an empty one must not be measured against an own position that is 0N 0E too, before
+// the first fix (#279). Without a fix there is no alarm either.
+//
+// Requirement: RB-HLR-TRF-320
+func makeFlarmPFLAUString(ti *TrafficInfo) (msg string) {
 	// syntax: PFLAU,<RX>,<TX>,<GPS>,<Power>,<AlarmLevel>,<RelativeBearing>,<AlarmType>,<RelativeVertical>,<RelativeDistance>,<ID>
 	gpsStatus := 0
 	if isGPSValid() {
 		gpsStatus = 2
 	}
+	noAlarm := func() string {
+		return appendNmeaChecksum(fmt.Sprintf("$PFLAU,%d,1,%d,1,0,,0,,,", len(traffic), gpsStatus)) + "\r\n"
+	}
+	if ti == nil || gpsStatus == 0 {
+		return noAlarm()
+	}
 
 	dist, bearing, _, _ := common.DistRect(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude), float64(ti.Lat), float64(ti.Lng))
-	relativeVertical := computeRelativeVertical(ti)
+	relativeVertical := computeRelativeVertical(*ti)
 	alarmLevel := computeAlarmLevel(dist, relativeVertical)
+	if alarmLevel == 0 {
+		return noAlarm()
+	}
 
 	// make bearing relative to ground track, with +-180deg
 	bearing = bearing - float64(mySituation.GPSTrueCourse)
@@ -63,21 +77,14 @@ func makeFlarmPFLAUString(ti TrafficInfo) (msg string) {
 		bearing = bearing + 360
 	}
 
-	alarmType := 0
-	if alarmLevel > 0 {
-		alarmType = 2
-	}
+	alarmType := 2 // aircraft
 
 	idstr := fmt.Sprintf("%.6X", ti.Icao_addr & 0xFFFFFF)
 	if len(ti.Tail) > 0 {
 		idstr += "!" + ti.Tail
 	}
 	// TODO: we are always airbourne for now
-	if alarmLevel > 0 {
-		msg = fmt.Sprintf("$PFLAU,%d,1,%d,1,%d,%d,%d,%d,%d,%s", len(traffic), gpsStatus, alarmLevel, int32(bearing), alarmType, relativeVertical, int32(math.Abs(dist)), idstr)
-	} else {
-		msg = fmt.Sprintf("$PFLAU,%d,1,%d,1,0,,0,,,", len(traffic), gpsStatus)
-	}
+	msg = fmt.Sprintf("$PFLAU,%d,1,%d,1,%d,%d,%d,%d,%d,%s", len(traffic), gpsStatus, alarmLevel, int32(bearing), alarmType, relativeVertical, int32(math.Abs(dist)), idstr)
 	msg = appendNmeaChecksum(msg)
 	msg += "\r\n"
 	return
@@ -225,7 +232,9 @@ func makeFlarmPFLAAString(ti TrafficInfo) (msg string, valid bool, alarmLevel ui
 	//}
 
 	relativeVertical = computeRelativeVertical(ti)
-	alarmLevel = computeAlarmLevel(dist, relativeVertical)
+	if isGPSValid() { // the distance is from the own position
+		alarmLevel = computeAlarmLevel(dist, relativeVertical)
+	}
 
 	if ti.Speed_valid {
 		groundSpeed = int32(float32(ti.Speed) * 0.5144) // convert to m/s

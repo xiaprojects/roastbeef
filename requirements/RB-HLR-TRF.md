@@ -486,7 +486,8 @@ through to the transmitted GDL90 traffic report to the resolution of the GDL90 f
 ### RB-HLR-TRF-320 — FLARM NMEA conformance
 
 **The system shall encode traffic as PFLAA and PFLAU sentences conforming to the FLARM NMEA
-data port specification, including the checksum.**
+data port specification, including the checksum. The alarm level shall be 0 while no target
+is a threat, and while there is no valid GPS fix.**
 
 - **Parent:** RB-SYS-TRF-050
 - **Source:** `main/flarm-nmea.go`; `docs/integration/other-transports.md`
@@ -498,6 +499,10 @@ against the GDL90 output of a replayed flight, cycle by cycle. The specification
 not named here and should be: the ranges quoted in `flarm-nmea.go` (relative north and east
 within ±32 767 m) are exceeded for a target more than 32.8 km away, which the daemon sends
 unclamped - 1020 of the 1655 PFLAA in the replayed window, out to 169 km.
+
+The second sentence is of 2026-12-29 (#279): before the first fix, with no traffic, a level 3
+alarm for aircraft `000000` was sent once a second. Without a fix the distance to a target is
+not known, only that to the last own position.
 
 ---
 
