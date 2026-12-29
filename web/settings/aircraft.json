@@ -21,9 +21,7 @@
         "temperatures": "°F"
     },
     "glide": {
-        "descentAngleDeg": 3.0,
-        "arrivalAglFt": 1000,
-        "arrivalOffsetNM": 2.0
+        "descentAngleDeg": 3.0
     },
     "bestGlide": {
         "enabled": true,

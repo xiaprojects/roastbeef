@@ -360,7 +360,8 @@ func parseAndManageGPRMB(nmeaSentence string) {
 		autopilot.externalAt = time.Now()
 		// Store current waypath to be ready to switch on internal AP in case of timeout
 		var msg []Waypoint
-		To := Waypoint{Lat: gprmb.Lat, Lon: gprmb.Lon, Ele: int32(mySituation.GPSAltitudeMSL), Status: WAYPOINT_STATUS_TARGET, Cmt: gprmb.WaypointDest}
+		// $GPRMB carries no altitude: Ele 0, so no descent is guided after a take-over
+		To := Waypoint{Lat: gprmb.Lat, Lon: gprmb.Lon, Ele: 0, Status: WAYPOINT_STATUS_TARGET, Cmt: gprmb.WaypointDest}
 		From := Waypoint{Lat: mySituation.GPSLatitude, Lon: mySituation.GPSLongitude, Ele: int32(mySituation.GPSAltitudeMSL), Status: WAYPOINT_STATUS_PAST, Cmt: gprmb.WaypointStart}
 		msg = make([]Waypoint, 0)
 		msg = append(msg, From)

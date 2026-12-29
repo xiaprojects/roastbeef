@@ -126,7 +126,9 @@ go into `$GPRMB` fields 4/5, `$GPBOD` fields 5/6 and `$GPAPB` field 10. Whether 
 - **Sequence** to the next waypoint on `InsideArrival || PassedAbeam`.
   - `$GPRMB` field 13 = `A` while either is true.
   - `$GPAPB` field 6 = `InsideArrival`; field 7 = `PassedAbeam`.
-- After the last waypoint is reached, the solution becomes invalid (status `V`), as today.
+- The last waypoint raises the arrival flag at 500 m too, but is flown to until it is abeam, so the
+  guidance goes all the way to it. Only then does the solution become invalid (status `V`). A
+  direct-to engaged less than 500 m from its target is over at once.
 - Turn anticipation is not required.
 
 ### 4.5 Validity (N3)
@@ -169,7 +171,7 @@ section only maps each field to its RB-01 source.
 Examples:
 
 ```
-$PGRMH,A,-500,559,-686,-515,,232,*1A     VNAV active: 559 ft above a 3° profile, last leg
+$PGRMH,A,-500,923,-723,-723,,232,*12     VNAV active: 923 ft above a 3° profile, last leg
 $PGRMH,A,-500,,,,,232,*2A                lateral only: VNAV inactive, fields 3-5 null
 $PGRMH,V,,,,,,,*16                       GPS invalid
 ```
@@ -236,14 +238,22 @@ VNAV is **advisory and descent-only**, with no enable of its own (§9). It gives
 `Waypoint.Ele` is treated as **feet MSL**. The GPX import stores `<ele>` metres × 3.28084: that
 is the planned altitude for en-route points and the field elevation for airports.
 
-| TO waypoint | Target altitude | Target point |
-|---|---|---|
-| intermediate | `Ele` | the waypoint |
-| last of the plan (destination) | `Ele + glide.arrivalAglFt` (default 1000) | `glide.arrivalOffsetNM` (default 2.0) before the waypoint, along the leg |
+**The path ends on the last waypoint itself, at its own altitude, for every destination**
+(owner decision 2026-12-28). There is no arrival height and no offset before it: at 3° the path
+passes 1000 ft above the destination 3.14 NM before it, and goes on down to it.
 
-**`Ele == 0` means "no altitude"** (fail-safe): VNAV is inactive on that leg. A GPX point without
-`<ele>` imports as 0, and a target of 0 ft MSL (or 1000 ft MSL at a high field) would command a
-descent into terrain.
+| TO waypoint | Target altitude, at the waypoint |
+|---|---|
+| with an altitude | `Ele` |
+| `Ele == 0`, and a later waypoint has an altitude | that waypoint's `Ele` + the distance along the route to it · `k` (§6.2) |
+| `Ele == 0`, and no later waypoint has one | none: VNAV is inactive |
+
+**`Ele == 0` means "no altitude"** (fail-safe), not sea level. A GPX point without `<ele>` imports
+as 0, and a target of 0 ft MSL would command a descent into terrain. So an airfield whose
+elevation is not known, or is exactly 0 ft, gets no VNAV.
+
+**The path does not look at the terrain.** It can cross a ridge on the way to the destination:
+[autopilot-terrain-agl.md](../tech-debt/autopilot-terrain-agl.md).
 
 ### 6.2 Geometry
 
@@ -252,26 +262,30 @@ Let `γ = glide.descentAngleDeg` (default 3.0) and `k = 6076.12 · tan γ` feet 
 
 ```
 alt     = GPSAltitudeMSL
-dTgt    = DistNM − offset                     along-track NM to the target point
-profile = targetAlt + dTgt · k
+profile = targetAlt + DistNM · k
 field3  = clamp( round(alt − profile), −999, +999 )        + = above the profile
-dTOD    = (alt − targetAlt) / k                            top-of-descent, NM before the target point
-field4  = (targetAlt − alt) / (dTgt / ClosingKt · 60)       ft/min
-field5  = (targetAlt − alt) / (DistNM / ClosingKt · 60)     ft/min, to the waypoint itself
+dTOD    = (alt − targetAlt) / k                            top-of-descent, NM before the waypoint
+field4  = field5 = min(0, (targetAlt − alt) / (DistNM / ClosingKt · 60))       ft/min
 ```
+
+Fields 4 and 5 are the same, because the path ends on the waypoint. Neither is ever a climb.
 
 ### 6.3 Active window (fields 3/4 non-null only when all hold)
 
 1. The solution is valid and the TO target altitude is known (§6.1). There is no enable to
    check: an absent altitude is what keeps VNAV quiet on a plan that has none.
-2. `alt > targetAlt + 100` (descent-only; no climb profiles).
-3. `0 < dTgt` (before the target point) and `(dTgt − dTOD) / ClosingKt · 3600 ≤ 60` seconds
-   (negative once past top-of-descent). This shows the
-   indicator from one minute before top-of-descent, as panel GPS VNAV does. Before that, the path
-   is far above the aircraft and the cue would be a misleading "fly up".
+2. `alt > endAlt`, the altitude of the last waypoint of the descent in progress (descent-only; no
+   climb profiles). A waypoint in the middle of a descent does not interrupt the cue.
+3. `(DistNM − dTOD) / ClosingKt · 3600 ≤ 60` seconds (negative once past top-of-descent). This
+   shows the indicator from one minute before top-of-descent, as panel GPS VNAV does. Before
+   that, the path is far above the aircraft and the cue would be a misleading "fly up".
 4. `ClosingKt ≥ 30` and `GPSVerticalAccuracy ≤ 30 m` (constant `VNAV_MAX_VFOM_M`).
 
 Field 5 needs only items 1, 2 and the `ClosingKt` check.
+
+**There is no minimum height**: with a destination on the ground, the descent is sent until the
+aircraft is abeam it. The height is GPS height, which can be tens of feet wrong: near the ground
+the pilot looks outside.
 
 ### 6.4 Worked example (use as a unit test)
 
@@ -279,17 +293,16 @@ Field 5 needs only items 1, 2 and the `ClosingKt` check.
 |---|---|
 | Leg | PIOMBI (42.925499, 10.528200) → LIRJ (42.761112, 10.239722), course 232.2° |
 | LIRJ | last waypoint, `Ele` 30 ft |
-| Settings | defaults: 3°, +1000 ft, 2.0 NM |
+| Settings | default: 3° |
 | Aircraft | on the leg 8.0 NM before LIRJ, 3500 ft MSL, closing 100 kt, baro VS −500 ft/min |
 
 | Quantity | Value |
 |---|---|
-| target | 1030 ft at 2.0 NM before LIRJ → `dTgt` = 6.0 NM |
-| `k` | 318.44 ft/NM → profile 2940.6 ft → **field 3 = +559** (above) |
-| `dTOD` | 7.76 NM > `dTgt` → past top-of-descent, active |
-| field 4 | (1030 − 3500) / 3.6 min = **−686** |
-| field 5 | (1030 − 3500) / 4.8 min = **−515** |
-| result | `$PGRMH,A,-500,559,-686,-515,,232,*1A` |
+| target | 30 ft at LIRJ, 8.0 NM ahead |
+| `k` | 318.44 ft/NM → profile 2577.5 ft → **field 3 = +923** (above; +922.5 rounded) |
+| `dTOD` | 10.90 NM > 8.0 → past top-of-descent, active |
+| fields 4 and 5 | (30 − 3500) / 4.8 min = **−723** |
+| result | `$PGRMH,A,-500,923,-723,-723,,232,*12` |
 
 For reference, the on-path vertical speed at 100 kt on 3° is −531 ft/min.
 
@@ -352,16 +365,13 @@ another angle, and the Aircraft plate already edits that file:
 | `glide` key | Type | Default | Accepted | Falls back when |
 |---|---|---|---|---|
 | `descentAngleDeg` | float | 3.0 | 1.0–9.0 | absent or out of range |
-| `arrivalAglFt` | float | 1000 | 0–10000 | absent or out of range |
-| `arrivalOffsetNM` | float | 2.0 | 0–50 | absent or out of range |
 
 ```json
-"glide": { "descentAngleDeg": 3.0, "arrivalAglFt": 1000, "arrivalOffsetNM": 2.0 }
+"glide": { "descentAngleDeg": 3.0 }
 ```
 
-Each key falls back on its own, so a partial block still flies. **Absent is not zero**: an
-omitted `arrivalAglFt` takes the 1000 ft default, while an explicit `0` is honoured as "cross
-the threshold at field elevation". The file is re-read when its timestamp changes, so an edit
+`arrivalAglFt` and `arrivalOffsetNM`, which an older file may still hold, are ignored since
+2026-12-28 (§6.1). The pink rectangles of the 3D view use the same angle. The file is re-read when its timestamp changes, so an edit
 reaches the next sentence without a restart; a missing file or unparseable JSON falls back to a
 standard 3° path and logs once.
 

@@ -113,7 +113,7 @@ Lengths include `\r\n`. Inputs are the raw values before encoding; "—" means n
 
 | # | Case | Inputs (2 / 3 / 4 / 5 / 6 / 7 / 8) | Sentence | Len |
 |---|---|---|---|---|
-| T1 | VNAV active, last leg (worked example, implementation spec §6.4) | −500 / 559.4 / −686.1 / −514.6 / — / 232.1 / — | `$PGRMH,A,-500,559,-686,-515,,232,*1A` | 38 |
+| T1 | VNAV active, last leg | −500 / 559.4 / −686.1 / −514.6 / — / 232.1 / — | `$PGRMH,A,-500,559,-686,-515,,232,*1A` | 38 |
 | T2 | Lateral only, VNAV inactive | −500 / — / — / — / — / 232.1 / — | `$PGRMH,A,-500,,,,,232,*2A` | 27 |
 | T3 | Unusable (GPS invalid) | status `V` | `$PGRMH,V,,,,,,,*16` | 20 |
 | T4 | Above profile beyond range: saturates | −300 / 1450 / −1210.6 / −905.2 / — / 232.1 / — | `$PGRMH,A,-300,999,-1211,-905,,232,*2A` | 39 |

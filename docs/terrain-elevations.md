@@ -146,8 +146,9 @@ the grid, and Lake Lucerne and Balaton are cut at the edge.
    The 3D view recomputes the colours when the altitude moves by more than 150 m. The
    `terrainColor*` keys in `synthview.json` are not read; the colours are hard-coded
    in `global.js`.
-4. **Lookups.** `elevationByLatLon` gives the ground height under airfield markers and
-   the minimum height (`+ guidance.minAglMeters`) of the guidance boxes.
+4. **Lookups.** `elevationByLatLon` gives the ground height under airfield markers. The
+   guidance boxes do not use it: they show the path the autopilot steers to, which can
+   pass through terrain ([autopilot-terrain-agl.md](tech-debt/autopilot-terrain-agl.md)).
 5. **Map overlay.** The map plate draws the shared window (step 1) as an OpenLayers
    `ImageCanvas` layer ("Terrain" in the layer switcher, 40 % opacity) between the base
    maps and the aeronautical overlays. Each screen pixel takes the colour of the cell

@@ -93,7 +93,8 @@ const (
 const (
 	// Radius within which the waypoint counts as reached. The same figure
 	// sequences the leg below, so the arrival flag the panel sees and the leg
-	// change it makes happen together.
+	// change it makes happen together. The last waypoint raises the flag here
+	// too, and is flown to until it is abeam.
 	AUTOPILOT_ARRIVAL_RADIUS_METERS = 500.0
 	// Largest cross-track an NMEA receiver will take: the field tops out at
 	// 9.9 NM, beyond which the needle is simply pegged.
@@ -477,7 +478,8 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(route []Waypoi
 		autopilotInstance.waypointsDataMutex.Lock()
 		to := autopilotInstance.status.To
 		autopilotInstance.waypointsDataMutex.Unlock()
-		if(to.Lat != waypointsDataCopy[nearestWaypointIndex].Lat &&
+		// Either one: the two ends of an east-west runway share their latitude
+		if(to.Lat != waypointsDataCopy[nearestWaypointIndex].Lat ||
 			to.Lon != waypointsDataCopy[nearestWaypointIndex].Lon){
 			autopilotInstance.autopilotEventGoTo(route, nearestWaypointIndex, nearestWaypointBearing, nearestWaypointDistance)
 		}
@@ -521,7 +523,7 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(route []Waypoi
 		} else {
 			originLat, originLon = autopilotInstance.autopilotLegOrigin(route, aircraftLat, aircraftLon)
 		}
-		_, legCourse := common.Distance(originLat, originLon, destLat, destLon)
+		legMeters, legCourse := common.Distance(originLat, originLon, destLat, destLon)
 		gprmb.LegCourse = legCourse
 
 		// The leg after this one, if the plan has another waypoint.
@@ -535,18 +537,19 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(route []Waypoi
 
 		// VNAV rides along with the other autopilot sentences: no switch of its
 		// own, active whenever the autopilot is. The glide profile comes from
-		// the aircraft, not the installation.
+		// the aircraft, not the installation. The path ends on the last
+		// waypoint itself, whatever it is: a runway threshold, a field, a point.
 		glide := readGlideProfile()
+		targetFt, endFt, altitudeKnown := vnavRouteTarget(waypointsDataCopy, nearestWaypointIndex, glide.DescentAngleDeg)
 		gprmb.Vnav = vnavSolution(vnavInputs{
 			AltitudeFt:        float64(mySituation.GPSAltitudeMSL),
 			DistNM:            gprmb.Distance,
 			ClosingKt:         gprmb.Knots,
-			TargetEleFt:       float64(waypointsDataCopy[nearestWaypointIndex].Ele),
-			IsLastWaypoint:    gprmb.IsLastWaypoint,
+			AltitudeKnown:     altitudeKnown,
+			TargetFt:          targetFt,
+			EndFt:             endFt,
 			VerticalAccuracyM: float64(mySituation.GPSVerticalAccuracy),
 			AngleDeg:          glide.DescentAngleDeg,
-			ArrivalAglFt:      glide.ArrivalAglFt,
-			ArrivalOffsetNM:   glide.ArrivalOffsetNM,
 		})
 		gprmb.XTRKDistance = crossTrackNM(aircraftLat, aircraftLon, originLat, originLon, destLat, destLon)
 
@@ -560,7 +563,14 @@ func (autopilotInstance *AutopilotStratuxPlugin) autopilotRoutine(route []Waypoi
 
 		if nearestWaypointDistance < AUTOPILOT_ARRIVAL_RADIUS_METERS {
 			gprmb.Arrived = GPRMB_ARRIVED_YES
-			autopilotInstance.autopilotEventAbeamPoint(route, nearestWaypointIndex)
+			// A waypoint with a leg after it is left here, to turn onto that leg.
+			// The last one is flown to until it is abeam, so that the guidance
+			// goes all the way down to it. A direct-to engaged inside the circle
+			// has no leg to be abeam of.
+			passed := math.Cos(common.Radians(nearestWaypointBearing-legCourse)) <= 0
+			if gprmb.HasNextLeg || passed || legMeters < AUTOPILOT_ARRIVAL_RADIUS_METERS {
+				autopilotInstance.autopilotEventAbeamPoint(route, nearestWaypointIndex)
+			}
 		}
 
 
@@ -621,8 +631,6 @@ const aircraftFileName = "settings/aircraft.json"
 
 const (
 	GLIDE_DEFAULT_ANGLE_DEG       = 3.0
-	GLIDE_DEFAULT_ARRIVAL_AGL_FT  = 1000.0
-	GLIDE_DEFAULT_ARRIVAL_OFFSET  = 2.0
 	GLIDE_MIN_ANGLE_DEG           = 1.0
 	GLIDE_MAX_ANGLE_DEG           = 9.0
 )
@@ -630,17 +638,14 @@ const (
 // The resolved profile the autopilot flies.
 type glideProfile struct {
 	DescentAngleDeg float64
-	ArrivalAglFt    float64
-	ArrivalOffsetNM float64
 }
 
-// What the file actually carries. The pointers matter: an absent number
-// unmarshals to 0, and 0 is a legitimate arrivalAglFt ("cross the threshold at
-// field elevation"), so absent and zero must not look the same.
+// What the file actually carries. arrivalAglFt and arrivalOffsetNM, which an
+// older file still holds, are not read any more: the path ends on the
+// destination, and passes 1000 ft above it at 1000 / tan(angle), 3.14 NM at 3
+// degrees.
 type glideFileBlock struct {
 	DescentAngleDeg *float64 `json:"descentAngleDeg"`
-	ArrivalAglFt    *float64 `json:"arrivalAglFt"`
-	ArrivalOffsetNM *float64 `json:"arrivalOffsetNM"`
 }
 
 type aircraftFile struct {
@@ -654,17 +659,11 @@ func (b glideFileBlock) resolve() glideProfile {
 	if b.DescentAngleDeg != nil && *b.DescentAngleDeg >= GLIDE_MIN_ANGLE_DEG && *b.DescentAngleDeg <= GLIDE_MAX_ANGLE_DEG {
 		g.DescentAngleDeg = *b.DescentAngleDeg
 	}
-	if b.ArrivalAglFt != nil && *b.ArrivalAglFt >= 0 && *b.ArrivalAglFt <= 10000 {
-		g.ArrivalAglFt = *b.ArrivalAglFt
-	}
-	if b.ArrivalOffsetNM != nil && *b.ArrivalOffsetNM >= 0 && *b.ArrivalOffsetNM <= 50 {
-		g.ArrivalOffsetNM = *b.ArrivalOffsetNM
-	}
 	return g
 }
 
 var (
-	glideCache      = glideProfile{GLIDE_DEFAULT_ANGLE_DEG, GLIDE_DEFAULT_ARRIVAL_AGL_FT, GLIDE_DEFAULT_ARRIVAL_OFFSET}
+	glideCache      = glideProfile{GLIDE_DEFAULT_ANGLE_DEG}
 	glideCacheStamp time.Time
 	glideCacheMutex sync.Mutex
 	glideWarned     bool
@@ -672,7 +671,7 @@ var (
 
 // glideDefaults is what an absent or unusable file falls back to.
 func glideDefaults() glideProfile {
-	return glideProfile{GLIDE_DEFAULT_ANGLE_DEG, GLIDE_DEFAULT_ARRIVAL_AGL_FT, GLIDE_DEFAULT_ARRIVAL_OFFSET}
+	return glideProfile{GLIDE_DEFAULT_ANGLE_DEG}
 }
 
 func readGlideProfile() glideProfile {
@@ -729,12 +728,11 @@ type vnavInputs struct {
 	AltitudeFt        float64 // GPSAltitudeMSL
 	DistNM            float64 // aircraft -> TO waypoint
 	ClosingKt         float64 // ground speed along the bearing
-	TargetEleFt       float64 // Waypoint.Ele; 0 means "no altitude", section 6.1
-	IsLastWaypoint    bool
+	AltitudeKnown     bool    // false: no altitude from the TO waypoint on, section 6.1
+	TargetFt          float64 // the path's altitude at the TO waypoint, vnavRouteTarget
+	EndFt             float64 // where the descent it belongs to ends
 	VerticalAccuracyM float64
 	AngleDeg          float64
-	ArrivalAglFt      float64
-	ArrivalOffsetNM   float64
 }
 
 type vnavResult struct {
@@ -748,27 +746,49 @@ type vnavResult struct {
 const (
 	VNAV_MIN_CLOSING_KT = 30.0
 	VNAV_MAX_VFOM_M     = 30.0
-	VNAV_MIN_ABOVE_FT   = 100.0 // below this the descent is already over
 	VNAV_ARM_SECONDS    = 60.0  // show the cue a minute before top of descent
 	VNAV_FEET_PER_NM    = 6076.12
 )
 
+// vnavRouteTarget is the altitude the descent path has at the TO waypoint, feet
+// MSL, and the altitude where that descent ends. A waypoint's own altitude counts;
+// one without (Ele 0) lies on the path to the next that has one, so the path is one
+// line over the distance left along the route. known is false when no waypoint from
+// here on has an altitude: Ele 0 is "no altitude", not sea level. A GPX point with
+// no <ele> imports as 0, and descending to it would fly into the ground.
+func vnavRouteTarget(waypoints []Waypoint, to int, angleDeg float64) (targetFt, endFt float64, known bool) {
+	alongNM := 0.0
+	for i := to; i < len(waypoints); i++ {
+		if i > to {
+			meters, _ := common.Distance(float64(waypoints[i-1].Lat), float64(waypoints[i-1].Lon),
+				float64(waypoints[i].Lat), float64(waypoints[i].Lon))
+			alongNM += meters * METERS_TO_NM
+		}
+		ele := float64(waypoints[i].Ele)
+		if ele == 0 {
+			continue
+		}
+		if !known {
+			targetFt = ele + alongNM*VNAV_FEET_PER_NM*math.Tan(common.Radians(angleDeg))
+			endFt, known = ele, true
+			continue
+		}
+		if ele >= endFt {
+			break // level or a climb: the descent is over there
+		}
+		endFt = ele
+	}
+	return targetFt, endFt, known
+}
+
 func vnavSolution(in vnavInputs) vnavResult {
 	var out vnavResult
-	// Section 6.1: Ele 0 is "no altitude", not sea level. A GPX point with no
-	// <ele> imports as 0, and descending to it would fly into the ground. That
-	// check is what keeps an always-on VNAV quiet on a plan without altitudes.
-	if in.TargetEleFt == 0 {
+	if !in.AltitudeKnown {
 		return out
 	}
-	targetAlt := in.TargetEleFt
-	offsetNM := 0.0
-	if in.IsLastWaypoint {
-		targetAlt = targetAlt + in.ArrivalAglFt
-		offsetNM = in.ArrivalOffsetNM
-	}
-	// Descent only.
-	if in.AltitudeFt <= targetAlt+VNAV_MIN_ABOVE_FT {
+	// Descent only, down to the end of the descent and not only to the TO
+	// waypoint: a waypoint in the middle of it does not interrupt the cue.
+	if in.AltitudeFt <= in.EndFt {
 		return out
 	}
 	if in.ClosingKt < VNAV_MIN_CLOSING_KT {
@@ -777,13 +797,12 @@ func vnavSolution(in vnavInputs) vnavResult {
 
 	// Field 5 asks only how fast to descend to reach the target altitude at the
 	// waypoint itself, so it needs no profile and survives the gates below.
-	if in.DistNM > 0 {
-		minutes := in.DistNM / in.ClosingKt * 60.0
-		if minutes > 0 {
-			vs := (targetAlt - in.AltitudeFt) / minutes
-			out.VsToWptFpm = &vs
-		}
+	if in.DistNM <= 0 {
+		return out // on the waypoint
 	}
+	// Never a climb: just before a waypoint the aircraft can be below its altitude
+	vs := math.Min(0, (in.TargetFt-in.AltitudeFt)/(in.DistNM/in.ClosingKt*60.0))
+	out.VsToWptFpm = &vs
 
 	if in.VerticalAccuracyM > VNAV_MAX_VFOM_M {
 		return out
@@ -792,26 +811,17 @@ func vnavSolution(in vnavInputs) vnavResult {
 	if k <= 0 {
 		return out
 	}
-	distToTarget := in.DistNM - offsetNM
-	if distToTarget <= 0 {
-		return out // past the target point
-	}
 	// Section 6.3 item 3: hold the cue off until a minute before top of
 	// descent, because before that the path is far overhead and the indication
 	// would read "fly up" on a descent-only profile.
-	distToTopOfDescent := (in.AltitudeFt - targetAlt) / k
-	secondsToTopOfDescent := (distToTarget - distToTopOfDescent) / in.ClosingKt * 3600.0
+	distToTopOfDescent := (in.AltitudeFt - in.TargetFt) / k
+	secondsToTopOfDescent := (in.DistNM - distToTopOfDescent) / in.ClosingKt * 3600.0
 	if secondsToTopOfDescent > VNAV_ARM_SECONDS {
 		return out
 	}
 
-	profileAlt := targetAlt + distToTarget*k
-	errorFt := in.AltitudeFt - profileAlt
-	minutesToTarget := distToTarget / in.ClosingKt * 60.0
-	if minutesToTarget <= 0 {
-		return out
-	}
-	vsToTarget := (targetAlt - in.AltitudeFt) / minutesToTarget
+	errorFt := in.AltitudeFt - (in.TargetFt + in.DistNM*k)
+	vsToTarget := vs // the path ends on the waypoint: the same rate as field 5
 
 	out.Active = true
 	out.ErrorFt = &errorFt
