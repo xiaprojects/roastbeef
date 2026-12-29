@@ -90,6 +90,8 @@ Notes:
   and `attitudesource_test.go` (the attitude source priority INTERNAL / NETWORK / RB-SERIAL: the
   pure selection, the `$RBATT` parser, the writers, the gate on the sensor loop, the settings;
   `docs/tech-debt/attitude-source-priority.md`),
+  `deadimu_test.go` (an ICM-20948 or MPU-9250 simulated on the I2C bus, which dies and comes
+  back under the real goflying driver and attitude loop),
   `barosource_test.go` (the barometer on the same list: the `$RBAIR` parser, the EFIS
   `press_alt_m` freshness via `airdata_counter_ms`, the manager, the writers that yield;
   §12 of the same doc),
