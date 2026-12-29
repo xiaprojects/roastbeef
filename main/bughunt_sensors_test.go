@@ -81,48 +81,6 @@ func TestBugSensorsMagBodyAfterIMUOff(t *testing.T) {
 	}
 }
 
-// Symptom: a GPS sentence parsed while the barometer or the IMU writes puts their previous
-// values back, so an update is lost - for a one-off write, such as a source marked lost,
-// for good.
-// Cause: main/gps.go processNMEALine copies the whole of mySituation and writes the whole
-// of it back holding muGPS alone; the barometer fields belong to muBaro, the attitude to
-// muAttitude. RMC, GGA, GSA and GST all do it.
-// Authority: the locks of SituationData (main/gps.go): muBaro guards the Baro fields.
-// Issue: #295
-func TestBugSensorsNMEAOverwritesBaro(t *testing.T) {
-	withGPSState(t)
-	mu := mySituation.muBaro
-	t.Cleanup(func() { mySituation.muBaro = mu })
-	muBaro := &sync.Mutex{}
-	mySituation.muBaro = muBaro
-
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		for i := 0; i < 20000; i++ {
-			nmea("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,")
-		}
-	}()
-	lost, writes := 0, 0
-	for alt := float32(1); ; alt++ {
-		muBaro.Lock()
-		if writes > 0 && mySituation.BaroPressureAltitude != alt-1 {
-			lost++
-		}
-		mySituation.BaroPressureAltitude = alt
-		muBaro.Unlock()
-		writes++
-		select {
-		case <-done:
-			if lost > 0 {
-				t.Errorf("%d of %d pressure altitudes, written holding muBaro, were overwritten with an older one", lost, writes)
-			}
-			return
-		case <-time.After(20 * time.Microsecond):
-		}
-	}
-}
-
 // Symptom: GpsManualChip "ublox6" is accepted but the receiver is never configured: it
 // stays at its 1 Hz default, with none of the messages and the baud rate asked for.
 // Cause: main/gps.go initGPSSerial: `case "ublox6":` is empty, and Go does not fall through

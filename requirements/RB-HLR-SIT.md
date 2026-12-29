@@ -114,6 +114,21 @@ or carries a non-numeric value in a numeric field.**
 - **Verification:** test
 - **Derived:** no
 
+### RB-HLR-SIT-210 — A GPS sentence changes only GPS values
+
+**The system shall not change a value of the barometer, the attitude, the airspeed, the
+magnetometer or the air-quality sensor when it takes a position, speed, accuracy or satellite
+sentence of the GPS.**
+
+- **Parent:** RB-SYS-SIT-030
+- **Source:** `main/gps.go` `copyGPSSentenceFields()`; issue #295
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-29 each sentence wrote the whole situation back, with the values the other sensors
+had when the parser started. Normally that cost one sample; a value written only once, such as an
+attitude marked not available, stayed lost.
+
 ## Currency
 
 ### RB-HLR-SIT-070 — A fix is current for 3 s
