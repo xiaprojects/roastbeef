@@ -354,3 +354,51 @@ and its firmware image is not a `BENCH` one.**
 Derived: two readers on one port take each other's bytes (measured 2026-12-28: about 40 % of
 the `$RB` sentences lost), and an RB-11 has the same name, `/dev/serialin`, as a serial GPS. The
 time of a `BENCH` image may be simulated.
+
+## The situation the displays get
+
+`main/situationcopy.go`: `/getSituation` and the `/situation` WebSocket. The groups are the
+attitude, the GPS sentence values, the satellite counts, the GPS turn rate with the sample rate,
+the barometer and the magnetometer. The airspeed and the air quality are not covered: nothing
+protects them yet.
+
+### RB-HLR-SIT-220 — One message, one sample of each group
+
+**The system shall send in each situation message, for each group, values that were written
+together, under the same names and types as they are kept.**
+
+- **Parent:** none
+- **Source:** `main/situationcopy.go` `situationCopy()`; FHA-ATT-2; issue #313
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the pitch of one sample with the roll of the next is an attitude the aircraft never had.
+
+### RB-HLR-SIT-230 — Sending does not hold up a sensor
+
+**The system shall hold no lock of the situation while a message is encoded or sent, shall
+hold no two of them to make it, and shall wait at most 3 ms for each.**
+
+- **Parent:** none
+- **Source:** `main/situationcopy.go` `lockWithin()`, `situationMessage()`; issue #313
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a client that does not read, or a GPS parser that waits for a queue or a serial port,
+would otherwise stop the attitude on every display.
+
+### RB-HLR-SIT-240 — A group that cannot be read becomes not valid
+
+**While a group cannot be read, the system shall send its last values, and shall mark them not
+valid once the attitude or the magnetometer is 1 s old, or the GPS 3 s. The barometer shall keep
+the time of its last measurement.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `main/situationcopy.go` `situationGroups`; issue #313
+- **Verification:** test
+- **Derived:** no
+
+The limits and the marks are those the daemon uses elsewhere (`isAHRSValid()`, `isGPSValid()`,
+`ahrs.Invalid`). The displays do not judge the attitude or the GPS by their times, so old values
+alone would be shown as current: `docs/tech-debt/display-data-age.md`. The barometer they do
+(RB-HLR-ALT-070).

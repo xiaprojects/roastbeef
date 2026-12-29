@@ -32,6 +32,7 @@ Common targets (see `Makefile`):
 | `make dall` / `make ddpkg` | Runs `make all` / `make dpkg` inside Docker (`docker_run.sh`) — use this to produce target-arch artifacts from any host |
 | `make test` | Compiles the standalone diagnostic utilities in `test/` (see Testing) |
 | `make check` | The CI gate: `gofmt` (leaf packages), `go vet` on every package, `go test`, the third-party hash check (`scripts/provenance.sh --verify`) and the requirements trace (`scripts/trace.py --check`). Run it before pushing. |
+| `make check-race` | The situation tests (`main/situationcopy_test.go`) under the race detector. A CI step of its own |
 | `make clean` | Cleans Go output and the C submodule builds |
 
 Notes:

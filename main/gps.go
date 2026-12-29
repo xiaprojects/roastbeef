@@ -65,6 +65,13 @@ type SatelliteInfo struct {
 	InSolution       bool      // True if satellite is used in the position solution (reported by GSA message or PUBX,03)
 }
 
+// SituationData is written by several goroutines, each group of fields under its own lock;
+// situationGroups (situationcopy.go) says which fields belong to which. The airspeed and the
+// air quality have no lock.
+//
+// Two locks at once are taken in this order only, so that no two goroutines wait for each
+// other: muGPS, muGPSPerformance, muAttitude, MagnetometerDataMutex; and muGPS before muBaro
+// and before muSatellite. For the displays, use situationCopy: it holds one at a time.
 type SituationData struct {
 	// From GPS.
 	muGPS                       *sync.Mutex

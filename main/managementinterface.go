@@ -486,11 +486,10 @@ func handleStatusWS(conn *websocket.Conn) {
 func handleSituationWS(conn *websocket.Conn) {
 	timer := time.NewTicker(100 * time.Millisecond)
 	for {
-		situationJSON, _ := json.Marshal(&mySituation)
-		_, err := conn.Write(situationJSON)
-
-		if err != nil {
-			break
+		if situationJSON, err := situationMessage(); err == nil { // main/situationcopy.go
+			if _, err := conn.Write(situationJSON); err != nil {
+				break
+			}
 		}
 		<-timer.C
 
@@ -1841,7 +1840,11 @@ func handleStatusRequest(w http.ResponseWriter, r *http.Request) {
 func handleSituationRequest(w http.ResponseWriter, r *http.Request) {
 	setNoCache(w)
 	setJSONHeaders(w)
-	situationJSON, _ := json.Marshal(&mySituation)
+	situationJSON, err := situationMessage() // main/situationcopy.go
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	fmt.Fprintf(w, "%s\n", situationJSON)
 }
 
