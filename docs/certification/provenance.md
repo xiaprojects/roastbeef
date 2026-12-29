@@ -52,7 +52,7 @@ the target. The `fancontrol` binary adds the `prometheus/client_golang` set; `st
 does not contain it. Roadmap Step 1.2 adds `go mod vendor` so the sources are in the tree;
 the SBOM per build comes from `go version -m stratuxrun`.
 
-Modules with hardware or safety relevance: `xiaprojects/goflying` v1.1.1 (AHRS/IMU drivers,
+Modules with hardware or safety relevance: `xiaprojects/goflying` v1.3.0 (AHRS/IMU drivers,
 fork), `kidoman/embd` (I²C, unmaintained since 2017), `xiaprojects/serial` (GPS/NMEA
 serial), `mattn/go-sqlite3` (flight log), `gorilla/websocket` (HMI transport). Upstream
 `github.com/stratux/stratux` is **no longer a dependency**: six `test/` tools imported its
