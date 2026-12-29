@@ -270,9 +270,10 @@ second time. A calibration made with the old driver does not fit either, because
 has changed. The heading is then wrong and **no alert says so**.
 
 **When updating a unit that uses one of these two magnetometers, set the identity rows and
-calibrate again.** Do the same on a new installation: the shipped image still has the old
-GY-91 rows and an example calibration. `POST /setSettings` takes the rows and realigns the
-compass at once, without a new cage:
+calibrate again.** A new installation from an image with goflying v1.3.0 or later has the identity
+rows and no calibration (#253): the page shows no magnetic heading until you calibrate. Older images
+have the old GY-91 rows and an example calibration. `POST /setSettings` takes the rows and
+realigns the compass at once, without a new cage:
 
 ```sh
 curl -X POST http://192.168.10.1/setSettings \

@@ -1,7 +1,8 @@
 # Magnetometer setup: calibration, axis discovery, settings
 
 Plan of 2026-12-25, issue #254. Step 1 is built with this document, step 2 with #256, step 3
-with #258, step 6 with #261. Step 4 is dropped. Step 5, the manuals, is in the repository of the manuals.
+with #258, step 6 with #261. Step 4 is built for the
+image only (#253). Step 5, the manuals, is in the repository of the manuals.
 
 ## 1. Why
 
@@ -29,7 +30,7 @@ Until now both could be wrong without a sign to the pilot:
 | **1** | The calibration as a state of the daemon; no heading without one; the red X (built, #254) | – |
 | **2** | Axis discovery from four headings, in the daemon (built, #256) | 1 |
 | **3** | The discovery page, and a Magnetometer panel in Settings > AHRS (built, #258) | 2 |
-| 4 | Dropped by the owner, 2026-12-25: the builders are informed. Was: shipped defaults: identity mapping and no calibration in `stratux.json` | 1; ship with the new goflying drivers (goflying#13) or before |
+| 4 | Shipped defaults: identity mapping and no calibration in the image's `stratux.json` (built, #253). No change to the settings of existing units | 1; ships with the new goflying drivers (goflying#13) |
 | 5 | Manuals (`rb-manuals`) and [sensors.md](../hardware/sensors.md) | 1 to 4 |
 | **6** | A calibration fitted to the readings in place of min/max (built, #261) | 1 |
 
@@ -151,17 +152,20 @@ counts as proven before that.**
 
 Not done: the bench, with the round panel and the knob in an aircraft being turned.
 
-## 6. Step 4: shipped defaults (dropped)
+## 6. Step 4: shipped defaults (image only)
 
-**Owner decision, 2026-12-25: not done. The builders have been informed.** What follows is the record.
+**Owner decision, 2026-12-29: done for the image.** It replaces the decision of 2026-12-25 not to do it, for the image
+only, because RB-01 now uses the new goflying drivers (v1.3.0, #312).
 
-`image_build_rb/root/home/pi/stratux.json` carries the old GY-91 mapping and the calibration of one unit. Every new
-installation starts with a valid-looking, wrong compass. After step 1 the right default is simple:
-identity mapping, no calibration. The unit then shows the red X until it is calibrated.
+`image_build_rb/root/home/pi/stratux.json` carried the old GY-91 mapping and the calibration of one unit, so every new
+installation started with a valid-looking, wrong compass. It now has the identity mapping, no `MagCalibration` and no
+`MagSensorQuaternion`, which the daemon derives from the cage and the mapping. The unit shows the red X
+until it is calibrated. Identity is right for the GY-91 and the ICM-20948; any other magnetometer needs its own rows
+or the axis discovery first. Test: `TestImageSettingsHaveNoCompassCalibration`.
 
 **Existing units with an MPU-9250 or ICM-20948** need a new calibration with the new goflying drivers:
 their stored one is on another scale, and step 1 accepts it because it is finished. **Owner decision,
-2026-12-25:** no code for this. The owner has alerted the community, so the chip and the driver scale
+2026-12-25, still valid:** no code for this. The owner has alerted the community, so the chip and the driver scale
 are not stored with the calibration.
 
 ## 7. Step 6: a calibration from the readings

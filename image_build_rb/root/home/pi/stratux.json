@@ -401,45 +401,20 @@
       "EpochFinish": 0
     }
   ],
-  "MagCalibration": {
-    "MagMaxX": 6224.945684595417,
-    "MagMaxY": 11440.738977071067,
-    "MagMaxZ": 8928.066568077891,
-    "MagMinX": -5412.48790975771,
-    "MagMinY": 1909.26515573958,
-    "MagMinZ": -1910.1383666259392,
-    "X": 663.4674738366897,
-    "Y": 8772.82725055742,
-    "Z": 8522.649864901847,
-    "Heading": 0,
-    "Offset": 11,
-    "Calibrating": false
-  },
-  "MagCalibrated": {
-    "Time": "2026-10-02T14:01:14.508773336Z",
-    "TimeFromGPS": true,
-    "Temperature": 59.5035294117647
-  },
   "MagAxisMappingX": [
-    0,
     1,
+    0,
     0
   ],
   "MagAxisMappingY": [
-    1,
     0,
+    1,
     0
   ],
   "MagAxisMappingZ": [
     0,
     0,
-    -1
-  ],
-  "MagSensorQuaternion": [
-    0.036692890225989976,
-    -0.70131678468307,
-    0.7061541133540602,
-    0.09030375142708631
+    1
   ],
   "RegionSelected": 2
 }
