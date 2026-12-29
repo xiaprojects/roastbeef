@@ -358,7 +358,8 @@ func sendTrafficUpdates() {
 		isOwnshipTi, shouldIgnore := isOwnshipTrafficInfo(ti)
 
 		// As bearingless targets, we show the closest estimated traffic that is between +-2000ft
-		if !shouldIgnore && !ti.Position_valid && ti.DistanceEstimated > 0 &&
+		// and still heard: until 2026-12-29 one that was lost stayed up to 60 s and hid the others (#273).
+		if isCurrent && !shouldIgnore && !ti.Position_valid && ti.DistanceEstimated > 0 &&
 			(bestEstimate.DistanceEstimated == 0 || ti.DistanceEstimated < bestEstimate.DistanceEstimated) {
 			if ti.Alt != 0 && math.Abs(float64(ti.Alt) - float64(currAlt)) < 2000 {
 				bestEstimate = ti

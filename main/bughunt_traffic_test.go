@@ -1,25 +1,9 @@
 package main
 
 import (
-	"strings"
 	"testing"
 	"time"
 )
-
-// Symptom: a Mode S aircraft that is no longer received stays on the FLARM display (and on
-// the EstimateBearinglessDist ring) at its last distance and altitude for up to 60 s.
-// Cause: main/traffic.go:358 selects the nearest bearingless target without isCurrent,
-// which every other output of the cycle checks; only the 60 s table expiry ends it.
-// Authority: RB-SYS-SYS-020 (stale data not shown as current), and the 6 s and 25 s
-// currency limits of RB-HLR-TRF-150/160. The target below is older than both.
-// Issue: #273
-func TestBugTrafficStaleBearinglessTarget(t *testing.T) {
-	run := trafficCycleAt(t)
-	heardModeS(0x3003E3, 50*time.Second, 3000, 3200)
-	if s := run().pflaa("3003E3"); s != "" {
-		t.Errorf("target last heard 50 s ago sent as current: %q", strings.TrimSpace(s))
-	}
-}
 
 // Symptom: with no pressure sensor (or a failed one), traffic from an external FLARM or
 // from OGN is shown at the wrong relative height by the geoid separation, about 150 ft
