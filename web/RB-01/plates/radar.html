@@ -37,8 +37,8 @@
 			</div>
 		</div>
 
-		<div class="textOutside radar-range" ng-class="{'keypadEdit': !isSidebar && Radar.knobShown && Radar.knob == 'range'}">{{DisplayRadius}} nm</div>
-		<div class="textOutsideRight radar-altband" ng-class="{'keypadEdit': !isSidebar && Radar.knobShown && Radar.knob == 'alt'}">&plusmn;{{AltDiffThreshold}}00ft</div>
+		<div class="textOutside radar-range" ng-class="{'keypadEdit': !isSidebar && Radar.knobShown && Radar.knob == 'range'}">{{DisplayRadius === null ? '---' : DisplayRadius}} nm</div>
+		<div class="textOutsideRight radar-altband" ng-class="{'keypadEdit': !isSidebar && Radar.knobShown && Radar.knob == 'alt'}">&plusmn;{{AltDiffThreshold === null ? '---' : AltDiffThreshold + '00'}}ft</div>
 		<div class="textSmall radar-fl">FL{{Radar.fl}}</div>
 		<svg class="centerplane radar-ownship" viewBox="0.9 6.5 62.2 51.1" preserveAspectRatio="none">
 			<path ng-attr-d="{{planePath}}"></path>
