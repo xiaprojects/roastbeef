@@ -192,6 +192,8 @@ func parseAprsMessage(data string, fakeCurrentTime bool) {
 		if err != nil {
 			return
 		}
+		// The hemisphere applies to the whole sum: degrees, minutes and the third decimal.
+		lat += lat_m/60 + lat_m3d/60000
 		if strings.Contains(res[5], "S") {
 			lat = -lat
 		}
@@ -207,6 +209,7 @@ func parseAprsMessage(data string, fakeCurrentTime bool) {
 		if err != nil {
 			return
 		}
+		lon += lon_m/60 + lon_m3d/60000
 		if strings.Contains(res[6], "W") {
 			lon = -lon
 		}
@@ -238,8 +241,8 @@ func parseAprsMessage(data string, fakeCurrentTime bool) {
 			Addr:      res[2],
 			Addr_type: int32(addr_type),
 			Acft_type: fmt.Sprintf("%d", acft_type),
-			Lat_deg:   float32(lat + lat_m/60 + lat_m3d/60000),
-			Lon_deg:   float32(lon + lon_m/60 + lon_m3d/60000),
+			Lat_deg:   float32(lat),
+			Lon_deg:   float32(lon),
 			Alt_msl_m: float32(alt * 0.3048),
 			Track_deg: track,
 			Speed_mps: speed * 0.514444}

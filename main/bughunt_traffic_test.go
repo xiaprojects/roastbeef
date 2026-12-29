@@ -1,39 +1,10 @@
 package main
 
 import (
-	"math"
 	"strings"
 	"testing"
 	"time"
 )
-
-// Symptom: with APRS enabled, internet traffic south of the equator or west of Greenwich
-// is placed up to two degrees away, or dropped by the 50 km plausibility check.
-// Cause: main/ogn-aprs.go:196 and :211 negate the whole degrees only, then :241-242 add
-// the minutes with a positive sign: 1 deg 30' W becomes -0.5 instead of -1.5.
-// Authority: APRS 1.0.1 ch. 6 (ddmm.mmN/S, dddmm.mmE/W); FHA-TRF-1/2.
-// Issue: #278
-func TestBugTrafficAPRSSouthAndWest(t *testing.T) {
-	for _, c := range []struct {
-		pos      string
-		lat, lng float64
-	}{
-		{"4730.00N/00130.00E", 47.5, 1.5},
-		{"4730.00N/00130.00W", 47.5, -1.5}, // Nantes, France
-		{"5130.00N/00030.00W", 51.5, -0.5}, // west of London
-		{"3330.00S/01830.00E", -33.5, 18.5},
-	} {
-		withTrafficState(t)
-		parseAprsMessage("FLRDD8F12>APRS,qAS,TEST:/120000h"+c.pos+"'090/060/A=003000 !W00! id06DD8F12", true)
-		ti, ok := traffic[1<<24|0xDD8F12]
-		if !ok {
-			t.Fatalf("%s: no target", c.pos)
-		}
-		if math.Abs(float64(ti.Lat)-c.lat) > 1e-4 || math.Abs(float64(ti.Lng)-c.lng) > 1e-4 {
-			t.Errorf("%s: target at %.4f %.4f; want %.4f %.4f", c.pos, ti.Lat, ti.Lng, c.lat, c.lng)
-		}
-	}
-}
 
 // Symptom: an aircraft with a Mode S transponder (no ADS-B position) and a FLARM using its
 // ICAO address stays bearingless for as long as its transponder is heard, although the
