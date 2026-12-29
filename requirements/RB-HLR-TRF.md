@@ -567,3 +567,16 @@ is not current within 1 s of the traffic stream stopping.**
 The daemon side of staleness is covered (RB-HLR-TRF-150/160/180); the HMI side is not. The
 `test/display/` harness can drive it — a plate's reaction to a socket going silent — but no
 such test exists. Same gap as FHA-ATT-3 on the attitude display.
+
+### RB-HLR-TRF-350 — Traffic that is not heard fades on the map
+
+**The RB-01 map shall draw a target, AIS vessels excepted, with an opacity that decreases with the
+time since it was last heard, from full strength to zero at 59 s, and shall remove it then.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `web/RB-01/plates/js/map.js` `updateOpacity()`; issue #270
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-29 the opacity ended at 15 s and then went negative, which a canvas ignores: the
+oldest targets were drawn as the freshest. The map of the main web UI (`web/plates/`) still does.
