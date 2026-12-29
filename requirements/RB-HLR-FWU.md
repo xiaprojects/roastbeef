@@ -2,10 +2,10 @@
 
 Function: install firmware from RB-Cloud on an RB device (RB-11) connected by USB.
 
-Requirement of all repositories: RBP-009 in [rb-platform](https://github.com/xiaprojects/rb-platform). `RBP-009-22` is
+Requirement of all repositories: RBP-010 in [rb-platform](https://github.com/xiaprojects/rb-platform). `RBP-010-22` is
 `RB-HLR-FWU-220` here. Plan: [`../docs/tech-debt/usb-firmware-update.md`](../docs/tech-debt/usb-firmware-update.md).
 
-First step, built 2026-12-28: everything by hand, at the user's risk (owner). The other RBP-009 requirements are not built.
+First step, built 2026-12-28: everything by hand, at the user's risk (owner). The other RBP-010 requirements are not built.
 
 ### RB-HLR-FWU-100 — The chosen package goes to the chosen device
 
@@ -18,7 +18,7 @@ not in the list of RB-Cloud, does not match its MD5 or does not contain exactly 
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-009-10, -28, -40). Whether the image is right for the device is not checked.
+Derived (RBP-010-10, -28, -40). Whether the image is right for the device is not checked.
 
 ### RB-HLR-FWU-180 — The user confirms the device and the package
 
@@ -30,7 +30,7 @@ the software is not checked to be right for the device.**
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-009-16, -18). The USB serial number is not shown yet.
+Derived (RBP-010-16, -18). The USB serial number is not shown yet.
 
 ### RB-HLR-FWU-220 — The port is left alone during an install
 
@@ -41,7 +41,7 @@ Derived (RBP-009-16, -18). The USB serial number is not shown yet.
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-009-22). The FLARM and radio readers do not ask yet: their ports are other devices.
+Derived (RBP-010-22). The FLARM and radio readers do not ask yet: their ports are other devices.
 
 ### RB-HLR-FWU-240 — A port in use is not written
 
@@ -53,7 +53,7 @@ stopped using it.**
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-009-24, which says 5 s: a reader of RB-01 can take 3.5 s to end).
+Derived (RBP-010-24, which says 5 s: a reader of RB-01 can take 3.5 s to end).
 
 ### RB-HLR-FWU-380 — The port is given back
 
@@ -64,4 +64,4 @@ Derived (RBP-009-24, which says 5 s: a reader of RB-01 can take 3.5 s to end).
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-009-38).
+Derived (RBP-010-38).

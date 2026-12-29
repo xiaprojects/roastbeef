@@ -6,7 +6,7 @@ the user picks an RB-11 package of RB-Cloud and a device on the OTA page, and RB
 
 - **Next: the simulated update of an RB-11** with a package from RB-Cloud, [§12](#12-simulated-update-of-an-rb-11-from-rb-cloud) (2026-12-28).
 
-- **The requirement** is RBP-009 in [rb-platform](https://github.com/xiaprojects/rb-platform). If this page and RBP-009 disagree, RBP-009 wins.
+- **The requirement** is RBP-010 in [rb-platform](https://github.com/xiaprojects/rb-platform). If this page and RBP-010 disagree, RBP-010 wins.
 - **You want to build it?** Start at [§11](#11-for-builders).
 
 RB-01 updates the firmware of an ESP32 device connected to it by USB: the RB-02 family
@@ -295,7 +295,7 @@ run the command of §4.4. They can change the design:
 
 ## 10. Roadmap
 
-None of this is part of RBP-009: each item needs its own requirement. Suggested order: **E, C0, A, C1, B, C2, D.** E, C0, A and C1 reuse everything above.
+None of this is part of RBP-010: each item needs its own requirement. Suggested order: **E, C0, A, C1, B, C2, D.** E, C0, A and C1 reuse everything above.
 B needs new firmware in both families. D needs B and C to be safe.
 
 ### A. Download the package with the RB-01 cloud update
@@ -385,9 +385,9 @@ later approves each pull request by hand. An agent does neither.
 ### Steps
 
 Steps 2, 3 and 4 have one issue in `roastbeef` and one pull request each, in this order. Each is safe to merge alone. Steps 1 and 5
-are reports on the RBP-009 issue in `rb-platform`.
+are reports on the RBP-010 issue in `rb-platform`.
 
-| Step | Repository | Content | Requirements (RBP-009) | Needs |
+| Step | Repository | Content | Requirements (RBP-010) | Needs |
 |---|---|---|---|---|
 | 1 | none | The bench measurements of §8. No code | none | an RB-02 and an RB-11 |
 | 2 | `roastbeef` | The hold: `main/serialhold.go`, and `openSerialPort()` in the five openers (§4.3). No screen and no new address | -22, -24, -26, -50 | nothing |
@@ -430,7 +430,7 @@ Write "bench: not done" if you have none. Somebody else will do it.
 ### Where the tests and requirements go
 
 - `roastbeef` has its own requirements. Add `requirements/RB-HLR-FWU.md` in its format, and name the RBP one in the **Source** field. The
-  numbers are reserved: `RBP-009-22` becomes `RB-HLR-FWU-220`, and so on.
+  numbers are reserved: `RBP-010-22` becomes `RB-HLR-FWU-220`, and so on.
 - Tests carry `// Covers: RB-HLR-FWU-220`, never the RBP number. Go tests in `main/serialhold_test.go` and
   `main/firmware_test.go`, the page in `test/display/test_firmware_update.py`.
 - A new requirement with no test fails `make check`. Add each requirement in the step that builds it, with its test in the same commit
