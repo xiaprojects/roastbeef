@@ -383,8 +383,9 @@ instance of the stale-data rule.
 
 ### RB-HLR-TRF-230 — Bearingless target presentation
 
-**The system shall select, from the targets that report no position, the one within 2000 ft
-of own altitude with the smallest estimated distance under 15 km, shall transmit it as a
+**The system shall select, from the targets that report no position and whose last altitude
+is less than 6 s old, the one within 2000 ft of own altitude with the smallest estimated
+distance under 15 km, shall transmit it as a
 FLARM PFLAA sentence with distance and no bearing, and shall additionally transmit it as
 eight GDL90 targets on a circle of that radius when `EstimateBearinglessDist` is enabled.**
 
@@ -392,6 +393,11 @@ eight GDL90 targets on a circle of that radius when `EstimateBearinglessDist` is
 - **Source:** `main/traffic.go` `trafficCycle()`, `sendBearinglessTraffic()`
 - **Verification:** test
 - **Derived:** no
+
+The 6 s are the limit of RB-HLR-TRF-150. Measured on 21.8 h of recorded flight: 93 % of the
+altitude replies of such targets follow the previous one in less than 6 s, and a target is
+dropped and comes back 3.4 times an hour. Before the limit, 44 % of the time a target was sent
+its altitude was 6 s old or more (#273).
 
 The eight-point circle exists for EFBs that cannot draw a range ring. Presenting one target
 as eight is a deliberate distortion of the traffic picture and is why it is behind a

@@ -1009,6 +1009,26 @@ func TestTrafficCycleOwnshipIsNotTraffic(t *testing.T) {
 	}
 }
 
+// A bearingless target is sent while its last altitude reply is under 6 s old. One that is no
+// longer heard is not, on FLARM or on the GDL90 circle, and does not hide a farther one that is.
+// Covers: RB-HLR-TRF-230
+func TestTrafficCycleDropsLostBearinglessTarget(t *testing.T) {
+	run := trafficCycleAt(t)
+	globalSettings.EstimateBearinglessDist = true
+	heardModeS(0x3003E3, 5900*time.Millisecond, 3000, 3200)
+	if c := run(); c.pflaa("3003E3") == "" || len(c.gdl90) != 8 {
+		t.Errorf("heard 5.9 s ago: FLARM %q, %d GDL90 targets; want it sent, on a circle of 8", c.flarm, len(c.gdl90))
+	}
+	heardModeS(0x3003E3, 6*time.Second, 3000, 3200)
+	if c := run(); c.pflaa("3003E3") != "" || len(c.gdl90) != 0 {
+		t.Errorf("heard 6 s ago: FLARM %q, %d GDL90 targets; want none", c.flarm, len(c.gdl90))
+	}
+	heardModeS(0x4B1A2C, time.Second, 8000, 3200)
+	if c := run(); c.pflaa("3003E3") != "" || c.pflaa("4B1A2C") == "" || len(c.gdl90) != 8 {
+		t.Errorf("a lost target at 3 km and a live one at 8 km: FLARM %q, %d GDL90 targets; want the live one", c.flarm, len(c.gdl90))
+	}
+}
+
 // Bearingless traffic: of the position-less Mode S targets within 2000 ft, the nearest
 // by estimated distance (if under 15 km) is sent as a FLARM PFLAA with the distance
 // and no bearing, and - with EstimateBearinglessDist - as eight GDL90 targets "MODE S"
