@@ -260,15 +260,62 @@ func TestPFLAUReportsTheMostThreateningTarget(t *testing.T) {
 	for _, c := range []struct{ track, bearing, want float32 }{{10, 350, -20}, {350, 10, 20}, {0, 175, 175}, {0, 185, -175}, {185, 0, 175}, {270, 60, 150}} {
 		mySituation.GPSTrueCourse = c.track
 		lat, lng := calcLocationForBearingDistance(43, 12, float64(c.bearing), 0.3)
-		f := nmeaFields(t, makeFlarmPFLAUString(TrafficInfo{Lat: float32(lat), Lng: float32(lng), Alt: 3000}))
+		f := nmeaFields(t, makeFlarmPFLAUString(&TrafficInfo{Lat: float32(lat), Lng: float32(lng), Alt: 3000}))
 		if got := atoi(t, f[6]); math.Abs(float64(got)-float64(c.want)) > 1 {
 			t.Errorf("own track %.0f, target at %.0f: relative bearing %d; want %.0f", c.track, c.bearing, got, c.want)
 		}
 	}
 
 	globalStatus.GPS_connected = false
-	if f := nmeaFields(t, makeFlarmPFLAUString(TrafficInfo{})); f[3] != "0" {
+	if f := nmeaFields(t, makeFlarmPFLAUString(nil)); f[3] != "0" {
 		t.Errorf("no GPS: GPS status %s; want 0", f[3])
+	}
+}
+
+// No alarm without a threat to name, whatever the own position and altitude: until 2026-12-29
+// an empty target was measured against an own position of 0N 0E, before the first fix, and
+// FLARM displays got a level 3 alarm for aircraft 000000 once a second (#279). And none
+// without a fix, in PFLAU or PFLAA, though a target is near the last known position.
+// Covers: RB-HLR-TRF-320
+func TestNoFlarmAlarmWithoutTrafficOrFix(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		lat, lng float32
+		fix      bool
+		threat   bool
+		want     string // PFLAU after the number of targets
+	}{
+		{"no fix, no traffic", 0, 0, false, false, "1,0,1,0,,0,,,"},
+		{"fix, no traffic", 43, 12, true, false, "1,2,1,0,,0,,,"},
+		{"fix at 0N 0E, no traffic", 0, 0, true, false, "1,2,1,0,,0,,,"},
+		{"fix lost, a target near the last position", 43, 12, false, true, "1,0,1,0,,0,,,"},
+	} {
+		for _, alt := range []float32{0, 100, 700, 5000} { // under 500 ft it was level 3, under 1000 ft level 2
+			run := trafficCycleAt(t)
+			ownshipAt(c.lat, c.lng, alt)
+			globalStatus.GPS_connected = c.fix
+			if c.threat {
+				heard(0x4B1A2C, 0, 0.3, int32(alt)+100)
+			}
+			pflau, pflaa := 0, 0
+			for _, s := range run().flarm {
+				switch f := nmeaFields(t, s); f[0] {
+				case "PFLAU":
+					pflau++
+					if got := strings.Join(f[2:], ","); got != c.want {
+						t.Errorf("%s, %.0f ft: PFLAU %q; want ...%s", c.name, alt, strings.TrimSpace(s), c.want)
+					}
+				case "PFLAA":
+					pflaa++
+					if f[1] != "0" {
+						t.Errorf("%s, %.0f ft: PFLAA %q; want alarm level 0", c.name, alt, strings.TrimSpace(s))
+					}
+				}
+			}
+			if pflau != 1 || (pflaa == 1) != c.threat {
+				t.Errorf("%s, %.0f ft: %d PFLAU, %d PFLAA", c.name, alt, pflau, pflaa)
+			}
+		}
 	}
 }
 

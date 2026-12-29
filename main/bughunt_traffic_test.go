@@ -61,26 +61,6 @@ func TestBugTrafficFlarmPositionLostToModeS(t *testing.T) {
 	}
 }
 
-// Symptom: until the first GPS fix, on a unit with no stored last position and a pressure
-// altitude under 500 ft, every second a PFLAU reports a level 3 collision alarm at 0 m
-// from aircraft 000000, with no traffic at all.
-// Cause: main/flarm-nmea.go:55: the empty "no alarm" target (0N 0E, 0 ft) that
-// sendTrafficUpdates passes (traffic.go:442) is measured against ownship, also 0N 0E.
-// Authority: FLARM data port ICD, AlarmLevel 0 = no alarm; TestPFLAUReportsTheMost-
-// ThreateningTarget states the no-alarm form; FHA-TRF-2 (ghost target).
-// Issue: #279
-func TestBugTrafficPFLAUAlarmWithoutTraffic(t *testing.T) {
-	withTrafficState(t)
-	run := captureTrafficOutputs(t)
-	mySituation.BaroPressureAltitude = 100
-	mySituation.BaroLastMeasurementTime = stratuxClock.Time
-	for _, s := range run().flarm {
-		if f := nmeaFields(t, s); f[0] == "PFLAU" && f[5] != "0" {
-			t.Errorf("no traffic, no GPS: sent %q; want alarm level 0", strings.TrimSpace(s))
-		}
-	}
-}
-
 // Symptom: a Mode S aircraft that is no longer received stays on the FLARM display (and on
 // the EstimateBearinglessDist ring) at its last distance and altitude for up to 60 s.
 // Cause: main/traffic.go:358 selects the nearest bearingless target without isCurrent,
