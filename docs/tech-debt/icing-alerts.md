@@ -26,7 +26,7 @@ alerts (owner, 2026-11-25). Not yet checked against recorded flights or flown.
 | --- | --- | --- |
 | Cabin RH | `mySituation.BaroHumidity` (AHT20/21, or BME680) | **Dew point.** Cabin air is warmed, so its RH is lower than outside, but the amount of water in it is about the same if fresh air comes in through vents, so the dew point carries over to the outside air. |
 | Cabin temperature | `mySituation.BaroTemperature`, the baro on the same breakout | The temperature the RH refers to. |
-| OAT | EMS `outsidetemperature` ($RBEMS, MAX31856 on I-RVDX) | **Required** for every outside value. |
+| OAT | EMS `outsidetemperature` ($RBEMS, MAX31856 on the test aircraft) | **Required** for every outside value. |
 | GPS altitude vs pressure altitude | | **Not used.** The difference mostly reflects QNH and the temperature of the whole air column. |
 
 Limits:

@@ -58,7 +58,7 @@ WARMUP = 30.0   # input replayed before the checked window: longer than the 25 s
 # The aircraft's settings that change what the traffic outputs contain
 # (test-data/20261017/stratux.conf). Everything else stays at the daemon's defaults.
 SETTINGS = {
-    "OwnshipModeS": "300A61,D885A8",
+    "OwnshipModeS": "123456,D885A8",
     "RadarLimits": 50000,
     "RadarRange": 40,
     "EstimateBearinglessDist": False,

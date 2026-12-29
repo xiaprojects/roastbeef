@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Integration test: a recorded flight's receiver input through the real stratuxrun.
 
-The fixture is two minutes of I-RVDX's 2026-09-13 flight over central Italy
+The fixture is two minutes of the test aircraft's 2026-09-13 flight over central Italy
 (log clock 1740-1860 s, the ITY437 overflight at 29 000 ft): every line dump1090
 sent the daemon on the aircraft, and the GPS fixes, as a trace that a stratuxrun
 built from this checkout replays through its normal input paths. The recording

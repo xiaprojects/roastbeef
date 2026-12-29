@@ -359,7 +359,7 @@ and from the crossing rule, which needs a strict `prev_h > c`.
 | Dropout 25 → (gap) → 12 ft | nothing for 20, then "ten" |
 | Bank 45° on base at 300 ft | invalid, nothing, no fail alert |
 | Taxi with a noisy sensor | nothing (ground speed gate) |
-| Aerobatics at 1500 ft (recorded I-RVDX profile) | nothing |
+| Aerobatics at 1500 ft (recorded test aircraft profile) | nothing |
 
 ### Step 6: alert pusher (`alerts.py`, the daemon's only new I/O)
 
@@ -396,7 +396,7 @@ shows within about 30 s.
 | **Circuit geometry** | Aircraft in the runway frame (`x` along the runway, `y` across) with its track relative to the runway heading: parallel at 0.4–1.5 NM (downwind), perpendicular beyond the threshold (base), lined up with `\|y\| < 0.15 NM` (final) | **Strongest**: nobody flies a circuit by accident |
 | Pilot | A field tapped on the plate, or the autopilot target when it is a field | Override: locks at once |
 
-The weights are tuned on the recorded I-RVDX flights (section 11), not guessed.
+The weights are tuned on the recorded test aircraft flights (section 11), not guessed.
 
 - **Lock:** the best field above a threshold for 15 s, or at once on final (lined up, under
   2 NM, `H` < 700 ft).
@@ -600,7 +600,7 @@ Each is a separate, small change with its own requirement and test.
 | Unit | `tests/test_callouts.py`, `test_sources.py`, `test_alerts.py` (mapping by `Id`, `Tts: ""` always present in recorded mode), `node` tests of `patternestimator.js` | All profiles of step 5a |
 | Integration (no RB-01) | `tools/mock_bridge.py --hmi ../roastbeef` plus a mock `/alert` that records calls; `sim` source | The calls arrive in order; the plate shows HEIGHT and SETUP |
 | Daemon (dev box) | `stratuxrun` with a replayed recorded flight (daemon-local-run skill), addon on `gps_field` | Per landing: the calls heard, in order, and **0 callouts** in cruise, aerobatics and taxi across all flights in `~/Desktop/win10/` |
-| Pattern estimator | Replay of the I-RVDX flights with landings (PG26, LIPV, Delfina) | Correct field ≥ 90 % of the last 3 min before each landing, locked by 1 NM final, correct runway end, no field flapping. Diversions found in the logs are checked by hand |
+| Pattern estimator | Replay of the test aircraft flights with landings (PG26, LIPV, Delfina) | Correct field ≥ 90 % of the last 3 min before each landing, locked by 1 NM final, correct runway end, no field flapping. Diversions found in the logs are checked by hand |
 | Bench | bench-rb01: latency POST → sound (target < 250 ms), Pi `aplay` and Chromium, Italian browser plays `_IT` | Step 1 numbers recorded in this doc |
 | Flight | Owner, with `gps_field` first, then the builder with the radar | The calls heard where expected. The flight log's `bridgefloat` `raltft` against the GPS height above the field |
 

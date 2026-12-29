@@ -73,8 +73,8 @@
     "unit": "KMH"
    },
    "engineTime": 0,
-   "name": "I-RVDX",
-   "pilot": "Stefano",
+   "name": "X-ABCD",
+   "pilot": "PILOT",
    "propellerTime": 0,
    "units": {
     "altimeter": "feet",
@@ -2346,7 +2346,7 @@
    "OGNReg": "",
    "OGNTxPower": 0,
    "OGN_Enabled": false,
-   "OwnshipModeS": "300A61,D885A8",
+   "OwnshipModeS": "123456,D885A8",
    "PPM": 0,
    "PWMDutyMin": 0,
    "PersistentLogging": false,

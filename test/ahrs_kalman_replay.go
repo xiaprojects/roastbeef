@@ -21,7 +21,7 @@
 	                        record: SensorQuaternion, MagSensorQuaternion, C,
 	                        D, AccelGain/AccelOffset (applied to the 1 Hz raw
 	                        accel as accelCorrect does) and MagField/MagDip.
-	                        Without it the flag defaults, I-RVDX's before
+	                        Without it the flag defaults, the test aircraft's before
 	                        2026-10-23, and no accel correction.
 	  -sensorq w,x,y,z      SensorQuaternion, over -settings
 	  -magq w,x,y,z         MagSensorQuaternion, over -settings

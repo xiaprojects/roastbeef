@@ -147,7 +147,7 @@ holds no thresholds and raises no alerts. Every limit is in a rule (decision 2).
   like every alert.
 
 **Rules**, added to `rbvoice-aircraft-rules.json` in `../rbvoice` (decision 2). The numbers
-here are placeholders; I-RVDX's values come from its POH:
+here are placeholders; the test aircraft's values come from its POH:
 
 ```json
 { "name": "BANK",      "algorithm": "max", "probeNames": ["attitude_bank"],
@@ -260,7 +260,7 @@ the pilot a way to set the altitude.
 
 ## Open points
 
-- I-RVDX's VNO, VNE and low-speed values, and the bank bands if not 45°/60°.
+- the test aircraft's VNO, VNE and low-speed values, and the bank bands if not 45°/60°.
 - The licence of each Piper voice model (`en_GB-alan-medium`, `it_IT-paola-medium`).
 - `ALTSEL` bands: 200 ft deviation with 50 ft hysteresis is from `spoken-callouts.md`; confirm
   them in flight.

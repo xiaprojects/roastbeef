@@ -150,7 +150,7 @@ exactly as it is. Change only the write:
   comparison: roll agrees, pitch differs by RB's own −4.4° error), so no sign change.
 - `AHRSGyroHeading = heading_deg` when the key is present and in 0…360, otherwise
   `ahrs.Invalid`. The owner accepts the EFIS heading as the backup heading (2026-12-07):
-  the external device may be connected to an independent compass system. On I-RVDX
+  the external device may be connected to an independent compass system. On the test aircraft
   today it is fed by RB-01's own magnetometer through mag-can-bridge. That is known and
   accepted, and needs no code.
 - `AHRSTurnRate = turn_rate_dps` when present, otherwise `ahrs.Invalid`.
@@ -350,7 +350,7 @@ Leave everything uncommitted. The owner reviews and commits.
   `../rb-esp/docs/tech-debt/rb02-rbatt-yaw-reference.md`.
 - `ahrs_flags` / `ahrs_quality_pct`: the existing CAN technical-debt request.
 - Any HMI page change, including a source label on the attitude plate.
-- A udev rule for a stable RB-02 device name. On I-RVDX, `ttyACM0` and `ttyACM1` are
+- A udev rule for a stable RB-02 device name. On the test aircraft, `ttyACM0` and `ttyACM1` are
   already taken (NMEA out, FLARM in) and ACM numbers follow enumeration order. Propose the
   rule in `docs/hardware/` without installing it.
 - Any change to mag-can-bridge or the RB-02 firmware.
@@ -398,7 +398,7 @@ Deviations from the text above and points for the owner:
 
 ## 12. The barometer on the same list, 2026-12-11
 
-Owner, 2026-12-11, flying I-RVDX with the I2C BMP disconnected and the RB-02 as attitude
+Owner, 2026-12-11, flying the test aircraft with the I2C BMP disconnected and the RB-02 as attitude
 backup: the barometer uses the same priority as the AHRS. Built in `main/barosource.go`,
 requirements RB-HLR-ALT-240 to -270, tests in `main/barosource_test.go`. Not flown.
 

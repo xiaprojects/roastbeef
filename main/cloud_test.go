@@ -198,7 +198,7 @@ func TestCloudConfigSaveRefuses(t *testing.T) {
 		want string
 	}{
 		{"no aircraft", CloudConfigUpdate{Authorization: "DEMO"}, "aircraft name is required"},
-		{"bad aircraft", CloudConfigUpdate{DeviceID: "I RVDX", Authorization: "DEMO"}, "letters, digits"},
+		{"bad aircraft", CloudConfigUpdate{DeviceID: "X ABCD", Authorization: "DEMO"}, "letters, digits"},
 		{"template aircraft", CloudConfigUpdate{DeviceID: "YOUR_DEVICE_ID", Authorization: "DEMO"}, "letters, digits"},
 		{"no token yet", CloudConfigUpdate{DeviceID: "I-TEST"}, "token is required"},
 		{"garbage", CloudConfigUpdate{DeviceID: "I-TEST", Authorization: "hello world"}, "not an RB-Cloud token"},
@@ -206,7 +206,7 @@ func TestCloudConfigSaveRefuses(t *testing.T) {
 		{"website", CloudConfigUpdate{DeviceID: "I-TEST",
 			Authorization: cloudJWT(map[string]interface{}{"aud": []string{"I-TEST"}, "typ": "web"})}, "website login"},
 		{"other aircraft", CloudConfigUpdate{DeviceID: "I-TEST",
-			Authorization: cloudJWT(map[string]interface{}{"aud": []string{"I-RVDX"}})}, "for I-RVDX, not I-TEST"},
+			Authorization: cloudJWT(map[string]interface{}{"aud": []string{"X-ABCD"}})}, "for X-ABCD, not I-TEST"},
 		{"expired", CloudConfigUpdate{DeviceID: "I-TEST",
 			Authorization: cloudJWT(map[string]interface{}{"aud": "I-TEST", "exp": cloudNow.Unix() - 1})}, "expired on 2026-12-02"},
 	}

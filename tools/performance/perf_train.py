@@ -17,7 +17,7 @@
 """perf_train.py: trains web/RB-01/settings/performance.json from recorded flights.
 
     python3 tools/performance/perf_train.py \\
-        --aircraft I-RVDX \\
+        --aircraft X-ABCD \\
         --out web/RB-01/settings/performance.json \\
         test-data/flightlog-20261017161040.0001.sqlite \\
         test-data/flightlog-20261025101548.0171.sqlite \\

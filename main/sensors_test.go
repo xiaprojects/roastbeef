@@ -220,7 +220,7 @@ type flown struct {
 }
 
 // fly runs the Simple AHRS on the IMU a board mounted by f reads along the flight, the
-// IMU at the daemon's 20 Hz and the GPS at I-RVDX's 10 Hz, building each measurement as
+// IMU at the daemon's 20 Hz and the GPS at the test aircraft's 10 Hz, building each measurement as
 // sensorAttitudeSender does: accelCorrect on the accelerometer, W from ground speed
 // and true course, TW the time of the last fix, and WValid isGPSGroundTrackValid - a
 // fix under 3 s old (isGPSValid) and accurate to under 30 m. One row per second.
@@ -385,8 +385,8 @@ func between(s gpsState, t0, t1 float64) func(float64) gpsState {
 	}
 }
 
-// iRVDXMount is I-RVDX's sensor quaternion (stratux.conf): close to a half turn.
-var iRVDXMount = [4]float64{0.0008540788764084712, 0.14747589890389523, -0.005727889129517793, 0.989048695022907}
+// testAircraftMount is the test aircraft's sensor quaternion (stratux.conf): close to a half turn.
+var testAircraftMount = [4]float64{0.0008540788764084712, 0.14747589890389523, -0.005727889129517793, 0.989048695022907}
 
 // levelCage is the sensor quaternion the cage gives a board mounted by f on a level
 // aircraft at rest, its forward axis the chip axis nearest the nose.
@@ -413,12 +413,12 @@ func flyCaged(t *testing.T, f [4]float64, path flight, secs float64) []flown {
 // With the GPS, the attitude follows a coordinated turn: bank and pitch within 1 deg,
 // once the 3 s roll-in has settled, through 45 deg of bank either way; the load
 // factor 1/cos(bank), no slip, and the turn rate g tan(bank) / v. The board is caged
-// level as installed: I-RVDX's mounting, a flat board facing back, and one a few
+// level as installed: the test aircraft's mounting, a flat board facing back, and one a few
 // degrees out of square.
 // Covers: RB-HLR-ATT-140, RB-HLR-ATT-150, RB-HLR-ATT-160, RB-HLR-ATT-170
 func TestAttitudeInCoordinatedTurns(t *testing.T) {
 	withAttitudeSettings(t)
-	for _, f := range [][4]float64{iRVDXMount, axisMount(-1, -2), tilted(axisMount(2, -1), 3, [3]float64{0, 1, 0})} {
+	for _, f := range [][4]float64{testAircraftMount, axisMount(-1, -2), tilted(axisMount(2, -1), 3, [3]float64{0, 1, 0})} {
 		for _, bank := range []float64{30, -30, 45, -45} {
 			worst := 0.0
 			for _, r := range flyCaged(t, f, turn(bank, 20, always), 120) {
@@ -457,7 +457,7 @@ func TestAttitudeThroughAGPSOutage(t *testing.T) {
 	// The attitude error, deg, 1, 5 and 30 s into an outage that starts at 80 s, and
 	// the worst in between.
 	errors := func(path flight) (e [4]float64) {
-		for _, r := range flyCaged(t, iRVDXMount, path, 110) {
+		for _, r := range flyCaged(t, testAircraftMount, path, 110) {
 			err := math.Hypot(r.estRoll-r.roll, r.estPitch-r.pitch)
 			for i, at := range []float64{81, 85, 110} {
 				if r.t == at {
@@ -485,7 +485,7 @@ func TestAttitudeThroughAGPSOutage(t *testing.T) {
 		}
 	}
 	// What the daemon does flag: the turn rate.
-	if r := flyCaged(t, iRVDXMount, turn(30, 20, between(gpsLost, 80, 1e9)), 90); !isAHRSInvalidValue(r[len(r)-1].estRate) {
+	if r := flyCaged(t, testAircraftMount, turn(30, 20, between(gpsLost, 80, 1e9)), 90); !isAHRSInvalidValue(r[len(r)-1].estRate) {
 		t.Errorf("turn rate %.2f with no GPS; want Invalid", r[len(r)-1].estRate)
 	}
 	if report != nil {
@@ -525,7 +525,7 @@ func rampedRate(a, secs, t float64) float64 {
 	return q * (1 + math.Cos(math.Pi*(t-(secs-1)))) / 2
 }
 
-// The aerobatic figures I-RVDX flies, from straight and level north at start s.
+// The aerobatic figures the test aircraft flies, from straight and level north at start s.
 // Each is the attitude and the velocity along the flight path; flyEngine derives
 // the specific force from them, so the load in a figure is the load the motion
 // takes, not what the filter's own model would predict.
@@ -558,7 +558,7 @@ func loop(start float64) flight {
 }
 
 // invertedPass is a half roll to inverted in 3 s, 20 s inverted - the GPS without a
-// fix, as I-RVDX's loses it upside down - and a half roll back, at 120 kt.
+// fix, as the test aircraft's loses it upside down - and a half roll back, at 120 kt.
 func invertedPass(start float64) flight {
 	return func(t float64) (roll, pitch, heading, gs, track, climb float64, g gpsState) {
 		tt := t - start
@@ -622,8 +622,8 @@ func scoreFigure(rows []flown, start, end, wrongDeg float64) (s aeroScore) {
 	return
 }
 
-// The Kalman engine, as kalmanConfig sets it up on I-RVDX's mounting with a
-// magnetometer, holds the vertical through the aerobatic figures I-RVDX flies:
+// The Kalman engine, as kalmanConfig sets it up on the test aircraft's mounting with a
+// magnetometer, holds the vertical through the aerobatic figures the test aircraft flies:
 // within worstDeg of it all the way through, within afterDeg from 5 s after the
 // figure on, never called valid while more than wrongDeg (its MaxAttitudeSigma)
 // off, and called invalid for no more than invalidSecs.
@@ -660,7 +660,7 @@ func TestKalmanAttitudeThroughAerobaticFigures(t *testing.T) {
 		{"20 s inverted, no GPS", invertedPass(start), 26},
 		{"Immelmann with a vertical line", immelmann(start), 17},
 	} {
-		f := iRVDXMount
+		f := testAircraftMount
 		cage := levelCage(t, f)
 		k := ahrs.NewKalmanAHRS()
 		k.SetConfig(kalmanConfig())
@@ -859,7 +859,7 @@ func TestMagOrientationHangsOffTheSensorQuaternion(t *testing.T) {
 	if q := makeMagOrientationQuaternion(); common.QuaternionIsSet(q) {
 		t.Errorf("no sensor quaternion: magnetometer quaternion %v; want unset", q)
 	}
-	globalSettings.SensorQuaternion = iRVDXMount
+	globalSettings.SensorQuaternion = testAircraftMount
 	// Die turned 90 deg on the board: its x along the chip's -y, its y along the chip's x.
 	globalSettings.MagAxisMappingX = [3]float64{0, 1, 0}
 	globalSettings.MagAxisMappingY = [3]float64{-1, 0, 0}
@@ -868,14 +868,14 @@ func TestMagOrientationHangsOffTheSensorQuaternion(t *testing.T) {
 	v := [3]float64{12, -34, 56}
 	chip := [3]float64{v[1], -v[0], v[2]} // the rows applied to v
 	gx, gy, gz := common.QuaternionRotateVector(q, v[0], v[1], v[2])
-	wx, wy, wz := common.QuaternionRotateVector(iRVDXMount, chip[0], chip[1], chip[2])
+	wx, wy, wz := common.QuaternionRotateVector(testAircraftMount, chip[0], chip[1], chip[2])
 	if math.Abs(gx-wx)+math.Abs(gy-wy)+math.Abs(gz-wz) > 1e-9 {
 		t.Errorf("field %v reaches the aircraft as %.3f %.3f %.3f; want %.3f %.3f %.3f", v, gx, gy, gz, wx, wy, wz)
 	}
 	globalSettings.MagAxisMappingX = [3]float64{-1, 0, 0}
 	globalSettings.MagAxisMappingY = [3]float64{0, 1, 0}
-	if q := makeMagOrientationQuaternion(); math.Abs(math.Abs(q[0]*iRVDXMount[0]+q[1]*iRVDXMount[1]+q[2]*iRVDXMount[2]+q[3]*iRVDXMount[3])-1) > 1e-9 {
-		t.Errorf("reflected rows: magnetometer quaternion %v; want the sensor quaternion %v", q, iRVDXMount)
+	if q := makeMagOrientationQuaternion(); math.Abs(math.Abs(q[0]*testAircraftMount[0]+q[1]*testAircraftMount[1]+q[2]*testAircraftMount[2]+q[3]*testAircraftMount[3])-1) > 1e-9 {
+		t.Errorf("reflected rows: magnetometer quaternion %v; want the sensor quaternion %v", q, testAircraftMount)
 	}
 }
 
@@ -893,7 +893,7 @@ func TestKalmanMagnetometerIsInTheChipFrame(t *testing.T) {
 	if _, _, _, ok := kalmanMagnetometer(30, 20, 10, 47); ok {
 		t.Error("before the cage: a sample was handed over")
 	}
-	globalSettings.SensorQuaternion = iRVDXMount
+	globalSettings.SensorQuaternion = testAircraftMount
 	globalSettings.MagAxisMappingX = [3]float64{0, 1, 0}
 	globalSettings.MagAxisMappingY = [3]float64{-1, 0, 0}
 	globalSettings.MagAxisMappingZ = [3]float64{0, 0, 1}
@@ -1319,7 +1319,7 @@ func TestResettingTheGMeterKeepsTheCurrentLoad(t *testing.T) {
 // Covers: RB-HLR-HDG-050
 func TestGyroHeadingNeedsAGPSTrack(t *testing.T) {
 	withAttitudeSettings(t)
-	for _, r := range flyCaged(t, iRVDXMount, turn(30, 20, between(gpsLost, 80, 1e9)), 100) {
+	for _, r := range flyCaged(t, testAircraftMount, turn(30, 20, between(gpsLost, 80, 1e9)), 100) {
 		switch {
 		case r.t >= 10 && r.t < 80:
 			if isAHRSInvalidValue(r.estHdg) {
@@ -1336,7 +1336,7 @@ func TestGyroHeadingNeedsAGPSTrack(t *testing.T) {
 	taxi := func(t float64) (roll, pitch, heading, gs, track, climb float64, g gpsState) {
 		return 0, 0, 90, 3, 90, 0, gpsGood
 	}
-	for _, r := range flyCaged(t, iRVDXMount, taxi, 30) {
+	for _, r := range flyCaged(t, testAircraftMount, taxi, 30) {
 		if r.t >= 1 && !isAHRSInvalidValue(r.estHdg) {
 			t.Errorf("%.0f s taxiing at 3 kt: gyro heading %.1f; want Invalid", r.t, r.estHdg)
 		}

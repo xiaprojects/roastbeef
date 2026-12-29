@@ -31,7 +31,7 @@ ADDON = {"controller": "SensorsCtrl", "hash": "/addons/sensors", "html": "addons
 S, A, I, R = "Sensors", "Attitude", "Serial inputs", "Receivers"
 Q = "Cross-check"
 
-# An I-RVDX-like installation.
+# A test-aircraft-like installation.
 SETTINGS = {
     "GPS_Enabled": True, "IMU_Sensor_Enabled": True, "BMP_Sensor_Enabled": True, "MS4525DO_Enabled": False,
     "EMS_Enabled": True, "FlarmSerialInDevice": "/dev/ttyACM1", "AttitudeSerialInDevice": "",

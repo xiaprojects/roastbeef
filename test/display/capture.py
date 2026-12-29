@@ -76,6 +76,8 @@ FILE_SIZE_LIMIT = 64 * 1024
 # WiFiDirectPin ("pin" alone would also hit LastPingResponse).
 SECRET_KEYS = ("passphrase", "password", "secret", "token")
 SECRET_EXACT = {"wifidirectpin", "pin"}
+# Replaced before writing: the fixture is public
+NEUTRAL = {"ownshipmodes": "123456", "pilot": "PILOT", "ognpilot": "PILOT", "ognreg": "X-ABCD"}
 # Not blanked, but reported so the person committing can decide (exact keys,
 # lower-cased; "name" only inside aircraft.json).
 IDENTIFYING_KEYS = {"ownshipmodes", "wifissid", "ognaddr", "ognreg", "ognpilot",
@@ -96,6 +98,10 @@ def scrub(obj, found, path=""):
                     lower in SECRET_EXACT or any(s in lower for s in SECRET_KEYS)):
                 obj[key] = ""
                 found.append((path + "/" + key, "<blanked>"))
+            elif isinstance(value, str) and value and (
+                    lower in NEUTRAL or (lower == "name" and path.startswith("/settings/aircraft.json"))):
+                obj[key] = NEUTRAL.get(lower, "X-ABCD")
+                found.append((path + "/" + key, "<replaced>"))
             elif isinstance(value, (dict, list)):
                 scrub(value, found, path + "/" + key)
             elif value not in ("", 0, None, False, "[]") and (

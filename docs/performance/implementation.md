@@ -35,7 +35,7 @@ OVERALL is the weighted geometric mean of the valid KPIs, so one poor KPI pulls 
 |---|---|
 | `web/RB-01/js/perfengine.js` | The engine. It is pure: no Angular, no DOM, no clock. It holds the detector, the algorithm registry, `rb-open`, the `ems` bridge algorithm and the KPI list. It loads in the HMI (`index.html`, `simulator.html`) and in Node (`module.exports`). |
 | `web/RB-01/addons/performance.html`, `.css`, `addons/js/performance.js` | The page. The JS also holds `window.performanceService`, which feeds the engine **from boot**, not only while the page is open. |
-| `web/RB-01/settings/performance.json` | The shipped sample, trained on I-RVDX. |
+| `web/RB-01/settings/performance.json` | The shipped sample, trained on the test aircraft. |
 | `web/settings/performance.json` (on an RB-01: `/boot/firmware/rb/`) | The aircraft's own training. It is optional, is read first, and survives updates. |
 | `tools/performance/perf_extract.py` | Flight log (sqlite) → samples, as JSON lines. |
 | `tools/performance/perfrun.js` | Runs `perfengine.js` over samples: `segments` or `kpis`. |
@@ -161,7 +161,7 @@ minutes.
 
 ## Known limits of the reference algorithm
 
-- **ATTITUDE** depends on the AHRS pitch. On I-RVDX the internal AHRS scatters about 0.5°
+- **ATTITUDE** depends on the AHRS pitch. On the test aircraft the internal AHRS scatters about 0.5°
   between segments, while 10 % more weight moves cruise pitch by about 0.25°. One segment
   says little, and the heavy smoothing is the price. An external AHRS or a better attitude
   engine improves it directly.

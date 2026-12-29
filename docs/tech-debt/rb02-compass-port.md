@@ -24,7 +24,7 @@ without hardware.
 | | Chip | Address | Chip ID | Why |
 |---|---|---|---|---|
 | **First choice** | MEMSIC **MMC5883MA** | `0x30` | `0x0C` in reg `0x2F` | AMR with SET/RESET (offset and temperature drift cancelled). ★4 in roastbeef |
-| **Second (proven)** | QST **QMC5883P** (newer GY-271) | `0x2C` | `0x80` in reg `0x00` | The only magnetometer flown in RB: I-RVDX ±3-4° once calibrated in flight. ★3 |
+| **Second (proven)** | QST **QMC5883P** (newer GY-271) | `0x2C` | `0x80` in reg `0x00` | The only magnetometer flown in RB: the test aircraft ±3-4° once calibrated in flight. ★3 |
 
 Neither address clashes with the RB-02 bus: QMI8658 `0x6A/0x6B`, BMP280 `0x76/0x77`,
 AXP2101 `0x34`, TCA9554 `0x20`, CH32V003 `0x24`, SC16IS750 `0x4D`, MS4525DO `0x28`, touch
@@ -35,7 +35,7 @@ more driver files, with no change to the core.
 
 **Placement.** The chip goes on its own breakout, on a short cable (tens of cm), away from
 the display backlight, panel steel and avionics wiring. A long plain-I2C run is fragile.
-On I-RVDX an I2C hang took the IMU and the barometer down together (2026-11-28,
+On the test aircraft an I2C hang took the IMU and the barometer down together (2026-11-28,
 2026-12-06), so a magnetometer that does not answer must never block the bus the QMI8658
 uses: bounded timeouts, and give up after N failures.
 
@@ -119,7 +119,7 @@ main/RB/RB02_Compass.c  core: calibration apply, axis mapping, tilt compensation
 
 ## 3. Calibration instructions (to write in the rb-esp manual)
 
-What RB-01 learned on I-RVDX (roastbeef memory, 2026-10-25):
+What RB-01 learned on the test aircraft (roastbeef memory, 2026-10-25):
 - **Min/max in flight fails.** Normal turns never reach the X/Y extremes at 59° dip, so the
   centres were 50-70 mG off and the heading 23-35° wrong.
 - **A ground circle fails.** A field from something on board (about 20 µT toward the
@@ -164,20 +164,20 @@ On the setup screen (`main/RB/RB02_Setup.c`), only with `RB_ENABLE_MAG`:
 
 ## 5. Test data from RB-01 (no hardware needed)
 
-[`rb02-compass-port/fixtures/`](rb02-compass-port/fixtures/) holds three I-RVDX flights.
+[`rb02-compass-port/fixtures/`](rb02-compass-port/fixtures/) holds three test aircraft flights.
 Columns:
 
 | Column | Meaning |
 |---|---|
 | `t_utc` | GPS time, 1 Hz |
-| `pitch_deg`, `roll_deg` | RB-01 AHRS (nose up +, right wing down +). RB pitch reads about 4° low in cruise (known I-RVDX quirk) |
+| `pitch_deg`, `roll_deg` | RB-01 AHRS (nose up +, right wing down +). RB pitch reads about 4° low in cruise (known test aircraft quirk) |
 | `mx`, `my`, `mz` | QMC5883P (GY-85) in the **chip frame**, smoothed by a 7/8 EWMA at 20 Hz, about mG (|B| ≈ 470 = 47 µT) |
 | `rb01_heading_deg` | magnetic heading the pilot saw (smoothed, computed from unsmoothed samples) |
 | `gps_track_true_deg`, `gs_kt` | GPS |
 | `turn_rate_dps`, `g_load` | RB-01 AHRS; `3276.70` = invalid |
 | `ref_heading_deg` | **golden value**: roastbeef `common.HeadingFromMagQ` run on this row's `mx,my,mz,pitch,roll` with the calibration below, no smoothing |
 
-Calibration for all three files (I-RVDX calibration "A", live since 2026-10-25):
+Calibration for all three files (test aircraft calibration "A", live since 2026-10-25):
 
 - Envelope: X [−487, 349], Y [−310, 683], Z [−637, 377] → offset = (min+max)/2,
   scale = (max−min)/2.

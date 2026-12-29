@@ -681,7 +681,7 @@ def receiver_test(d, res):
     disabled, why = blocked(d)
     res.check(disabled and "Watch list" in why, "a malformed watch list blocks Save", why)
     set_input(d, "receiver.WatchList", "liru lira")
-    set_input(d, "receiver.OwnshipModeS", "300a61,abcdef")
+    set_input(d, "receiver.OwnshipModeS", "123456,abcdef")
     set_input(d, "receiver.PPM", "-3")
     select_text(d, "receiver.Dump1090Gain", "43.4")
     toggle(d, "receiver.EstimateBearinglessDist")
@@ -720,7 +720,7 @@ def receiver_test(d, res):
     res.check(all(s["DeviceString"] in known_ports for s in serial),
               "only ports the daemon reported are posted (an unknown one panics it)")
     body = settings[-1]
-    res.check(body.get("OwnshipModeS") == "300A61,ABCDEF" and body.get("WatchList") == "LIRU LIRA",
+    res.check(body.get("OwnshipModeS") == "123456,ABCDEF" and body.get("WatchList") == "LIRU LIRA",
               "identifiers are posted upper case, as the daemon stores them", json.dumps(body))
     res.check(body.get("PPM") == -3 and body.get("Dump1090Gain") == 43.4 and
               body.get("EstimateBearinglessDist") is True,
@@ -1111,7 +1111,7 @@ def cloud_editor_test(d, res, answer):
     res.check("keep the current token" in placeholder, "an empty token box keeps the current token", placeholder)
 
     bodies = []
-    reply = {"payload": {"error": "this token is for I-RVDX, not I-NEW"}, "status": 400}
+    reply = {"payload": {"error": "this token is for X-ABCD, not I-NEW"}, "status": 400}
     d.srv.post_rest["/cloud/config"] = lambda body: bodies.append(json.loads(body)) or (reply["payload"], reply["status"])
     other = "eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiJJLVJWRFgifQ.c2ln"
     set_input(d, "cloudEdit.deviceId", "I-NEW")
@@ -1122,7 +1122,7 @@ def cloud_editor_test(d, res, answer):
     res.check(len(bodies) == 1 and bodies[0]["device_id"] == "I-NEW" and other in bodies[0]["authorization"].replace("\n", ""),
               "the aircraft and the token are posted", bodies)
     text = d.page.eval("document.querySelector(%s).innerText" % json.dumps(VIEW + ".addonSettings"))
-    res.check("NOT SAVED" in text and "this token is for I-RVDX, not I-NEW" in text,
+    res.check("NOT SAVED" in text and "this token is for X-ABCD, not I-NEW" in text,
               "a refused token reads NOT SAVED with the daemon's reason", text[-400:])
     res.check(d.page.eval(SCOPE + ".cloudEdit.token").strip() != "", "a refused token stays in the box to fix")
 

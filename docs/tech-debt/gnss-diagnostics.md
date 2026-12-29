@@ -72,7 +72,7 @@ simulated M8 on a pseudo-terminal); `test/display/test_gnssdiag_addon.py` (the p
 | B3 | `GNSS_Jamming` | 1. A constant 0 means `CFG-ITFM` was not accepted: the receiver is a probable clone |
 | B4 | RAIM check with 5 or more satellites | "Passed" with an error of a few metres |
 | B5 | Unplug the antenna | tells whether this board can detect OPEN at all (§4) |
-| F1 | Narrow-band level in the flight log against radio transmissions and the other RB units | gives the normal level for I-RVDX |
+| F1 | Narrow-band level in the flight log against radio transmissions and the other RB units | gives the normal level for the test aircraft |
 
 ## 4. Limits
 

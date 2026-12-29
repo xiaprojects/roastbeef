@@ -26,7 +26,7 @@ func shownAt(q [4]float64, reading [3]float64) (roll, pitch float64) {
 // Covers: RB-HLR-ATT-560
 func TestTrimmedQuaternion(t *testing.T) {
 	withAttitudeSettings(t)
-	for name, mount := range map[string][4]float64{"test aircraft": iRVDXMount, "flat, facing back": axisMount(-1, -2)} {
+	for name, mount := range map[string][4]float64{"test aircraft": testAircraftMount, "flat, facing back": axisMount(-1, -2)} {
 		for _, stand := range []float64{0, 11} {
 			q := levelCage(t, mount)
 			reading := atRestReading(mount, 0, stand)

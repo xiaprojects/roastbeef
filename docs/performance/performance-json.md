@@ -17,7 +17,7 @@ The page tries two places, in order:
    (the settings folder on the boot partition, `web/settings/` in the repository). **Put the
    aircraft's own training here.** It is kept across software updates.
 2. `RB-01/settings/performance.json` (`web/RB-01/settings/` in the repository): the sample
-   shipped with the software, trained on I-RVDX. An update overwrites it.
+   shipped with the software, trained on the test aircraft. An update overwrites it.
 
 After copying a new file, reload the page (or restart the display). The engine starts again
 from it, and the KPIs collect again from the next steady segment.

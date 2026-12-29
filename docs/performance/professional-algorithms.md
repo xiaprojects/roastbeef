@@ -211,7 +211,7 @@ indicators read NO ALGORITHM, and the rest of the page keeps working.
   replaying a trace (`test/integration/replay.py`).
 - **Ground truth** from the logs: `ems` holds every engine probe, `mySituation` the flight
   state, and `bridgefloat` the external air data unit (an independent pitch and IAS on
-  I-RVDX). For icing, weight and fuel models, record the truth too: the actual takeoff mass
+  the test aircraft). For icing, weight and fuel models, record the truth too: the actual takeoff mass
   and fuel on board. A log alone does not hold it.
 - Write unit tests in the style of `tools/performance/test_perfengine.js`: one behaviour per
   check, the trained case giving 100, each degradation giving its expected %.
