@@ -250,3 +250,84 @@ func TestNoMagneticHeadingWithoutACalibration(t *testing.T) {
 		t.Error("mag-sensor-read raised for a magnetometer that only had no calibration")
 	}
 }
+
+// A new installation, with the settings of the SD card image: the axis rows are identity,
+// the compass is aligned with the board, and there is no magnetic heading until a
+// calibration is stored. The image had the axes of an older GY-91 driver and the
+// calibration of one unit, so every new unit started with a wrong heading that looked
+// right (#253).
+//
+// The daemon's own settings loading and attitude loop, in a child process, about 5 s.
+// Covers: RB-HLR-HDG-090
+func TestImageSettingsHaveNoCompassCalibration(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	image, err := os.ReadFile("../image_build_rb/root/home/pi/stratux.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(configLocation, image, 0644); err != nil { // the loop saves the settings
+		t.Fatal(err)
+	}
+	attitudeChildState(ATT_SRC_INTERNAL)
+	readSettings() // as main() does
+	globalSettings.MagCalibration = magCalibrationAtStart(globalSettings.MagCalibration)
+	mySituation.Magnetometer = globalSettings.MagCalibration
+
+	if !globalSettings.IMU_Sensor_Enabled || !common.QuaternionIsSet(globalSettings.SensorQuaternion) {
+		t.Fatal("the image's settings were not read")
+	}
+	if x, y, z := globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ; x != [3]float64{1, 0, 0} || y != [3]float64{0, 1, 0} || z != [3]float64{0, 0, 1} {
+		t.Errorf("axis rows %v %v %v; want identity", x, y, z)
+	}
+	if common.QuaternionIsSet(globalSettings.MagSensorQuaternion) {
+		t.Errorf("MagSensorQuaternion %v; want unset, so that it is derived from the rows", globalSettings.MagSensorQuaternion)
+	}
+	if c := globalSettings.MagCalibration; c.calibrated() || c.Calibrating || c.AutoCal || c.Offset != 0 || globalSettings.MagCalibrated != (CalibrationRecord{}) {
+		t.Errorf("calibration %+v of %+v; want none", c, globalSettings.MagCalibrated)
+	}
+
+	imu := &loopIMU{f: fakeIMU{g: globalSettings.D, a: globalSettings.C, m: [3]float64{20, -15, 40}}}
+	myIMUReader = imu
+	globalStatus.IMUConnected = true
+	go attitudeSourceManager()
+	go sensorAttitudeSender()
+	go func() { // a repeated sample is a frozen sensor
+		for i := 0; ; i++ {
+			time.Sleep(20 * time.Millisecond)
+			imu.mu.Lock()
+			d := 0.01 * float64(i%7)
+			imu.f.m = [3]float64{20 + d, -15 + d, 40 - d}
+			imu.mu.Unlock()
+		}
+	}()
+	state := func() (hdg, roll, pitch float64, body bool) {
+		mySituation.muAttitude.Lock()
+		MagnetometerDataMutex.Lock()
+		defer mySituation.muAttitude.Unlock()
+		defer MagnetometerDataMutex.Unlock()
+		return mySituation.AHRSMagHeading, mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.MagBody.Valid
+	}
+	imu.wait(t, 3)
+	for i := 0; i < 15; i++ {
+		imu.wait(t, 1)
+		if hdg, _, _, body := state(); hdg != ahrs.Invalid || body {
+			t.Fatalf("not calibrated: heading %v, MagBody valid %v; want none", hdg, body)
+		}
+	}
+
+	if err := magCalibrationAction("start"); err != nil {
+		t.Fatal(err)
+	}
+	magTurned(0, 40, -40)
+	if err := magCalibrationAction("store"); err != nil {
+		t.Fatal(err)
+	}
+	imu.wait(t, 10)
+	hdg, roll, pitch, body := state()
+	want := common.HeadingFromMagQ(pitch, roll, 20, -15, 40, -37, 57, -52, 42, -44, 50, 0, globalSettings.SensorQuaternion, true, 1, ahrs.Invalid)
+	if !body || math.Abs(common.HeadingDiffDeg(hdg, want)) > 1 {
+		t.Errorf("calibrated: heading %v, MagBody valid %v; want %.1f, the field on the board's own axes", hdg, body, want)
+	}
+}
