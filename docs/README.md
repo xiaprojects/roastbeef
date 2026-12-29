@@ -113,6 +113,11 @@ status line of each document says so.
   RB-Cloud (built 2026-12-28); the rest is not built.
 - **[tech-debt/display-data-age.md](tech-debt/display-data-age.md)** — future work: the RB-01
   pages check the age of the attitude and the GPS themselves, as they do for the barometer.
+- **[tech-debt/traffic-lost-flarm-position.md](tech-debt/traffic-lost-flarm-position.md)** —
+  future work: an aircraft whose position is lost while its transponder is still heard is
+  missing for up to about a minute.
+- **[tech-debt/stratux-interface-map-traffic-age.md](tech-debt/stratux-interface-map-traffic-age.md)** —
+  to discuss with the teams: the map of the original Stratux interface draws lost traffic as current.
 - **[tech-debt/dead-code.md](tech-debt/dead-code.md)** — functions, types, and fields that are
   defined but never referenced.
 - **[tech-debt/avionics-standards-open-source.md](tech-debt/avionics-standards-open-source.md)** —
