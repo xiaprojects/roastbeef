@@ -635,7 +635,8 @@ of turn and load factor as not available, unless another source listed in
 `AttitudeSourcePriority` is healthy (RB-HLR-ATT-390), and the body-frame magnetometer
 vector as not valid, and shall not substitute an attitude estimated from the GPS track;
 and it shall mark the body-frame magnetometer vector not valid after any failed IMU
-read.**
+read. Within 3 s of the IMU being switched off in the settings, the system shall mark that
+vector not valid, and once blank the values the IMU supplied.**
 
 - **Parent:** RB-SYS-ATT-040
 - **Source:** `main/sensors.go` `invalidateIMUOutputs()`, `sensorAttitudeSender()`;
@@ -649,6 +650,9 @@ the magnetic heading and G stayed frozen for 17 minutes, the stats log kept repo
 IMU as read "now", and `MagBody` stayed valid, so the EFIS fed by mag-can-bridge showed a
 frozen heading as a working compass. The GPS estimate is still produced for an
 installation with no IMU enabled, flagged by bit 5 of `AHRSStatus`.
+
+The IMU switched off in the settings was not covered until 2026-12-29 (#286): `MagBody` stayed
+valid with its last vector. "Once", because the GPS estimate may then write the attitude.
 
 ## Attitude source priority
 

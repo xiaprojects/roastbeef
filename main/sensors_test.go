@@ -24,6 +24,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"math"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -1155,6 +1156,141 @@ func TestAttitudeLoop(t *testing.T) {
 	imu.wait(t, 2)
 	if up, _ := raised("imu-read"); up {
 		t.Error("imu-read still raised after the IMU reconnected and answered")
+	}
+}
+
+// checkIMUOff switches the IMU off and on again in the settings, with the daemon's own
+// attitude loop on a fake IMU that still gives samples after Close, as the GY-85, BMI270 and
+// BMI088 do. backup: the EFIS supplies the attitude all the time.
+func checkIMUOff(t *testing.T, backup bool) {
+	priority := []string{ATT_SRC_INTERNAL}
+	if backup {
+		priority = []string{ATT_SRC_NETWORK, ATT_SRC_INTERNAL}
+	}
+	attitudeChildState(priority...)
+	globalSettings.SensorQuaternion = levelCage(t, axisMount(-1, -2))
+	globalSettings.MagSensorQuaternion = makeMagOrientationQuaternion()
+	globalSettings.D = [3]float64{2, -1.5, 1}
+	globalSettings.C = accelCorrect([3]float64{0, 0, 1})
+	mySituation.Magnetometer = MagnetometerData{MagMinX: -50, MagMaxX: 50, MagMinY: -50, MagMaxY: 50, MagMinZ: -50, MagMaxZ: 50}
+	imu := &loopIMU{f: fakeIMU{g: globalSettings.D, a: [3]float64{0, 0, 1}, m: [3]float64{20, -15, 40}}}
+	myIMUReader = imu
+	globalStatus.IMUConnected = true
+	if backup {
+		postBridge(map[string]float32{"roll_deg": 33.5, "pitch_deg": -12.25})
+	}
+	go func() { // the noise of a real magnetometer: the same value again and again is refused
+		for i := 0; ; i++ {
+			time.Sleep(20 * time.Millisecond)
+			imu.mu.Lock()
+			imu.f.m[0] = 20 + 0.1*float64(i%5)
+			imu.mu.Unlock()
+		}
+	}()
+	go attitudeSourceManager()
+	go sensorAttitudeSender()
+
+	magValid := func() bool {
+		MagnetometerDataMutex.Lock()
+		defer MagnetometerDataMutex.Unlock()
+		return mySituation.MagBody.Valid
+	}
+	type values struct{ roll, pitch, heading, g float64 }
+	attitude := func() values {
+		mySituation.muAttitude.Lock()
+		defer mySituation.muAttitude.Unlock()
+		return values{mySituation.AHRSRoll, mySituation.AHRSPitch, mySituation.AHRSMagHeading, mySituation.AHRSGLoad}
+	}
+	working := func() bool {
+		v := attitude()
+		if backup {
+			return magValid() && v.roll == 33.5 && v.pitch == -12.25
+		}
+		return magValid() && v.roll != ahrs.Invalid && v.heading != ahrs.Invalid
+	}
+	if _, ok := waitFor(10*time.Second, working); !ok {
+		t.Fatalf("with a running IMU: MagBody valid %v, %+v", magValid(), attitude())
+	}
+	before := attitude()
+
+	broken := make(chan values, 1) // the backup's values were not there for a moment
+	stop := make(chan struct{})
+	if backup {
+		go func() {
+			for {
+				select {
+				case <-stop:
+					return
+				case <-time.After(2 * time.Millisecond):
+				}
+				if v := attitude(); v.roll != before.roll || v.pitch != before.pitch {
+					broken <- v
+					return
+				}
+			}
+		}()
+	}
+	handleSettingsSetRequest(httptest.NewRecorder(),
+		httptest.NewRequest("POST", "/setSettings", strings.NewReader(`{"IMU_Sensor_Enabled":false}`)))
+	if globalStatus.IMUConnected || !imu.closed {
+		t.Fatal("the IMU was not turned off")
+	}
+	if _, ok := waitFor(3*time.Second, func() bool { return !magValid() }); !ok {
+		t.Errorf("MagBody still valid 3 s after the IMU was turned off")
+	}
+	if !backup {
+		if v := attitude(); v != (values{ahrs.Invalid, ahrs.Invalid, ahrs.Invalid, ahrs.Invalid}) {
+			t.Errorf("IMU off: %+v, want not available", v)
+		}
+		// The attitude worked out from the GPS track, for an installation without an IMU
+		// (gpsAttitudeSender), is not blanked again. The source manager blanks once too, when
+		// it finds that INTERNAL is gone.
+		if _, ok := waitFor(3*time.Second, func() bool {
+			mySituation.muAttitude.Lock()
+			defer mySituation.muAttitude.Unlock()
+			return activeAttitudeSource == ATT_SRC_NONE
+		}); !ok {
+			t.Fatal("INTERNAL still the source 3 s after the IMU was turned off")
+		}
+		mySituation.muAttitude.Lock()
+		mySituation.AHRSRoll = 12
+		mySituation.muAttitude.Unlock()
+	}
+	time.Sleep(2500 * time.Millisecond) // two turns of the outer loop
+	if magValid() {
+		t.Error("MagBody valid again with the IMU off")
+	}
+	if v := attitude(); !backup && v.roll != 12 {
+		t.Errorf("the attitude of another writer was replaced: roll %v", v.roll)
+	}
+	close(stop)
+	select {
+	case v := <-broken:
+		t.Errorf("the backup in use was interrupted: %+v, want %+v", v, before)
+	default:
+	}
+
+	globalSettings.IMU_Sensor_Enabled, globalStatus.IMUConnected = true, true // pollSensors
+	if _, ok := waitFor(5*time.Second, working); !ok {
+		t.Errorf("after switching on again: MagBody valid %v, %+v", magValid(), attitude())
+	}
+}
+
+// Switched off in the settings, the IMU leaves no value that looks current: MagBody went on
+// as valid, and an EFIS that takes its magnetometer from it showed a frozen heading (#286).
+//
+// Both run in a child process, about 6 s.
+// Covers: RB-HLR-ATT-380
+func TestIMUSwitchedOff(t *testing.T) {
+	if inChild(t) {
+		checkIMUOff(t, false)
+	}
+}
+
+// Covers: RB-HLR-ATT-380
+func TestIMUSwitchedOffWithBackup(t *testing.T) {
+	if inChild(t) {
+		checkIMUOff(t, true)
 	}
 }
 

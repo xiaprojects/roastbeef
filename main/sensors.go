@@ -682,10 +682,10 @@ func publishSensorHealth() {
 }
 
 // invalidateIMUOutputs is invalidateAttitudeLocked plus the magnetometer: used when
-// there is no IMU to read, at start and when the IMU is given up on. On 2026-11-28 the
-// IMU died in flight and the attitude, heading and G kept their last values for 17
-// minutes, MagBody included, so the EFIS fed by mag-can-bridge showed a frozen heading
-// as valid.
+// there is no IMU to read, at start, when the IMU is given up on and when it is switched
+// off. On 2026-11-28 the IMU died in flight and the attitude, heading and G kept their
+// last values for 17 minutes, MagBody included, so the EFIS fed by mag-can-bridge showed
+// a frozen heading as valid.
 //
 // What a backup is the source of (main/attitudesource.go) stays as it is. Without that, the
 // IMU dropping out would blank a backup already in use.
@@ -728,6 +728,8 @@ func sensorAttitudeSender() {
 		magFirst bool
 		// imu-read is up, raised when the IMU was given up on.
 		imuAlerted bool
+		// imuRead: the loop has read the IMU since its outputs were last invalidated.
+		imuRead bool
 	)
 
 	// Until the IMU gives a first attitude there is none: zero values would draw
@@ -797,6 +799,7 @@ func sensorAttitudeSender() {
 		<-timer.C
 		time.Sleep(950 * time.Millisecond)
 		for globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected {
+			imuRead = true
 			<-timer.C
 
 			// Switched from the UI: build the other engine and go round the
@@ -1153,6 +1156,15 @@ func sensorAttitudeSender() {
 			} else {
 				analysisLogger = nil
 			}
+		}
+
+		if imuRead && !(globalSettings.IMU_Sensor_Enabled && globalStatus.IMUConnected) {
+			// Switched off in the settings, or lost: its last values are not current (#286).
+			// Here and not in the settings handler, because a read may still be under way
+			// there. Once and not at each turn: without an IMU gpsAttitudeSender may write
+			// the attitude.
+			imuRead = false
+			invalidateIMUOutputs()
 		}
 	}
 }
