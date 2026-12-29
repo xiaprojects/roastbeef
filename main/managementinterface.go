@@ -1570,9 +1570,8 @@ func handleRadioRest(w http.ResponseWriter, r *http.Request) {
 func handleChartsRequest(w http.ResponseWriter, r *http.Request) {
 	setNoCache(w)
 	setJSONHeaders(w)
-	charts.chartsDataMutex.Lock()
-	statusJSON, err := json.Marshal(&charts.export)
-	charts.chartsDataMutex.Unlock()
+	samples := charts.snapshot()
+	statusJSON, err := json.Marshal(&samples)
 	if err == nil {
 		fmt.Fprintf(w, "%s\n", statusJSON)
 	} else {
@@ -1599,32 +1598,31 @@ func handleChartsExportRequest(w http.ResponseWriter, r *http.Request) {
 
 	// TODO: Change this part with retrieval of the stored session
 	// Workaround to download a different file:
-	if(len(charts.export.Epoch)>0){
-		sessionName = time.Unix(charts.export.Epoch[0], 0).Format(time.DateTime)
+	samples := charts.snapshot()
+	if(len(samples.Epoch)>0){
+		sessionName = time.Unix(samples.Epoch[0], 0).Format(time.DateTime)
 	}
 
 	w.Header().Set("Content-Disposition", "attachment; filename=\""+sessionName+"."+ext+"\"")
-	charts.chartsDataMutex.Lock()
 	ret := ""
 	if ext == "gpx" {
 		exportGPX := ExportGPXStratuxPlugin{SessionName: sessionName, FilePath: "/tmp/" + sessionName + "." + ext}
 		ret = exportGPX.generateHeader() +
-			exportGPX.generatePointBySamples(charts.export) +
+			exportGPX.generatePointBySamples(samples) +
 			exportGPX.generateTrailer()
 	}
 	if ext == "kml" {
 		exportKML := ExportKMLStratuxPlugin{SessionName: sessionName, FilePath: "/tmp/" + sessionName + "." + ext}
 		ret = exportKML.generateHeader() +
-			exportKML.generatePointBySamples(charts.export) +
+			exportKML.generatePointBySamples(samples) +
 			exportKML.generateTrailer()
 	}
 	if ext == "csv" {
 		exportCSV := ExportCSVStratuxPlugin{SessionName: sessionName, FilePath: "/tmp/" + sessionName + "." + ext}
 		ret = exportCSV.generateHeader() +
-			exportCSV.generatePointBySamples(charts.export) +
+			exportCSV.generatePointBySamples(samples) +
 			exportCSV.generateTrailer()
 	}
-	charts.chartsDataMutex.Unlock()
 	fmt.Fprintf(w, "%s\n", ret)
 }
 

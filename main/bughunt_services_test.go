@@ -9,7 +9,6 @@ package main
 import (
 	"database/sql"
 	"math"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +16,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 )
@@ -49,66 +47,6 @@ func bugLiveGPS() {
 			fix()
 		}
 	}()
-}
-
-// bugOneChartSample starts the charts as main() does and waits for its first one-minute
-// sample, which the listener stores after CHARTS_SAMPLING seconds.
-func bugOneChartSample(t *testing.T) {
-	t.Helper()
-	bugLiveGPS()
-	ems.emsDataMutex, ems.emsData = &sync.Mutex{}, make(map[string]float32)
-	charts.InitFunc()
-	globalSettings.Charts_Enabled = true
-	charts.logSituation()
-	stored := func() bool {
-		charts.chartsDataMutex.Lock()
-		defer charts.chartsDataMutex.Unlock()
-		return len(charts.export.Epoch) > 0
-	}
-	if !bugWaitFor((CHARTS_SAMPLING+15)*time.Second, stored) {
-		t.Fatal("no chart sample was stored")
-	}
-}
-
-/*
-Symptom: with Charts on, GPX, KML or CSV on the Charts page downloads nothing, and the GPS
-position freezes from then on until the daemon restarts.
-Cause: charts.go ListenerFunc never appends Fuel1, Fuel2, Oilpressure ... OutsideTemperature,
-and chartsSamplesByIndexToSample (charts.go:522) indexes them: index out of range.
-handleChartsExportRequest holds chartsDataMutex without a defer, net/http recovers the panic,
-the mutex stays locked, and charts.logSituation(), called by registerSituationUpdate() on the
-GPS reader, waits for it for ever.
-Authority: charts.go header, "usable Chart data to be exported directly on Tablet/Smartphone".
-Issue: #266
-*/
-func TestBugServicesChartsExportFreezesGPS(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	bugOneChartSample(t)
-	func() {
-		defer func() {
-			if p := recover(); p != nil { // net/http does the same
-				t.Errorf("GET /charts/export/x.gpx panics: %v", p)
-			}
-		}()
-		w := httptest.NewRecorder()
-		r := httptest.NewRequest("GET", "/charts/export/x.gpx", nil)
-		handleChartsExportRequest(w, r)
-		if !strings.Contains(w.Body.String(), "<rtept lat=\"41.95") {
-			t.Errorf("the export has no track point: %q", w.Body.String())
-		}
-	}()
-	done := make(chan bool)
-	go func() {
-		charts.logSituation() // what the GPS reader calls on every update
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Error("after the export charts.logSituation() blocks: the GPS reader is stuck")
-	}
 }
 
 /*

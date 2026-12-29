@@ -40,9 +40,8 @@ import (
 	"time"
 )
 
-const (
-	CHARTS_SAMPLING = 60
-)
+// chartsSampling is the time between two samples, seconds. A variable for the tests.
+var chartsSampling = 60
 
 type ChartDataCurrent struct {
 	Epoch int64
@@ -288,7 +287,7 @@ func (chartsInstance *ChartsStratuxPlugin) IsTimeToStoreSample(elapsed int) bool
 
 func (chartsInstance *ChartsStratuxPlugin) ListenerFunc() {
 	var EveryMinute int
-	EveryMinute = CHARTS_SAMPLING
+	EveryMinute = chartsSampling
 	for {
 		time.Sleep(1 * time.Second)
 		if globalSettings.Charts_Enabled == false {
@@ -353,6 +352,20 @@ func (chartsInstance *ChartsStratuxPlugin) ListenerFunc() {
 			chartsInstance.export.Cht2	= append(chartsInstance.export.Cht2, int(ems.emsData["cht2"]))
 			chartsInstance.export.Cht3	= append(chartsInstance.export.Cht3, int(ems.emsData["cht3"]))
 			chartsInstance.export.Cht4	= append(chartsInstance.export.Cht4, int(ems.emsData["cht4"]))
+			// Every series gets a value per sample: chartsSamplesByIndexToSample reads them all (#266)
+			chartsInstance.export.Fuel1 = append(chartsInstance.export.Fuel1, ems.emsData["fuel1"])
+			chartsInstance.export.Fuel2 = append(chartsInstance.export.Fuel2, ems.emsData["fuel2"])
+			chartsInstance.export.Fuel = append(chartsInstance.export.Fuel, ems.emsData["fuel"])
+			chartsInstance.export.Oilpressure = append(chartsInstance.export.Oilpressure, ems.emsData["oilpressure"])
+			chartsInstance.export.Oiltemperature = append(chartsInstance.export.Oiltemperature, int(ems.emsData["oiltemperature"]))
+			chartsInstance.export.BatteryVoltage = append(chartsInstance.export.BatteryVoltage, ems.emsData["batteryvoltage"])
+			chartsInstance.export.AlternatorOut = append(chartsInstance.export.AlternatorOut, ems.emsData["alternatorout"])
+			chartsInstance.export.ManifoldPressure = append(chartsInstance.export.ManifoldPressure, ems.emsData["manifoldpressure"])
+			chartsInstance.export.EngineRpm = append(chartsInstance.export.EngineRpm, int(ems.emsData["enginerpm"]))
+			chartsInstance.export.Fuelpressure = append(chartsInstance.export.Fuelpressure, ems.emsData["fuelpressure"])
+			chartsInstance.export.Amps = append(chartsInstance.export.Amps, ems.emsData["amps"])
+			chartsInstance.export.Fuelremaining = append(chartsInstance.export.Fuelremaining, ems.emsData["fuelremaining"])
+			chartsInstance.export.OutsideTemperature = append(chartsInstance.export.OutsideTemperature, ems.emsData["outsidetemperature"])
 			ems.emsDataMutex.Unlock()
 
 
@@ -372,7 +385,7 @@ func (chartsInstance *ChartsStratuxPlugin) ListenerFunc() {
 
 			//
 			chartsInstance.chartsDataMutex.Unlock()
-			EveryMinute = CHARTS_SAMPLING
+			EveryMinute = chartsSampling
 		}
 		EveryMinute = EveryMinute - 1
 	}
@@ -482,6 +495,16 @@ func (chartsInstance *ChartsStratuxPlugin) logStatus() {
 		chartsInstance.last.CPUTemp = globalStatus.CPUTemp
 		chartsInstance.chartsDataMutex.Unlock()
 	}
+}
+
+// snapshot is what has been recorded so far. The series only grow and a stored value never changes,
+// so the copy can be read without the mutex. The GPS reader waits for it (logSituation): it must
+// not be held while a file is made. Until 2026-12-30 it was, and a panic there left it locked and
+// the position frozen (#266).
+func (chartsInstance *ChartsStratuxPlugin) snapshot() ChartDataExport {
+	chartsInstance.chartsDataMutex.Lock()
+	defer chartsInstance.chartsDataMutex.Unlock()
+	return chartsInstance.export
 }
 
 func chartsSamplesByIndexToSample(index int, samples ChartDataExport) ChartDataCurrent {
