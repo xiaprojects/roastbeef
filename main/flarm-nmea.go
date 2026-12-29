@@ -494,6 +494,29 @@ func parseFlarmNmeaMessage(message []string) {
 	}
 }
 
+// prefer1090 is whether a report of an external FLARM is ignored for this target, because it was
+// seen on 1090 less than 5 s ago: 1090ES has much less delay. Not when 1090 gives no position (a
+// Mode S transponder without ADS-B) and FLARM does: until 2026-12-29 such an aircraft stayed
+// without a bearing (#272).
+//
+// Requirement: RB-HLR-TRF-075
+func prefer1090(ti TrafficInfo, flarmHasPosition bool) bool {
+	return ti.Last_source == TRAFFIC_SOURCE_1090ES && ti.Age < 5 && (ti.Position_valid || !flarmHasPosition)
+}
+
+// setFlarmAltitude takes the altitude of a FLARM report, unless the transponder of the target
+// gave its own less than 5 s ago: the two differ by the errors of two GPS receivers, and the
+// altitude would jump at every message.
+//
+// Requirement: RB-HLR-TRF-075
+func setFlarmAltitude(ti *TrafficInfo, relVert float32) {
+	if at := ti.by1090.alt; !at.IsZero() && stratuxClock.Since(at) < 5*time.Second {
+		return
+	}
+	ti.Alt, ti.AltIsGNSS = relativeGpsAltToBaro(relVert)
+	ti.Last_alt = stratuxClock.Time
+}
+
 func relativeGpsAltToBaro(relVert float32) (alt int32, altIsGnss bool) {
 	if isTempPressValid() {
 		return int32(mySituation.BaroPressureAltitude + relVert * 3.28084), false
@@ -575,9 +598,7 @@ func parseFlarmPFLAU(message []string) {
 		existingTi, ok = traffic[key]
 	}
 	if ok {
-		if existingTi.Last_source == TRAFFIC_SOURCE_1090ES && existingTi.Age < 5 {
-			// traffic has FLARM and 1090ES and was seen via 1090ES recently?
-			// -> ignore the flarm message. 1090ES has much less delay, so we prefer that.
+		if prefer1090(existingTi, true) {
 			return
 		}
 		ti = existingTi
@@ -594,7 +615,7 @@ func parseFlarmPFLAU(message []string) {
 	}
 	ti.Timestamp = time.Now().UTC()
 	ti.Last_source = TRAFFIC_SOURCE_OGN
-	ti.Alt, ti.AltIsGNSS = relativeGpsAltToBaro(relVertical)
+	setFlarmAltitude(&ti, relVertical)
 
 	lat, lng := calcLocationForBearingDistance(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude), float64(trafficBearing), float64(relDist / 1852.0))
 	ti.Lat = float32(lat)
@@ -605,7 +626,6 @@ func parseFlarmPFLAU(message []string) {
 	ti.Position_valid = true
 	ti.ExtrapolatedPosition = false
 	ti.Last_seen = stratuxClock.Time
-	ti.Last_alt = stratuxClock.Time
 	// update traffic database
 	traffic[key] = ti
 
@@ -652,13 +672,15 @@ func parseFlarmPFLAA(message []string) {
 	trafficMutex.Lock()
 	defer trafficMutex.Unlock()
 	
+	// No bearing - FLARM sends a target it cannot locate with its distance in <RelativeNorth>
+	// and <RelativeEast> empty - or no own position to place it from.
+	hasPosition := len(message[3]) != 0 && isGPSValid()
+
 	// check if traffic is already known
 	key := uint32(idType) << 24 | address
 	if existingTi, ok := traffic[key]; ok {
-		if existingTi.Last_source == TRAFFIC_SOURCE_1090ES && existingTi.Age < 5 {
-			// traffic has FLARM and 1090ES and was seen via 1090ES recently?
-			// -> ignore the flarm message. 1090ES has much less delay, so we prefer that.
-			return 
+		if prefer1090(existingTi, hasPosition) {
+			return
 		}
 
 		ti = existingTi
@@ -679,12 +701,10 @@ func parseFlarmPFLAA(message []string) {
 	}
 	ti.Timestamp = time.Now().UTC()
 	ti.Last_source = TRAFFIC_SOURCE_OGN
-	ti.Alt, ti.AltIsGNSS = relativeGpsAltToBaro(relVert)
+	setFlarmAltitude(&ti, relVert)
 
-	if len(message[3]) == 0 || !isGPSValid() {
-		// No bearing - FLARM sends a target it cannot locate with its distance in
-		// <RelativeNorth> and <RelativeEast> empty - or no own position to place it from:
-		// track it by distance alone, as a bearingless Mode S target is.
+	if !hasPosition {
+		// Track it by distance alone, as a bearingless Mode S target is.
 		ti.DistanceEstimated = math.Hypot(float64(relNorth), float64(relEast))
 		ti.DistanceEstimatedLastTs = stratuxClock.Time
 		ti.Position_valid = false
@@ -710,7 +730,6 @@ func parseFlarmPFLAA(message []string) {
 
 	ti.ExtrapolatedPosition = false
 	ti.Last_seen = stratuxClock.Time
-	ti.Last_alt = stratuxClock.Time
 
 	ti.Emitter_category = nmeaAircraftTypeToGdl90(acType)
 

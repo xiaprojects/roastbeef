@@ -133,6 +133,9 @@ type TrafficInfo struct {
 	DistanceEstimatedLastTs time.Time // Used to compute moving average
 	ReceivedMsgs         uint64    // Number of messages received by this aircraft
 	IsStratux            bool      // Target is equipped with a Stratux that transmits via OGN tracker
+	// by1090: when a 1090 message last gave the altitude (stratuxClock), see setFlarmAltitude.
+	// A struct without String(), so it is not in the flight log; not exported, so not in the JSON.
+	by1090 struct{ alt time.Time }
 	//FIXME: Rename variables for consistency, especially "Last_".
 }
 
@@ -1209,6 +1212,7 @@ func parseDump1090Message(buf string) {
 	if newTi.Alt != nil {
 		ti.Alt = int32(*newTi.Alt)
 		ti.Last_alt = stratuxClock.Time
+		ti.by1090.alt = stratuxClock.Time
 	}
 
 	if newTi.GnssDiffFromBaroAlt != nil {
@@ -1395,7 +1399,10 @@ func parseDump1090Message(buf string) {
 		}
 	}
 
-	if newTi.DF == 17 || newTi.DF == 18 {
+	// An ADS-B message without a position (identity, velocity) does not take over a target that
+	// FLARM or OGN places: their next position would be refused as older than 1090's (#272).
+	placedByOGN := ti.Last_source == TRAFFIC_SOURCE_OGN && ti.Position_valid
+	if (newTi.DF == 17 || newTi.DF == 18) && (newTi.Position_valid || !placedByOGN) {
 		ti.Last_source = TRAFFIC_SOURCE_1090ES // only update traffic source on ADS-B messages. Prevents source on UAT ADS-B targets with Mode S transponders from "flickering" every time we get an altitude or DF11 update.
 	}
 	ti.Timestamp = newTi.Timestamp // only update "last seen" data on position updates

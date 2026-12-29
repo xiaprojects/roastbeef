@@ -108,6 +108,19 @@ altitude reply, and shall estimate its distance from received signal level.**
 - **Verification:** test
 - **Derived:** no
 
+### RB-HLR-TRF-075 — An external FLARM places a target that 1090 ES does not
+
+**The system shall place a 1090 ES target that reports no position at the position an external
+FLARM gives for the same ICAO address, and shall keep the altitude of its transponder while that
+is under 5 s old. A 1090 ES position under 5 s old shall be kept.**
+
+- **Parent:** RB-SYS-TRF-010
+- **Source:** `main/flarm-nmea.go` `prefer1090()`, `setFlarmAltitude()`; issue #272; FHA-TRF-1
+- **Verification:** test
+- **Derived:** no
+
+A FLARM report without a bearing does not replace the distance estimated from the signal.
+
 ### RB-HLR-TRF-080 — Receiver heartbeat and non-ICAO addresses
 
 **The system shall not create a target from the 1090 ES receiver's heartbeat address
