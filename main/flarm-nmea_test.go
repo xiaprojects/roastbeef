@@ -560,6 +560,7 @@ func TestPFLAUInputUpdatesTheSameTarget(t *testing.T) {
 
 // FLARM relays traffic with more delay than the 1090 receiver hears it, so a target
 // heard on 1090 in the last 5 s is not moved by a PFLAA; after that, FLARM updates it.
+// Covers: RB-HLR-TRF-075
 func TestFlarmInputDefersToRecent1090(t *testing.T) {
 	withTrafficState(t)
 	ownshipAt(43, 12, 3000)
@@ -575,6 +576,91 @@ func TestFlarmInputDefersToRecent1090(t *testing.T) {
 	flarmIn(t, "PFLAA,0,1732,-1000,61,1,4B1A2C!HBXYZ,270,,51,2.5,8")
 	if got := traffic[0x4B1A2C]; got.Lat == ti.Lat || got.Last_source != TRAFFIC_SOURCE_OGN {
 		t.Errorf("a PFLAA did not update a target last heard on 1090 5 s ago")
+	}
+}
+
+// An aircraft with a Mode S transponder and no ADS-B, and a FLARM with its ICAO address: the
+// external FLARM places it while the transponder goes on answering, for as long as both are
+// heard. Its altitude stays that of the transponder, and once that is silent becomes FLARM's.
+// With ADS-B switched on, the 1090 position wins again. Until 2026-12-29 the FLARM position was
+// discarded (#272).
+// Covers: RB-HLR-TRF-075
+func TestFlarmPlacesAModeSTarget(t *testing.T) {
+	const (
+		altitudeReply = `{"Icao_addr":4921900,"DF":4,"SignalLevel":0.001,"Alt":3300,"Position_valid":false,"Speed_valid":false}`
+		allCallReply  = `{"Icao_addr":4921900,"DF":11,"SignalLevel":0.001,"Position_valid":false,"Speed_valid":false}`
+		velocity      = `{"Icao_addr":4921900,"DF":17,"CA":5,"TypeCode":19,"SubtypeCode":1,"SignalLevel":0.001,"Position_valid":false,"Speed_valid":true,"Speed":99,"Track":270,"Vvel":0}`
+		position      = `{"Icao_addr":4921900,"DF":17,"CA":5,"TypeCode":11,"SignalLevel":0.001,"Alt":3300,"Lat":43.05,"Lng":12.05,"Position_valid":true,"Speed_valid":false}`
+	)
+	for _, c := range []struct {
+		name  string
+		flarm func(n int) string // n in 100 m north
+	}{
+		{"PFLAA", func(n int) string { return fmt.Sprintf("PFLAA,0,%d,0,61,1,4B1A2C,270,,51,2.5,8", n*100) }},
+		{"PFLAU", func(n int) string { return fmt.Sprintf("PFLAU,1,1,2,1,2,0,2,61,%d,4B1A2C", n*100) }},
+	} {
+		run := trafficCycleAt(t)
+		second := func(messages ...string) TrafficInfo {
+			t.Helper()
+			for _, m := range messages {
+				if strings.HasPrefix(m, "{") {
+					parseDump1090Message(m)
+				} else {
+					flarmIn(t, m)
+				}
+			}
+			run() // the ages
+			stratuxClock.Time = stratuxClock.Time.Add(time.Second)
+			ownshipAt(43, 12, 3000)
+			if len(traffic) != 1 {
+				t.Fatalf("%s: %d targets; want one", c.name, len(traffic))
+			}
+			return traffic[0x4B1A2C]
+		}
+		if ti := second(altitudeReply); ti.Position_valid || ti.Last_source != TRAFFIC_SOURCE_1090ES {
+			t.Fatalf("setup: %+v; want a Mode S target without position", ti)
+		}
+		// Ten seconds of both, whichever comes first, also with ADS-B messages that carry no
+		// position: every FLARM position is used, and the altitude does not move.
+		for n := 20; n < 30; n++ {
+			messages := []string{altitudeReply, c.flarm(n), allCallReply}
+			switch n % 3 {
+			case 1:
+				messages = []string{c.flarm(n), altitudeReply}
+			case 2:
+				messages = []string{velocity, c.flarm(n), velocity}
+			}
+			ti := second(messages...)
+			if !ti.Position_valid || !ti.BearingDist_valid || math.Abs(ti.Distance-float64(n*100)) > 5 {
+				t.Errorf("%s at %d m: position %v, distance %.0f", c.name, n*100, ti.Position_valid, ti.Distance)
+			}
+			if ti.Alt != 3300 || ti.AltIsGNSS {
+				t.Errorf("%s at %d m: altitude %d GNSS %v; want the transponder's 3300", c.name, n*100, ti.Alt, ti.AltIsGNSS)
+			}
+		}
+		// The transponder is no longer heard: after 5 s the altitude is FLARM's, 61 m above.
+		for n := 30; n < 36; n++ {
+			second(c.flarm(n))
+		}
+		if ti := second(c.flarm(36)); ti.Alt != 3200 {
+			t.Errorf("%s without the transponder: altitude %d; want FLARM's 3200", c.name, ti.Alt)
+		}
+		// ADS-B: the 1090 position, and FLARM no longer moves the target.
+		for n := 37; n < 40; n++ {
+			if ti := second(position, c.flarm(n)); ti.Lat != 43.05 || ti.Lng != 12.05 || ti.Last_source != TRAFFIC_SOURCE_1090ES || ti.Alt != 3300 {
+				t.Errorf("%s with ADS-B: %.4f %.4f source %d alt %d; want the 1090 position", c.name, ti.Lat, ti.Lng, ti.Last_source, ti.Alt)
+			}
+		}
+	}
+
+	// A FLARM report without a bearing leaves the target as it is.
+	run := trafficCycleAt(t)
+	parseDump1090Message(altitudeReply)
+	run()
+	before := traffic[0x4B1A2C]
+	flarmIn(t, "PFLAA,0,2000,,61,1,4B1A2C,,,,2.5,8")
+	if ti := traffic[0x4B1A2C]; ti.DistanceEstimated != before.DistanceEstimated || ti.Last_source != TRAFFIC_SOURCE_1090ES {
+		t.Errorf("a PFLAA without a bearing: estimated distance %.0f source %d; want %.0f from 1090", ti.DistanceEstimated, ti.Last_source, before.DistanceEstimated)
 	}
 }
 

@@ -6,32 +6,6 @@ import (
 	"time"
 )
 
-// Symptom: an aircraft with a Mode S transponder (no ADS-B position) and a FLARM using its
-// ICAO address stays bearingless for as long as its transponder is heard, although the
-// FLARM connected to RB-01 gives its position every second.
-// Cause: main/flarm-nmea.go:649 (PFLAA) and :569 (PFLAU) discard the FLARM report when the
-// target was heard on 1090 under 5 s ago, without checking that 1090 gave a position.
-// Authority: the comment at the site ("1090ES has much less delay, so we prefer that")
-// presumes a 1090 position to prefer; RB-HLR-TRF-060/070; FHA-TRF-1.
-// Issue: #272
-func TestBugTrafficFlarmPositionLostToModeS(t *testing.T) {
-	for _, in := range []string{
-		"PFLAA,0,1732,-1000,61,1,4B1A2C,270,,51,2.5,8",
-		"PFLAU,1,1,2,1,2,30,2,61,2000,4B1A2C",
-	} {
-		run := trafficCycleAt(t)
-		parseDump1090Message(`{"Icao_addr":4921900,"DF":4,"SignalLevel":0.001,"Alt":3200,"Position_valid":false,"Speed_valid":false}`)
-		run()
-		if ti, ok := traffic[0x4B1A2C]; !ok || ti.Position_valid {
-			t.Fatalf("setup: %v %+v; want a Mode S target without position", ok, ti)
-		}
-		flarmIn(t, in)
-		if ti := traffic[0x4B1A2C]; !ti.Position_valid {
-			t.Errorf("%s: target still has no position; want the FLARM position", in)
-		}
-	}
-}
-
 // Symptom: a Mode S aircraft that is no longer received stays on the FLARM display (and on
 // the EstimateBearinglessDist ring) at its last distance and altitude for up to 60 s.
 // Cause: main/traffic.go:358 selects the nearest bearingless target without isCurrent,
