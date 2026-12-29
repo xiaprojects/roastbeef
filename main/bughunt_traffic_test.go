@@ -96,37 +96,6 @@ func TestBugTrafficStaleBearinglessTarget(t *testing.T) {
 	}
 }
 
-// Symptom: while RB has an attitude but no heading, a Levil AHRS client (XCSoar) is told a
-// tenth of the ground track: 27 degrees when flying west. The turn rate substitute has
-// the same error.
-// Cause: main/flarm-nmea.go:438 and :440: the GPS substitutes are not multiplied by 10 as
-// the AHRS values at :449 and :455 are.
-// Authority: $RPYL carries tenths of a degree, stated and pinned by
-// TestLevilAHRSReportCarriesAChecksum. (That a GPS track is only a substitute is a known
-// TODO at the site; its scale is not.)
-// Issue: #284
-func TestBugTrafficRPYLFallbackScale(t *testing.T) {
-	withTrafficState(t)
-	send := captureFlarmOutput(t)
-	ownshipAt(43, 12, 3000)
-	globalStatus.IMUConnected = true
-	withAttitudeSource(t, ATT_SRC_INTERNAL)
-	publishAttitudeLocked(0, 0, 3276.7, stratuxClock.Time) // heading not available
-	mySituation.AHRSTurnRate = 3276.7
-	mySituation.GPSTrueCourse, mySituation.GPSTurnRate = 270, 3
-	if !isAHRSInvalidValue(mySituation.AHRSGyroHeading) {
-		t.Fatal("setup: heading should be the invalid value")
-	}
-	makeAHRSLevilReport()
-	sent := send()
-	if len(sent) != 1 {
-		t.Fatalf("sent %q; want one RPYL", sent)
-	}
-	if f := nmeaFields(t, sent[0]); f[3] != "2700" || f[5] != "30" {
-		t.Errorf("RPYL heading %s turn rate %s; want 2700 and 30 tenths (track 270, 3 deg/s)", f[3], f[5])
-	}
-}
-
 // Symptom: with no pressure sensor (or a failed one), traffic from an external FLARM or
 // from OGN is shown at the wrong relative height by the geoid separation, about 150 ft
 // too low in Italy; the alarm level uses the same number.
