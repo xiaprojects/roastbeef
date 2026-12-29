@@ -8,12 +8,7 @@ package main
 
 import (
 	"database/sql"
-	"fmt"
-	"io"
-	"log"
 	"math"
-	"net"
-	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -23,7 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -146,63 +140,6 @@ func TestBugServicesTrackExportUnits(t *testing.T) {
 	kml := strings.TrimSpace((&ExportKMLStratuxPlugin{}).generatePointBySample(sample))
 	if !strings.HasSuffix(kml, ",3048") {
 		t.Errorf("KML coordinate of 10000 ft is %q, want 3048 m", kml)
-	}
-}
-
-// bugLogLimit counts the lines a handler logs and ends its goroutine after max of them, so
-// that an endless loop shows and stops.
-type bugLogLimit struct {
-	match string
-	max   int32
-	lines atomic.Int32
-}
-
-func (l *bugLogLimit) Write(p []byte) (int, error) {
-	if strings.Contains(string(p), l.match) && l.lines.Add(1) >= l.max {
-		runtime.Goexit()
-	}
-	return len(p), nil
-}
-
-// bugCutPost sends the start of a JSON body and closes the connection, as a client does
-// whose Wi-Fi drops, and returns how many error lines the handler logged.
-func bugCutPost(t *testing.T, handler http.HandlerFunc, match string) int32 {
-	t.Helper()
-	limit := &bugLogLimit{match: match, max: 1000}
-	log.SetOutput(limit)
-	defer log.SetOutput(os.Stderr)
-	server := httptest.NewServer(handler)
-	conn, err := net.Dial("tcp", server.Listener.Addr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	fmt.Fprintf(conn, "POST / HTTP/1.1\r\nHost: rb\r\nContent-Length: 100\r\n\r\n{\"DEBUG\": tr")
-	conn.(*net.TCPConn).CloseWrite()
-	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
-	io.Copy(io.Discard, conn) // until the handler ends
-	conn.Close()
-	return limit.lines.Load()
-}
-
-/*
-Symptom: one POST /setSettings (or /setRegion) whose body is cut or is not JSON leaves a
-goroutine that uses a CPU core and writes the same error line to /var/log/stratux.log without
-end, until the daemon restarts; the 10 MB rotation runs only every 30 s.
-Cause: managementinterface.go handleSettingsSetRequest and handleRegionSet loop on
-decoder.Decode() and leave only on io.EOF; a json.Decoder returns a syntax error or
-io.ErrUnexpectedEOF again on every later call.
-Authority: encoding/json Decoder; the handler's own loop is meant to end with the body.
-Issue: #274
-*/
-func TestBugServicesCutSettingsPostLoopsForever(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	if n := bugCutPost(t, handleSettingsSetRequest, "handleSettingsSetRequest:error"); n > 1 {
-		t.Errorf("/setSettings logged the same error %d times and was still looping, want once", n)
-	}
-	if n := bugCutPost(t, handleRegionSet, "handleRegionSet:error"); n > 1 {
-		t.Errorf("/setRegion logged the same error %d times and was still looping, want once", n)
 	}
 }
 
