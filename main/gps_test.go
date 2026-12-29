@@ -15,6 +15,8 @@ package main
 
 import (
 	"math"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -416,5 +418,108 @@ func TestFlarmFeedLossIsATrafficAlert(t *testing.T) {
 	flarmFeedCheck(start)
 	if up() {
 		t.Error("device turned off in the settings: flarm-feed still raised")
+	}
+}
+
+// Every sentence that gives a position, a speed or an accuracy, while the other sensors
+// write: none of their values is replaced with an older one. The parser wrote the whole
+// situation back, so a value written in between was lost, for good if it was written only
+// once, such as a source marked lost (#295). Far denser than a flight.
+// Covers: RB-HLR-SIT-210
+func TestGPSSentencesLeaveTheOtherSensorsAlone(t *testing.T) {
+	withGPSState(t)
+	baro, att, mag, sat, sats := mySituation.muBaro, mySituation.muAttitude, MagnetometerDataMutex, mySituation.muSatellite, Satellites
+	t.Cleanup(func() {
+		mySituation.muBaro, mySituation.muAttitude, MagnetometerDataMutex, mySituation.muSatellite, Satellites = baro, att, mag, sat, sats
+	})
+	mySituation.muBaro, mySituation.muAttitude, MagnetometerDataMutex, mySituation.muSatellite = &sync.Mutex{}, &sync.Mutex{}, &sync.Mutex{}, &sync.Mutex{}
+	Satellites = make(map[string]SatelliteInfo)
+
+	for _, sentence := range []string{
+		"GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,",
+		"GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W",
+		"GPGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1",
+		"GPGST,104200.00,1.2,,,,2.0,1.5,3.0",
+	} {
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for i := 0; i < 5000; i++ {
+				if !nmea(sentence) {
+					t.Errorf("%s: not used", sentence)
+					return
+				}
+			}
+		}()
+		others := func() [4]float64 {
+			return [4]float64{float64(mySituation.BaroPressureAltitude), mySituation.AHRSRoll,
+				float64(mySituation.IndicatedAirSpeed), mySituation.Magnetometer.X}
+		}
+		lost, writes := 0, 0
+		for v, running := 1.0, true; running; v++ {
+			mySituation.muAttitude.Lock()
+			mySituation.muBaro.Lock()
+			MagnetometerDataMutex.Lock()
+			if writes > 0 && others() != [4]float64{v - 1, v - 1, v - 1, v - 1} {
+				lost++
+			}
+			mySituation.BaroPressureAltitude, mySituation.AHRSRoll = float32(v), v
+			mySituation.IndicatedAirSpeed, mySituation.Magnetometer.X = float32(v), v
+			MagnetometerDataMutex.Unlock()
+			mySituation.muBaro.Unlock()
+			mySituation.muAttitude.Unlock()
+			writes++
+			select {
+			case <-done:
+				running = false
+			case <-time.After(20 * time.Microsecond):
+			}
+		}
+		if lost > 0 {
+			t.Errorf("%s: %d of %d altitudes, rolls, airspeeds and magnetometer values were replaced with older ones", sentence[:5], lost, writes)
+		}
+	}
+}
+
+// copyGPSSentenceFields copies the GPS fields, but not those that something else writes,
+// and none of the other sensors'. A new field of SituationData named GPS... has to go into
+// one of the two lists.
+// Covers: RB-HLR-SIT-210
+func TestEveryGPSFieldHasAWriter(t *testing.T) {
+	notOfASentence := map[string]bool{
+		"GPSSatellites": true, "GPSSatellitesTracked": true, "GPSSatellitesSeen": true, // updateConstellation
+		"GPSTurnRate": true, "GPSPositionSampleRate": true, // the GPS attitude
+	}
+	var src, dst SituationData
+	v := reflect.ValueOf(&src).Elem()
+	for i := 0; i < v.NumField(); i++ {
+		f := v.Field(i)
+		if !f.CanSet() {
+			continue // the locks
+		}
+		switch f.Interface().(type) {
+		case time.Time:
+			f.Set(reflect.ValueOf(time.Unix(1, 0)))
+		case MagnetometerData:
+			f.Set(reflect.ValueOf(MagnetometerData{X: 1}))
+		case MagBodyData:
+			f.Set(reflect.ValueOf(MagBodyData{X: 1}))
+		case string:
+			f.SetString("x")
+		default:
+			f.Set(reflect.ValueOf(1).Convert(f.Type()))
+		}
+	}
+	copyGPSSentenceFields(&dst, &src)
+	d := reflect.ValueOf(dst)
+	for i := 0; i < d.NumField(); i++ {
+		name := d.Type().Field(i).Name
+		if !d.Type().Field(i).IsExported() {
+			continue
+		}
+		want := strings.HasPrefix(name, "GPS") && !notOfASentence[name]
+		if got := !d.Field(i).IsZero(); got != want {
+			t.Errorf("%s: copied %v, want %v", name, got, want)
+		}
 	}
 }

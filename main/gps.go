@@ -1180,6 +1180,50 @@ func processNMEALine(l string) (sentenceUsed bool) {
 	return processNMEALineLow(l, false)
 }
 
+// copyGPSSentenceFields copies the fields that the GPS sentences give, those of muGPS, and
+// no other: until 2026-12-29 the parser wrote the whole situation back, and with it older
+// values of the barometer, the attitude, the airspeed and the magnetometer (#295). The
+// caller holds muGPS.
+//
+// Not here, because something else writes them: the satellite counts (updateConstellation,
+// muSatellite), GPSTurnRate and GPSPositionSampleRate (the GPS attitude).
+// TestEveryGPSFieldHasAWriter fails for a new GPS field that is in neither list.
+//
+// Requirement: RB-HLR-SIT-210
+func copyGPSSentenceFields(dst, src *SituationData) {
+	dst.GPSLastFixSinceMidnightUTC = src.GPSLastFixSinceMidnightUTC
+	dst.GPSLatitude = src.GPSLatitude
+	dst.GPSLongitude = src.GPSLongitude
+	dst.GPSFixQuality = src.GPSFixQuality
+	dst.GPSFixMode = src.GPSFixMode
+	dst.GPSHeightAboveEllipsoid = src.GPSHeightAboveEllipsoid
+	dst.GPSGeoidSep = src.GPSGeoidSep
+	dst.GPSHorizontalAccuracy = src.GPSHorizontalAccuracy
+	dst.GPSNACp = src.GPSNACp
+	dst.GPSHDOP = src.GPSHDOP
+	dst.GPSPDOP = src.GPSPDOP
+	dst.GPSAltitudeMSL = src.GPSAltitudeMSL
+	dst.GPSVerticalAccuracy = src.GPSVerticalAccuracy
+	dst.GPSVerticalSpeed = src.GPSVerticalSpeed
+	dst.GPSLastFixLocalTime = src.GPSLastFixLocalTime
+	dst.GPSTrueCourse = src.GPSTrueCourse
+	dst.GPSGroundSpeed = src.GPSGroundSpeed
+	dst.GPSLastGroundTrackTime = src.GPSLastGroundTrackTime
+	dst.GPSTime = src.GPSTime
+	dst.GPSLastGPSTimeStratuxTime = src.GPSLastGPSTimeStratuxTime
+	dst.GPSLastValidNMEAMessageTime = src.GPSLastValidNMEAMessageTime
+	dst.GPSLastValidNMEAMessage = src.GPSLastValidNMEAMessage
+	dst.GPSLastAccuracyTime = src.GPSLastAccuracyTime
+	dst.GPSSource = src.GPSSource
+}
+
+// gpsSentenceFields is a situation with those fields only, for the parser to change. The
+// caller holds muGPS.
+func gpsSentenceFields() (s SituationData) {
+	copyGPSSentenceFields(&s, &mySituation)
+	return
+}
+
 // processNMEALineLow takes a sentence of the own GPS.
 func processNMEALineLow(l string, fakeGpsTimeToCurr bool) (sentenceUsed bool) {
 	mySituation.muGPS.Lock()
@@ -1240,7 +1284,7 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 	}
 
 	if (x[0] == "GNGGA") || (x[0] == "GPGGA") { // Position fix.
-		tmpSituation := mySituation // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
+		tmpSituation := gpsSentenceFields() // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
 
 		if len(x) < 15 {
 			return false
@@ -1336,7 +1380,7 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 		thisGpsPerf.msgType = x[0]
 
 		// We've made it this far, so that means we've processed "everything" and can now make the change to mySituation.
-		mySituation = tmpSituation
+		copyGPSSentenceFields(&mySituation, &tmpSituation)
 
 		if updateGPSPerf {
 			mySituation.muGPSPerformance.Lock()
@@ -1352,7 +1396,7 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 		return true
 
 	} else if (x[0] == "GNRMC") || (x[0] == "GPRMC") { // Recommended Minimum data.
-		tmpSituation := mySituation // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
+		tmpSituation := gpsSentenceFields() // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
 
 		//$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A
 		/*						check RY835 man for NMEA version, if >2.2, add mode field
@@ -1490,7 +1534,7 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 		tmpSituation.GPSLastGroundTrackTime = stratuxClock.Time
 
 		// We've made it this far, so that means we've processed "everything" and can now make the change to mySituation.
-		mySituation = tmpSituation
+		copyGPSSentenceFields(&mySituation, &tmpSituation)
 
 		if updateGPSPerf {
 			mySituation.muGPSPerformance.Lock()
@@ -1503,11 +1547,11 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 			mySituation.muGPSPerformance.Unlock()
 		}
 
-		setDataLogTimeWithGPS(mySituation)
+		setDataLogTimeWithGPS(tmpSituation)
 		return true
 
 	} else if (x[0] == "GNGSA") || (x[0] == "GPGSA") { // Satellite data.
-		tmpSituation := mySituation // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
+		tmpSituation := gpsSentenceFields() // If we decide to not use the data in this message, then don't make incomplete changes in mySituation.
 
 		if len(x) < 18 {
 			return false
@@ -1567,9 +1611,6 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 			}
 		}
 		updateConstellation()
-		tmpSituation.GPSSatellites = mySituation.GPSSatellites
-		tmpSituation.GPSSatellitesTracked = mySituation.GPSSatellitesTracked
-		tmpSituation.GPSSatellitesSeen = mySituation.GPSSatellitesSeen
 		mySituation.muSatellite.Unlock()
 		// END OF PROTECTED BLOCK
 
@@ -1619,7 +1660,7 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 		}
 
 		// We've made it this far, so that means we've processed "everything" and can now make the change to mySituation.
-		mySituation = tmpSituation
+		copyGPSSentenceFields(&mySituation, &tmpSituation)
 		return true
 
 	}
@@ -1648,12 +1689,12 @@ func processNMEALineLocked(l string, fakeGpsTimeToCurr, backup bool) (sentenceUs
 
 		//fmt.Println("gst hacc: ", hacc, ", vacc: ", vacc)
 
-		tmpSituation := mySituation
+		tmpSituation := gpsSentenceFields()
 		tmpSituation.GPSLastAccuracyTime = stratuxClock.Time
 		tmpSituation.GPSHorizontalAccuracy = float32(hacc)
 		tmpSituation.GPSVerticalAccuracy = float32(vacc)
 		tmpSituation.GPSNACp = calculateNACp(tmpSituation.GPSHorizontalAccuracy)
-		mySituation = tmpSituation
+		copyGPSSentenceFields(&mySituation, &tmpSituation)
 		return true
 
 	}
