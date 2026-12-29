@@ -1930,6 +1930,9 @@ func handleRegionSet(w http.ResponseWriter, r *http.Request) {
 				break
 			} else if err != nil {
 				log.Printf("handleRegionSet:error: %s\n", err.Error())
+				// Cut or invalid: the decoder gives the same error for ever (#274)
+				http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
+				return
 			} else {
 				for key, val := range msg {
 					// log.Printf("handleRegionSet:json: testing for key:%s of type %s\n", key, reflect.TypeOf(val))
@@ -1979,6 +1982,9 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 				break
 			} else if err != nil {
 				log.Printf("handleSettingsSetRequest:error: %s\n", err.Error())
+				// Cut or invalid: the decoder gives the same error for ever (#274)
+				http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
+				return
 			} else {
 				magRows, magRowsSet := [3][3]float64{globalSettings.MagAxisMappingX, globalSettings.MagAxisMappingY, globalSettings.MagAxisMappingZ}, false
 				reconfigureTracker := false
