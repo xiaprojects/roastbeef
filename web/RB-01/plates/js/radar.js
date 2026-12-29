@@ -110,10 +110,38 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 
 	$scope.BaroAltitude = 0;         // Barometric Altitude if availabe, else set to GPS Altitude, invalid is -100.000
 	$scope.OldBaroAltitude = 0;  // Old Value
-	$scope.DisplayRadius = 10;  // Radius in NM, below this radius targets are displayed
+	// The limits the daemon filters at, null until known: then the labels say '---', no traffic is
+	// drawn and the buttons do nothing. Until 2026-12-29 the page started with 10 NM and 2000 ft,
+	// whatever was saved (#271).
+	$scope.DisplayRadius = null;  // Radius in NM, below this radius targets are displayed
 	$scope.OldDisplayRadius = 0;
-	$scope.AltDiffThreshold = 20;  // in 100 feet display value
+	$scope.AltDiffThreshold = null;  // in 100 feet display value
 	$scope.OldAltDiffThreshold = 0;
+
+	function limitsKnown() {
+		return $scope.DisplayRadius !== null && $scope.AltDiffThreshold !== null;
+	}
+
+	// Ask the daemon for the limits, until it answers. The /radar socket also sends them, when it
+	// opens and at each change: an answer that comes after those is older, and is not used.
+	function readLimits() {
+		if (destroyed || limitsKnown()) return;
+		$http.get(URL_SETTINGS_GET).then(function (response) {
+			if (destroyed || limitsKnown()) return;
+			var settings = angular.fromJson(response.data);
+			if (!settings || !(settings.RadarRange > 0) || !(settings.RadarLimits > 0)) {
+				$timeout(readLimits, 1000);
+				return;
+			}
+			onSettingsMessage(settings, $scope);
+			radarRefresh($scope);
+			applyScope();
+		}, function () {
+			$timeout(readLimits, 1000);
+		});
+	}
+	var destroyed = false;
+	$scope.$on('$destroy', function () { destroyed = true; });
 
 
 
@@ -229,6 +257,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	}
 
 	$scope.radarZoomIn = function () {  // Ra-
+		if (!limitsKnown()) return;
 		var newval = $scope.DisplayRadius;
 		var animateTime = 400;
 		switch ($scope.DisplayRadius) {
@@ -244,6 +273,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	};
 
 	$scope.radarZoomOut = function () {  // Ra+
+		if (!limitsKnown()) return;
 		var newval = $scope.DisplayRadius;
 		var animateTime = 400;
 		switch ($scope.DisplayRadius) {
@@ -259,6 +289,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	};
 
 	$scope.radarAltMore = function () {  // Alt+
+		if (!limitsKnown()) return;
 		var newval = $scope.AltDiffThreshold;
 		var animateTime = 400;
 		switch ($scope.AltDiffThreshold) {
@@ -275,6 +306,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	};
 
 	$scope.radarAltLess = function () {  // Alt-
+		if (!limitsKnown()) return;
 		var newval = $scope.AltDiffThreshold;
 		var animateTime = 400;
 		switch ($scope.AltDiffThreshold) {
@@ -488,6 +520,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 			applyScope();
 			return;
 		}
+		if (!limitsKnown()) return;
 
 		// we need to use an array so AngularJS can perform sorting; it also means we need to loop to find an aircraft in the traffic set
 		// only aircraft in possible display position are stored
@@ -691,6 +724,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	addEventListener("SituationUpdated", ownSituationUpdated);
 	addEventListener("StatusUpdated", statusUpdated);
 	addEventListener("RadarChanged", onMessageNew);
+	readLimits();
 
 }
 

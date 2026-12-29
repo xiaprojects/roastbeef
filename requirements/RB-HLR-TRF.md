@@ -367,6 +367,19 @@ within 1.3 × `RadarRange`, and shall apply these limits to the radar display on
 The 1.3 factor keeps a target visible while it leaves the selected range, instead of
 blinking out at the boundary. EFB output is unfiltered — the EFB applies its own ranges.
 
+### RB-HLR-TRF-215 — The radar page shows the limits in use
+
+**The RB-01 radar page shall show the `RadarRange` and `RadarLimits` the system filters at,
+and until it knows them shall show no limits and no traffic, and shall change none.**
+
+- **Parent:** RB-SYS-TRF-010
+- **Source:** `web/RB-01/plates/js/radar.js` `readLimits()`; issue #271; FHA-TRF-1
+- **Verification:** test
+- **Derived:** no
+
+A page that shows a wider range than the filter's claims to cover airspace whose traffic it is
+not sent.
+
 ### RB-HLR-TRF-220 — Radar altitude band without a baro reading
 
 **The system shall centre the radar altitude band on GPS altitude when no current pressure
