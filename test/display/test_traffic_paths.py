@@ -24,12 +24,18 @@ RADAR = "angular.element(document.querySelector('[ui-view] .radar-range')).scope
 SEEN = [0]
 
 
-def target(icao=0x300001, lat=44.05, lon=10.05, track=0.0, speed=120, age=0.5, **more):
+def clock(s):
+    return "0001-01-01T00:00:%09.6fZ" % s
+
+
+def target(icao=0x300001, lat=44.05, lon=10.05, track=0.0, speed=120, age=0.5, speed_behind=0.0, **more):
+    """speed_behind: how long before the position the speed came, s; None: the source does not say."""
     SEEN[0] += 1          # each call is a new report
     return dict({"Icao_addr": icao, "Addr_type": 0, "TargetType": 1, "Emitter_category": 1, "SurfaceVehicleType": 0, "Tail": "T%X" % (icao & 15),
                  "Reg": "", "Lat": lat, "Lng": lon, "Position_valid": True, "Alt": 3000, "Track": float(track), "Speed": speed, "Speed_valid": True,
                  "OnGround": False, "TurnRate": 0, "Vvel": 0, "Vvel_valid": True, "Age": age, "Last_source": 1, "SignalLevel": -10, "Distance": 5000,
-                 "DistanceEstimated": 0, "Timestamp": "2026-12-30T10:00:00Z", "Last_seen": "0001-01-01T00:00:%09.6fZ" % (SEEN[0] / 1000),
+                 "DistanceEstimated": 0, "Timestamp": "2026-12-30T10:00:00Z", "Last_seen": clock(30 + SEEN[0] / 1000),
+                 "Last_speed": "0001-01-01T00:00:00Z" if speed_behind is None else clock(30 + SEEN[0] / 1000 - speed_behind),
                  "Last_alt": "0001-01-01T00:00:01Z"}, **more)
 
 
@@ -111,7 +117,8 @@ def check_none(d, res):
     for page in ("map", "radar"):
         open_page(d, page)
         reasons = [("speed and track not valid", {"Speed_valid": False}), ("on the ground", {"OnGround": True}), ("a vessel", {"TargetType": 5, "SurfaceVehicleType": 70}),
-                   ("0 kt", {"speed": 0}), ("6 s old", {"age": 6.0}), ("extrapolated, 12 s old", {"age": 12.0, "ExtrapolatedPosition": True})]
+                   ("0 kt", {"speed": 0}), ("6 s old", {"age": 6.0}), ("a fresh position, the speed 6 s old", {"speed_behind": 6.0}),
+                   ("no time of the speed", {"speed_behind": None}), ("extrapolated, 12 s old", {"age": 12.0, "ExtrapolatedPosition": True})]
         for n, (what, bad) in enumerate(reasons):
             icao = 0x300010 + n
             hear(d, page, target(icao, **bad))
@@ -137,6 +144,10 @@ def check_age(d, res):
         res.check(PATH[page](d) not in (None, "gone"), "%s: 5 s old: a path" % page)
         d.page.pump(1.6)
         res.check(PATH[page](d) is None, "%s: no more reports, 6 s old: the path goes, the target stays" % page, PATH[page](d))
+        hear(d, page, target(speed_behind=4.5))
+        fresh = PATH[page](d)
+        d.page.pump(1.6)
+        res.check(fresh not in (None, "gone") and PATH[page](d) is None, "%s: a fresh position, the speed 5 s old: a path until the speed is 6 s old" % page, (fresh, PATH[page](d)))
         hear(d, page, target(age=1.0))
         d.page.pump(3.0)
         held = PATH[page](d)

@@ -150,23 +150,26 @@ function projectionPath(state, now, minutes) {
 
 // ---- the traffic: straight, at the speed and track the target reports ----
 
-const PROJECTION_TARGET_OLD_MS = 6000;  // the last report is older: no path (as RB-HLR-TRF-150)
+const PROJECTION_TARGET_OLD_MS = 6000;  // the last position or speed is older: no path (as RB-HLR-TRF-150)
 
 // When the last report of a target was heard, on the clock of "now". last is what this function gave
 // for the message before, if any. A message sent between two cycles of the daemon repeats the Age of
 // the last cycle: then Last_seen says if the target has reported again.
+// The speed and the track come in messages of their own and can stop alone: Last_speed is on the clock
+// of Last_seen. Without it speedAt is NaN, and there is no path.
 function projectionReport(target, now, last) {
     let at = now - target.Age * 1000;
     if (last && target.Age === last.age && target.Last_seen !== undefined)
         at = target.Last_seen === last.seen ? last.at : now;
-    return { age: target.Age, seen: target.Last_seen, at: at };
+    const behind = Math.max(0, Date.parse(target.Last_seen) - Date.parse(target.Last_speed));
+    return { age: target.Age, seen: target.Last_seen, at: at, speedAt: at - behind };
 }
 
 // North and east of the target at the end of its path, in NM, or null for no path.
 // target is the message of /traffic or /radar as received, report what projectionReport gave for it,
 // null when its position is no longer valid.
 function projectionTarget(target, report, now, minutes) {
-    if (!report || !(minutes > 0) || !(now - report.at < PROJECTION_TARGET_OLD_MS))
+    if (!report || !(minutes > 0) || !(now - report.at < PROJECTION_TARGET_OLD_MS) || !(now - report.speedAt < PROJECTION_TARGET_OLD_MS))
         return null;
     if (!target.Position_valid || !target.Speed_valid || target.OnGround || target.TargetType === TARGET_TYPE_AIS)
         return null;

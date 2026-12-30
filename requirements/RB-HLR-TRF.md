@@ -626,7 +626,7 @@ reported, turns the symbol and gives no path.
 ### RB-HLR-TRF-361 — No path for a target that is not current, not flying or not known
 
 **The RB-01 map and radar shall draw no projected path for a target without a valid position or without a valid speed and track, whose last
-report is 6 s old or older, also when the messages stop, that is on the ground, or that is a vessel.**
+position or last speed is 6 s old or older, or of unknown age, also when the messages stop, that is on the ground, or that is a vessel.**
 
 - **Parent:** RB-SYS-TRF-020
 - **Source:** `web/RB-01/js/projection.js` `projectionReport()`, `projectionTarget()`; RBP-017; issue #392
@@ -635,7 +635,20 @@ report is 6 s old or older, also when the messages stop, that is on the ground, 
 
 The 6 s are the limit of RB-HLR-TRF-150, and count for a dead-reckoned position too: it can be shown up to 25 s, without a path. The page
 looks twice a second, so a path can stay up to 0.5 s longer. A message sent between two cycles of the daemon repeats the age of the last
-cycle: it does not make the report younger. The age is that of the position: the daemon does not say when a speed is old.
+cycle: it does not make the report younger. The speed and the track of 1090 come in messages of their own and can stop while the positions go on:
+their age is `Age` plus `Last_seen` less `Last_speed`.
+
+### RB-HLR-TRF-364 — The time of the speed of a target
+
+**The system shall set `Last_speed` of a target to the time at which a valid speed was received, for FLARM and Cursor-on-Target input as for the
+other sources.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `main/flarm-nmea.go` `parseFlarmPFLAA()`; `main/cot-in.go` `processCotMessage()`; RBP-017; issue #392
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-30 these two left it at zero, or at the time of another source: a new speed looked old. The test is of these two sources.
 
 ### RB-HLR-TRF-362 — The projected path of a target on the radar
 

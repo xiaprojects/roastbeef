@@ -117,6 +117,9 @@ func processCotMessage(msg string) {
 	ti.Last_seen = stratuxClock.Time
 	ti.Speed = uint16(event.Detail.Track.Speed * 1.94384449) // m/s to kts
 	ti.Speed_valid = ti.Speed != 0
+	if ti.Speed_valid {
+		ti.Last_speed = ti.Last_seen
+	}
 	ti.Track = event.Detail.Track.Course
 
 	// convert altitudes..
