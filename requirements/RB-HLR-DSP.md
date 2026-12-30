@@ -220,3 +220,16 @@ Derived (RBP-015-62).
 
 Derived (RBP-015-64). Names are compared as they go on the wire (any character but letters, digits, space, `.`, `-` and `_` is one `_`), without
 capitals.
+
+### RB-HLR-DSP-180 — The keys change page without a list of pages
+
+**When `navigation.json` is empty, cannot be read or has no list of pages, the display shall use its built-in list for the keys and swipes
+that change page, and the settings page shall say so and offer that list to save.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/services/servicekeypad.js` `KEYPAD_NAVIGATION_DEFAULT`; `web/RB-01/addons/js/settings.js` `loadEmpty()`; issue #241
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a unit that lost power during a save had an empty file, and its page controls did nothing. A list that the pilot saved empty on
+purpose stays empty.

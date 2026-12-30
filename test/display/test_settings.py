@@ -287,6 +287,27 @@ def ems_test(d, res):
     d.shot("settings_ems")
 
 
+# Covers: RB-HLR-DSP-180
+def check_navigation_empty(d, res):
+    """An empty navigation.json (#241) opens with the built-in lists, and Save writes them."""
+    d.srv.rest["/settings/navigation.json"] = b""
+    try:
+        tab(d, "Navigation")
+        d.page.eval(SCOPE + ".reload('navigation')")
+        d.page.pump(0.8)
+        why = d.page.eval(SCOPE + ".state.navigation.saveError") or ""
+        res.check("Save writes it" in why, "an empty navigation.json says so", why)
+        before = count(d, "/settings/navigation.json")
+        save(d)
+        body = posts(d, "/settings/navigation.json", before)[-1]
+        res.check(sorted(body) == ["navigationSort", "navigationSortLandscape", "navigationSortPortrait", "navigationSortSquare"]
+                  and all(len(v) > 10 for v in body.values()), "Save writes a list for every shape", {k: len(v) for k, v in body.items()})
+    finally:
+        del d.srv.rest["/settings/navigation.json"]
+        d.page.eval(SCOPE + ".reload('navigation')")
+        d.page.pump(0.8)
+
+
 def navigation_test(d, res):
     """navigation.json: the plate order the knob rotates through."""
     tab(d, "Navigation")
@@ -1426,7 +1447,7 @@ def main():
         d.page.pump(0.4)
 
         load_test(d, res)
-        for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
+        for section_test in (aircraft_test, ems_test, navigation_test, check_navigation_empty, keypad_test,
                              autopilot_test, ahrs_test, knobs_test, devices_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)

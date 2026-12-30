@@ -58,12 +58,21 @@ const KEYPAD_MAPPING_NEXT = "KEYPAD_MAPPING_NEXT";
 const SwipeLeft = "SwipeLeft";
 const SwipeRight = "SwipeRight";
 
+// The pages when navigation.json is empty or cannot be read (#241): its navigationSort as released
+const KEYPAD_NAVIGATION_DEFAULT = [
+    "#/", "#/resources", "#/sixpack", "#/gmetergauge", "#/synthview", "#/hsi",
+    "#/speed", "#/attitude", "#/altimeter", "#/turnslip", "#/heading", "#/variometer",
+    "#/airfields", "#/autopilot", "#/timers", "#/ems", "#/emsegt", "#/radio",
+    "#/camera", "#/checklist", "#/alerts", "#/charts", "#/switchboard", "#/addons",
+    "#/voice", "#/map", "#/radar"
+];
+
 function KeypadService($scope, $http, $state) {
     $scope.keypadSettings = {
         "directKey": {
         }
     };
-    $scope.keypadSettingsNavigation = {};
+    $scope.keypadSettingsNavigation = KEYPAD_NAVIGATION_DEFAULT;
 
 
     $http.get(URL_KEYPAD_SETTINGS_GET).then(function (response) {
@@ -78,11 +87,13 @@ function KeypadService($scope, $http, $state) {
         if (db === undefined || Object.keys(db).length == 0) {
             return;
         }
-        $scope.keypadSettingsNavigation = db.navigationSort;
         const k=whichKeywordIsForThisDisplay();
-        if(db.hasOwnProperty("navigationSort"+k)){
-            $scope.keypadSettingsNavigation = db["navigationSort"+k];
+        const list = db.hasOwnProperty("navigationSort"+k) ? db["navigationSort"+k] : db.navigationSort;
+        if (Array.isArray(list)) {
+            $scope.keypadSettingsNavigation = list;
         }
+    }).catch(function () {
+        console.log("navigation.json cannot be read: the keys walk the built-in list of pages");
     });
 
 
