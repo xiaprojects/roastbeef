@@ -300,7 +300,7 @@ Changes one radio. The body holds the fields that change; what it leaves out kee
 | Field | Meaning |
 |---|---|
 | `FrequencyActive`, `FrequencyStandby` | MHz as a string, such as `"118.030"` |
-| `LabelActive`, `LabelStandby` | Station names |
+| `LabelActive`, `LabelStandby` | Station names. Empty after a new frequency from an EFB (`$PMRRC`, `$PGRMC`), which sends no name |
 | `Dual` | Dual watch. On the `SDR` driver the radio takes turns on active and standby, one tuner hearing one place at a time, and the active channel always wins |
 | `Enabled` | `true` selects this radio and disables the others. On the `SDR` driver `false` turns the receiver off |
 | `VolumeLevel` | `SDR` only, 0 to 100. 0 is the off position: `Enabled` goes `false` and the receiver releases the dongle and the sound device, whatever else the body says. `Enabled` `true` brings the radio back on its last level. A level alone does not turn it on, as `Enabled` also selects between radios |

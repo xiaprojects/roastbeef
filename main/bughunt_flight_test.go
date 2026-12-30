@@ -52,30 +52,3 @@ func bugFlightAutopilot() {
 	mySituation.GPSGroundSpeed, mySituation.GPSTrueCourse = 100, 0
 	mySituation.GPSVerticalAccuracy = 5
 }
-
-// Symptom: an EFB tunes the radio over UDP or BLE with the compact sentence, and the display
-// shows the new frequency under the name of the previous station; a KRT2 is sent that name.
-// Cause: ParsePMRRCCompact (autopilotudp.go:205) replaces the frequency in a copy of the
-// current status and leaves its label.
-// Authority: LabelActive and LabelStandby are the name of that frequency (radio.go:153, and
-// 'U' MHz kHz name in docs/tech-debt/krt2-remote-interface.md).
-// Issue: #285
-func TestBugFlightCompactRadioCommandKeepsOldStationName(t *testing.T) {
-	now := RadioStatus{FrequencyActive: "125.600", LabelActive: "Perugia", FrequencyStandby: "118.000", LabelStandby: "Valdera"}
-	for _, c := range []struct{ sentence, frequency string }{{"$PMRRC00G4N29", "119.100"}, {"$PMRRC01G4N29", "119.100"}} {
-		got, err := ParsePMRRCCompact(c.sentence, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		frequency, label, was := got.FrequencyActive, got.LabelActive, now.LabelActive
-		if strings.HasPrefix(c.sentence, "$PMRRC01") {
-			frequency, label, was = got.FrequencyStandby, got.LabelStandby, now.LabelStandby
-		}
-		if frequency != c.frequency {
-			t.Fatalf("setup: %s gives %s, want %s", c.sentence, frequency, c.frequency)
-		}
-		if label == was {
-			t.Errorf("%s: %s is named %q, the station of the previous frequency", c.sentence, frequency, label)
-		}
-	}
-}

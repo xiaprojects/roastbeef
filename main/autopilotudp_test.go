@@ -365,3 +365,26 @@ func TestWarningsAreNotMixedWithInternalGuidance(t *testing.T) {
 		t.Error("internal autopilot disabled: nothing to mix with, the warning must pass")
 	}
 }
+
+// A frequency tuned from an EFB does not keep the name of the station before it; the same
+// frequency sent again keeps its name, and the other frequency of the radio is not touched.
+// Issue #285.
+func TestCompactRadioCommandStationName(t *testing.T) {
+	now := RadioStatus{FrequencyActive: "125.600", LabelActive: "Perugia", FrequencyStandby: "119.100", LabelStandby: "Valdera"}
+	for _, c := range []struct{ sentence, active, activeName, standby, standbyName string }{
+		{"$PMRRC00G4N29", "119.100", "", "119.100", "Valdera"},
+		{"$PMRRC01G4N29", "125.600", "Perugia", "119.100", "Valdera"},
+		{"$PGRMC00G4N1", "119.105", "", "119.100", "Valdera"},
+		{"$PGRMC01G4N1", "125.600", "Perugia", "119.105", ""},
+		{"$PGRMC01G4N0", "125.600", "Perugia", "119.100", "Valdera"},
+	} {
+		got, err := ParsePMRRCCompact(c.sentence, now)
+		if err != nil {
+			t.Fatalf("%s: %v", c.sentence, err)
+		}
+		if got.FrequencyActive != c.active || got.LabelActive != c.activeName || got.FrequencyStandby != c.standby || got.LabelStandby != c.standbyName {
+			t.Errorf("%s gives %s %q / %s %q; want %s %q / %s %q", c.sentence,
+				got.FrequencyActive, got.LabelActive, got.FrequencyStandby, got.LabelStandby, c.active, c.activeName, c.standby, c.standbyName)
+		}
+	}
+}
