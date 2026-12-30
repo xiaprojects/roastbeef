@@ -26,6 +26,18 @@ And what a **u-blox** receiver reports about itself, for the RB-01 `gnssdiag` ad
 #### `GET /devices`
 The RB device (RB-02 family, RB-11) on each configured serial port, from its hello `$RBDSP` (`main/rbdsp.go`): a list with one entry per port, serial outputs included, sorted by `device`. `available` is true for 30 s after a hello, and `source` is then `"hello"`. An RB-11 with no hello is known from the two texts it sends at its start: `source` is `"boot"`, with `image`, `version` and `serial` only, until the port closes. Otherwise `source` is `"none"`, `ageMs` is -1 and every other value is empty or 0. `product` is the product line (2 = RB-02, 11 = RB-11), `version` the software version, `serial` the serial number, `image` the firmware model, `chip`, `features` (letters), `protocol` the command protocol version and `groups` the command groups it obeys, hexadecimal. A port is heard only if RB-01 reads it: `AttitudeSerialInDevice`, `RemoteSensorDevices`, `ControlSerialDevices`, or a serial output with `InputProtocol` `1` or `2`. It says who the device is, not whether its data is valid. Field meaning: rb-platform `docs/remote-commands.md`. For the RB-01 settings page, which asks every 5 s.
 
+#### `/rbcmd`: commands to the RB devices
+`main/rbcmd_rest.go`, since 2026-12-30. The full interface is in rb-platform `docs/rbp-008/interfaces.md`, E. All answer 403 while `RBCMD_Enabled` is `false`. A refusal is `{"reason": "…"}`.
+
+| Address | Answer |
+|---|---|
+| `GET /rbcmd/catalogue` | the known commands: `version`, `groups`, `models`, `commands` |
+| `GET /rbcmd/targets` | the serial ports of the settings: `id` (the path, as in `GET /devices`), `label`, `open`, `held` (a firmware install has it), `readBack` (RB-01 reads its answers), `model` (from `RBCMD_Devices`) and `offer`, the commands its device obeys |
+| `POST /rbcmd` | sends one command to one port: `{"target": "/dev/…", "name": "LIGHT", "values": ["60"]}`, or `"line": "LIGHT,60"` in place of name and values. `"confirmed": true` says that the pilot confirmed; `"raw": true` sends values the catalogue does not accept. 200 `{id, line, class, result}` = written. 403 not from here, 404 no such port, 409 `{line, class, reason}` = ask the pilot with this text and send again with `confirmed`, 422 not valid, 429 less than 250 ms after the one before to this port, 503 the port is closed or held |
+| `GET /rbcmd/history?since=<id>` | the last 100 commands after that id, the oldest first: `id`, `time`, `target`, `line`, `class`, `result`, `reason`, `answers` (what the device said in the 5 s after) |
+
+`result` is `sent` (up to 2 s), `confirmed` (the device sent the line back: it understood it, which does not say that it did it), `no answer` (it may have done it; RB-01 never sends a command again by itself), `not readable` (RB-01 does not read this port) or `failed` (not written). Each command written is a row in the `alerts` table of the flight log, `Event` = `rbcmd`. The serial number in `RESET` and `OFF` is cut to its last 4 characters there, in the daemon log and in the history.
+
 The knobs of `ControlSerialDevices` are in `/status` as `ControlDevices`, once a second: `Device`, `Opened`, `UsedBy` (who has the port when it is not opened for that reason, else `""`), `AgeMs` (since its last valid `$RB` sentence, -1 = never; a knob is silent until it is used) and `Sentences`.
 
 `GET /devices/ports` is the USB serial ports by the names that stay the same in another socket: a list of the paths in `/dev/serial/by-id/`, `[]` when there is none.

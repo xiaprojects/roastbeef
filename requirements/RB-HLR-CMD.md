@@ -5,12 +5,26 @@ phases, send it commands (`$RBCMD`).
 
 Requirement of all repositories: RBP-008 in
 [rb-platform](https://github.com/xiaprojects/rb-platform/blob/main/requirements/RBP-008-remote-commands.md).
-Plan, with the numbers kept for the parts not built (010, 060 and 080):
+Plan:
 [`../docs/tech-debt/rbcmd-plan.md`](../docs/tech-debt/rbcmd-plan.md) §11. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
-start texts of an older RB-11; the rules of the commands (030, 040, 050, 070 and 120), which nothing uses yet: RB-01 sends no command. Not tried with a real device.
+start texts of an older RB-11; the commands over HTTP (010 to 080 and 120). RB-01 has no page for them yet. Tried on 2026-12-30 with one real
+RB-11 (ESP32-C3, simulated flight) on a computer, not on a unit: an answer, a refusal, no answer, and the flight log row.
+
+### RB-HLR-CMD-010 — A command goes to one serial port
+
+**The system shall write a command to one serial port of the settings (a serial output, a remote sensor, a knob or RB-12) and to no other port
+or client. It shall drop a command that has waited more than 2 s, and a port that takes nothing shall hold up no other.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_targets.go` `rbcmdTargets()`; `main/portwriter.go`; `main/remotesensor.go` `remoteWriter()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-40). The GPS receiver, the radios, the FLARM input and every network and Bluetooth client are no target. On a serial
+output the command is the first of the queue.
 
 ### RB-HLR-CMD-020 — A command that comes in is never passed on
 
@@ -55,11 +69,23 @@ Derived (RBP-008-44, -46). RBP-009 will add the check of speed, in the same func
 `OFF` always.**
 
 - **Parent:** none
-- **Source:** `main/rbcmd_gate.go` `rbcmdGate()`
+- **Source:** `main/rbcmd_gate.go` `rbcmdGate()`; `main/rbcmd_rest.go` `requestIsLocal()`
 - **Verification:** test
 - **Derived:** yes
 
 Derived (RBP-008-48). It prevents accidents. It is no defence against an attacker on the Wi-Fi of the aircraft.
+
+### RB-HLR-CMD-060 — Each command is in the flight log
+
+**The system shall write each command it sent in the flight log, with the port and whether it came from the screen or the network, and
+no more than the last 4 characters of a serial number typed in it.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_journal.go` `rbcmdEnd()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-54). A row of the `alerts` table with `Event` = `rbcmd`; it raises no alert.
 
 ### RB-HLR-CMD-070 — An unknown command is always confirmed
 
@@ -71,6 +97,18 @@ Derived (RBP-008-48). It prevents accidents. It is no defence against an attacke
 - **Derived:** yes
 
 Derived (RBP-008-44).
+
+### RB-HLR-CMD-080 — The result of a command is shown
+
+**The system shall report a command as confirmed only if the device sent it back on the same port in 2 s, and otherwise as "no answer" or, for a
+port it does not read, "not readable". It shall never send a command again by itself.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_journal.go` `rbcmdObserve()`, `rbcmdSince()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-52). Confirmed means understood, not done: what the device says in the 5 s after is kept with the command.
 
 ### RB-HLR-CMD-090 — The identity of a device comes from its hello
 
@@ -143,3 +181,16 @@ none, sensor data and messages, messages only.**
 
 Derived (RBP-008-16, -18, -19). The page reads `GET /devices` every 5 s while its AHRS section is open. A device known only from
 its start texts is marked: they can be of a device that is no longer there.
+
+### RB-HLR-CMD-160 — A missing engine value is an empty field
+
+**The system shall leave empty the field of `$RBEMS` and `$RBCYL` whose value no sender has sent in the last 5 s, and shall not send a sentence
+with every field empty.**
+
+- **Parent:** none
+- **Source:** `main/ems.go` `makeEMSString()`, `markReceived()`, `ListenerFunc()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-37). A display with colours would show a 0 red, and an old value green. A value received again without a change is new.
+A sender must repeat a steady value at least every 5 s. The rules, `/ems` and the pages of RB-01 do not use this age.

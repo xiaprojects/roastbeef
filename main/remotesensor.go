@@ -406,8 +406,10 @@ func handleSerialMessages(dev, line string, now time.Time) {
 // handleSerialMessage takes the fields of one checked sentence of dev that is no data.
 func handleSerialMessage(dev string, fields []string, now time.Time) {
 	if d, ok := parseRBDIA(fields); ok {
-		applyRBDIA(d, now)
-		applyBootText(dev, d, now)
+		if d, ok := rbcmdObserve(dev, d, now); ok { // rbcmd_journal.go
+			applyRBDIA(d, now)
+			applyBootText(dev, d, now)
+		}
 	} else if h, ok := parseRBDSP(fields); ok {
 		applyRBDSP(dev, h, now)
 	} else if fields[0] == "RBCMD" {
@@ -578,8 +580,28 @@ func airspeedSourceStep(since map[string]time.Time, now time.Time) {
 // remoteReader is one open device.
 type remoteReader struct {
 	port *serial.Port
+	out  *portWriter // for the commands to the device (rbcmd_targets.go), nil: it can only be read
 	baud int
 	done chan struct{}
+}
+
+// remoteReaders is the open devices. Only attitudeSerialManager changes it: it reads it with
+// no lock, and everybody else with remoteReadersMu, a leaf lock.
+var (
+	remoteReadersMu sync.Mutex
+	remoteReaders   = map[string]*remoteReader{}
+)
+
+// remoteWriter is the writer of the device dev, nil if dev is not open or can only be read,
+// and whether RB-01 reads it.
+func remoteWriter(dev string) (out *portWriter, open bool) {
+	remoteReadersMu.Lock()
+	defer remoteReadersMu.Unlock()
+	rd := remoteReaders[dev]
+	if rd == nil {
+		return nil, false
+	}
+	return rd.out, true
 }
 
 // remoteReadDevices is every device RB-01 opens itself, with its baud:
@@ -649,10 +671,17 @@ func openRemoteReader(dev string, baud int) *remoteReader {
 	}
 	logInf("Remote sensor: connected on %s @ %d", dev, baud)
 	noteSerialOpened(dev, stratuxClock.Time)
-	rd := &remoteReader{port: p, baud: baud, done: make(chan struct{})}
+	out, err := openPortWriter(dev)
+	if err != nil { // its data matter more than the commands to it
+		log.Printf("Remote sensor %s: no commands to it: %s\n", dev, err.Error())
+	}
+	rd := &remoteReader{port: p, out: out, baud: baud, done: make(chan struct{})}
 	go func() {
 		defer close(rd.done)
 		defer p.Close()
+		if out != nil {
+			defer out.close()
+		}
 		defer forgetBootText(dev)
 		scanner := bufio.NewScanner(p)
 		for scanner.Scan() {
@@ -671,7 +700,6 @@ func openRemoteReader(dev string, baud int) *remoteReader {
 func attitudeSerialManager() {
 	timer := time.NewTicker(time.Second)
 	watchFrom := stratuxClock.Time
-	readers := map[string]*remoteReader{}
 	lastTry := map[string]time.Time{}
 	for {
 		<-timer.C
@@ -682,10 +710,12 @@ func attitudeSerialManager() {
 				delete(want, dev) // a firmware install has it (firmware.go)
 			}
 		}
-		for dev, rd := range readers {
+		for dev, rd := range remoteReaders {
 			select {
 			case <-rd.done:
-				delete(readers, dev)
+				remoteReadersMu.Lock()
+				delete(remoteReaders, dev)
+				remoteReadersMu.Unlock()
 				continue
 			default:
 			}
@@ -694,7 +724,7 @@ func attitudeSerialManager() {
 			}
 		}
 		for dev, baud := range want {
-			if _, open := readers[dev]; open {
+			if _, open := remoteReaders[dev]; open {
 				continue
 			}
 			if t := lastTry[dev]; !t.IsZero() && now.Sub(t) < attitudeSerialReconnect {
@@ -702,10 +732,12 @@ func attitudeSerialManager() {
 			}
 			lastTry[dev] = now
 			if rd := openRemoteReader(dev, baud); rd != nil {
-				readers[dev] = rd
+				remoteReadersMu.Lock()
+				remoteReaders[dev] = rd
+				remoteReadersMu.Unlock()
 			}
 		}
-		_, open := readers[globalSettings.AttitudeSerialInDevice]
+		_, open := remoteReaders[globalSettings.AttitudeSerialInDevice]
 		globalStatus.AttitudeSerialIn_connected = globalSettings.AttitudeSerialInDevice != "" && open
 		inputs := attitudeSerialInputs()
 		receiving := false
@@ -713,7 +745,7 @@ func attitudeSerialManager() {
 		remoteMu.Lock()
 		for _, dev := range inputs {
 			st := RemoteSensorStatus{Device: dev, Source: serialSourceName(dev), AgeMs: -1}
-			_, st.Opened = readers[dev]
+			_, st.Opened = remoteReaders[dev]
 			if _, ok := want[dev]; !ok && !serialHeld(dev) {
 				st.Opened = true // a serial output, opened by its writer
 			}

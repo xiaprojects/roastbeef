@@ -204,6 +204,9 @@ Notes:
   simulated RB-Cloud, `esptool` and RB-11, and checks which packages AUTO offers, that the settings
   of the device are kept, a damaged package, settings that cannot be kept, and MANUAL back to the
   old version. It never reads the `rb-cloud.json` of this computer.
+- **Command integration test** in `test/integration/` (no root, no hardware, about 10 s):
+  `python3 test_rbcmd.py` runs the real daemon with a simulated RB-02, RB-04 and RB-11, sends
+  commands over HTTP, and checks the answers, the refusals and the cut serial numbers.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
