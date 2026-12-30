@@ -125,6 +125,19 @@ class Result:
         return [c for c in self.checks if not c[0]]
 
 
+# The box an element is scrolled in, if its centre is outside of it: the user scrolls it into
+# view, and what is at its place meanwhile (the bottom bar) does not cover it
+SCROLLED_OUT = """(el => {
+    const r = el.getBoundingClientRect(), x = r.left + r.width/2, y = r.top + r.height/2;
+    for (let e = el.parentElement; e; e = e.parentElement) {
+        const s = getComputedStyle(e), b = e.getBoundingClientRect();
+        if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight && (y < b.top || y >= b.bottom)) return e;
+        if (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth && (x < b.left || x >= b.right)) return e;
+    }
+    return null;
+})"""
+
+
 class Display:
     """A booted RB-01 HMI with a fake backend behind it."""
 
@@ -222,6 +235,7 @@ class Display:
         overlay is just as broken as one that throws.
         """
         return self.page.eval("""(() => {
+            const scrolledOut = """ + SCROLLED_OUT + """;
             const vw = document.documentElement.clientWidth;
             const vh = document.documentElement.clientHeight;
             // The navbar, sidebars and corner FABs are shared chrome present on
@@ -245,9 +259,9 @@ class Display:
                 const inClosedSidebar = !!side && !sidebarOpen[side];
                 const visible = r.width > 0 && r.height > 0 && el.offsetParent !== null
                                 && !inClosedSidebar;
-                // Outside the viewport just means it needs scrolling to - that is
-                // normal in a scrollable panel and is NOT an overlay defect.
-                const onscreen = cx >= 0 && cy >= 0 && cx < vw && cy < vh;
+                // Outside the viewport, or outside the panel it scrolls in, just means it
+                // needs scrolling to - that is normal and is NOT an overlay defect.
+                const onscreen = cx >= 0 && cy >= 0 && cx < vw && cy < vh && !scrolledOut(el);
                 let hit = null, covered = false;
                 if (visible && onscreen) {
                     hit = document.elementFromPoint(cx, cy);
@@ -283,7 +297,7 @@ class Display:
         return self._click_at(box)
 
     def click_expr(self, expr, nth=0):
-        """Click the nth visible control whose ng-click matches `expr`.
+        """Click the nth visible control whose ng-click matches `expr`, scrolled into view if needed.
 
         Indices shift whenever a click re-renders the plate, so addressing a
         control by what it does is far more reliable than by position.
@@ -297,9 +311,10 @@ class Display:
             });
             const el = hits[nth];
             if (!el) return null;
+            if (%s(el)) el.scrollIntoView({block: 'center', inline: 'center'});
             const r = el.getBoundingClientRect();
             return {x: r.left + r.width/2, y: r.top + r.height/2};
-        })()""" % (json.dumps(expr), nth))
+        })()""" % (json.dumps(expr), nth, SCROLLED_OUT))
         return self._click_at(box)
 
     def _click_at(self, box):
