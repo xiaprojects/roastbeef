@@ -24,7 +24,7 @@ the owner's code is PG25 (Trevi).
 
 | # | Item | Weight | State 2026-12-24 |
 |---|---|---|---|
-| 3 | [EFIS heading used while wrong](03-network-heading-validity.md) | **safety** | open, narrower: only `AHRSGyroHeading` is affected now |
+| 3 | [EFIS heading used while wrong](03-network-heading-validity.md) | **safety** | built 2026-12-30 (#407), not flown |
 | 4 | [RB-02 attitude: cross-check and return after fail-over](04-rb02-attitude-crosscheck.md) | **safety** | open; the quorum (#246) drives the source selection since #250, not flown; with two sources it only reports |
 | 5 | [RB-02 feed gaps of 1–3 s](05-rbatt-feed-gaps.md) | availability | open; the dump file still has no receive time (postponed 2026-12-30), so the next flight cannot explain them either |
 | 6 | [Attitude and baro source alerts and status](06-source-alert-text.md) | clarity | open |
