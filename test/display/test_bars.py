@@ -40,7 +40,7 @@ LAMP = {"": "rgb(44, 44, 44)", "info": "rgb(255, 255, 255)",
 SLOTS = ["wind", "speed", "alt", "agl", "track", "ap", "gmax", "com", "stby", "utc", "uptime",
          "voice", "oil", "outsideTemperature", "traffic", "alerts", "hide"]
 # TOP_BAR_DROP_ORDER of plates/js/bottom.js; the slots not in it are never dropped
-DROP_ORDER = ["voice", "utc", "gmax", "uptime", "track", "stby", "traffic", "agl", "outsideTemperature",
+DROP_ORDER = ["outsideTemperature", "uptime", "stby", "voice", "utc", "gmax", "track", "traffic", "agl",
               "oil", "ap"]
 NEVER_DROPPED = [s for s in SLOTS if s not in DROP_ORDER]
 # TOP_BAR_SLOTS_HIDDEN of plates/js/bottom.js. The checks boot with every slot shown

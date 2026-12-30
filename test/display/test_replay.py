@@ -12,6 +12,7 @@ move a lot; that is asserted on pixels, like test_instruments.py does.
 """
 
 import json
+import os
 import re
 import sys
 
@@ -22,6 +23,15 @@ MOVED_WHEN_CHANGED = 2000   # px that must move between level flight and the tur
 
 LEVEL = 140.0               # log seconds: wings level, track 190, 1100 ft
 BANKED = 160.4              # log seconds: -64 deg roll, track 103, climbing
+
+with open(os.path.join(os.path.dirname(__file__), "..", "..", "web", "settings", "aircraft.json")) as fh:
+    UNITS = json.load(fh)["units"]      # the pilot's units, the plates show these
+
+
+def pilot_temperature(celsius):
+    c = UNITS["temperatureConversionFromC"]
+    return str(int(celsius * c["multiply"] + c["sum"]))
+
 
 RFC3339 = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$")
 
@@ -93,14 +103,17 @@ def ems_test(d, res, log):
 
     gauges = d.page.eval("""[...document.querySelectorAll('.ems_intrument')].map(el => [
         el.querySelector('.speed-label').textContent.trim(),
-        el.querySelector('.speed-value').textContent.trim()])""") or []
-    shown = {label: value for label, value in gauges}
+        el.querySelector('.speed-value').textContent.trim(),
+        el.querySelector('.speed-unit').textContent.trim()])""") or []
+    shown = {label: value for label, value, _unit in gauges}
+    units = {label: unit for label, _value, unit in gauges}
+    res.check(units.get("OIL TEMP") == UNITS["temperatures"], "ems OIL TEMP names the pilot's unit", units.get("OIL TEMP"))
     # ems.js does parseInt() on the value it displays
-    logged = [str(int(fr["oiltemperature"]))
+    logged = [pilot_temperature(fr["oiltemperature"])
               for _t, fr in log.stream("ems", 0, rp.position) if "oiltemperature" in fr]
     got = shown.get("OIL TEMP")
     res.check(bool(logged) and got == logged[-1],
-              "ems OIL TEMP reads the logged oiltemperature",
+              "ems OIL TEMP reads the logged oiltemperature, in the pilot's unit",
               "gauge %r, log %r" % (got, logged[-1:] and logged[-1]))
     res.check("OUT TEMP" in shown and shown["OUT TEMP"] not in ("", "0"),
               "ems OUT TEMP is driven", shown.get("OUT TEMP"))
@@ -119,7 +132,7 @@ def ems_test(d, res, log):
     got = d.page.eval("""[...document.querySelectorAll('.ems_intrument')]
         .filter(el => el.querySelector('.speed-label').textContent.trim() == 'OIL TEMP')
         .map(el => el.querySelector('.speed-value').textContent.trim())[0]""")
-    res.check(got == "62", "ems shows the last of two frames 50 ms apart", "gauge %r" % got)
+    res.check(got == pilot_temperature(62.0), "ems shows the last of two frames 50 ms apart", "gauge %r" % got)
 
 
 def playback_test(d, res, log):

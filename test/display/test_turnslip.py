@@ -11,6 +11,7 @@ the slip stays constant through the whole run, which the old plate ignored
 
 import math
 import sys
+import time
 
 from plates import Display, Result
 
@@ -55,8 +56,13 @@ def main():
             (-10.0, -2 * MARK, "pegged at twice standard rate (left)"),
             (3276.7, 0.0, "Invalid turn rate: wings level"),
         ]:
-            d.fly(frames=2, interval=0.2, AHRSTurnRate=rate, AHRSSlipSkid=1.0)
-            got = d.page.eval(ANGLE)
+            # servicesituation.js passes a change of the turn rate alone once a second: keep
+            # sending, as the daemon does, until it is drawn
+            deadline = time.time() + 5
+            got = None
+            while (got is None or abs(got - want) >= 0.05) and time.time() < deadline:
+                d.fly(frames=2, interval=0.2, AHRSTurnRate=rate, AHRSSlipSkid=1.0)
+                got = d.page.eval(ANGLE)
             res.check(got is not None and abs(got - want) < 0.05,
                       "%s (%g deg/s)" % (what, rate),
                       "rotated %s deg, want %.2f" % (got, want))

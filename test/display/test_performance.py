@@ -24,8 +24,7 @@ from plates import Result
 READY = "[ui-view] .addonPerfView .addonPerfRow"
 ADDON = {"controller": "PerformanceCtrl", "hash": "/addons/performance", "html": "addons/performance.html",
          "js": "addons/js/performance.js", "name": "performance"}
-CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "web", "RB-01", "settings",
-                                     "performance.json")))
+CONFIG = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "web", "settings", "performance.json")))
 KPIS = "angular.element(document.querySelector('[ui-view] .addonPerfView')).scope().kpis"
 BOXES = """[...document.querySelectorAll('[ui-view] .addonPerfRow, [ui-view] .addonPerfScale, [ui-view] .addonPerfFootnote')]
            .map(e => { const b = e.getBoundingClientRect();
