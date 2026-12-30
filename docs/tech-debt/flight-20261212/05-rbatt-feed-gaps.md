@@ -19,9 +19,15 @@ there.
 at most 7 lines (294 bytes, about 25 ms at 115200), which is too short to explain a 1 s gap.
 
 ## Improvement
-1. **Timestamp the DumpFile** (`serialInputReader`, `main/network.go`): prefix each read with
-   the receive time, so the next flight shows whether the RB-02 stops sending or RB stops
-   reading.
+1. **Timestamp the DumpFile** (`serialInputReader`, `main/network.go`), so a flight shows whether
+   the RB-02 stops sending or RB stops reading. **Postponed by the owner, 2026-12-30.** The owner's
+   design: the receive time at the beginning of each line of the file, separated by a comma or
+   another symbol. Not a second file with the times. To settle when it is built:
+   - the symbol, and the clock: the time of the unit can jump when the GPS sets it;
+   - a read can start or end in the middle of a sentence, so the time belongs to the line, taken
+     when its first byte arrives, and not to each read;
+   - the file is then no longer byte for byte what was received: `docs/http-api.md`, the tests in
+     `main/serialinput_test.go` and the programs that read the file change with it.
 2. Consider `attitudeSerialTimeout` 1 s → 2 s, or a hold before leaving `RB-SERIAL`, once 1
    shows the gap lengths.
 3. rb-esp: keep console logging off the `$RBATT` UART in flight builds.

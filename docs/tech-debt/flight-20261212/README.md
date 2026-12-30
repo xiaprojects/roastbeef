@@ -26,14 +26,14 @@ the owner's code is PG25 (Trevi).
 |---|---|---|---|
 | 3 | [EFIS heading used while wrong](03-network-heading-validity.md) | **safety** | open, narrower: only `AHRSGyroHeading` is affected now |
 | 4 | [RB-02 attitude: cross-check and return after fail-over](04-rb02-attitude-crosscheck.md) | **safety** | open; the quorum (#246) drives the source selection since #250, not flown; with two sources it only reports |
-| 5 | [RB-02 feed gaps of 1–3 s](05-rbatt-feed-gaps.md) | availability | open; the dump file still has no receive time, so the next flight cannot explain them either |
+| 5 | [RB-02 feed gaps of 1–3 s](05-rbatt-feed-gaps.md) | availability | open; the dump file still has no receive time (postponed 2026-12-30), so the next flight cannot explain them either |
 | 6 | [Attitude and baro source alerts and status](06-source-alert-text.md) | clarity | open |
 | 7 | [VOR dongle on tail hub port 4 drops](07-tail-hub-port4-sdr.md) | hardware | open, a hand job on the aircraft; rb-vor now detects a dead dongle and retries (rb-vor #8), not tried on this fault |
 | 8 | [FLARM inputs carry no traffic](08-flarm-inputs.md) | function | open, device configuration |
 | 10 | [Log hygiene](10-log-hygiene.md) | maintenance | open, none of the five rows is done |
 | 2 | [External guidance on the HSI and autopilot](02-ils-autopilot-external-source.md) | function | built (#230); bench, flight and a requirement open |
 
-Suggested order: 5 step 1 (timestamps, small, and the next flight needs it), 3, 6, then 4 with
+Suggested order: 3, 6, then 5 step 1 (timestamps, postponed 2026-12-30), then 4 with
 the quorum's phase 4.
 
 ## Closed in code, flight check open
