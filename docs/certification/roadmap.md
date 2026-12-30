@@ -418,6 +418,11 @@ time (months).*
    the DER/CVE, or the equivalent conformity review under NORSEE/CS-STAN.
 4. **Installation and limitations documentation** for the installer/pilot, carrying the
    assumptions from the FHA.
+   The installation practice to follow is FAA **AC 43.13-2C** (29 July 2026), which cancels 2B; no
+   installation text of RB-01 may name 2B. EASA CS-STAN Issue 4 (2022) still names 2B, but its
+   Subpart A says that the latest version of a third-party reference should be considered: that
+   points to 2C. The chapters it names may have changed in 2C, so ask EASA or the CVE before the
+   first CS-STAN installation.
 
 Deliverables: `sci.md`, `seci.md`, `sas.md`, installation manual. **Exit criterion:** the
 authority/DER accepts the package for the chosen route.
