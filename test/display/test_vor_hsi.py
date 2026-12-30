@@ -179,7 +179,7 @@ def corners_ok(d, res, label, selector, width, height, what):
                   "%.0f px from the centre" % far)
 
 
-# Covers: RB-HLR-DSP-150
+# Covers: RB-HLR-DSP-200
 def check_status(d, res, label):
     """Every vorstatus: its word, and the radial drawn only when usable (4.1)."""
     words = {0: "OFF", 1: "NO SIGNAL", 2: "TUNING", 3: "ACQUIRING", 4: "DEGRADED", 5: "FIX"}
@@ -219,7 +219,7 @@ def check_labels(d, res, label):
     res.check(shows["name"] == "", "%-9s a channel not in the list names nothing" % label, shows)
 
 
-# Covers: RB-HLR-DSP-155
+# Covers: RB-HLR-DSP-205
 def check_duplicate(d, res, label):
     """Pisa and Catania share 112.10: the one picked stays named when the daemon answers.
     Pisa is also a TACAN on 108.30, so the row is found by name and frequency."""
@@ -282,7 +282,7 @@ def check_pointer(d, res, label, width, height):
         press(d, TOFROM)
 
 
-# Covers: RB-HLR-DSP-150
+# Covers: RB-HLR-DSP-200
 def check_stale(d, res, label):
     """A daemon that stops sending: its last FIX must not stay on the plate (4.2)."""
     frame(d, **vor(status=5, radial=130))
@@ -295,7 +295,7 @@ def check_stale(d, res, label):
               (shows, ptr))
 
 
-# Covers: RB-HLR-DSP-150
+# Covers: RB-HLR-DSP-200
 def check_stale_among_others(d, res, label):
     """Another sender's values bring the whole map again: they do not keep a dead receiver alive.
     A receiver that measures does stay, for longer than the timeout."""
@@ -314,7 +314,7 @@ def check_stale_among_others(d, res, label):
     res.check(seen == {("FIX", True)}, "%-9s the receiver measures again: FIX, and it stays" % label, seen)
 
 
-# Covers: RB-HLR-DSP-155
+# Covers: RB-HLR-DSP-205
 def check_ils_station(d, res, label):
     """Bologna ILS 30 shares 109.75 with Aosta ILS 27, first in the list: its name and its course."""
     d.page.click(STATUS)
