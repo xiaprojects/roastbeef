@@ -260,6 +260,8 @@ status line of each document says so.
   suites, hardware check, release and OTA.
 - **[certification/provenance.md](certification/provenance.md)** — every prebuilt binary and
   vendored library with version, origin, licence and SHA-256; verified by `make check`.
+- **[certification/attitude-as396b.md](certification/attitude-as396b.md)** — our attitude against the limits of
+  SAE AS396B (TSO-C4c, ETSO-C4c), by simulation, and what does not meet them.
 - **[certification/fha.md](certification/fha.md)** — preliminary functional hazard
   assessment: installation assumptions, failure conditions and proposed DAL per function.
 - **[certification/standards/requirements.md](certification/standards/requirements.md)** —
