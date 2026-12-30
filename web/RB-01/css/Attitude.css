@@ -181,14 +181,15 @@
     top: 0%;
 }
 
-/* Sky and ground reach 200 % of the plate's height from the horizon: half the
-   diagonal of a 16:9 panel (102 %) and up to 90 degrees of pitch (90 %) */
+/* Sky and ground reach every corner at any bank. Height, from the horizon: half the
+   diagonal of a 16:9 panel (102 %) and up to 90 degrees of pitch (90 %). Width: the
+   whole diagonal of a tall 9:20 phone (244 %) */
 .attitude-rollpitch-sky {
     position: absolute;
     background-color: var(--attitude-sky);
-    width: 140%;
+    width: 260%;
     height: 200%;
-    left: -20%;
+    left: -80%;
     top: -150%;
 }
 
@@ -196,9 +197,9 @@
 .attitude-rollpitch-terrain {
     position: absolute;
     background-color: var(--attitude-ground);
-    width: 140%;
+    width: 260%;
     height: 200%;
-    left: -20%;
+    left: -80%;
     top: 50%;
 }
 

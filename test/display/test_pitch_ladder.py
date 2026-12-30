@@ -188,16 +188,6 @@ def check_banked(d, res):
         read = {n: round(shown_pitch(g[n], symbol, g["k"]), 1) for n in ("horizon", "ladder", "marker") if n in g}
         res.check(len(read) == 3 and all(abs(v - pitch) <= 0.3 for v in read.values()),
                   "pitch %d in a bank of %d: horizon, ladder and marker show %d" % (pitch, bank, pitch), read)
-    # Sky or ground to every corner: none left black, on the widest panel shape
-    for i, (pitch, bank) in enumerate(((0, 0), (10, 45), (25, 60), (-25, -60), (25, 120), (-25, 0), (60, 45))):
-        fly(d, 80 + i, AHRSPitch=float(pitch), AHRSRoll=float(bank))
-        d.page.eval(OVER_CORNERS % "hidden")
-        d.page.pump(0.3)
-        path = d.shot("ladder_corners")
-        d.page.eval(OVER_CORNERS % "")
-        w, h, rgb = _png_rgb(path)
-        dark = [(x, y) for x in (2, w // 2, w - 3) for y in (2, h // 2, h - 3) if sum(rgb[(y * w + x) * 3:][:3]) < 60]
-        res.check(not dark, "pitch %d, bank %d: sky or ground out to the corners" % (pitch, bank), dark)
     # The same on the pixels, with nothing of the page's own geometry: straight up the plate at 45 deg
     # of bank and 10 deg of pitch the horizon is 10 / cos(45) deg of the scale under the symbol
     fly(d, 60, AHRSPitch=10.0, AHRSRoll=45.0)
@@ -212,6 +202,20 @@ def check_banked(d, res):
     want = symbol[1] + 10 / math.cos(math.radians(45)) * k
     res.check(any(abs(r - want) <= PX for r in runs), "screenshot: pitch 10, bank 45, the horizon line is where it belongs",
               "want y %.1f, white rows at %s" % (want, runs))
+
+
+# Covers: RB-HLR-ATT-550
+def check_corners(d, res, shape):
+    """Sky or ground to every corner, on wide and on tall panels: none left black."""
+    for i, (pitch, bank) in enumerate(((0, 0), (10, 45), (25, 60), (-25, -60), (-10, 120), (0, 90), (60, 45))):
+        fly(d, 200 + i, AHRSPitch=float(pitch), AHRSRoll=float(bank))
+        d.page.eval(OVER_CORNERS % "hidden")
+        d.page.pump(0.3)
+        path = d.shot("ladder_corners")
+        d.page.eval(OVER_CORNERS % "")
+        w, h, rgb = _png_rgb(path)
+        dark = [(x, y) for x in (2, w // 2, w - 3) for y in (2, h // 2, h - 3) if sum(rgb[(y * w + x) * 3:][:3]) < 60]
+        res.check(not dark, "%s, pitch %d, bank %d: sky or ground out to the corners" % (shape, pitch, bank), dark)
 
 
 # Covers: RB-HLR-ATT-550
@@ -244,6 +248,7 @@ def main():
         check_labels_and_roll(d, res)
         check_range(d, res)
         check_banked(d, res)
+        check_corners(d, res, "1024x625")
         check_clip(d, res)
 
         for w, h in ((480, 480), (1024, 600)):
@@ -255,6 +260,14 @@ def main():
                     GPSVerticalSpeed=3.0)
             res.check(len(g["rungs"]) > 10, "%dx%d: the ladder is drawn" % (w, h))
             d.shot("ladder_attitude_%dx%d" % (w, h))
+
+        for w, h in ((600, 1024), (400, 880)):
+            d.page.send("Emulation.setDeviceMetricsOverride", width=w, height=h,
+                        deviceScaleFactor=1, mobile=False)
+            d.page.goto(d.srv.url + "/RB-01/index.html#/attitude")
+            d.page.wait("!!document.querySelector('#attitude-rollpitch')", timeout=25, label="plate")
+            check_corners(d, res, "%dx%d" % (w, h))
+        d.page.send("Emulation.clearDeviceMetricsOverride")
 
         d.show("sixpack", None)
         d.page.pump(1.0)
