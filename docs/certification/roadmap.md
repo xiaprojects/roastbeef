@@ -73,7 +73,9 @@ self-contained and produces value even if the next one never happens.
    condition that failure is Minor. This is the **recommended first regulatory target**.
 3. **ASTM F3153** ("Verification of Avionics Systems") with F3061/F3230/F3227: the LSA /
    Part 23 Level 1–2 consensus-standard route. Lighter than DO-178C; the same artifacts
-   (requirements, tests, traceability, CM) satisfy it.
+   (requirements, tests, traceability, CM) satisfy it. In Europe, EASA accepts F3230-25 or the
+   simplified F3309-24a for the safety assessment and F3233-23b for the instruments (AMC1 23.2510);
+   F3153 is not named in CS-23, so ask before planning on it.
 4. **(E)TSO authorisation** (e.g. ETSO-C113a multipurpose display, ETSO-C195b ADS-B In,
    ETSO-C4c attitude): full DO-178C at the DAL required by the MPS, DO-160, DO-254 for
    hardware. Requires the assurance architecture of Step 7 and most likely a re-implemented
@@ -729,7 +731,9 @@ doubles the effort.
 | DO-254 / ED-80 (+ AC 20-152A, AMC 20-152A) | Airborne electronic hardware | 8 |
 | DO-160G / ED-14G (+ AC 21-16G) | Environmental qualification | 8 |
 | ARP4754A / ED-79A, ARP4761 / ED-135 | System development and safety assessment (FHA) | 3 |
-| AC 23.1309-1E, CS-23 / AMC 23.1309, ASTM F3230 | Failure-condition classification → DAL for small aircraft | 3 |
+| AC 23.1309-1E, CS-23 / AMC 23.1309 | Failure-condition classification → DAL for small aircraft | 3 |
+| ASTM F3230-25, or the simplified F3309/F3309M-24a | Safety assessment of small aircraft; accepted by EASA in AMC1 23.2510 (CS-23, AMC/GM Issue 5). Table 3 of F3230 is not accepted for electric aircraft | 3 |
+| ASTM F3233/F3233M-23b | Flight and navigation instruments of small aircraft; same AMC | 3, 4 |
 | FAA PS-AIR-21.8-1602 (NORSEE), EASA CS-STAN | Non-required safety-enhancing equipment routes | 3, 10 |
 | ASTM F3153, F3061, F3227 | LSA / Part 23 consensus-standard verification and environmental testing | 3, 5, 8 |
 | DO-200B / ED-76A, DO-276 / ED-98 | Aeronautical and terrain data quality | 9 |

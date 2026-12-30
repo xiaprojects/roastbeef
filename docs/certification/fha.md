@@ -35,6 +35,11 @@ Two facts from the hardware assessment
   pilot/flightcrew."* That is the hook for FHA-ATT-3 / FHA-ALT-3 below, and the reason the
   missing stale-data flag is the highest-value fix in this document.
 
+Method: ARP4761 in style. The standards EASA accepts for small aeroplanes (CS-23 Issue 5 of the
+AMC/GM, AMC1 23.2510) are ASTM **F3230-25** for the safety assessment, or **F3309-24a**, its simplified
+form, with **F3233-23b** for the instruments. None of the three has been read yet (they are sold by
+ASTM): which of the two fits, and what it changes in this table, is open (§5 item 4).
+
 Severity scale (AC 23.1309-1E / AMC 23.1309): **No safety effect · Minor · Major ·
 Hazardous · Catastrophic**. Proposed DAL per AC 23.1309-1E Class I–II mapping:
 Major → D, Hazardous → C, Catastrophic → C (Class I) / B (Class III).
@@ -185,7 +190,7 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
    magnetometer or the FLARM feed raised no alert at all. Each now raises an alert
    naming its function, cleared when the failure goes. (a) and (b) stand.
 4. Agree the DAL mapping table with the DER/CVE (Class I/II vs the post-2017 Part 23
-   Level 1–4 / ASTM F3230 language).
+   Level 1–4 / ASTM F3230 language), and whether the simplified assessment of ASTM F3309 is enough.
 5. **AUTO altimeter setting, on by default.** RB-HLR-ALT-110 and RB-HLR-ALT-120 specify
    what the display does: at every start-up the altimeter setting is derived from the GPS,
    and re-derived on every frame while the aircraft is level, so in cruise the altimeter
