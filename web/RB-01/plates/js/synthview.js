@@ -99,7 +99,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
         window.clearInterval($scope.cleanupOldTrafficTimer);
         // Every visit builds a new Rendering with its own WebGL context: free the
         // old one, or each visit keeps a context, the terrain and every model
-        rendering.dispose();
+        if (rendering != null) rendering.dispose();
 
     };
 
@@ -143,9 +143,9 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.synthViewSelectDown = function () {
         //const proxy = new KeyboardEvent("keypad", { key: "from" });
         //dispatchEvent(proxy);
-        // Nothing to orbit around until startup() and the terrain fetch have
-        // populated resources.items; on a Pi that is a few seconds after entry.
-        if (resources.items.length == 0) return;
+        // Nothing to orbit around until the terrain is in the scene, a few seconds
+        // after entry on a Pi. Orbiting hides the attitude: never over an empty view.
+        if (!sceneBuilt) return;
         if ($scope.remote.reset == false) {
             $scope.cameraRotating = {
                 pitch: resources.items[0].pitch,
@@ -166,9 +166,9 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.synthViewSelectUp = function () {
         //const proxy = new KeyboardEvent("keypad", { key: "from" });
         //dispatchEvent(proxy);
-        // Nothing to orbit around until startup() and the terrain fetch have
-        // populated resources.items; on a Pi that is a few seconds after entry.
-        if (resources.items.length == 0) return;
+        // Nothing to orbit around until the terrain is in the scene, a few seconds
+        // after entry on a Pi. Orbiting hides the attitude: never over an empty view.
+        if (!sceneBuilt) return;
         if ($scope.remote.reset == false) {
             $scope.cameraRotating = {
                 pitch: resources.items[0].pitch,
@@ -189,9 +189,9 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.synthViewSelectLeft = function () {
         //const proxy = new KeyboardEvent("keypad", { key: "from" });
         //dispatchEvent(proxy);
-        // Nothing to orbit around until startup() and the terrain fetch have
-        // populated resources.items; on a Pi that is a few seconds after entry.
-        if (resources.items.length == 0) return;
+        // Nothing to orbit around until the terrain is in the scene, a few seconds
+        // after entry on a Pi. Orbiting hides the attitude: never over an empty view.
+        if (!sceneBuilt) return;
         if ($scope.remote.reset == false) {
             $scope.cameraRotating = {
                 pitch: resources.items[0].pitch,
@@ -212,9 +212,9 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.synthViewSelectRight = function () {
         //const proxy = new KeyboardEvent("keypad", { key: "to" });
         //dispatchEvent(proxy);
-        // Nothing to orbit around until startup() and the terrain fetch have
-        // populated resources.items; on a Pi that is a few seconds after entry.
-        if (resources.items.length == 0) return;
+        // Nothing to orbit around until the terrain is in the scene, a few seconds
+        // after entry on a Pi. Orbiting hides the attitude: never over an empty view.
+        if (!sceneBuilt) return;
         if ($scope.remote.reset == false) {
             $scope.cameraRotating = {
                 pitch: resources.items[0].pitch,
@@ -335,6 +335,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.Attitude.chevrons = globalPitchChevrons(situation.AHRSPitch, $scope.Attitude.chevrons);
             updateTrendVectors(situation);
             loadSituationInSynthView(situation);
+            $scope.synthviewFault = currentFault(situation);
             loadSituationInAHRS(situation);
             $scope.$apply(); // trigger any needed refreshing of data
         }
@@ -500,24 +501,6 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             this.moltipliers = data.moltipliers;
             if (this.origin === null) {
                 this.origin = this.centre();
-            }
-        }
-
-        // The terrain window around (lat, lon), shared with the other screens
-        // and moved as the aircraft flies (globalLoadTerrainGrid, js/global.js)
-        async terrainFetch(lat, lon) {
-            try {
-                const data = await globalLoadTerrainGrid(lat, lon);
-                if (!TerrainManager.hasCells(data)) {
-                    throw new Error(`No terrain at ${lat}, ${lon}`);
-                }
-                this.load(data);
-                return data;
-
-
-            } catch (error) {
-                console.error('Error fetching data:', error);
-                throw error;
             }
         }
     }
@@ -797,6 +780,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             this.reset = false;
             this.rendering = rendering;
 
+            if (rendering == null) return;  // no WebGL: nothing to orbit
             // Listen to the change event
             rendering.controls.addEventListener('change', () => {
                 this.reset = true;
@@ -1968,22 +1952,72 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
         ctx.stroke();
     */
 
-    const rendering = new Rendering(container);
+    // Without WebGL (switched off, or the browser's GPU process gave up) the renderer
+    // throws. The speeds, the altitude and the attitude do not need it: they stay, and
+    // the pilot reads why there is no terrain (synthviewFault).
+    const FAULT_NO_WEBGL = "3D VIEW NOT AVAILABLE: NO WEBGL";
+    const FAULT_NO_TERRAIN = "NO TERRAIN DATA HERE";
+    const FAULT_NOT_LOADED = "TERRAIN NOT LOADED, TRYING AGAIN";
+    $scope.synthviewFault = "";
+    var rendering = null;
+    try {
+        rendering = new Rendering(container);
+    } catch (error) {
+        console.warn("synthview: no WebGL", error);
+        $scope.synthviewFault = FAULT_NO_WEBGL;
+    }
+    // The browser can also take the context away later, and give it back: three.js then
+    // restores its own state
+    function noWebGL() {
+        return rendering == null || rendering.renderer.getContext().isContextLost();
+    }
     const resources = new ResourceManager();
     const remote = new RemoteController(rendering);
     $scope.remote = remote;
     $scope.resources = resources;  // read by the display tests
+    var engaged = false;
     async function engageContext() {
+        if (engaged) return resources.setup;  // only the terrain is tried again
         const setup = await resources.startup();
         if (rendering.disposed) return setup;  // plate left during the fetch
+        engaged = true;
         rendering.configureLighting(setup);
         rendering.setBackgroundColor(setup.skyColor, setup.terrainUndersideColor != null ? setup.terrainUndersideColor : TERRAIN_UNDERSIDE_COLOR);
-        rendering.attachToContainer("synthviewFrame");
         return setup;
     }
 
 
-    var lockedInTerrainGeneration = false;
+    var sceneBuilt = false;       // the first terrain window is in the scene
+    var sceneBuilding = false;
+    var sceneRetryAt = 0;
+    var airfieldsRetryAt = null;  // null: loaded, or being loaded
+    var terrainFault = "";        // why the last window asked for did not come
+
+    // What the pilot reads when the scene does not show the ground under the aircraft
+    function currentFault(situation) {
+        if (noWebGL()) return FAULT_NO_WEBGL;
+        return sceneBuilt && overTerrain(situation) ? "" : terrainFault;
+    }
+
+    function overTerrain(situation) {
+        const area = resources.terrain.planimetry;
+        return situation.GPSLatitude >= area.start.lat && situation.GPSLatitude <= area.end.lat &&
+            situation.GPSLongitude >= area.start.lon && situation.GPSLongitude <= area.end.lon;
+    }
+
+    // A failed download answers with the window in memory, or null, for a while
+    function terrainFailed() {
+        return Date.now() - globalTerrainGrid.failedAt < TERRAIN_RETRY_MS;
+    }
+
+    // Airfields are an extra: without them the aircraft and the traffic stay
+    function loadAirfields() {
+        airfieldsRetryAt = null;
+        resources.fetchAndImportAirFields().then(() => {
+            if (rendering.disposed) return;
+            rendering.generateItems(resources.items, resources.setup);
+        }).catch(() => { airfieldsRetryAt = Date.now() + TERRAIN_RETRY_MS; });
+    }
 
 
     $scope.cleanupOldTraffic = function (s) {
@@ -2073,6 +2107,9 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     function followTerrain(situation) {
         globalLoadTerrainGrid(situation.GPSLatitude, situation.GPSLongitude).then((data) => {
             if (rendering.disposed) return;
+            // Read only off the window drawn (currentFault): past the edge of the grid,
+            // or the next window did not come
+            terrainFault = terrainFailed() ? FAULT_NOT_LOADED : FAULT_NO_TERRAIN;
             if (data === terrainFollowed) return;
             terrainFollowed = data;
             if (!TerrainManager.hasCells(data)) return;  // off the grid: keep the terrain we have
@@ -2084,7 +2121,10 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             rendering.buildGuidanceTunnel(resources.route, resources.setup, resources.terrain, resources.setup.elevation);
             updateGlideRange(situation, true);
             requestAnimationFrame(animate);
-        }).catch((error) => console.error('Error moving the terrain:', error));
+        }).catch((error) => {
+            terrainFault = FAULT_NOT_LOADED;
+            console.error('Error moving the terrain:', error);
+        });
     }
 
     // Glide range: recomputed at most once a second, and on every new terrain
@@ -2115,68 +2155,77 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             console.log("GPS Not ready");
             return;
         }
-        //"GPSLatitude": 43.0, "GPSLongitude": 12.0
-        if (resources.terrain.isReady()) {
+        if (rendering == null) return;  // synthviewFault says so
+        if (sceneBuilt) {
             followTerrain(situation);
             updateGlideRange(situation, false);
+            if (airfieldsRetryAt !== null && Date.now() >= airfieldsRetryAt) loadAirfields();
             requestAnimationFrame(animate);
         }
         else {
-            if (lockedInTerrainGeneration == true) return;
-            lockedInTerrainGeneration = true;
-            console.log("Terrain Not Ready");
-            engageContext().then((setup) => {
-                setup.elevation = situation.GPSAltitudeMSL * 0.3048
-
-
-                resources.terrain.terrainFetch(situation.GPSLatitude, situation.GPSLongitude).then((terrainElevations) => {
-                    if (rendering.disposed) return;
-                    terrainFollowed = terrainElevations;
-                    // Automatic zoom based on the Terrain detail
-                    // Example of empiric calculion is:
-                    // DEM for 100 NM => 240 cols/rows considering 100 meter DB
-                    // Heuristic formula: 10*feet
-                    setup.cellSize = parseInt((240.0 / terrainElevations.terrainData.length) * 328.084);
-                    // World units per horizontal metre: every window has the grid's step
-                    setup.unitsPerMeter = setup.cellSize / resources.terrain.metersPerCell();
-                    setup.heightScale = heightScaleFor(setup.verticalExaggeration, setup.unitsPerMeter);
-                    rendering.loadDEM(terrainElevations.terrainData, setup, resources.terrain.windowPlan(), resources.terrain.eastScale());
-
-                    setup.items = remote.updateItemsBySituation(setup.items, situation, resources);
-
-                    rendering.cameraFollowItem(setup.items[0], resources);
-                    remote.reset = false;
-                    remote.set(resources.items[0].pitch, resources.items[0].roll, resources.items[0].x, resources.items[0].y, resources.items[0].elevation, resources.items[0].direction);
-
-
-                    resources.fetchAndImportAirFields().then(() => {
-                        if (rendering.disposed) return;
-                        rendering.generateItems(setup.items, setup);
-                        resources.itemIndexStartingTraffic = setup.items.length;
-                        // Event chain
-                        addEventListener("TrafficUpdated", trafficUpdateEventListener);
-                        //
-                        $scope.cleanupOldTrafficTimer = window.setInterval($scope.cleanupOldTraffic, 10000, $scope);
-                    });
-
-                    // Autopilot guidance tunnel: built here because the projection is
-                    // only valid once cellSize has been set and the DEM is loaded.
-                    // Subscribing here also guarantees the event can never fire before
-                    // the terrain exists.
-                    resources.fetchRoute().then((route) => {
-                        if (rendering.disposed) return;
-                        resources.routeSignature = guidanceRouteSignature(route);
-                        rendering.buildGuidanceTunnel(route, setup, resources.terrain, setup.elevation);
-                        addEventListener("WaypointChanged", waypointChangedEventListener);
-                        requestAnimationFrame(animate);
-                    });
-
-                    //
-                    //window.setInterval(()=>{contextUpdate()},100);
-                })
-            })
-            return;
+            if (sceneBuilding || Date.now() < sceneRetryAt) return;
+            sceneBuilding = true;
+            buildScene(situation).catch((error) => {
+                // A file missing, the daemon restarting, or a position off the grid:
+                // tried again with a later situation, at most every TERRAIN_RETRY_MS
+                sceneRetryAt = Date.now() + TERRAIN_RETRY_MS;
+                if (terrainFault == "") terrainFault = FAULT_NOT_LOADED;
+                console.warn("synthview: no terrain", error);
+            }).finally(() => { sceneBuilding = false; });
         }
+    }
+
+    // The first terrain window, the aircraft, the traffic and the route
+    async function buildScene(situation) {
+        const setup = await engageContext();
+        if (rendering.disposed) return;
+        const terrainElevations = await globalLoadTerrainGrid(situation.GPSLatitude, situation.GPSLongitude);
+        if (rendering.disposed) return;
+        if (!TerrainManager.hasCells(terrainElevations)) {
+            terrainFault = terrainElevations == null ? FAULT_NOT_LOADED : FAULT_NO_TERRAIN;
+            throw new Error(`No terrain at ${situation.GPSLatitude}, ${situation.GPSLongitude}`);
+        }
+        resources.terrain.load(terrainElevations);
+        terrainFollowed = terrainElevations;
+        setup.elevation = situation.GPSAltitudeMSL * 0.3048
+        // Automatic zoom based on the Terrain detail
+        // Example of empiric calculion is:
+        // DEM for 100 NM => 240 cols/rows considering 100 meter DB
+        // Heuristic formula: 10*feet
+        setup.cellSize = parseInt((240.0 / terrainElevations.terrainData.length) * 328.084);
+        // World units per horizontal metre: every window has the grid's step
+        setup.unitsPerMeter = setup.cellSize / resources.terrain.metersPerCell();
+        setup.heightScale = heightScaleFor(setup.verticalExaggeration, setup.unitsPerMeter);
+        rendering.loadDEM(terrainElevations.terrainData, setup, resources.terrain.windowPlan(), resources.terrain.eastScale());
+
+        remote.updateItemsBySituation(resources.items, situation, resources);
+
+        rendering.cameraFollowItem(resources.items[0], resources);
+        remote.reset = false;
+        remote.set(resources.items[0].pitch, resources.items[0].roll, resources.items[0].x, resources.items[0].y, resources.items[0].elevation, resources.items[0].direction);
+        // Only now: a canvas with no terrain could be turned, which hides the attitude
+        rendering.attachToContainer("synthviewFrame");
+        terrainFault = overTerrain(situation) ? "" : FAULT_NO_TERRAIN;
+        sceneBuilt = true;
+
+        // The aircraft and the traffic wait for no other file
+        rendering.generateItems(resources.items, setup);
+        resources.itemIndexStartingTraffic = resources.items.length;
+        addEventListener("TrafficUpdated", trafficUpdateEventListener);
+        $scope.cleanupOldTrafficTimer = window.setInterval($scope.cleanupOldTraffic, 10000, $scope);
+        loadAirfields();
+
+        // Autopilot guidance tunnel: built here because the projection is
+        // only valid once cellSize has been set and the DEM is loaded.
+        // Subscribing here also guarantees the event can never fire before
+        // the terrain exists.
+        resources.fetchRoute().then((route) => {
+            if (rendering.disposed) return;
+            resources.routeSignature = guidanceRouteSignature(route);
+            rendering.buildGuidanceTunnel(route, setup, resources.terrain, setup.elevation);
+            addEventListener("WaypointChanged", waypointChangedEventListener);
+            requestAnimationFrame(animate);
+        });
     }
 
 
@@ -2185,7 +2234,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     // Render loop
     function animate() {
         // A frame or a load requested before leaving the plate
-        if (rendering.disposed) return;
+        if (rendering.disposed || noWebGL()) return;
         const item = resources.items[0];
         if (item.reference != null) {
 

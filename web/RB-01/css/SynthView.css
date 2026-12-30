@@ -60,3 +60,20 @@
 .SynthView-chevrons .attitude-chevrons-up {
     bottom: 15%;
 }
+
+/* Why there is no terrain: under the aircraft symbol, inside the circle of a round
+   panel, clear of the readouts at 48 % */
+.SynthView-fault {
+    position: fixed;
+    top: 62cqh;
+    left: 50%;
+    transform: translate(-50%, 0);
+    width: 70cqmin;
+    font-size: 5cqmin;
+    line-height: 1.3;
+    text-align: center;
+    color: #ffb000;
+    background-color: rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+    z-index: 1001;
+}
