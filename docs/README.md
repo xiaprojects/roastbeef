@@ -262,6 +262,8 @@ status line of each document says so.
   vendored library with version, origin, licence and SHA-256; verified by `make check`.
 - **[certification/attitude-as396b.md](certification/attitude-as396b.md)** — our attitude against the limits of
   SAE AS396B (TSO-C4c, ETSO-C4c), by simulation, and what does not meet them.
+- **[certification/installer-checklist.md](certification/installer-checklist.md)** — what the installer checks and records:
+  hazards, electrical load, interference, cooling (AC 43.13-2C).
 - **[certification/fha.md](certification/fha.md)** — preliminary functional hazard
   assessment: installation assumptions, failure conditions and proposed DAL per function.
 - **[certification/standards/requirements.md](certification/standards/requirements.md)** —
