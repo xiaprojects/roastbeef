@@ -79,8 +79,9 @@
 angular.module('appControllers').controller('VorCtrl', VorCtrl);
 
 // The receiver sends when a value changes: a radial that is tracked changed at least every
-// 2.7 s in the flights of 2026-11 and 12. RB-VOR-IF 4.2
-const VOR_STALE_MS = 4000;
+// 2.7 s in the flights of 2026-11 and 12, and a steady synthetic one was silent for up to 4.0 s
+// (rb-vor, 2026-12-30). RB-VOR-IF 4.2
+const VOR_STALE_MS = 6000;
 // Its measurements. The daemon sends the whole bridge map for a value of any sender, so a frame
 // alone says nothing about the receiver
 const VOR_MEASURED = ["vorstatus", "vorfreqactive", "vorradial", "vorsnr", "voram", "vorsub"];

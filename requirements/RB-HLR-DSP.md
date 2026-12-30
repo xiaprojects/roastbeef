@@ -237,7 +237,7 @@ purpose stays empty.
 ### RB-HLR-DSP-200 — A VOR course pointer only for a radial that can be used
 
 **The VOR page shall draw the course pointer in VOR mode only while the receiver reports the radial as usable (status 4 or 5) and its
-own values have changed in the last 4 s, and shall show "NO DATA" when they have not.**
+own values have changed in the last 6 s, and shall show "NO DATA" when they have not.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/addons/js/vor.js` `vorShown()`, `renderHSI()`; `web/RB-01/addons/vor.html`
@@ -246,6 +246,8 @@ own values have changed in the last 4 s, and shall show "NO DATA" when they have
 
 Derived (rb-vor interface v2.4, 3.3, 3.12, 4.1, 4.2). The receiver sends the last radial also with no signal, and one that was killed
 leaves its last values on the bridge. A frame proves nothing: the daemon sends the whole map for a value of any sender.
+The limit was 4 s until 2026-12-30: the receiver, measured on a steady synthetic signal, was silent for up to 4.0 s, so a healthy bearing could
+blink. With 6 s the last bearing of a receiver that has stopped stays 2 s longer (maintainer, 2026-12-30).
 Not covered: the bar of a localizer and the marker of a glide slope whose receiver was killed.
 
 ### RB-HLR-DSP-205 — The station is the one the pilot chose
