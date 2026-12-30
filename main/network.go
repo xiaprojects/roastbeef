@@ -247,6 +247,9 @@ func serialOutWatcher() {
 const (
 	SERIAL_INPUT_NONE  = 0
 	SERIAL_INPUT_RBATT = 1 // $RBATT/$RBAIR from an RB-02 or RB-11: the source SERIAL:<port> (remotesensor.go); $RBEMS/$RBCYL from an RB-11 the EMS data
+	// Only $RBDSP and $RBDIA: for a display. An RB-09 prints back all it receives, and RB-01
+	// would take its own $RBATT for the data of another device.
+	SERIAL_INPUT_MESSAGES = 2
 )
 
 // serialInputReadTimeout bounds each read on a port that is read, so the reader
@@ -267,7 +270,7 @@ func validSerialDumpFile(path string) string {
 
 // validSerialInputProtocol returns p if it is a known input protocol, else SERIAL_INPUT_NONE.
 func validSerialInputProtocol(p int) int {
-	if p == SERIAL_INPUT_RBATT {
+	if p == SERIAL_INPUT_RBATT || p == SERIAL_INPUT_MESSAGES {
 		return p
 	}
 	return SERIAL_INPUT_NONE
@@ -331,6 +334,23 @@ func serialInputLoop(r io.Reader, gone func() bool, consume func([]byte)) error 
 	}
 }
 
+// serialInputHandler is what takes each line a serial output port receives, by its
+// InputProtocol; nil when nothing does.
+//
+// Requirement: RB-HLR-CMD-110
+func serialInputHandler(conn *serialConnection) func(string) {
+	dev := conn.DeviceString
+	switch validSerialInputProtocol(conn.InputProtocol) {
+	case SERIAL_INPUT_RBATT:
+		log.Printf("serialout %s: parsing $RBATT/$RBAIR as the source SERIAL:%s, $RBEMS/$RBCYL as EMS data\n", dev, dev)
+		return func(line string) { handleSerialLine(dev, line, stratuxClock.Time) }
+	case SERIAL_INPUT_MESSAGES:
+		log.Printf("serialout %s: reading $RBDSP and $RBDIA only\n", dev)
+		return func(line string) { handleSerialMessages(dev, line, stratuxClock.Time) }
+	}
+	return nil
+}
+
 // serialInputReader reads what a serial output port receives, until the port is closed:
 // appended to DumpFile if set, parsed as InputProtocol if set. One per open port that
 // serialInputNeeded; serialOutWatcher starts it.
@@ -353,11 +373,9 @@ func serialInputReader(conn *serialConnection) {
 			log.Printf("serialout %s: dumping received data to %s\n", conn.DeviceString, path)
 		}
 	}
-	var onLine func(string)
-	if validSerialInputProtocol(conn.InputProtocol) == SERIAL_INPUT_RBATT {
-		dev := conn.DeviceString
-		onLine = func(line string) { handleSerialLine(dev, line, stratuxClock.Time) }
-		log.Printf("serialout %s: parsing $RBATT/$RBAIR as the source SERIAL:%s, $RBEMS/$RBCYL as EMS data\n", conn.DeviceString, conn.DeviceString)
+	onLine := serialInputHandler(conn)
+	if onLine != nil {
+		defer forgetBootText(conn.DeviceString)
 	}
 	if dump == nil && onLine == nil {
 		return
@@ -1035,6 +1053,7 @@ func initNetwork() {
 	go sleepMonitor()
 	go networkStatsCounter()
 	go serialOutWatcher() // Check for new Serial connections
+	go serialHelloSender() // rbdsp.go
 	go networkOutWatcher() // Pushes to websocket
 	go tcpNMEAOutListener()
 	go tcpNMEAInListener()

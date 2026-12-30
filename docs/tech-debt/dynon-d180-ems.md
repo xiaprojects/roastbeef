@@ -132,7 +132,7 @@ same chip.
 
 ```sh
 curl -X POST http://192.168.10.1/setSettings -d \
- '{"SerialOutput": {"DeviceString": "/dev/serialout1", "Baud": 115200, "Capability": 0, "InputProtocol": 2}}'
+ '{"SerialOutput": {"DeviceString": "/dev/serialout1", "Baud": 115200, "Capability": 0, "InputProtocol": 3}}'
 ```
 
 A new port starts at 38400 baud, so the speed must be set too.
@@ -156,8 +156,8 @@ Open the issue first (`docs/certification/development-process.md`); the function
    - Skip a single field that is not a number, and keep the others.
    - The first line after opening the port is usually cut. It fails the length check: no special case.
 
-3. **Input protocol**, `main/network.go`: add `SERIAL_INPUT_DYNON_D180 = 2`, accept it in
-   `validSerialInputProtocol`, and in `serialInputReader` choose the line handler by protocol. The
+3. **Input protocol**, `main/network.go`: add `SERIAL_INPUT_DYNON_D180 = 3` (2 is "messages only" since 2026-12-30), accept it in
+   `validSerialInputProtocol`, and add its line handler to `serialInputHandler`. The
    reader, line splitting, unplug detection and `DumpFile` are already there.
    `attitudeSerialOutputs` tests for protocol 1, so the port does not become an attitude source.
 

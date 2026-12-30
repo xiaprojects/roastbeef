@@ -365,11 +365,31 @@ func handleSerialLine(dev, line string, now time.Time) {
 			ems.postFrame(v)
 		} else if v, ok := parseRBCYL(fields); ok {
 			ems.postFrame(v)
-		} else if d, ok := parseRBDIA(fields); ok {
-			applyRBDIA(d, now)
-		} else if h, ok := parseRBDSP(fields); ok {
-			applyRBDSP(dev, h, now)
+		} else {
+			handleSerialMessage(dev, fields, now)
 		}
+	}
+}
+
+// handleSerialMessages takes one line of a device read for its messages only
+// (SERIAL_INPUT_MESSAGES): $RBDIA and $RBDSP. Everything else is dropped, and not counted.
+//
+// Requirement: RB-HLR-CMD-110
+func handleSerialMessages(dev, line string, now time.Time) {
+	for _, msg := range strings.Split(line, "$") {
+		if body, ok := validateNMEAChecksum("$" + msg); ok {
+			handleSerialMessage(dev, strings.Split(body, ","), now)
+		}
+	}
+}
+
+// handleSerialMessage takes the fields of one checked sentence of dev that is no data.
+func handleSerialMessage(dev string, fields []string, now time.Time) {
+	if d, ok := parseRBDIA(fields); ok {
+		applyRBDIA(d, now)
+		applyBootText(dev, d, now)
+	} else if h, ok := parseRBDSP(fields); ok {
+		applyRBDSP(dev, h, now)
 	}
 }
 
@@ -610,6 +630,7 @@ func openRemoteReader(dev string, baud int) *remoteReader {
 	go func() {
 		defer close(rd.done)
 		defer p.Close()
+		defer forgetBootText(dev)
 		scanner := bufio.NewScanner(p)
 		for scanner.Scan() {
 			handleSerialLine(dev, scanner.Text(), stratuxClock.Time)
