@@ -199,6 +199,11 @@ Notes:
   hardware): `python3 test_display_commands.py` runs the real daemon, two real browsers and a
   simulated knob and RB-12 on pseudo-terminals, and checks which display moves on each `$RBCMD`,
   the list `$RBSTA,DSP`, and a display that goes silent and comes back.
+- **Device update integration test** in `test/integration/` (also needs Chromium, no root, no
+  hardware): `python3 test_device_update.py` runs the real daemon and the real OTA page with a
+  simulated RB-Cloud, `esptool` and RB-11, and checks which packages AUTO offers, that the settings
+  of the device are kept, a damaged package, settings that cannot be kept, and MANUAL back to the
+  old version. It never reads the `rb-cloud.json` of this computer.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
