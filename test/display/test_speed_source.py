@@ -102,17 +102,18 @@ def check_gauge_label(res, d, unit, pilot):
               "gauge shows airspeed in %s" % unit, text(d, GAUGE + " .speed-value").strip())
 
 
-# No Covers: RB-HLR-SPD-220 is an open finding. The arcs are drawn on ground speed
-# too, so the first check fails, and the requirement stays in requirements/untraced.txt
-# until it passes.
+# Covers: RB-HLR-SPD-210
+# The function owner's decision of 2026-12-29 (issue #324): the arcs stay on a ground speed, and the
+# label alone says that it is one. RB-HLR-SPD-220 asked for the opposite and is withdrawn.
 def check_gauge_arcs(res, d):
     d.show("speed", GAUGE + " .speed-label")
     d.fly(frames=4, interval=0.3, **frame(4, gs=100, ias=0))
     published(d, 4)
     d.page.pump(0.5)
     plain = arc_colors(d)
-    res.check(plain and all(c in ("rgb(255, 255, 255)", "rgb(0, 0, 0)") for c in plain),
-              "colour arcs suppressed on ground speed (FHA-SPD-2)", plain)
+    label = text(d, GAUGE + " .speed-label")
+    res.check(any(c not in ("rgb(255, 255, 255)", "rgb(0, 0, 0)") for c in plain) and label == "GS",
+              "the colour arcs stay on ground speed, and the label says GS (FHA-SPD-2)", (plain, label))
     d.fly(frames=4, interval=0.3, **frame(5, gs=100, ias=120))
     published(d, 5)
     d.page.pump(0.5)

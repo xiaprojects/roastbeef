@@ -414,6 +414,11 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 db.bestGlide[key] = GLIDE_DEFAULTS[key];
             }
         });
+        // V-speeds: only what the form can show; a value out of range is kept, for validate
+        db.vSpeeds = (Array.isArray(db.vSpeeds) ? db.vSpeeds : []).filter(function (v) {
+            return v !== null && typeof v === "object" && !Array.isArray(v);
+        });
+        db.vSpeeds.forEach(function (v) { v.show = v.show !== false; });
         return db;
     }
 
@@ -430,8 +435,43 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 return glideLabels[key] + ": from " + limits[0] + " to " + limits[1] + ".";
             }
         }
-        return "";
+        return vSpeedProblem(obj);
     }
+
+    // V-speeds (js/vspeeds.js), all on the profile being edited
+    $scope.vSpeedLimits = VSPEED_LIMITS;
+    $scope.vSpeedIsGlide = vSpeedIsGlide;
+    $scope.vSpeedShown = function (v) {
+        const kt = vSpeedKt(v, $scope.aircraft);
+        return kt === null ? "" : Math.round(vSpeedToDisplay(kt, $scope.aircraft));
+    };
+    $scope.vSpeedsToAdd = function () {
+        const have = $scope.aircraft.vSpeeds.map(function (v) { return String(v.name).toLowerCase(); });
+        return VSPEED_NAMES.filter(function (name) { return have.indexOf(name.toLowerCase()) < 0; });
+    };
+    $scope.addVSpeed = function (name) {
+        const entry = { name: name, show: true };
+        if (!vSpeedIsGlide(entry)) {
+            entry.kt = null;
+        }
+        $scope.aircraft.vSpeeds.push(entry);
+    };
+    $scope.removeVSpeed = function (index) {
+        $scope.aircraft.vSpeeds.splice(index, 1);
+    };
+    // The arcs of the speed gauge from them; nothing is stored before Save
+    $scope.fillArcsReason = function () {
+        return $scope.aircraft ? vSpeedArcs($scope.aircraft).reason : "";
+    };
+    $scope.fillAsk = { open: false };
+    $scope.fillArcs = function (confirmed) {
+        const result = vSpeedArcs($scope.aircraft);
+        const gauge = $scope.aircraft.GPSGroundSpeed;
+        $scope.fillAsk.open = result.arcs !== null && gauge.arcs.length > 0 && confirmed !== true;
+        if (result.arcs !== null && !$scope.fillAsk.open) {
+            gauge.arcs = result.arcs;
+        }
+    };
     // The speed and the clearance in the pilot's display units, when those are
     // not knots and feet already
     $scope.glideSpeedHint = function () {

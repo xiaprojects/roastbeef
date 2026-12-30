@@ -140,6 +140,7 @@ not hand-typed placeholders. Constructor arguments (`settings=`, `status=`,
 | `test_chevrons.py` | The unusual-attitude recovery chevrons on the attitude ball, their thresholds, hysteresis and declutter |
 | `test_slipskid.py` | The slip/skid bar under the roll pointer: scale and sign shared with the ball and synthview |
 | `test_variometer.py` | The vertical speed strip on the attitude plate: bar, digits, full scale, blanking; and the `BARO` / `GPS` source label on the strip and on the round gauge, at five panel sizes |
+| `test_vspeeds.py` | The V-speeds of `aircraft.json` against the needle and the pointers, in three units and on the panel sizes; the scale beside the synthetic view's speed; the settings list and the button that fills the arcs. `test_vspeeds.py gauge red` runs only those parts. `node vspeeds_check.js` checks the functions without a browser |
 | `test_speed_source.py` | GPS ground speed vs indicated airspeed: `SpeedKt` / `SpeedSource` and how the speed gauge, the tape and the top bar name it |
 | `test_wind.py` | The wind estimator (airspeed fit and compass triangle) and the wind shown on the attitude plate |
 | `test_variation.py` | Magnetic variation from the WMM grid, and the magnetometer addon aligning to the magnetic track with it |

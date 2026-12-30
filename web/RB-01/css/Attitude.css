@@ -308,6 +308,31 @@
     margin-left: auto;
 }
 
+/* V-speed: a tick right of the trend vector and its letters, clear of the pointer */
+.attitude-vspeed {
+    position: absolute;
+    left: calc(12.2cqmin + var(--v-column) * 7cqmin);
+    z-index: calc(9 - var(--v-column));   /* the letters lie over the ticks of the columns after them */
+    height: 3.6cqmin;
+    line-height: 3.6cqmin;
+    font-size: 3.6cqmin;
+    transform: translateY(50%);
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.8cqmin #000000;
+}
+
+.attitude-vspeed::before {
+    content: "";
+    position: absolute;
+    right: calc(100% + 0.4cqmin);
+    top: 1.5cqmin;
+    width: calc(2.2cqmin + var(--v-column) * 7cqmin);
+    height: 0.6cqmin;
+    background-color: currentColor;
+    outline: 0.2cqmin solid #000000;
+}
+
 .attitude-bottom-bar {
     bottom: 0px;
     position: absolute;

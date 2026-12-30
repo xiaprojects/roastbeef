@@ -21,6 +21,15 @@
        ng-class="{'attitude-trend-pegged': SpeedTrend.pegged==true, 'attitude-trend-down': SpeedTrend.up==false}"
        style="top: {{SpeedTrend.top}};height: {{SpeedTrend.height}};"></div>
 </div>
+<!-- The V-speeds and the arc colours beside the ground speed, at the scale of its trend
+     vector: only with a V-speed to show and a fix (js/vspeeds.js) -->
+<div class="SynthView-speed-scale" ng-if="remote.reset==false && SpeedScale.valid==true">
+  <div class="SynthView-speed-bands">
+    <div ng-repeat="band in SpeedScale.bands track by $index" style="top: {{band.top}}cqmin;height: {{band.height}}cqmin;background-color: {{band.color}};"></div>
+  </div>
+  <div class="SynthView-speed-pointer"></div>
+  <div ng-repeat="mark in SpeedScale.marks track by $index" class="SynthView-vspeed" style="top: {{mark.top}}cqmin;color: {{mark.color}};--v-column: {{mark.column}};">{{mark.text}}</div>
+</div>
 <div ng-show="remote.reset==false" class="SynthView-side-right" ng-class="{'attitude-fail-text': gpsNoFix}">{{pilotGPSAltitudeMSL}}
   <div style="font-size: 4cqmin;margin-top: -15%;">{{pilotGPSAltitudeMSLUnit}}</div>
   <div class="attitude-trend SynthView-trend" ng-if="AltitudeTrend.valid==true"
