@@ -151,7 +151,7 @@ func gpsPortIsControl(dev string) bool {
 	return false
 }
 
-// handleControlLine takes one line of the knob dev. Only its messages are used ($RBCMD,NAV,
+// handleControlLine takes one line of the knob dev. Only its messages are used ($RBCMD,
 // $RBDSP, $RBDIA): attitude, air, engine and GNSS sentences are dropped, and it is no source.
 //
 // Requirement: RB-HLR-DSP-135
@@ -204,6 +204,18 @@ func openControlPort(dev string, baud int) (*controlPort, error) {
 		}
 	}()
 	return c, nil
+}
+
+// controlOpenPorts is the knobs and RB-12 with an open port, sorted.
+func controlOpenPorts() []string {
+	controlMu.Lock()
+	defer controlMu.Unlock()
+	devs := make([]string, 0, len(controlPorts))
+	for dev := range controlPorts {
+		devs = append(devs, dev)
+	}
+	sort.Strings(devs)
+	return devs
 }
 
 // controlWrite writes one sentence, with no checksum yet ("$RBSTA,DSP,0"), to the knob dev.

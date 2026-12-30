@@ -63,6 +63,7 @@ func TestNavWorksTheDefaultDisplay(t *testing.T) {
 	for line, want := range map[string]string{
 		"$RBCMD,NAV,,UP*2A": "1", "$RBCMD,NAV,,DOWN*3D": "3", "$RBCMD,NAV,,PUSH*31": "2",
 		"$RBCMD,NAV,,A*6E": "A", "$RBCMD,NAV,,B*6D": "B", "$RBCMD,NAV,,C*6C": "C", "$RBCMD,NAV,,D*6B": "D",
+		"$RBCMD,NAV,,PGPREV*29": "a", "$RBCMD,NAV,,PGNEXT*3F": "b",
 	} {
 		handleControlLine(knobDev, line, now)
 		if got := sentKeys(t); !reflect.DeepEqual(got, []string{"panel:" + want}) {
@@ -107,8 +108,10 @@ func TestNavDropped(t *testing.T) {
 		"$RBCMD,NAV,,E*6A", "$RBCMD,NAV,,up*2A", // not a key
 		"$RBCMD,NAV,UP*06", "$RBCMD,NAV,,UP,1*37", // a field missing, one too many
 		appendNmeaChecksum("$RBCMD,NAV,,"), appendNmeaChecksum("$RBCMD,NAV"), appendNmeaChecksum("$RBCMD"),
-		appendNmeaChecksum("$RBCMD,NAV,tablet,UP"), // a name, until step 3
-		appendNmeaChecksum("$RBCMD,SHOW,,MAP"), appendNmeaChecksum("$RBCMD,RESET"), appendNmeaChecksum("$RBCMD,,,UP"),
+		appendNmeaChecksum("$RBCMD,NAV, ,UP"), // a name of nothing is not the default
+		"$RBCMD,SHOW,,map*09",                 // not a screen
+		appendNmeaChecksum("$RBCMD,SHOW,,UP"), appendNmeaChecksum("$RBCMD,NAV,,MAP"), appendNmeaChecksum("$RBCMD,SHOW,MAP"),
+		appendNmeaChecksum("$RBCMD,SHOW,,MAP,1"), appendNmeaChecksum("$RBCMD,RESET"), appendNmeaChecksum("$RBCMD,,,UP"),
 	} {
 		now = now.Add(time.Second)
 		handleControlLine(knobDev, line, now)
@@ -257,6 +260,57 @@ func TestNavKeysAreInTheKeypadMapping(t *testing.T) {
 	for key, page := range map[string]string{"A": "#/", "B": "#/radar", "C": "#/airfields"} {
 		if got := file.Keypad.Direct[navKeys[key]]["href"]; got != page {
 			t.Errorf("%s opens %q, want %q", key, got, page)
+		}
+	}
+}
+
+// Every screen of the interfaces is a word that the delivered keypad mapping opens.
+// Covers: RB-HLR-DSP-150
+func TestShowOpensEachScreen(t *testing.T) {
+	now := withNav(t)
+	displayBeat("panel", "", true, now)
+	displayBeat("tablet", "", false, now)
+	pages := deliveredPages(t)
+	codes := []string{"HOM", "ATT", "SPD", "ALT", "TRN", "TRK", "VAR", "GMT", "MAP", "RDR", "CLK", "CHK", "EMS", "SYN", "AFD", "COM"}
+	if len(codes) != len(displayScreens) {
+		t.Errorf("%d screens, want %d", len(displayScreens), len(codes))
+	}
+	for _, code := range codes {
+		handleControlLine(knobDev, appendNmeaChecksum("$RBCMD,SHOW,,"+code), now)
+		word := screenWord(code)
+		if got := sentKeys(t); !reflect.DeepEqual(got, []string{"panel:" + word}) || pages["directKey"][word].Href == "" {
+			t.Errorf("%s sent %v, the word %q opens %q", code, got, word, pages["directKey"][word].Href)
+		}
+		now = now.Add(time.Second)
+		displayBeat("panel", "", true, now)
+	}
+}
+
+// A name works every display with that name and no other, never the default one instead.
+// Covers: RB-HLR-DSP-170
+func TestCommandForADisplayByItsName(t *testing.T) {
+	now := withNav(t)
+	displayBeat("a", "Tablet", false, now)
+	displayBeat("b", " tablet ", false, now)
+	displayBeat("c", "left panel", false, now)
+	displayBeat("d", "Cabina, è", false, now)
+	displayBeat("e", "", true, now)
+	displayBeat("f", "primario", true, now)
+	displayBeat("old", "tablet", false, now.Add(-25*time.Second))
+	for line, want := range map[string][]string{
+		"$RBCMD,NAV,tablet,B*67":                         {"a:B", "b:B"},
+		"$RBCMD,SHOW,left panel,MAP*64":                  {"c:map"},
+		appendNmeaChecksum("$RBCMD,SHOW,LEFT PANEL,SYN"): {"c:synthview"},
+		appendNmeaChecksum("$RBCMD,NAV,Cabina_ _,UP"):    {"d:1"},
+		appendNmeaChecksum("$RBCMD,NAV,left,UP"):         {},
+		appendNmeaChecksum("$RBCMD,NAV,secondario,UP"):   {},
+		appendNmeaChecksum("$RBCMD,SHOW,secondario,MAP"): {},
+		appendNmeaChecksum("$RBCMD,NAV,,UP"):             {"e:1", "f:1"},
+		appendNmeaChecksum("$RBCMD,NAV,primario,PUSH"):   {"f:2"},
+	} {
+		handleControlLine(knobDev, line, now)
+		if got := sentKeys(t); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s worked %v, want %v", line, got, want)
 		}
 	}
 }
