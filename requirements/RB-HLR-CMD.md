@@ -5,12 +5,23 @@ phases, send it commands (`$RBCMD`).
 
 Requirement of all repositories: RBP-008 in
 [rb-platform](https://github.com/xiaprojects/rb-platform/blob/main/requirements/RBP-008-remote-commands.md).
-Plan, with the numbers kept for the parts not built (010, 020, 060 and 080):
+Plan, with the numbers kept for the parts not built (010, 060 and 080):
 [`../docs/tech-debt/rbcmd-plan.md`](../docs/tech-debt/rbcmd-plan.md) §11. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
 start texts of an older RB-11; the rules of the commands (030, 040, 050, 070 and 120), which nothing uses yet: RB-01 sends no command. Not tried with a real device.
+
+### RB-HLR-CMD-020 — A command that comes in is never passed on
+
+**The system shall send to no output an `$RBCMD` received on any input.**
+
+- **Parent:** none
+- **Source:** `main/network.go` `sendNetFLARMTo()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-42). RB-01 passes on only the sentences meant for it.
 
 ### RB-HLR-CMD-030 — Only a well-formed command line is made
 
