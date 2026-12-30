@@ -95,7 +95,10 @@ class RadioBench(Bench):
         with open(os.path.join(RB_SDR_RADIO, "config", "rb-sdr-radio.json")) as fp:
             cfg = json.load(fp)
         cfg["bridge"].update(bridge)
-        cfg["audio"]["player"] = player
+        # Not the installation's: its device may be empty, which is no sound at all, and it may
+        # leave a long transmission on the standby alone for longer than the test waits
+        cfg["audio"].update(player=player, device="default")
+        cfg["dual"]["uninterrupted_s"] = 0.1
         cfg["record"]["dir"] = self.playback
         with open(self.path("rb-sdr-radio.json"), "w") as fp:
             json.dump(cfg, fp)
