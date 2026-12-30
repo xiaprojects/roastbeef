@@ -12,6 +12,8 @@
   <div class="attitude-fail-x attitude-fail-x-back"></div>
   <div class="attitude-fail-label">NO GPS FIX</div>
 </div>
+<!-- Why there is no terrain (synthviewFault): the readouts and the attitude stay -->
+<div class="SynthView-fault" ng-if="synthviewFault != ''">{{synthviewFault}}</div>
 <!-- Each readout carries its trend vector on its inner edge (SynthView.css) -->
 <div ng-show="remote.reset==false" class="SynthView-side-left" ng-class="{'attitude-fail-text': gpsNoFix}">{{pilotGPSGroundSpeed}}
   <div style="font-size: 4cqmin;margin-top: -15%;">{{pilotGPSGroundSpeedUnit}}</div>
