@@ -82,6 +82,10 @@ time constant of about 20 s). It reacts to any reducing gas, not only CO. A stea
 absorbed into the baseline within a minute or two and reads back towards 0, so it shows changes,
 not a concentration. It is for bench tests only.
 
+Until #288 the heater plate of the BME680 ran far above the 320 °C asked for (about 520 °C with the
+example coefficients of the test) and the gas resistance was up to about 1 % off. Gas resistances recorded
+before and after it cannot be compared.
+
 ### Alarms: EMS probes and rbvoice-aircraft-rules.json
 
 Once the ENS160 is warmed up (validity `normal`), each sample is also published as EMS probes,
