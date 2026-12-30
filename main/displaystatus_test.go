@@ -156,7 +156,7 @@ func TestDisplayStatusGoesToTheRB12Only(t *testing.T) {
 		return c
 	}
 	got, other := heard(master), heard(knobMaster)
-	ports := map[string]*displayStatusPort{}
+	ports := map[string]displayStatusSent{}
 	look := func() []string {
 		displayStatusStep(func() keypadPages { return pages }, ports, now)
 		lines := []string{}
@@ -205,14 +205,14 @@ func TestDisplayStatusNeverWaits(t *testing.T) {
 	if !inChild(t) {
 		return
 	}
-	_, slave := openPty(t) // nobody reads the other end
+	master, slave := openPty(t) // nobody reads the other end
 	now := withKnobs(t, slave)
 	withDisplays(t)
 	if !opened(controlSerialStep(now, map[string]time.Time{})) {
 		t.Fatal("not open")
 	}
 	handleControlLine(slave, helloRB12, now)
-	ports := map[string]*displayStatusPort{}
+	ports := map[string]displayStatusSent{}
 	start := time.Now()
 	for i := 0; i < 2000; i++ {
 		beatPage("1", fmt.Sprintf("a long name for a display %d", i), "#/", 480, 480, false, now)
@@ -221,8 +221,21 @@ func TestDisplayStatusNeverWaits(t *testing.T) {
 	if took := time.Since(start); took > 2*time.Second {
 		t.Errorf("2000 looks took %v", took)
 	}
-	if ports[slave].busy.TryLock() {
+	if len(ports) != 0 {
+		t.Error("a list that found no room counts as sent")
+	}
+	if controlWrite(slave, "$RBSTA,DSP,0,0,,,") == nil {
 		t.Fatal("the port took everything: this proves nothing")
+	}
+	buf := make([]byte, 65536) // the device reads again: the next look sends
+	master.Read(buf)
+	for end := time.Now().Add(3 * time.Second); len(ports) == 0 && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		displayStatusStep(func() keypadPages { return nil }, ports, now)
+	}
+	if len(ports) != 1 {
+		t.Error("nothing sent after the device read again")
+	}
+	for controlWrite(slave, "$RBSTA,DSP,0,0,,,") == nil { // full again
 	}
 	setSerialHold(slave) // a firmware install wants the port
 	defer setSerialHold("")
