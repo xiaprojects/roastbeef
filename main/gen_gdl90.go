@@ -1337,6 +1337,7 @@ type settings struct {
 	Terrain_Enabled        bool // Terrain function (main/terrain.go) evaluates and fills the Terrain_ status; default true
 	Terrain_Alerts_Enabled bool // Terrain function raises its alerts; off, it only reports (shadow mode); default true
 	Terrain_Alerts_MinSpeedKmh int // Terrain function: GPS ground speed, km/h, below which the aircraft is on the ground, nothing evaluated or announced; below 1 = 45 kt; default 0
+	Projection_Minutes     projectionMinutes // Projected path of the own aircraft on the 2D map: minutes, 0 to 20, 0 = no path; default 1
 	Callouts_Enabled     bool   // Callout probes for the BANK, OVERSPEED, LOWSPEED and ALTSEL rules (main/ems.go); off, none is published and their alerts close; default true
 	Callouts_SpeedSource string // Speed of the OVERSPEED and LOWSPEED callouts: IAS, IAS_GPS (IAS, GPS ground speed while no IAS) or GPS; default IAS
 	Keypad_Enabled       bool
@@ -1521,6 +1522,7 @@ func defaultSettings() {
 	globalSettings.Terrain_Enabled = true
 	globalSettings.Terrain_Alerts_Enabled = true
 	globalSettings.Terrain_Alerts_MinSpeedKmh = 0 // TERRAIN_MIN_GROUND_SPEED_KT, 45 kt
+	globalSettings.Projection_Minutes = projectionMinutesDefault
 	globalSettings.Callouts_Enabled = true
 	globalSettings.Callouts_SpeedSource = CALLOUTS_SPEED_SOURCE_IAS
 	globalSettings.MagCalibration.CalibrationReset()
