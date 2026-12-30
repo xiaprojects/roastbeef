@@ -783,7 +783,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 
 
 		$scope.gpsLayer = new ol.layer.Vector({
-			zIndex: 10,	// with the other symbols, above our glide range and path
+			zIndex: 8.7,	// above our glide range and path, below the traffic
 			source: new ol.source.Vector({
 				features: [
 					new ol.Feature({

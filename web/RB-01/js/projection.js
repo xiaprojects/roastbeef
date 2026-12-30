@@ -49,7 +49,7 @@ function projectionMinutes(settings) {
 }
 
 function projectionCreate() {
-    return { fixes: [], curved: false, slow: false, receivedAt: null };
+    return { fixes: [], curved: false, slow: false, receivedAt: null, trackTime: null };
 }
 
 // The difference of two tracks, -180 to 180 deg, + to the right
@@ -75,8 +75,9 @@ function projectionRate(fixes) {
     return bottom > 0 ? top / bottom : 0;
 }
 
-// One situation of the daemon. The same fix comes many times: it counts once, with its last track
-// (the position and the track of a fix can come in two messages).
+// One situation of the daemon. The same fix comes many times: it counts once. A receiver can send the
+// position of a fix before its track (GGA, RMC): the fix counts when GPSLastGroundTrackTime says that
+// its track has come. Without that field each message counts, with the last track of the fix.
 function projectionFix(state, situation, now) {
     const time = situation.GPSLastFixSinceMidnightUTC, track = situation.GPSTrueCourse, speed = situation.GPSGroundSpeed;
     if (!(situation.GPSFixQuality > 0) || ![time, track, speed, situation.GPSLatitude, situation.GPSLongitude].every(Number.isFinite)) {
@@ -85,6 +86,10 @@ function projectionFix(state, situation, now) {
         state.receivedAt = null;
         return;
     }
+    const trackTime = situation.GPSLastGroundTrackTime;
+    if (trackTime && trackTime === state.trackTime)
+        return;
+    state.trackTime = trackTime;
     const last = state.fixes[state.fixes.length - 1];
     const fix = { time: time, track: track, speed: speed, lat: situation.GPSLatitude, lon: situation.GPSLongitude };
     if (last) {
