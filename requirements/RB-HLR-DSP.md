@@ -259,3 +259,39 @@ the station chosen, also when another station has the same channel.**
 - **Derived:** yes
 
 Derived. The list has 14 VOR channels and 15 ILS channels with more than one station. The choice is kept until the page is loaded again.
+
+### RB-HLR-DSP-210 — A switch to listen to the VOR
+
+**While a receiver that can be listened to is on a VOR, the VOR page shall offer a switch that asks it to play or to stop, and shall show the
+state the receiver reports, not the one asked for.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/vor.js` `listenVisible()`, `listenShown()`, `listenPress()`; RBP-003-10 of rb-platform
+- **Verification:** test
+- **Derived:** yes
+
+Derived from a requirement of all repositories. rb-vor interface v2.5, 2.7 and 3.16: `voraudio` asks, `voraudioactive` answers. The receiver switches itself off at every start and every change of channel. When its
+values have stopped (RB-HLR-DSP-200) the switch says NO DATA. A receiver without a sound device sends no `voraudioactive`, and there is no switch.
+
+### RB-HLR-DSP-215 — The published identifier, to compare
+
+**While the receiver is on a VOR channel, the VOR page shall show the published identifier of the chosen station in letters and in Morse, and of every
+VOR of the list on that channel when none was chosen.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/vor.js` `vorIdentsByFreq()`; RBP-003-40 of rb-platform
+- **Verification:** test
+- **Derived:** yes
+
+Derived from a requirement of all repositories. After a reload the page does not know which station of a shared channel was meant: one of two identifiers could be the wrong one, so it shows both.
+
+### RB-HLR-DSP-220 — The page never says that a station is identified
+
+**The VOR page shall not state that the station is identified, in any state.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/vor.html`; RBP-003-50 of rb-platform
+- **Verification:** test
+- **Derived:** yes
+
+Derived from a requirement of all repositories. The pilot compares the sound with the letters and decides. "LISTENING" means that sound goes to the device, not that there is an identifier in it.
