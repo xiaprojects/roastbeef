@@ -221,6 +221,9 @@ func TestDisplayStatusNeverWaits(t *testing.T) {
 	if took := time.Since(start); took > 2*time.Second {
 		t.Errorf("2000 looks took %v", took)
 	}
+	if len(ports) != 0 {
+		t.Error("a list that found no room counts as sent")
+	}
 	if controlWrite(slave, "$RBSTA,DSP,0,0,,,") == nil {
 		t.Fatal("the port took everything: this proves nothing")
 	}
