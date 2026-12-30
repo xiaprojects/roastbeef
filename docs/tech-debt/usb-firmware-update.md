@@ -591,5 +591,19 @@ false position: never connect it to an RB-01 that is going to fly.
 - Q1 is answered: a version `N.N.N` is a number, `1.7.4` = 174. A build with another version has no match.
 - The daemon compares again at the install, unless it was asked for in MANUAL.
 
-**Not built yet:** the settings area is kept (part 2): until then the confirmation says that the settings of an RB-02 family device can be
-erased. The hello is not compared after the update (RBP-010-32): "done" is still the word of `esptool`.
+**Not built yet:** the hello is not compared after the update (RBP-010-32): "done" is still the word of `esptool`.
+
+### 12.9 The settings are kept
+
+**Built 2026-12-30, part 2 of #309**, not tried on a device. `main/firmwaresettings.go`, RB-HLR-FWU-300.
+
+The settings and the compass calibration are in the `nvs` partition. An RB-02 family image covers it (0x9000 to 0xF000) and used to erase it.
+An RB-11 image ends before it (0x200000).
+
+1. RB-01 finds the partition in the table inside the image, at 0x8000, and reads the table of the device with `read_flash`.
+2. Same place in both: `write_flash` gets the image in pieces around it, with the right address for each.
+3. No table, a damaged one, or another place: nothing is written and the page asks. ERASE AND INSTALL writes the whole image.
+
+`esptool` runs twice, so the device restarts once more, before the write. **On the bench, on an RB-02 and an RB-11:** read the settings
+before and after an update (`read_flash 0x9000 0x6000`, or `0x200000 0x6000`) and compare them, and check that the second start of `esptool`
+finds the device.

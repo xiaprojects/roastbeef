@@ -269,14 +269,14 @@ curl 'http://192.168.10.1/updates/remote?model=RB-11'
 For each device of `GET /devices`, the packages that match it, as an array: `device`, `image` and `version` from its hello, `model` (the RB-Cloud folder), `packages` (rows of `/updates/remote`, the newest first) and `reason`, why there is none. A match has the whole image name of the device and a number higher than its version: `1.7.4` is 174. It asks RB-Cloud, so it can take some seconds.
 
 #### `POST /updates/remote/install`
-Downloads one of these packages and writes it with `esptool` on a device connected by USB, in the background. `file` is a row of `/updates/remote`, `device` one of `GET /devices`. RB-01 stops using that serial port during the install. The package must match the device at that moment; `"manual":true` takes any package, at your own risk. **The content of the package, and whether the aircraft is on the ground, are not checked. On an RB-02 family device the settings can be erased.** Answers `202` started, `400` a field is missing, `404` the device is not in the settings, `409` an install is running or the package does not match.
+Downloads one of these packages and writes it with `esptool` on a device connected by USB, in the background. `file` is a row of `/updates/remote`, `device` one of `GET /devices`. RB-01 stops using that serial port during the install. The package must match the device at that moment; `"manual":true` takes any package, at your own risk. **Whether the package works on the device, and whether the aircraft is on the ground, are not checked.** The settings of the device are kept when the package has them in the same place as the device. Otherwise nothing is written, and the install ends as `failed` with `erase` true in the status: `"erase":true` in the request then writes it all the same, and the settings and the compass calibration can be erased. Answers `202` started, `400` a field is missing, `404` the device is not in the settings, `409` an install is running or the package does not match.
 
 ```sh
 curl -X POST http://192.168.10.1/updates/remote/install -d '{"model":"RB-11","file":"C3-SIM-BENCH-1-20261228","device":"/dev/ttyACM0","manual":true}'
 ```
 
 #### `GET /updates/remote/status`
-The running install, or the last one since the start of the daemon: `state` (`idle`, `running`, `done`, `failed`), `message` (the step, or the reason of a failure), `device`, `file`, `log` (the end of the output of `esptool`). `done` means written and verified by `esptool`, not that the device works.
+The running install, or the last one since the start of the daemon: `state` (`idle`, `running`, `done`, `failed`), `message` (the step, or the reason of a failure), `device`, `file`, `log` (the end of the output of `esptool`), `erase` (nothing was written, because the settings of the device cannot be kept). `done` means written and verified by `esptool`, not that the device works.
 
 #### `POST /updates/install`
 Installs one row of `/updates/available` on this unit, in the background. Never for a package of another model.

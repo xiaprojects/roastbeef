@@ -103,7 +103,7 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
     // The RB devices connected by USB have their own packages on RB-Cloud. The page opens in AUTO:
     // for each device only the packages that match it, or why there is none. MANUAL has every
     // package, for any device, at the user's risk. In both the user installs and confirms
-    // (docs/tech-debt/usb-firmware-update.md, 12.8)
+    // (docs/tech-debt/usb-firmware-update.md, 12.8 and 12.9)
     const REMOTE_MODELS = ["RB-02", "RB-04", "RB-05", "RB-07", "RB-09", "RB-11"];
     $scope.remoteManual = false;
     $scope.remoteOffers = [];
@@ -180,12 +180,31 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
             return;
         }
         $scope.pendingRemote = null;
-        const file = pending.update.file;
-        const request = { model: pending.model, file: file, device: device, manual: !pending.offer };
-        $http.post(URL_OTA_MODEL_INSTALL, JSON.stringify(request)).then(remoteStatusPoll, function (response) {
-            $scope.remoteStatus = { state: "failed", message: response.data || "RB-01 does not answer", file: file, device: device };
-        });
+        remoteInstallSend({ model: pending.model, file: pending.update.file, device: device, manual: !pending.offer, erase: false });
     };
+    // RB-01 wrote nothing because it cannot keep the settings of the device (firmwaresettings.go):
+    // the user can send the same install again and accept that they are lost
+    $scope.remoteEraseAsk = function () {
+        const sent = $scope.remoteSent, status = $scope.remoteStatus;
+        return !!sent && !$scope.pendingRemote && status.state == "failed" && !!status.erase
+            && status.file == sent.file && status.device == sent.device;
+    };
+    $scope.confirmRemoteErase = function () {
+        if ($scope.remoteEraseAsk()) {
+            remoteInstallSend(Object.assign({}, $scope.remoteSent, { erase: true }));
+        }
+    };
+    $scope.cancelRemoteErase = function () {
+        $scope.remoteSent = null;
+    };
+    $scope.remoteSent = null;
+    function remoteInstallSend(request) {
+        $scope.remoteSent = request;
+        $scope.remoteStatus = {}; // a second press on ERASE sends nothing
+        $http.post(URL_OTA_MODEL_INSTALL, JSON.stringify(request)).then(remoteStatusPoll, function (response) {
+            $scope.remoteStatus = { state: "failed", message: response.data || "RB-01 does not answer", file: request.file, device: request.device };
+        });
+    }
     // Once when the page opens, for an install started before; then every second while one runs
     const REMOTE_HELLO_MS = 15000;
     var remoteStatusTimer = null;
