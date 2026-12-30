@@ -210,7 +210,7 @@ the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 ## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
 RB-01 sends only `$RBDSP` today. Every serial input reads `$RBDIA`, `$RBDSP` and, of `$RBCMD`, only
-`NAV`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
+`NAV` and `SHOW`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
 
@@ -247,20 +247,37 @@ entry in the alert list and the flight log, titled `<component>: <text>`:
 
 ### `$RBCMD` — a command to a node
 
-RB-01 sends none today, and obeys one, from a serial input only (`main/displaycmd.go`, 2026-12-30):
+RB-01 sends none today, and obeys two, from a serial input only (`main/displaycmd.go`, 2026-12-30):
 
 ```
 $RBCMD,NAV,,UP*2A
+$RBCMD,SHOW,left panel,MAP*64
 ```
 
-A knob or an RB-12 sends it for each step and press. The key is `UP`, `DOWN`, `PUSH`, `A`, `B`, `C` or `D`: the key `1`, `3`, `2`, `A`, `B`,
-`C` or `D` of the keypad mapping, on each display with "This display is the default" on. A name between the commas drops the
-line for now. What else is dropped: [the lines](https://github.com/xiaprojects/rb-platform/blob/main/docs/display-control/interfaces.md).
+**`NAV`**, a key: a knob or an RB-12 sends it for each step and press. The key is `UP`, `DOWN`, `PUSH`, `A`, `B`, `C` or `D`: the key `1`, `3`, `2`, `A`, `B`,
+`C` or `D` of the keypad mapping. An RB-12 also has `PGPREV` and `PGNEXT`: `a` and `b`, the page before and after.
+
+**`SHOW`**, a screen: `HOM`, `ATT`, `SPD`, `ALT`, `TRN`, `TRK`, `VAR`, `GMT`, `MAP`, `RDR`, `CLK`, `CHK`, `EMS`, `SYN`, `AFD` or `COM`. It opens the page that the
+word for it has in the keypad mapping.
+
+Both work every display with the name between the commas, or, with no name, each one with "This display is the default" on. A
+name that no display has works none. What is dropped: [the lines](https://github.com/xiaprojects/rb-platform/blob/main/docs/display-control/interfaces.md).
 
 The table of commands, devices and priorities:
 [rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md). The plan to send it:
 [`docs/tech-debt/rbcmd-plan.md`](../tech-debt/rbcmd-plan.md). What each class can do wrong:
 [`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).
+
+### `$RBSTA,DSP` — the displays, for an RB-12
+
+```
+$RBSTA,DSP,1,2,left panel,MAP,1*32
+$RBSTA,DSP,2,2,,SYN,0*65
+```
+
+Number, how many, name, screen, 1 = default. Sent (`main/displaystatus.go`, 2026-12-30) every 2 s and within 500 ms of a change, only to a port of
+the list "Knobs and RB-12" with a hello of product line 12 in the last 30 s. At most 8 lines; no display: `0,0` and three empty fields. The screen is a
+code of `SHOW`, or for another page its own name, at most 16 characters. In a name any character but letters, digits, space, `.`, `-` and `_` is one `_`.
 
 ### `$RBDSP` — the hello
 

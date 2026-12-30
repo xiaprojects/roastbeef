@@ -5,6 +5,8 @@ daemon lists it at GET /display (main/displays.go). services/servicekeypad.js as
 key or a voice command is for this display. docs/tech-debt/connected-displays.md
 """
 
+import json
+import os
 import sys
 import time
 
@@ -135,6 +137,39 @@ def check_device_keys(d, res):
               "left, right and push are those of the USB knob", got)
 
 
+# Covers: RB-HLR-DSP-150
+def check_show(d, res):
+    """The 16 screens of $RBCMD,SHOW as words of settings/keypad.json, on a display of each shape."""
+    own = d.srv.heartbeats[-1][1]["id"]
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "web", "settings", "keypad.json")) as fh:
+        keypad = json.load(fh)["keypad"]
+    words = ["A", "attitude", "speed", "altimeter", "turnslip", "heading", "variometer", "gmeter", "map", "radar", "timers",
+             "checklist", "ems", "synthview", "airfields", "radio"]
+
+    def send(word):
+        d.srv.push("/keypad", {"source": "device", "target": "", "targetId": own, "key": word, "in": "", "out": "", "status": 0})
+        d.page.pump(0.5)
+        return d.hash().split("?")[0]
+
+    for shape, size in (("Landscape", (1024, 600)), ("Portrait", (600, 1024)), ("Square", (480, 480))):
+        d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
+        wrong = []
+        for word in words:
+            d.page.eval("window.location.hash = '#/voice'")
+            d.page.pump(0.4)
+            want = keypad.get("directKey" + shape, {}).get(word, keypad["directKey"][word])["href"]
+            got = send(word)
+            if got != want:
+                wrong.append((word, got, want))
+        res.check(not wrong, "%s: each of the 16 screens opens" % shape, wrong)
+    d.page.eval("window.location.hash = '#/timers'")
+    d.page.pump(0.4)
+    pages = d.page.eval("%s.keypadSettingsNavigation" % UI)
+    at = pages.index("#/timers")
+    got = [send("a"), send("b")]
+    res.check(got == [pages[at - 1], "#/timers"], "the page keys of an RB-12: the page before, the page after", got)
+
+
 def main():
     res = Result()
     d = kt.boot()
@@ -143,6 +178,7 @@ def main():
         check_heartbeat(d, res)
         check_filter(d, res)
         check_device_keys(d, res)
+        check_show(d, res)
         check_period(d, res)
         res.check(not kt.errors(d, "timers"), "no JS error", kt.errors(d, "timers")[:3])
     finally:

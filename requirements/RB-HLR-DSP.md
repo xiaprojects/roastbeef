@@ -6,7 +6,7 @@ Design and owner decisions: [`../docs/tech-debt/connected-displays.md`](../docs/
 Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
-Built 2026-12-28. The port of a knob and its keys (120 to 140) built 2026-12-30. Not tried on a unit, nor with a real knob.
+Built 2026-12-28. The port of a knob, its keys, and the list for an RB-12 (120 to 170) built 2026-12-30. Not tried on a unit, nor with a real knob.
 
 ### RB-HLR-DSP-010 — Every connected display is listed
 
@@ -103,7 +103,7 @@ Derived. Otherwise PUSH sent to a display on that page presses its own PUSH, wit
 that says it is the default and was heard in the last 25 s, and to no other, without holding up the reader of the port.**
 
 - **Parent:** none
-- **Source:** `main/displaycmd.go` `handleDisplayCommand()`, `defaultDisplays()`; `main/uibroadcast.go` `TrySendJSON()`
+- **Source:** `main/displaycmd.go` `handleDisplayCommand()`, `commandDisplays()`; `main/uibroadcast.go` `TrySendJSON()`
 - **Verification:** test
 - **Derived:** yes
 
@@ -124,16 +124,16 @@ Derived (RBP-015-22). A page that does not send the field is not the default.
 
 ### RB-HLR-DSP-125 — A key that is not good is dropped
 
-**The system shall drop, with no effect, a `NAV` with a wrong checksum, an unknown key, a field missing or one too many, or a display
-name; one in the first second after its port was opened; the lines of a port beyond 40 in a second; and every `NAV` that does not
+**The system shall drop, with no effect, a `NAV` or `SHOW` with a wrong checksum, an unknown key, or a field missing or one too
+many; one in the first second after its port was opened; the lines of a port beyond 40 in a second; and every one that does not
 come from a serial input.**
 
 - **Parent:** none
-- **Source:** `main/displaycmd.go` `navAllowed()`, `noteSerialOpened()`; `main/remotesensor.go` `handleSerialMessage()`
+- **Source:** `main/displaycmd.go` `displayCommandKey()`, `noteSerialOpened()`; `main/remotesensor.go` `handleSerialMessage()`
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-015-24). A sender can have old presses in its buffer when the port is opened. A name comes with step 3 of RBP-015.
+Derived (RBP-015-24). A sender can have old presses in its buffer when the port is opened.
 
 ### RB-HLR-DSP-130 — A knob is read as long as it is plugged in
 
@@ -150,7 +150,7 @@ in the seconds after that would be lost.
 
 ### RB-HLR-DSP-135 — A knob is no sensor and no GPS
 
-**The system shall take only the messages `$RBCMD,NAV`, `$RBDSP` and `$RBDIA` from the port of a knob, shall not use it as a source of
+**The system shall take only the messages `$RBCMD`, `$RBDSP` and `$RBDIA` from the port of a knob, shall not use it as a source of
 attitude, air, engine or position data, shall not raise an alert for its silence, and shall not open it in the GPS search.**
 
 - **Parent:** none
@@ -172,3 +172,51 @@ the FLARM input, the GPS or a serial output, or while another function has it op
 - **Derived:** yes
 
 Derived. Two readers of one port take each other's bytes: a GPS set as a knob by mistake must stay the GPS.
+
+### RB-HLR-DSP-150 — A screen is opened by its code
+
+**On a `$RBCMD,SHOW` from a serial input, the system shall send the word of the keypad mapping for that screen to the displays the
+command is for, and shall drop a code that is not in the interfaces.**
+
+- **Parent:** none
+- **Source:** `main/displaystatus.go` `displayScreens`, `screenWord()`; `main/displaycmd.go` `displayCommandKey()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-50). The pilot can give a word another page: then `SHOW` opens that one. RB-HLR-DSP-125 holds for `SHOW` too.
+
+### RB-HLR-DSP-160 — An RB-12 is told which displays there are
+
+**The system shall send the list of the displays as `$RBSTA,DSP`, at most 8, every 2 s and within 500 ms of a change, to the port of a device
+with a hello of product line 12 in the last 30 s, and to no other port or network client. A port that does not take its lines shall hold up nothing.**
+
+- **Parent:** none
+- **Source:** `main/displaystatus.go` `displayStatusStep()`, `displayStatusLines()`; `main/controlport.go` `controlWrite()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-60). The port must be in the list "Knobs and RB-12". With more than 8 displays those without a name are left out first: an
+RB-12 cannot choose them. A change within 500 ms is from the heartbeat; the display sends that within about 1 s.
+
+### RB-HLR-DSP-165 — A silent display is not in the list
+
+**The system shall not list, nor send a command to, a display that has been silent for 25 s.**
+
+- **Parent:** none
+- **Source:** `main/displaycmd.go` `liveDisplays()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-62).
+
+### RB-HLR-DSP-170 — A command with a name is for that name only
+
+**The system shall do a `NAV` or `SHOW` with a display name on every display with that name, and on no other: with no such display, on none.**
+
+- **Parent:** none
+- **Source:** `main/displaycmd.go` `commandDisplays()`; `main/displaystatus.go` `wireName()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-64). Names are compared as they go on the wire (any character but letters, digits, space, `.`, `-` and `_` is one `_`), without
+capitals.
