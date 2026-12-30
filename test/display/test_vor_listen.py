@@ -118,7 +118,7 @@ def check_ident(d, res, label, seen):
 def check_stopped(d, res, label, seen):
     """RBP-003-10: a receiver that was killed leaves its last values on the bridge."""
     frame(d, **vor(voraudioactive=1))
-    d.page.pump(5.2)
+    d.page.pump(7.2)    # longer than the limit of RB-HLR-DSP-200
     now = d.page.eval(TEXT % BUTTON)
     seen.append(d.page.eval("document.querySelector('[ui-view]').innerText"))
     res.check(now == "NO DATA", "%-9s the receiver stops: it does not go on saying LISTENING" % label, now)
