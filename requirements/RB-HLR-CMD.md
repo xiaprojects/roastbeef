@@ -5,12 +5,61 @@ phases, send it commands (`$RBCMD`).
 
 Requirement of all repositories: RBP-008 in
 [rb-platform](https://github.com/xiaprojects/rb-platform/blob/main/requirements/RBP-008-remote-commands.md).
-Plan, with the numbers kept for the parts not built (010 to 080 and 120):
+Plan, with the numbers kept for the parts not built (010, 020, 060 and 080):
 [`../docs/tech-debt/rbcmd-plan.md`](../docs/tech-debt/rbcmd-plan.md) §11. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
-start texts of an older RB-11. Not tried with a real device.
+start texts of an older RB-11; the rules of the commands (030, 040, 050, 070 and 120), which nothing uses yet: RB-01 sends no command. Not tried with a real device.
+
+### RB-HLR-CMD-030 — Only a well-formed command line is made
+
+**A command shall be made only of printable ASCII characters without `$ * ! \ ^ ~`, with a name of 1 to 12 capitals and digits,
+as one sentence `$RBCMD` of at most 82 characters with a correct checksum and CR LF; a value of a listed command outside its
+limits shall be refused with the reason, unless it is sent unchecked; `ARC`, `EMSBAR` and `EMSNUM` shall never be sent unchecked.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd.go` `rbcmdBody()`, `rbcmdDecide()`; `main/rbcmd_catalogue.go` `refuse()`, `rbcmdChecks`
+- **Verification:** test
+- **Derived:** yes
+
+Derived. A bad speed dial can stop an RB-02 at each start; engine colours in a wrong order hide a hot engine.
+
+### RB-HLR-CMD-040 — The pilot confirms, and nothing else decides
+
+**A command that the table marks "Confirm", one the device did not say it obeys, and one sent unchecked shall be refused until the pilot has
+confirmed it, with a question that holds the exact line and what can go wrong. A command shall not be refused because of speed,
+flight state or a missing GPS fix.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_gate.go` `rbcmdGate()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-44, -46). RBP-009 will add the check of speed, in the same function.
+
+### RB-HLR-CMD-050 — A network client sends nothing unless allowed
+
+**A command that does not come from the screen of RB-01 shall be refused unless network clients are allowed, and `RESET` and
+`OFF` always.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_gate.go` `rbcmdGate()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-48). It prevents accidents. It is no defence against an attacker on the Wi-Fi of the aircraft.
+
+### RB-HLR-CMD-070 — An unknown command is always confirmed
+
+**A line that is not in the catalogue, or is sent unchecked, shall be of class CUSTOM and shall need the confirmation of the pilot.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd.go` `rbcmdDecide()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-44).
 
 ### RB-HLR-CMD-090 — The identity of a device comes from its hello
 
@@ -57,6 +106,18 @@ not be a source of attitude, air, engine or position data.**
 
 Derived (RBP-008-19). An RB-09 prints back every line it receives. Read as sensor data, RB-01 would take its own attitude for that of
 another device, which then always agrees with it.
+
+### RB-HLR-CMD-120 — Only what the device obeys is offered
+
+**A listed command shall be offered only if the product, the command groups and the protocol version in the hello of the device
+include it; without a hello, those of the model the user set, at version 1; without either, none.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_catalogue.go` `rbcmdOffer()`; `main/rbcmd_catalogue.json`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-50). A test compares the catalogue with the table of rb-platform, copied in `main/testdata/`.
 
 ### RB-HLR-CMD-130 — The settings show the device on each port
 
