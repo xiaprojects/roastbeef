@@ -30,6 +30,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/xiaprojects/serial"
@@ -40,9 +41,11 @@ const controlSerialRetry = 2 * time.Second
 
 // controlPort is one open knob.
 type controlPort struct {
-	port *serial.Port
-	baud int
-	done chan struct{} // closed when its reader has ended and the port is closed
+	port  *serial.Port // read
+	outMu sync.Mutex   // guards out, never held for long: a write does not wait
+	out   int          // the same port for writing, not blocking; -1 when closed
+	baud  int
+	done  chan struct{} // closed when its reader has ended and the port is closed
 }
 
 // controlSeen is what a knob has sent since start.
@@ -184,10 +187,18 @@ func openControlPort(dev string, baud int) (*controlPort, error) {
 		return nil, err
 	}
 	noteSerialOpened(dev, stratuxClock.Time)
-	c := &controlPort{port: p, baud: baud, done: make(chan struct{})}
+	// For writing, a second handle that never blocks: a write that waits for a device that has
+	// stopped reading would keep p.Close(), and with it every other knob, waiting too
+	out, err := syscall.Open(dev, syscall.O_WRONLY|syscall.O_NOCTTY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		p.Close()
+		return nil, err
+	}
+	c := &controlPort{port: p, out: out, baud: baud, done: make(chan struct{})}
 	go func() {
 		defer close(c.done)
 		defer p.Close()
+		defer c.closeOut()
 		defer forgetBootText(dev)
 		var pending []byte
 		err := serialInputLoop(p, func() bool {
@@ -206,6 +217,13 @@ func openControlPort(dev string, baud int) (*controlPort, error) {
 	return c, nil
 }
 
+func (c *controlPort) closeOut() {
+	c.outMu.Lock()
+	defer c.outMu.Unlock()
+	syscall.Close(c.out)
+	c.out = -1
+}
+
 // controlOpenPorts is the knobs and RB-12 with an open port, sorted.
 func controlOpenPorts() []string {
 	controlMu.Lock()
@@ -219,6 +237,7 @@ func controlOpenPorts() []string {
 }
 
 // controlWrite writes one sentence, with no checksum yet ("$RBSTA,DSP,0"), to the knob dev.
+// Never waits: if the port has no room for all of it the sentence is lost, and the error says so.
 func controlWrite(dev, sentence string) error {
 	controlMu.Lock()
 	c := controlPorts[dev]
@@ -226,7 +245,16 @@ func controlWrite(dev, sentence string) error {
 	if c == nil {
 		return fmt.Errorf("%s is not open", dev)
 	}
-	_, err := c.port.Write([]byte(appendNmeaChecksum(sentence) + "\r\n"))
+	c.outMu.Lock()
+	defer c.outMu.Unlock()
+	if c.out < 0 {
+		return fmt.Errorf("%s is closed", dev)
+	}
+	line := []byte(appendNmeaChecksum(sentence) + "\r\n")
+	n, err := syscall.Write(c.out, line)
+	if err == nil && n < len(line) {
+		err = syscall.EAGAIN // the receiver drops the half line: no checksum
+	}
 	return err
 }
 
