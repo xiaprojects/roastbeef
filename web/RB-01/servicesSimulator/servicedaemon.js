@@ -275,6 +275,7 @@ const DAEMON_REST = {
     "/playback": { GET: () => [] },
     "/updates/available": { GET: () => [] },
     "/updates/remote": { GET: () => [] },
+    "/updates/remote/matches": { GET: () => [] },
     "/tiles/tilesets": { GET: () => ({}) },
     "/radio": { GET: () => daemonRadios },
     "/bridge/float": {

@@ -85,8 +85,9 @@ func firmwareSetup(t *testing.T, pkg []byte, sum, script string) (link, port, wr
 	return link, port, wrote
 }
 
+// firmwarePost asks by hand: the port of these tests says no hello.
 func firmwarePost(device, file string) *httptest.ResponseRecorder {
-	js, _ := json.Marshal(map[string]string{"model": "RB-11", "file": file, "device": device})
+	js, _ := json.Marshal(map[string]any{"model": "RB-11", "file": file, "device": device, "manual": true})
 	rec := httptest.NewRecorder()
 	handleFirmwareInstallPost(rec, httptest.NewRequest("POST", "/updates/remote/install", bytes.NewReader(js)))
 	return rec

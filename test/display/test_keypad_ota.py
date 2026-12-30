@@ -4,8 +4,9 @@ docs/tech-debt/keypad-page-navigation.md 3.4: each addon row is a stop, TAP open
 its START does. INSTALL and UPDATE are not stops: touch asks for a confirmation, and the
 plan leaves a knob confirmation to the owner, so a stray press cannot start an install.
 
-The RB-11 section lists the packages of GET /updates/remote?model=RB-11 and installs one
-on the device the user selects, after a confirmation (main/firmware.go).
+The device section opens in AUTO: for each device the packages that match it, or why there is
+none (GET /updates/remote/matches). MANUAL lists every package of GET /updates/remote?model= and
+installs one on the device the user selects. Both ask for a confirmation (main/firmware.go).
 """
 
 import json
@@ -20,16 +21,63 @@ REMOTE = [{"component": "firmware", "version": 9, "file": "firmware-9-20261201",
           {"component": "firmware", "version": 10, "file": "firmware-10-20261220", "md5sum": "b", "size": 1}]
 DEVICES = [{"device": "/dev/serialout_nmea0", "available": False, "product": 0, "version": "", "image": ""},
            {"device": "/dev/ttyACM0", "available": True, "product": 11, "version": "1.0", "image": "RB-11-C3-SIM-BENCH"}]
+MODELS = ["RB-02", "RB-04", "RB-05", "RB-07", "RB-09", "RB-11"]
+IMAGE = "RB-02-TOUCH-30hz-GPS-2.8-20MHz"
+OFFERS = [{"device": "/dev/serialout_nmea0", "image": IMAGE, "version": "1.7.4", "model": "RB-02", "reason": "",
+           "packages": [{"component": IMAGE, "version": 180, "file": IMAGE + "-180-20270301"},
+                        {"component": IMAGE, "version": 175, "file": IMAGE + "-175-20270115"}]},
+          {"device": "/dev/ttyACM0", "image": "RB-11-C3-SIM-BENCH", "version": "1.0", "model": "RB-11", "packages": [],
+           "reason": "The version of the device cannot be compared."}]
 SECTION = "document.querySelector('[ui-view] #otaRemoteUpdates')"
 
 
 def setup(d):
     d.srv.rest["/updates/available"] = UPDATES
-    d.srv.rest["/updates/remote"] = REMOTE
+    d.srv.rest["/updates/remote"] = []
+    d.srv.rest["/updates/remote?model=RB-11"] = REMOTE
+    d.srv.rest["/updates/remote/matches"] = OFFERS
     d.srv.rest["/devices"] = DEVICES
 
 
-# Covers: RB-HLR-FWU-180
+def manual(d):
+    d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteOffer').length == 2", timeout=10, label="AUTO")
+    d.page.eval("document.querySelector('[ui-view] #otaRemoteManual').click()")
+
+
+# Covers: RB-HLR-FWU-180, RB-HLR-FWU-620, RB-HLR-FWU-720
+def check_auto(d, res):
+    """AUTO first: each device with its matches or the reason; INSTALL asks, CONFIRM sends."""
+    ev = d.page.eval
+    shown = lambda i: ev("document.querySelector('[ui-view] #%s').offsetParent !== null" % i)
+    click = lambda sel: ev("document.querySelector('[ui-view] %s').click()" % sel)
+    sent = lambda: [json.loads(b) for p, b in d.srv.posted if p == "/updates/remote/install"]
+    asked = lambda: ev("performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/updates/remote?')).map(n => n.split('=')[1])")
+    d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteOffer').length == 2", timeout=10, label="AUTO")
+    text = ev("[...document.querySelectorAll('[ui-view] .otaRemoteOffer')].map(e => e.innerText)")
+    res.check(IMAGE in text[0] and "1.7.4" in text[0] and "/dev/serialout_nmea0" in text[0], "AUTO: the device, its image and version", text[0])
+    files = ev("[...document.querySelectorAll('[ui-view] .otaRemoteMatch')].map(e => e.innerText.replace('INSTALL', '').trim())")
+    res.check(files == [p["file"] for p in OFFERS[0]["packages"]], "AUTO: only the packages that match, newest first", files)
+    res.check("cannot be compared" in text[1] and "INSTALL" not in text[1], "AUTO: no match says why, with no INSTALL", text[1])
+    res.check(not shown("otaRemoteEmpty") and not asked() and ev(SECTION + ".querySelector('table').offsetParent === null"),
+              "AUTO: the full list is neither shown nor asked for", asked())
+    res.check(not sent(), "AUTO: opening the page starts nothing", sent())
+    click(".otaRemoteMatch button")
+    panel = ev("document.querySelector('[ui-view] #otaRemoteConfirm').innerText")
+    res.check(shown("otaRemoteConfirm") and OFFERS[0]["packages"][0]["file"] in panel and "/dev/serialout_nmea0" in panel,
+              "AUTO: the confirmation names the package and the device", panel)
+    res.check("Only on the ground" in panel and "can be erased" in panel and "own risk" not in panel and "does not match" not in panel
+              and not shown("otaRemoteDevice"), "AUTO: on the ground, settings can be erased; no device to select", panel)
+    click("#otaRemoteCancel")
+    res.check(not shown("otaRemoteConfirm") and not sent(), "AUTO: CANCEL sends nothing", sent())
+    click(".otaRemoteMatch button")
+    click("#otaRemoteConfirmInstall")
+    d.page.pump(0.5)
+    res.check(sent() == [{"model": "RB-02", "file": OFFERS[0]["packages"][0]["file"], "device": "/dev/serialout_nmea0", "manual": False}],
+              "AUTO: CONFIRM sends the package once, not as manual", sent())
+    d.srv.posted.clear()
+
+
+# Covers: RB-HLR-FWU-180, RB-HLR-FWU-600
 def check_install(d, res):
     """INSTALL asks for the device and a confirmation; only CONFIRM with a device sends it."""
     ev = d.page.eval
@@ -44,15 +92,17 @@ def check_install(d, res):
     colors = ev("['#otaRemoteDevice', '#otaRemoteDevice option'].map(s => getComputedStyle(document.querySelector('[ui-view] ' + s))).map(c => [c.color, c.backgroundColor])")
     res.check(colors == [["rgb(255, 255, 255)", "rgb(0, 0, 0)"], ["rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"]], "install: the device list is white on black", colors)
     res.check("own risk" in ev("document.querySelector('[ui-view] #otaRemoteConfirm').innerText"), "install: says it is not checked")
+    res.check(not shown("otaRemoteNoMatch") and not shown("otaRemoteErase"), "install: no device yet, and an RB-11 keeps its settings")
     res.check(ev("document.querySelector('[ui-view] #otaRemoteConfirmInstall').disabled"), "install: no CONFIRM without a device")
     click("#otaRemoteCancel")
     res.check(not shown("otaRemoteConfirm") and not sent(), "install: CANCEL sends nothing", sent())
     click(".otaRemoteUpdate button")
     ev("(() => { const s = document.querySelector('[ui-view] #otaRemoteDevice'); s.selectedIndex = 2; s.dispatchEvent(new Event('change')); })()")
     d.srv.rest["/updates/remote/status"] = {"state": "running", "message": "writing", "device": "/dev/ttyACM0", "file": "firmware-10-20261220", "log": ""}
+    res.check(shown("otaRemoteNoMatch"), "install: a package that does not match the selected device says so")
     click("#otaRemoteConfirmInstall")
     d.page.wait("document.querySelector('[ui-view] #otaRemoteStatus').innerText.includes('running: writing')", timeout=5, label="running")
-    res.check([json.loads(b) for b in sent()] == [{"model": "RB-11", "file": "firmware-10-20261220", "device": "/dev/ttyACM0"}],
+    res.check([json.loads(b) for b in sent()] == [{"model": "RB-11", "file": "firmware-10-20261220", "device": "/dev/ttyACM0", "manual": True}],
               "install: package, model and device are sent once", sent())
     res.check(ev("[...document.querySelectorAll('[ui-view] .otaRemoteUpdate button')].every(b => b.disabled)"), "install: one at a time")
     d.srv.rest["/updates/remote/status"] = {"state": "failed", "message": "esptool: exit status 2", "device": "/dev/ttyACM0", "file": "firmware-10-20261220", "log": "No serial data"}
@@ -62,23 +112,27 @@ def check_install(d, res):
 
 
 def check_remote(d, res):
-    """The RB-11 packages, newest first by number, asked by model."""
+    """MANUAL: every package, newest first by number, asked by model."""
+    manual(d)
     d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteUpdate').length == 2", timeout=10, label="RB-11 updates")
     rows = d.page.eval("[...document.querySelectorAll('[ui-view] .otaRemoteUpdate')].map(r => [...r.cells].map(c => c.textContent.trim()))")
-    res.check(rows == [["firmware", "10", "INSTALL", "firmware-10-20261220"], ["firmware", "9", "INSTALL", "firmware-9-20261201"]],
+    res.check(rows == [["RB-11 firmware", "10", "INSTALL", "firmware-10-20261220"], ["RB-11 firmware", "9", "INSTALL", "firmware-9-20261201"]],
               "RB-11: component, version, action and package, newest first", rows)
-    res.check("RB-11" in d.page.eval(SECTION + ".querySelector('.panel-heading').textContent"), "RB-11: the section names the model")
+    res.check(d.page.eval("document.querySelectorAll('[ui-view] .otaRemoteOffer').length") == 0, "MANUAL: the matches are not shown with the full list")
     asked = d.page.eval("performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('/updates/remote?'))")
-    res.check(len(asked) == 1 and asked[0].endswith("/updates/remote?model=RB-11"), "RB-11: the page sends the model", asked)
+    res.check(sorted(a.split("=")[1] for a in asked) == MODELS, "MANUAL: every product is asked for, once", asked)
     res.check(d.page.eval(SECTION + ".querySelectorAll('[data-keypad]').length") == 0, "RB-11: INSTALL is not a stop")
     res.check(d.page.eval(SECTION + ".querySelector('#otaRemoteEmpty').offsetParent === null"), "RB-11: no empty message over a list")
     check_install(d, res)
-    d.srv.rest["/updates/remote"] = []
+    d.srv.rest["/updates/remote?model=RB-11"] = []
     d.show("emsegt", None)
     kt.route(d, "ota", READY)
+    d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteOffer').length == 2", timeout=10, label="AUTO again")
+    res.check(d.page.eval("document.querySelector('[ui-view] #otaRemoteManual').textContent") == "MANUAL", "the page opens in AUTO also after MANUAL was used")
+    manual(d)
     d.page.wait(SECTION + ".innerText.includes('No updates found')", timeout=10, label="empty RB-11 list")
     res.check(d.page.eval(SECTION + ".querySelector('table').offsetParent === null"), "RB-11: an empty list says so, with no table")
-    d.srv.rest["/updates/remote"] = REMOTE
+    d.srv.rest["/updates/remote?model=RB-11"] = REMOTE
 
 
 def main():
@@ -92,6 +146,7 @@ def main():
         res.check(names == [a[0] for a in addons] and len(names) > 0, "one stop per addon row", (names, addons))
         res.check(d.page.eval("[...document.querySelectorAll('[ui-view] button[ng-click^=installUpdate]')].every(e => !e.hasAttribute('data-keypad'))"),
                   "INSTALL and UPDATE are not stops")
+        check_auto(d, res)
         check_remote(d, res)
         kt.check_entry(d, res, "ota", d.hash)
         kt.check_walk(d, res, "ota", plate="ota")
@@ -112,6 +167,12 @@ def main():
         try:
             kt.route(d, "ota", READY)
             kt.check_glass(d, res, "ota", width, height)
+            d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteOffer').length == 2", timeout=10, label="AUTO")
+            d.page.eval(SECTION + ".scrollIntoView({block: 'center'})")
+            over = d.page.eval("[...document.querySelectorAll('[ui-view] .otaRemoteOffer')].map(e => e.scrollWidth - e.clientWidth)")
+            res.check(max(over) <= 0, "AUTO %dx%d: the devices fit the section" % (width, height), over)
+            d.shot("ota_auto_%dx%d" % (width, height))
+            manual(d)
             d.page.wait("document.querySelectorAll('[ui-view] .otaRemoteUpdate').length == 2", timeout=10, label="RB-11 updates")
             d.page.eval(SECTION + ".scrollIntoView({block: 'center'})")
             wide = d.page.eval("(() => { const t = %s.querySelector('table'); return [t.scrollWidth, t.parentElement.clientWidth]; })()" % SECTION)

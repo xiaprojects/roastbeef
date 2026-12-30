@@ -3279,6 +3279,7 @@ func managementInterface() {
 	http.HandleFunc("/updates/install", handleUpdatesInstallPostRequest)
 	http.HandleFunc("/updates/remote/install", handleFirmwareInstallPost) // a package on a device with esptool (firmware.go)
 	http.HandleFunc("/updates/remote/status", handleFirmwareStatusGet)
+	http.HandleFunc("/updates/remote/matches", handleFirmwareMatchesGet) // the packages that fit each device (firmwarematch.go)
 	// RB-Cloud: rb-cloud.json and the connection check (cloud.go)
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
