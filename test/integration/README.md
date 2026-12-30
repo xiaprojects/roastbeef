@@ -219,3 +219,26 @@ root, no hardware, about 1 min). They agree for the 30 s a new source settles, t
 20 deg more roll. Checks that it is isolated for the attitude only, that the attitude moves to the
 second, that one silent alert names the device, and that the SQLite flight log tells the story.
 See `docs/tech-debt/sensor-quorum.md` §5.4 and §5.6.
+
+## A pretend RB-02 or RB-11
+
+`rbdevice.py` is a device on a pseudo-terminal: it says hello (`$RBDSP`), confirms the commands it obeys (`$RBCMD`,
+`$RBDIA`) and drops the others in silence. Python standard library only, Linux, no root, no hardware.
+
+```sh
+python3 rbdevice.py --model rb11        # prints /dev/pts/7: put it in the settings of RB-01
+python3 test_rbdevice.py                # its own tests, about 15 s, no daemon
+```
+
+| Option | Does |
+|---|---|
+| `--model` | `rb02` (without a compass), `rb02-174` (release 1.7.4: 14 fields, obeys nothing), `rb04`, `rb09` (prints back each line), `rb11` (also one `$RBATT` a second), `rb11-ems` |
+| `--silent` | no hello |
+| `--no-confirm`, `--delay <s>` | no answer, or a late one |
+| `--refuse "MAG,no compass chip"` | confirms each command, then says why it does not do it |
+| `--noise` | log text in front of its lines, and before every third one a line with a wrong checksum |
+| `--period <s>` | time between two hellos, 10 s if not given |
+
+Each line it receives is printed with `obeyed`, `refused` or `dropped`. A test uses the class `Device`, with the same options.
+Its list of commands is written by hand from `docs/remote-commands.md` of rb-platform: **do not take it from RB-01**, or a
+mistake there would pass. It stores nothing and does nothing with a value.
