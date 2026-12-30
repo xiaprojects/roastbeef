@@ -41,8 +41,8 @@ quantity is invalid or no longer current, within 1 s of it becoming so.**
 
 This is the requirement that keeps the failure conditions of the FHA at Minor instead of
 Major, and therefore the single most important one in this file. The platform's own failure
-rate (~6 × 10⁻⁵/h, `hardware/platform-assessment.md` §3.3) makes any Major condition that
-depends on the equipment working unachievable; annunciated loss is the only way the
+rate (~6 × 10⁻⁵/h, `hardware/platform-assessment.md` §3.3) leaves no margin for a Major condition that
+depends on the equipment working, also with the 10⁻⁴/h of a class I aeroplane; annunciated loss is the only way the
 numerical case closes.
 
 ### RB-SYS-SYS-030 — No interference from non-core functions

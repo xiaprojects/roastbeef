@@ -72,7 +72,7 @@ later certification artifact is measured.
 ## 5. Software load control (A-8 obj. 5)
 
 - Installed software is identified on the device by `Version` and `Build`
-  (`/getStatus`, OTA screen). Field reports must quote both.
+  (`/getStatus`, OTA screen; RB-HLR-SYS-010). Field reports must quote both.
 - OTA (`main/ota.go`) currently verifies an MD5 checksum only. **[pending]** sign release
   packages (minisign or GPG) and verify the signature before installing; refuse unsigned
   packages in the certified configuration.

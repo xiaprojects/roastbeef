@@ -13,6 +13,7 @@ Until 2026-12-09 the ladder was an image (AttitudePitch.png) drawn at about
     labels  the major rungs read 10, 20, ... both sides, below the horizon as well
     roll    banked 30 deg, each rung's centre is turned with the horizon about
             its centre, and the rung is tilted 30 deg
+    range   25 deg of pitch and 100 deg of bank, either way, are shown (SAE AS396B 4.3.1)
     clip    the ladder shows only inside a window round the symbol, so it never
             runs over the roll scale or the tapes
     overlay none on the synthetic view's overlay, which has its own camera scale
@@ -82,9 +83,10 @@ def white_rows(path, x, y0, y1):
 # Covers: RB-HLR-ATT-550
 def check_scale(d, res):
     """Read off the screenshot: the old image ladder fails this, the new one passes."""
-    g = fly(d, 1, AHRSPitch=10.0)
+    symbol = fly(d, 1)["centre"][1]  # the plate's element moves with pitch: level, it is at the symbol
+    g = fly(d, 10, AHRSPitch=10.0)
     path = d.shot("ladder_scale")
-    cx, cy, k = int(g["centre"][0]), g["top"] + g["height"] / 2.0, g["k"]
+    cx, cy, k = int(g["centre"][0]), symbol, g["k"]
     # Two columns, either side of the centre and clear of the symbol's centre dot,
     # inside even the short 5 deg rungs
     for x in (cx - 12, cx + 12):
@@ -124,6 +126,19 @@ def check_labels_and_roll(d, res):
 
 
 # Covers: RB-HLR-ATT-550
+def check_range(d, res):
+    """The range of indication of SAE AS396B 4.3.1 (TSO-C4c, ETSO-C4c), pitch and bank one at a
+    time. The two together are an open finding: docs/certification/attitude-as396b.md."""
+    symbol = fly(d, 19)["centre"]
+    for i, (pitch, roll) in enumerate(((25, 0), (-25, 0), (0, 100), (0, -100))):
+        g = fly(d, 20 + i, AHRSPitch=float(pitch), AHRSRoll=float(roll))
+        rung = next((r for r in g["rungs"] if r["deg"] == pitch), None)
+        turned = {round(r["angle"]) for r in g["rungs"]} == {-roll}
+        there = not pitch or math.dist(rung["centre"], symbol) <= PX  # the rung of the pitch is on the symbol
+        res.check(turned and there, "pitch %d, bank %d: the ladder shows it" % (pitch, roll), (rung, symbol))
+
+
+# Covers: RB-HLR-ATT-550
 def check_clip(d, res):
     g = fly(d, 4, AHRSPitch=0.0)
     clip = d.page.eval("(e => e ? getComputedStyle(e).clipPath : '')"
@@ -151,6 +166,7 @@ def main():
         d.show("attitude", "#attitude-rollpitch")
         check_scale(d, res)
         check_labels_and_roll(d, res)
+        check_range(d, res)
         check_clip(d, res)
 
         for w, h in ((480, 480), (1024, 600)):

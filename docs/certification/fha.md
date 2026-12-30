@@ -20,20 +20,35 @@ the installation manual (roadmap Step 10.4).
 | A4 | The pilot receives a briefing (manual) on what each display shows — in particular that **"speed" is GPS ground speed, not indicated airspeed**. |
 | A5 | No output of the RB-01 is connected to a flight-control system (autopilot servos) or to aircraft electrical loads in the certified configuration (GPIO switchboard and autopilot guidance disabled — roadmap Step 3.2). |
 | A6 | Traffic and weather information is advisory ("see and avoid" remains the pilot's responsibility). |
+| A7 | The **engine page is supplemental only**: RB-01 (and the engine monitor that feeds it) replaces none of the engine instruments the aircraft is required to have, and the pilot does not set or limit the engine from it alone. No CS-STAN claim is made for it. |
 
 Two facts from the hardware assessment
 ([hardware/platform-assessment.md](hardware/platform-assessment.md)) shape every row below:
 
-- **The platform's own failure rate rules out any Major failure condition that depends on
+- **The platform's own failure rate leaves no room for a Major failure condition that depends on
   the platform working.** The closest published figure for this class of board is the
-  Compute Module 5's ground-mobile MTBF of 16 000 h ≈ **6 × 10⁻⁵ failures per hour** — about
-  six times the usual 10⁻⁵/flight-hour budget for a Major condition, before software. The
-  safety case therefore only closes if every credible platform failure produces **loss,
-  annunciated** (Minor), never silent misleading information.
+  Compute Module 5's ground-mobile MTBF of 16 000 h ≈ **6 × 10⁻⁵ failures per hour**, for the
+  computer alone: no display, sensors, power supply or software. The limit for a Major
+  condition depends on the class of aeroplane (AC 23.1309-1E, figure 2; an order of magnitude,
+  its note 1):
+
+  | Class, typical aeroplane | Major, per flight hour | 6 × 10⁻⁵ is |
+  |---|---|---|
+  | I: single reciprocating engine, 6,000 lb or less | below 10⁻⁴ | inside, with less than a factor of two left for all the rest |
+  | II: more engines or a turbine, 6,000 lb or less; III and IV | below 10⁻⁵ | about six times over |
+
+  The safety case therefore only closes if every credible platform failure produces **loss,
+  annunciated** (Minor), never silent misleading information. Microlights and homebuilts are in
+  none of these classes; class I is used for them here.
 - **Annunciation is a regulatory requirement on the chosen route, not a nicety.** NORSEE
   policy §1.5: *"The system status (that is, operation or failure) should be conveyed to the
   pilot/flightcrew."* That is the hook for FHA-ATT-3 / FHA-ALT-3 below, and the reason the
   missing stale-data flag is the highest-value fix in this document.
+
+Method: ARP4761 in style. The standards EASA accepts for small aeroplanes (CS-23 Issue 5 of the
+AMC/GM, AMC1 23.2510) are ASTM **F3230-25** for the safety assessment, or **F3309-24a**, its simplified
+form, with **F3233-23b** for the instruments. None of the three has been read yet (they are sold by
+ASTM): which of the two fits, and what it changes in this table, is open (§5 item 4).
 
 Severity scale (AC 23.1309-1E / AMC 23.1309): **No safety effect · Minor · Major ·
 Hazardous · Catastrophic**. Proposed DAL per AC 23.1309-1E Class I–II mapping:
@@ -82,18 +97,57 @@ Sources (from `web/RB-01/plates/js/SixPackInstruments.js` and `main/sensors.go`)
 |---|---|---|---|---|---|
 | FHA-ALR-1 | Alerts (stale data, sensor loss, limits, traffic) | Alert missing / false / late | Major / Minor | D | The alert function is what turns several HMI rows above from Major into Minor; it inherits their DAL. Audio path (`alert.wav`, voice) included. |
 | FHA-TRF-1 | Traffic display | Missing target | Minor (A6) | D | See-and-avoid remains; TSO-C195b class of function if ever ETSO'd. |
-| FHA-TRF-2 | Traffic display | Ghost / wrong position / wrong altitude target | Minor–Major | D | Evasive manoeuvre against a ghost; Mode-S distance estimation is a known approximation. |
-| FHA-EMS-1 | Engine display (supplemental) | HMI on a parameter the pilot acts on (CHT, oil pressure, fuel) | Major (Minor if required engine instruments remain, A1) | D | Data arrives from an external probe over `/bridge`; the source's own assurance matters. |
+| FHA-TRF-2 | Traffic display | Ghost / wrong position / wrong altitude target | Major (**proposed, for the owner's review**; was Minor–Major, §3.1) | D | Evasive manoeuvre against a ghost; Mode-S distance estimation is a known approximation. |
+| FHA-EMS-1 | Engine display (supplemental) | HMI on a parameter the pilot acts on (CHT, oil pressure, fuel) | Major; for fuel, oil and hydraulic pressure also when the required engine instruments remain (**proposed, for the owner's review**, §3.1). Other parameters: Minor if they remain, A1 | D | Data arrives from an external probe over `/bridge`; the source's own assurance matters. |
 | FHA-SVS-1 | Synthetic vision | Misleading terrain | Major | D | Depends on terrain data quality (DO-200B/DO-276, roadmap Step 9.2). Second baseline. |
+| FHA-TER-1 | Terrain alerts (`main/terrain.go`), on by default | No alert, or a late one, when the predicted path meets terrain | Minor (**proposed, for the owner's review**; Class C of ETSO-C151d, §3.1) | D | VFR: the pilot looks out (A2), and the alert is not a reason to fly closer. Known causes: the grid can read a summit up to 755 ft low; it has no masts, cables or wind turbines; no alert below 45 kt (default), nor within 2 NM and 500 ft of a field; it needs a GPS fix. The state is in `/status` and an alert says once per flight that the function is unavailable, but no instrument shows it. No sound comes from the unit's speaker while `Audio_Enabled` is off, the default; the display plays its own copy. |
+| FHA-TER-2 | Terrain alerts | An alert with no terrain in the way | Minor (**proposed, for the owner's review**; Class C) | D | An unexpected pull-up, and alerts the pilot learns to ignore. On the replayed flights about one warning an hour, aerobatics left out. Two evaluations in a row, one alert per episode; the minimum speed can be raised, and the function can be turned off only in the settings, not from the alert. |
+| FHA-RAL-1 | Height callouts from a radar altimeter (addon) | A callout at a wrong height, none, or late | Minor by day, Major at night (**proposed, for the owner's review**) | D | ETSO-C87a gives no class: "depends on the intended use". By day the pilot judges the flare by eye. At night or over smooth water the voice can be the only cue. The sensor is not chosen yet: the validation source is the GPS, which in the tests was −38 to +35 ft at touchdown and must not be used for landing. A failed source is spoken; an alarm is never covered by a callout (RB-HLR-ALR-370). |
+| FHA-RAL-2 | Traffic pattern page of the same addon | Wrong field or runway chosen, wrong distance or height | Minor (**proposed, for the owner's review**) | D | Advisory in VFR. Its button sends a three-point circuit to the autopilot function: the guidance that follows is FHA-AP-2. |
 | FHA-NAV-1 | HSI / VOR / map | Wrong course guidance | Minor–Major | D | Advisory VFR navigation; second baseline. |
+| FHA-NAV-2 | Moving map | The own aircraft is drawn at a wrong position, no indication | Major (**proposed, for the owner's review**, §3.1) | D | Until 2026-12-30 part of FHA-NAV-1. The pilot looks out of the window in VFR (A2), but terrain, airspace and traffic are read against this symbol. |
 | FHA-WX-1 | Weather (FIS-B) | Stale or wrong product | Minor | D/E | Advisory; product age must be shown. |
 | FHA-AP-1 | Autopilot guidance out (`$GPRMB`) | Wrong steering command to a coupled autopilot | Major (Hazardous with a full-authority AP) | C/D | **Scoped out** of the first baseline (A5). |
+| FHA-AP-2 | Descent guidance down to 0 ft (rectangles, HSI, `$PGRMH` to a coupled autopilot; #317), built, not flown | The guided path goes through terrain or an obstacle, or the height is wrong near the ground | Major when shown to the pilot; Hazardous when a coupled autopilot flies it (**proposed, for the owner's review**) | C/D | Every destination gets a 3° path to its elevation, from any direction. **There is no terrain check along it**: in the simulation 21 % of direct-to paths from 10 NM out crossed terrain, and obstacles are not in the data. The terrain alerts are independent of the path, but silent within 2 NM and 500 ft of a field. The guidance accepts a GPS accuracy of 30 m. Mitigation: VFR, the pilot looks out (A2). The autopilot output is **scoped out** (A5); the guidance on the displays is not. Requirements still to write (`docs/tech-debt/autopilot-terrain-agl.md`, O5). |
+| FHA-GNS-1 | GNSS backup from the `RB-SERIAL` device (#316), off by default, built, not flown | The backup's position or speed is wrong: position, ground speed, track, and with them the attitude of RB-01 **and** of the device, are wrong together, so comparing the two attitudes shows nothing | Major (**proposed, for the owner's review**) | D | One position under two attitudes (RB-HLR-SIT-190, §5 item 8). The pilot gets no message when the backup takes over, by the owner's decision; the settings page shows it. Mitigations: used only without an own fix, with a 3D fix younger than 3 s (RB-HLR-SIT-170); return to the own GPS after 10 s of fix (RB-HLR-SIT-180); one receiver at a time. No check of the distance between the two receivers. |
 | FHA-CMD-1 | Commands to RB devices (`$RBCMD`), not built yet | A command changes a stored correction in flight, and the attitude, heading or altitude that every display uses is wrong, also after a power cycle | Major (**proposed, for the owner's review**) | D | RB-01 has no limit by speed or flight state (RB-HLR-CMD-040; RBP-009 will add one). Mitigations: the pilot confirms the exact line, the device keeps its own checks, network clients are refused; the flight log row comes with the sender. |
+| FHA-DSP-1 | Displays worked from a knob, an RB-12, a tablet or the voice | A page changes, or covers an instrument, when the pilot does not expect it | Minor (**proposed, for the owner's review**) | D | The instrument is one press away and the required instruments remain (A1). Mitigations: names, one default display chosen by the pilot, old and bad keys dropped (RB-HLR-DSP-040 to -170). |
+| FHA-FWU-1 | Firmware install on an RB device over USB | A wrong or half-written image: the device stays dark or gives wrong data. Or an install in flight: its attitude, air and engine data stop | Major (**proposed, for the owner's review**) | D | A dark device is a loss, annunciated (FHA-ATT-1, Minor); an image that runs and is wrong is not. Mitigations: matching of image and number, confirmation, warning to do it on the ground. RB-01 does not check that it is on the ground. |
+| FHA-CMD-2 | RB-02 worked from a phone over Bluetooth (RBP-014), planned, nothing built | A phone changes the altimeter setting, the page, the mounting correction or the compass calibration of a flight instrument in flight, by mistake or by somebody else's hand | Major (**proposed, for the owner's review**) | D | As FHA-CMD-1, but the command does not pass through RB-01, so none of its checks apply. Planned mitigations, all in RB-02 and the apps: pairing with digits shown on the instrument, the device's own checks, a question before each correction, nothing sent again. The row belongs to the hazard assessment of RB-02, still to be written, and is here until then. |
 | FHA-SW-1 | GPIO switchboard | Uncommanded switching of an aircraft load | Major | C/D | **Scoped out** (A5). |
 | FHA-SYS-1 | Whole unit | Loss of all functions (power, SD card, crash, reboot) | Minor | — | Required instruments remain; boot time and behaviour on power interruption are derived requirements. |
 | FHA-SYS-2 | Whole unit | Interference with other aircraft systems (RF emission, Wi-Fi, power transients) | Major | — | DO-160 §16/§17/§21, roadmap Step 8. |
 | FHA-SYS-3 | Whole unit | Distraction / excessive workload (unreadable display, spurious alerts) | Minor | — | Human-factors review of alerts and night mode. |
 | FHA-E-1 | Checklist, timers, camera, voice, radio remote, OTA UI, addons, X-Plane, CoT, charts, export | Any | No safety effect | E | Must be shown not to interfere with the core (partitioning, roadmap Step 7). |
+
+### 3.1 The classes the ETSOs give
+
+Read on 2026-12-30 in the texts of CS-ETSO, §3.2.1 of each. They are the classes of an article that asks for that
+ETSO; RB-01 holds none and is supplemental (A1). They are used here as a second opinion: where ours was
+lower, the higher class is **proposed for the owner's review**, and nothing is decided.
+
+| Function | ETSO | Class it gives | Our rows | Result |
+|---|---|---|---|---|
+| Traffic, ADS-B in | C195b | misleading, in the air or above 80 kt on the ground: **Major**; slower on the ground: Minor; loss: Minor | TRF-1 Minor, TRF-2 Minor–Major | **TRF-2: Major proposed** |
+| Moving map | C165b | wrong own position in flight: **Major** | NAV-1 Minor–Major, for map and course together | **new row NAV-2, Major proposed** |
+| Fuel, oil and hydraulic pressure | C47a A1 | any failure: **Major** | EMS-1 Major, or Minor with the required instruments | **EMS-1: Major proposed for these pressures** |
+| Direction (magnetic, gyro stabilised) | C6e | any failure: **Major** | HDG-2 Major, HDG-1 (loss) Minor | HDG-2 agrees. HDG-1 is lower: kept, because the loss is annunciated and the required compass remains. To confirm in the review |
+| Vertical speed | C8e | any failure: Minor | VSI-1 Minor | agrees |
+| Turn and slip | C3e | misleading or loss: Minor | TRN-1 Minor | agrees |
+| Terrain alerts | C151d | Class C: Minor; Class A and B: false, missing or misleading: Major | TER-1, TER-2 Minor | agrees, if the target is Class C, as proposed. No Class C is claimed: its functions were not compared one by one |
+| Attitude sensor, display, altimeter | C201, C113b, C10c | none in the text: it refers to CS-ETSO, Subpart A, 2.4 | ATT, ALT | our assessment decides |
+| Temperature, fuel flow | C43d, C44c A1 | none in the text, the same reference | EMS-1 | our assessment decides |
+| Radio altimeter; fuel and oil quantity | C87a; C55a A1 | "depends on the intended use"; by the assessment of the installation | RAL-1; EMS-1 | our assessment decides |
+| Attitude indicator, airspeed, VOR, localizer, glide slope | C4c, C2d, 2C40c, 2C36f, 2C34f | no class stated | ATT, SPD, NAV-1 | our assessment decides |
+
+**"Supplemental only" (A7) and the Major class of the pressures do not contradict each other.** A7 says what the page may be used
+for, and what stays in the aircraft; the class says how bad a wrong value is. With the required instruments in place a wrong value is
+normally Minor, and that is our class for the other engine parameters. For fuel, oil and hydraulic pressure ETSO-C47a A1 gives Major with no
+exception, so Major is proposed there: a pilot may shut down or keep an engine on that one value before looking at the second
+instrument. If the review does not take the proposal, the pressures go back to Minor under A7. The DAL is D in both cases, and A7 stays.
+
+No DAL changes: a Major row is D already. What a Major class adds is the failure limit of §1 and the need
+to annunciate every wrong value.
 
 ## 4. Derived requirements fed back from the software requirements
 
@@ -161,6 +215,71 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-SPD-260 | The same 6 s speed trend beside the synthetic view's ground speed readout | No new condition: as RB-HLR-SPD-240, the trend of the GPS ground speed shown beside it, gone without a fix. |
 | RB-HLR-SPD-270 | The speed gauge needle matches the dial's configured range and sweep and stops at its ends | Covered by FHA-SPD-3 and FHA-SPD-4 (Major). Until #276 any dial whose range did not equal its sweep drew the needle at the wrong mark without a sign, and had no upper stop past maxSpeed; the digits keep the real speed. |
 | RB-HLR-ALT-230 | The same 6 s altitude trend beside the synthetic view's GPS altitude readout | Covered by FHA-VSI-1 (Minor): the VSI rate, gone without a fix. |
+| RB-HLR-SYS-010 | The version and the build of the running daemon are in `/getStatus` and on the OTA page | No safety effect in flight. The first detailed requirement of RB-SYS-SYS-040: a problem report without the build cannot be assigned to a configuration. |
+| RB-HLR-ATT-410 | The horizon goes back up the source list only after 10 s of continuous health | Reduces FHA-SYS-3 and FHA-ATT-2: a source that comes and goes does not move the horizon several times a second. For up to 10 s a recovered better source is not used. No new condition. |
+| RB-HLR-ATT-430 | `$RBATT` is used only whole, with a valid checksum and every value in range | Reduces FHA-ATT-2: a damaged sentence gives no attitude. A wrong value inside the range is not seen here: that is what the comparison of the sources is for (RB-HLR-QRM-030). |
+| RB-HLR-ATT-440 | The attitude of `NETWORK` (the EFIS) counts as healthy while it is present and in range, with no check of its age | **Candidate new failure condition.** A frozen EFIS or a dead bridge looks like a steady attitude, with no sign: FHA-ATT-3 (Major). Bounded only where three sources are compared: one that does not move while the others do is isolated (RB-HLR-QRM-040). To decide at review: give each value of the bridge a receive time, or keep `NETWORK` out of the certified configuration. |
+| RB-HLR-ATT-460 | The load factor minimum and maximum are kept across a change of source | Covered by FHA-G-1 (Minor): an extreme can come from a source no longer in use. Losing the extremes at a change would hide an exceedance. |
+| RB-HLR-ATT-470 | Load factor with slip, and turn rate, can come from another source than the horizon | Covered by FHA-TRN-1 and FHA-G-1 (Minor). The horizon and the ball can then be of two devices, mounted differently. Without this rule both would be lost while an RB-11 has no GNSS fix. |
+| RB-HLR-ATT-480 | The magnetometer of a remote device replaces the internal one when that gives no heading | Covered by FHA-HDG-2 (Major). The two can differ by their installation error, so the heading can step at the change. It is a backup only, by the owner's decision, until a flight has compared them. |
+| RB-HLR-ALT-240 | The altimeter takes the first healthy barometer of the source list | Covered by FHA-ALT-2 (Major): barometers on different static sources differ, so the altitude can step at a change. Bounded by the alert of RB-HLR-ALT-270 and by the comparison of the altitudes (RB-HLR-QRM-030). |
+| RB-HLR-ALT-250 | The altitude of the EFIS is used only while its frame counter moves | Reduces FHA-ALT-3: a dead bridge cannot leave a frozen altitude for more than 3 s. That is longer than the 1 s of RB-SYS-SYS-020. The attitude of the same source has no such check (RB-HLR-ATT-440). |
+| RB-HLR-ALT-260 | The pressure in `$RBAIR` gives an altitude only inside its limits, without the offset of the own sensor | Covered by FHA-ALT-2. The offset belongs to the internal sensor: on another one it would be an error. |
+| RB-HLR-ALT-270 | A backup barometer in use is alerted | Reduces FHA-ALT-2: it is the sign of the change of RB-HLR-ALT-240. If the alert does not come, that is FHA-ALR-1. |
+| RB-HLR-SIT-190 | The position is that of one receiver at a time, and what was computed over several fixes is discarded at a change | Reduces FHA-ATT-2: two receivers mixed would read as a turn and a climb, and the AHRS uses both. **Candidate new failure condition:** with the backup on, RB-01 and the RB-11 correct their attitudes with the same position, so a wrong one makes both wrong together, and the comparison does not see it. The pilot gets no message that the backup is in use (owner's decision). |
+| RB-HLR-SIT-200 | A port read as a remote sensor is not opened as the GPS, and the backup sets the clock only when the own GPS has never given the time | Reduces FHA-ATT-1 and FHA-SPD-1: two readers of one port lose sentences of both. A wrong clock touches the flight log and the time shown, no flight value. |
+| RB-HLR-SIT-220 | Each group of a situation message is values written together | Reduces FHA-ATT-2: no pitch of one sample with the roll of the next. No new condition. |
+| RB-HLR-SIT-230 | A client that does not read never holds up a sensor | Reduces FHA-ATT-1 and FHA-ATT-3 on all the other displays. The client that does not read is late or loses frames; its own stale-data flag covers that. |
+| RB-HLR-QRM-010 | Each serial device is a source of its own, named by its path | Reduces FHA-ATT-2: two devices can no longer mix their values. **Candidate new failure condition, bounded:** after a change of USB sockets the same path can be another device. Bounded by the comparison and by the identity shown in the settings (RB-HLR-CMD-130). Names that stay with the device are open (`sensor-quorum.md`, T3). |
+| RB-HLR-QRM-020 | A device supplies a function only while it sends valid data for it, and one that stops is alerted | Reduces FHA-ATT-3, FHA-ALT-3 and FHA-HDG-2. The horizon leaves a silent device after about 1.1 s (RB-HLR-ATT-390, -400); the alert that names the device comes after 3 s. |
+| RB-HLR-QRM-030 | Two sources that disagree give a silent MISCOMP alert, and the source in use stays | Reduces FHA-ATT-2, FHA-ALT-2 and FHA-HDG-2 from no indication to an indicated doubt; it does not say which one is wrong. The alert makes no sound, so it depends on the pilot looking at the alerts (FHA-ALR-1). |
+| RB-HLR-QRM-040 | With three or more sources, the one that differs from the majority is not used | Reduces FHA-ATT-2/3, FHA-ALT-2/3 and FHA-HDG-2. **Candidate new failure condition, bounded:** two sources wrong in the same way outvote the right one. That needs a common cause: the same filter in RB-02 and RB-11, the same position (RB-HLR-SIT-190), the same static line. Load factor and turn rate are not voted. |
+| RB-HLR-QRM-050 | An isolated source comes back only after 10 s of agreement, and is not used as the last one left | Turns FHA-ATT-2 (Major) into FHA-ATT-1 (Minor): no indication in place of one shown to be wrong. The cost is availability: a right source isolated by mistake is missing for about 20 s. |
+| RB-HLR-QRM-060 | With fewer than two valid sources the state is "no compare" | Reduces FHA-ATT-2: the lack of a comparison is not read as an agreement. No new condition. |
+| RB-HLR-QRM-070 | The value shown is that of one source, never a mean | Reduces FHA-ATT-2: a mean would mix a wrong value into a right one with no sign. No new condition. |
+| RB-HLR-QRM-080 | The comparator is tested at each start, and a failure is alerted | Covers a hidden failure of RB-HLR-QRM-030 and -040. It proves the code with the default thresholds, not the thresholds set nor the sources. |
+| RB-HLR-QRM-090 | The flight log has what each source gave and what the comparison decided | No effect in flight: a recording. It is the evidence for the thresholds. |
+| RB-HLR-QRM-100 | Installation offsets are proposed from a flight, and set only by the pilot | **Candidate new failure condition, bounded.** An offset is taken off before the comparison, so a wrong one hides a wrong source (FHA-ATT-2 with no miscompare). Bounded by the refusal of a difference that is not steady, and by the pilot, who must accept each value. |
+| RB-HLR-CMD-020 | A command that comes in is sent to no output | Reduces FHA-CMD-1: RB-01 passes on only the sentences meant for it. |
+| RB-HLR-CMD-030 | Only a well-formed command line is made | Reduces FHA-CMD-1: a device never gets half a command or two in one line. |
+| RB-HLR-CMD-050 | A client of the network sends no command unless it is allowed, and never `RESET` or `OFF` | Reduces FHA-CMD-1. It prevents accidents; the security assessment (roadmap Step 9) is still to be done. |
+| RB-HLR-CMD-070 | A command that is not in the catalogue always needs the confirmation of the pilot | Reduces FHA-CMD-1. RB-01 cannot say what such a command does: the confirmation is all there is. |
+| RB-HLR-CMD-090 | The identity of a device comes from its hello | Reduces FHA-CMD-1 and the wrong file of a firmware install: the commands and packages offered are those of the device. A device known only from its start texts is marked. |
+| RB-HLR-CMD-100 | RB-01 says its own hello on its serial outputs only | No new condition. A line that no display draws. |
+| RB-HLR-CMD-110 | A port read for messages only gives no flight data | Reduces FHA-ATT-2: a display that prints back what it receives would else be a second source that always agrees with the first. |
+| RB-HLR-CMD-120 | Only the commands that the device obeys are offered | Reduces FHA-CMD-1. With a wrong model set by hand, commands that the device ignores are offered. |
+| RB-HLR-CMD-130 | The settings show which device is on each port | No new condition. It is how a wrong device on a path is found (RB-HLR-QRM-010). |
+| RB-HLR-DSP-010 | Every connected display is listed by its identifier | No new condition: a list. |
+| RB-HLR-DSP-020 | A display silent for 60 s leaves the list | No new condition. For up to 60 s a display that is gone is still listed, with its age. |
+| RB-HLR-DSP-030 | A message that is not a good heartbeat is ignored, and at most 32 displays are listed | Bounds FHA-SYS-1: a client cannot fill the memory, nor close the socket of the keys. |
+| RB-HLR-DSP-040 | A command for one display acts on that one only | Reduces FHA-DSP-1. |
+| RB-HLR-DSP-050 | A display says every 10 s that it is there | No new condition. A display hidden in the browser can leave the list, and then gets no command. |
+| RB-HLR-DSP-060 | The pilot gives the display its name, kept in that display | No new condition. Two displays with one name both obey (RB-HLR-DSP-170). |
+| RB-HLR-DSP-070 | A display with a name ignores commands for another name; one without a name obeys all | Reduces FHA-DSP-1 for displays that have a name. A display without one still changes page on a command meant for another. |
+| RB-HLR-DSP-080 | The remote control page ignores its own keys | Reduces FHA-SYS-3: without it one press repeats without end. |
+| RB-HLR-DSP-120 | A key of a knob works the displays set as default, and does not hold up the port | Covered by FHA-DSP-1. The attitude can come on the same port: a press is lost before the attitude is late. |
+| RB-HLR-DSP-122 | The pilot sets which display is the default, off until then | Reduces FHA-DSP-1: no display is worked by a knob before the pilot has said so. |
+| RB-HLR-DSP-125 | A bad or old key, or one that does not come from a serial input, is dropped | Reduces FHA-DSP-1. The port and the second after its opening are checked, not who turned the knob. |
+| RB-HLR-DSP-130 | The port of a knob stays open while it is silent | No new condition. A knob that has failed looks like one nobody turns: the touch screen remains. |
+| RB-HLR-DSP-135 | A knob is never a source of flight data nor the GPS | Reduces FHA-ATT-2 and FHA-SPD-3. |
+| RB-HLR-DSP-140 | A port has one reader, and the settings say which | Reduces FHA-ATT-1 and FHA-SPD-1: a sensor or GPS set as a knob by mistake stays with its function. |
+| RB-HLR-DSP-150 | A screen is opened by its code, through the mapping of the keys | Covered by FHA-DSP-1. The mapping is a file that can be changed: a code then opens another page. |
+| RB-HLR-DSP-160 | An RB-12 gets the list of the displays, and a port that does not take it holds up nothing | No new condition. With more than 8 displays, some are not in the list. |
+| RB-HLR-DSP-165 | A display silent for 25 s gets no command and is not in the list of the RB-12 | Reduces FHA-DSP-1: a command is not kept for a display that comes back later. |
+| RB-HLR-DSP-170 | A command with a name is for that name only, and for none if there is no such display | Reduces FHA-DSP-1. |
+| RB-HLR-DSP-180 | Without a usable `navigation.json`, the page keys walk a built-in list | Reduces FHA-DSP-1: an instrument stays one key away. The order is not the pilot's. |
+| RB-HLR-SYS-020 | A save that is cut short leaves the previous settings | Reduces FHA-SYS-1 and FHA-ATT-2: with an empty `stratux.conf` the unit starts with the default settings, without the mounting correction. |
+| RB-HLR-FWU-100 | The package chosen is written whole to the device chosen, or nothing is written | Covered by FHA-FWU-1. The MD5 finds a damaged file, not a wrong choice. |
+| RB-HLR-FWU-180 | The user confirms the device and the package, after the warning to do it on the ground | Reduces FHA-FWU-1. It is the only barrier against an install in flight: RB-01 does not check that it is on the ground (owner's decision). |
+| RB-HLR-FWU-220 | RB-01 does not open the port of a device during its install | Reduces FHA-FWU-1: a second reader would break the write. The device gives no data meanwhile. |
+| RB-HLR-FWU-240 | A port still in use is not written | Reduces FHA-FWU-1. |
+| RB-HLR-FWU-300 | The settings and calibrations of the device are kept, or the user is asked first | Reduces FHA-ATT-2 and FHA-HDG-2 after an update: a device without its calibration gives a wrong attitude or heading. When the user accepts the loss, the device must be calibrated again. |
+| RB-HLR-FWU-380 | The port is used again after every install | Reduces FHA-ATT-1: a failed install does not take the port away until the next start. |
+| RB-HLR-FWU-560 | Only a version `N.N.N` has a number to compare | Reduces FHA-FWU-1: a development build is never taken for older or newer. |
+| RB-HLR-FWU-580 | The name of a package tells its image and number | Covered by FHA-FWU-1. The name is trusted: a package with a wrong name is a wrong image. |
+| RB-HLR-FWU-600 | Only the same image with a higher number is a match | Reduces FHA-FWU-1: the main barrier against a wrong image. MANUAL goes past it, after its own warning. |
+| RB-HLR-FWU-620 | The page opens in AUTO | Reduces FHA-FWU-1. |
+| RB-HLR-FWU-720 | AUTO offers only the matches, says why there is none, and installs nothing by itself | Reduces FHA-FWU-1. |
 
 ## 5. Items to resolve in the review
 
@@ -185,7 +304,7 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
    magnetometer or the FLARM feed raised no alert at all. Each now raises an alert
    naming its function, cleared when the failure goes. (a) and (b) stand.
 4. Agree the DAL mapping table with the DER/CVE (Class I/II vs the post-2017 Part 23
-   Level 1–4 / ASTM F3230 language).
+   Level 1–4 / ASTM F3230 language), and whether the simplified assessment of ASTM F3309 is enough.
 5. **AUTO altimeter setting, on by default.** RB-HLR-ALT-110 and RB-HLR-ALT-120 specify
    what the display does: at every start-up the altimeter setting is derived from the GPS,
    and re-derived on every frame while the aircraft is level, so in cruise the altimeter
@@ -222,3 +341,12 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
    barometers (and a crash on a short `$POGNB` found on the way). Any other NaN in the
    situation still empties the stream; a sanitising encoder in `handleSituationWS()` is the
    remaining candidate problem report.
+8. **The derived requirements fed back on 2026-12-30** (62, §4) name five candidate failure conditions to
+   decide on: the attitude of `NETWORK` has no check of its age (RB-HLR-ATT-440); one position under two
+   attitudes with the GNSS backup on (RB-HLR-SIT-190); sources that fail together outvote the right one (RB-HLR-QRM-040);
+   a USB path that becomes another device (RB-HLR-QRM-010); an offset that hides a wrong source (RB-HLR-QRM-100).
+   FHA-DSP-1 and FHA-FWU-1 are new rows with a proposed severity.
+9. **Terrain alerts and radar altimeter** (FHA-TER-1, -2, FHA-RAL-1, -2, written 2026-12-30). Neither function has software requirements
+   here: the terrain alerts have their own list (`docs/tech-debt/terrain-alerts.md`, TER-nnn), which is not in `requirements/`.
+   To decide: Class C as the target; whether "unavailable", spoken and shown once per flight, is enough when no instrument shows the state;
+   whether the callouts may be used at night before the sensor is chosen and flown.

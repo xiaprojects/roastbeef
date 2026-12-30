@@ -163,7 +163,8 @@ def main():
         fh.write(ESPTOOL % {"port": knob.device, "calls": calls_path, "flash": flash_path})
     os.chmod(os.path.join(tmp, "bin", "esptool"), 0o755)
     try:
-        prepare(tmp, {"ControlSerialDevices": [{"Device": knob.device}, {"Device": rb12.device}]}, "-ldflags", "-X main.otaConfigPath=" + cloud_json)
+        prepare(tmp, {"ControlSerialDevices": [{"Device": knob.device}, {"Device": rb12.device}]}, "-ldflags", "-X main.otaConfigPath=" + cloud_json
+                + " -X main.stratuxVersion=v9.8.7 -X main.stratuxBuild=0123abc-dirty")
         knob.start()
         rb12.start()
         daemon, base = start(tmp, PATH=os.path.join(tmp, "bin") + ":" + os.environ["PATH"])
@@ -217,6 +218,15 @@ def main():
 
         def text(selector):
             return page.eval("%s?.innerText || ''" % (view % selector))
+
+        # Covers: RB-HLR-SYS-010
+        def test_version():
+            status = get("/getStatus")
+            check([status["Version"], status["Build"]] == ["v9.8.7", "0123abc-dirty"], "/getStatus has the version and the build of the daemon", status)
+            check(until(lambda: "v9.8.7" in text("#otaCurrentVersion") and "0123abc-dirty" in page.eval("document.querySelector('[ui-view]').innerText"), 10),
+                  "and the OTA page shows them", text("#otaCurrentVersion"))
+
+        test_version()
 
         def offers():
             """The rows of AUTO: [[device and reason, [packages]], ...]"""

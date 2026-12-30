@@ -157,7 +157,7 @@ leave the last accepted altitude and its measurement time unchanged.**
 
 - **Parent:** RB-SYS-ALT-010
 - **Source:** `sensors/pressure.go` `freshness`, `BaroStaleAfter`, `ErrPressureStale`;
-  `sensors/bmp280.go` `accept()`, `current()` (with goflying v1.2.2, whose
+  `sensors/bmp280.go` `accept()`, `current()`, `start()` (with goflying v1.2.2, whose
   `BMPData.T` is the time of the last successful read); `sensors/bmp388.go` `measure()`,
   `latest()`; `sensors/bme680.go` `check()`, `bme680StaleAfter()`
 - **Verification:** test

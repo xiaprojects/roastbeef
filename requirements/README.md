@@ -11,6 +11,7 @@ mechanical half of it.
 | File | Function | Requirements | Tests |
 |---|---|---|---|
 | [`RB-SYS.md`](RB-SYS.md) | System level, all core functions | system | — |
+| [`RB-HLR-SYS.md`](RB-HLR-SYS.md) | The equipment as a whole: the version and build of the installed software | software | `test/integration/test_device_update.py` |
 | [`RB-HLR-ALR.md`](RB-HLR-ALR.md) | Alerts: raise, classify, annunciate, retain | software | `main/alerts_test.go` |
 | [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate; the flight path marker, the pitch ladder | software | `main/sensors_test.go`, `main/attitudesource_test.go`, `test/display/test_flight_path_marker.py`, `test/display/test_pitch_ladder.py` |
 | [`RB-HLR-ALT.md`](RB-HLR-ALT.md) | Altimetry: pressure altitude, altimeter setting (pilot and AUTO), vertical speed, altitude trend | software | `main/airdata_test.go`, `main/gps_test.go`, `common/equations_test.go`, `test/display/test_keypad_altimeter.py`, `test/display/test_variometer.py`, `test/display/test_baro.py`, `test/display/test_trend_vectors.py` |
@@ -20,7 +21,7 @@ mechanical half of it.
 | [`RB-HLR-TRF.md`](RB-HLR-TRF.md) | Traffic: receive, fuse, age, present | software | `main/traffic_test.go`, `main/gen_gdl90_test.go`, `main/flarm-nmea_test.go`, `test/integration/test_daemon.py` |
 | [`RB-HLR-QRM.md`](RB-HLR-QRM.md) | Sensor quorum: one source per serial device, capabilities (phase 1) | software | `main/remotesensor_test.go` |
 | [`RB-HLR-CMD.md`](RB-HLR-CMD.md) | RB devices and commands: the identity of the device on each serial port (the hello `$RBDSP`), RB-01's own hello, the "messages only" input, the rules of the commands | software | `main/rbdsp_test.go`, `main/rbcmd_test.go`, `main/rbcmd_catalogue_test.go`, `main/serialinput_test.go`, `test/display/test_settings.py` |
-| [`RB-HLR-DSP.md`](RB-HLR-DSP.md) | Connected displays: heartbeat, list, name, commands for one display, the port and the keys of a knob, the list for an RB-12 | software | `main/displays_test.go`, `main/controlport_test.go`, `main/displaycmd_test.go`, `main/displaystatus_test.go`, `test/display/test_displays.py`, `test/display/test_displays_addon.py`, `test/display/test_settings.py` |
+| [`RB-HLR-DSP.md`](RB-HLR-DSP.md) | Connected displays: heartbeat, list, name, commands for one display, the port and the keys of a knob, the list for an RB-12, the pointer and the station of the VOR page | software | `main/displays_test.go`, `main/controlport_test.go`, `main/displaycmd_test.go`, `main/displaystatus_test.go`, `test/display/test_displays.py`, `test/display/test_displays_addon.py`, `test/display/test_settings.py`, `test/display/test_vor_hsi.py` |
 | [`RB-HLR-FWU.md`](RB-HLR-FWU.md) | Firmware of RB devices: a package of RB-Cloud installed over USB with `esptool` | software | `main/firmware_test.go`, `test/display/test_keypad_ota.py` |
 | [`RB-ICD-GDL.md`](RB-ICD-GDL.md) | GDL90 output: framing, ownship, AHRS messages | interface | `main/gen_gdl90_test.go`, `main/sensors_test.go` |
 | `untraced.txt` | The agreed budget of requirements with no test yet | — | — |

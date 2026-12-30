@@ -78,6 +78,15 @@
 
 angular.module('appControllers').controller('VorCtrl', VorCtrl);
 
+// The receiver sends when a value changes: a radial that is tracked changed at least every
+// 2.7 s in the flights of 2026-11 and 12. RB-VOR-IF 4.2
+const VOR_STALE_MS = 4000;
+// Its measurements. The daemon sends the whole bridge map for a value of any sender, so a frame
+// alone says nothing about the receiver
+const VOR_MEASURED = ["vorstatus", "vorfreqactive", "vorradial", "vorsnr", "voram", "vorsub"];
+// The station the pilot chose, also after a visit to another page: channels are shared
+let vorPicked = null;
+
 
 
 function VorCtrl($rootScope, $scope, $state, $http, $interval) {
@@ -314,6 +323,9 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         if (freq > 100000) {
             freq = freq / 1000;
         }
+        if (vorPicked && vorPicked.freq == freq) {
+            return vorPicked;
+        }
         for (var i = 0; i < $scope.vorList.length; i++) {
             if ($scope.vorList[i].freq == freq) {
                 return $scope.vorList[i];
@@ -333,6 +345,9 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.vorStationByFreq = function(freq) {
         if (freq > 100000) {
             freq = freq / 1000;
+        }
+        if (vorPicked && vorPicked.freq == freq && !$scope.isLocalizer(vorPicked)) {
+            return vorPicked;
         }
         var found = null;
         for (var i = 0; i < $scope.vorList.length; i++) {
@@ -385,6 +400,24 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.gsUsable = function() {
         return $scope.items.gsfreqactive > 0 && $scope.items.gsstatus >= 4;
     };
+
+    // The receiver's word for the radial, -1 when a usable one has stopped changing: a
+    // receiver that was killed leaves its last values on the bridge
+    $scope.vorShown = function() {
+        return $scope.items.vorstatus >= 4 && $scope.vorStale ? -1 : $scope.items.vorstatus;
+    };
+
+    $scope.vorStale = false;
+    var vorMeasured = "";
+    var vorChangedAt = 0;
+    const vorStaleTimer = $interval(function () {
+        const stale = performance.now() - vorChangedAt >= VOR_STALE_MS;
+        if (stale != $scope.vorStale) {
+            $scope.vorStale = stale;
+            $scope.renderHSI();
+        }
+    }, 500);
+    $scope.$on("$destroy", function () { $interval.cancel(vorStaleTimer); });
 
     $scope.locUsable = function() {
         return $scope.locMode() && $scope.items.locstatus >= 4;
@@ -439,18 +472,14 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         // Parked = not drawn. The VOR mode never computes a deviation (vertical is a
         // constant 0), so a bar there would only ever be a centred needle.
         $scope.HSI.showCdi = $scope.locUsable();
+        // The radial is the last one measured, also with no signal: a pointer only when it is
+        // usable. An ILS course comes from the list
+        $scope.HSI.showCourse = $scope.ilsMode() || $scope.vorShown() >= 4;
     };
 
     $scope.vorNameByFreq = function(freq) {
-        if (freq > 100000) {
-            freq = freq / 1000;
-        }
-        for (var i = 0; i < $scope.vorList.length; i++) {
-            if ($scope.vorList[i].freq == freq) {
-                return $scope.vorList[i].name;
-            }
-        }
-        return "";
+        const station = $scope.stationByFreq(freq);
+        return station ? station.name : "";
     }
 
     $scope.switchToFrom = function() {
@@ -500,7 +529,8 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.items.searchEnabled = true;
     };
 
-    $scope.setFrequency = function(freq, name) {
+    $scope.setFrequency = function(freq, name, station) {
+        vorPicked = station || null;
         $scope.items.vorfreq = freq;
         $scope.items.vorname = name;
         $scope.items.searchEnabled = false;
@@ -549,6 +579,12 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         $scope.items["vorsnr"] = parseFloat(status["vorsnr"]);
         $scope.items["vorstatus"] = parseInt(status["vorstatus"]);
         $scope.items["vorsub"] = parseFloat(status["vorsub"]);
+        const measured = JSON.stringify(VOR_MEASURED.map(function (k) { return status[k]; }));
+        if (measured != vorMeasured) {
+            vorMeasured = measured;
+            vorChangedAt = performance.now();
+            $scope.vorStale = false;
+        }
         // v2.3: present only from a receiver with loc.enabled, then on every frame
         $scope.items.locKnown = ("locstatus" in status);
         $scope.items.locstatus = num(status["locstatus"]);
