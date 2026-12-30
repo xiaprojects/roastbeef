@@ -20,6 +20,7 @@ the installation manual (roadmap Step 10.4).
 | A4 | The pilot receives a briefing (manual) on what each display shows — in particular that **"speed" is GPS ground speed, not indicated airspeed**. |
 | A5 | No output of the RB-01 is connected to a flight-control system (autopilot servos) or to aircraft electrical loads in the certified configuration (GPIO switchboard and autopilot guidance disabled — roadmap Step 3.2). |
 | A6 | Traffic and weather information is advisory ("see and avoid" remains the pilot's responsibility). |
+| A7 | The **engine page is supplemental only**: RB-01 (and the engine monitor that feeds it) replaces none of the engine instruments the aircraft is required to have, and the pilot does not set or limit the engine from it alone. No CS-STAN claim is made for it. |
 
 Two facts from the hardware assessment
 ([hardware/platform-assessment.md](hardware/platform-assessment.md)) shape every row below:
@@ -131,6 +132,12 @@ lower, the higher class is **proposed for the owner's review**, and nothing is d
 | Temperature, fuel flow | C43d, C44c A1 | none in the text, the same reference | EMS-1 | our assessment decides |
 | Radio altimeter; fuel and oil quantity | C87a; C55a A1 | "depends on the intended use"; by the assessment of the installation | none; EMS-1 | our assessment decides |
 | Attitude indicator, airspeed, VOR, localizer, glide slope | C4c, C2d, 2C40c, 2C36f, 2C34f | no class stated | ATT, SPD, NAV-1 | our assessment decides |
+
+**"Supplemental only" (A7) and the Major class of the pressures do not contradict each other.** A7 says what the page may be used
+for, and what stays in the aircraft; the class says how bad a wrong value is. With the required instruments in place a wrong value is
+normally Minor, and that is our class for the other engine parameters. For fuel, oil and hydraulic pressure ETSO-C47a A1 gives Major with no
+exception, so Major is proposed there: a pilot may shut down or keep an engine on that one value before looking at the second
+instrument. If the review does not take the proposal, the pressures go back to Minor under A7. The DAL is D in both cases, and A7 stays.
 
 No DAL changes: a Major row is D already. What a Major class adds is the failure limit of §1 and the need
 to annunciate every wrong value.
