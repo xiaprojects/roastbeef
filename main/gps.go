@@ -315,8 +315,7 @@ func initGPSSerial() bool {
 		baudrates = []int{115200, 38400, 9600, 230400, 500000, 1000000, 2000000}
 
 		switch chip {
-			case "ublox6":
-			case "ublox7":
+			case "ublox6", "ublox7":
 				globalStatus.GPS_detected_type = GPS_TYPE_UBX6or7
 				logChipConfig("man", "ublox 6 or 7", device, targetBaudRate, "")
 				break;
