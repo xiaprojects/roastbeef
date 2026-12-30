@@ -1195,7 +1195,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     // What a serial output port parses from what it receives (InputProtocol).
     $scope.serialInputProtocols = [
         { value: 0, label: "Input: none" },
-        { value: 1, label: "Input: $RBATT (RB-02 attitude)" }
+        { value: 1, label: "Input: $RBATT (sensor data and messages)" },
+        { value: 2, label: "Input: messages only (displays)" }
     ];
     $scope.serialCapabilities = [
         { value: 0, label: "Disabled" },
