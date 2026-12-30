@@ -99,6 +99,10 @@ Sources (from `web/RB-01/plates/js/SixPackInstruments.js` and `main/sensors.go`)
 | FHA-TRF-2 | Traffic display | Ghost / wrong position / wrong altitude target | Major (**proposed, for the owner's review**; was Minor–Major, §3.1) | D | Evasive manoeuvre against a ghost; Mode-S distance estimation is a known approximation. |
 | FHA-EMS-1 | Engine display (supplemental) | HMI on a parameter the pilot acts on (CHT, oil pressure, fuel) | Major; for fuel, oil and hydraulic pressure also when the required engine instruments remain (**proposed, for the owner's review**, §3.1). Other parameters: Minor if they remain, A1 | D | Data arrives from an external probe over `/bridge`; the source's own assurance matters. |
 | FHA-SVS-1 | Synthetic vision | Misleading terrain | Major | D | Depends on terrain data quality (DO-200B/DO-276, roadmap Step 9.2). Second baseline. |
+| FHA-TER-1 | Terrain alerts (`main/terrain.go`), on by default | No alert, or a late one, when the predicted path meets terrain | Minor (**proposed, for the owner's review**; Class C of ETSO-C151d, §3.1) | D | VFR: the pilot looks out (A2), and the alert is not a reason to fly closer. Known causes: the grid can read a summit up to 755 ft low; it has no masts, cables or wind turbines; no alert below 45 kt (default), nor within 2 NM and 500 ft of a field; it needs a GPS fix. The state is in `/status` and an alert says once per flight that the function is unavailable, but no instrument shows it. No sound comes from the unit's speaker while `Audio_Enabled` is off, the default; the display plays its own copy. |
+| FHA-TER-2 | Terrain alerts | An alert with no terrain in the way | Minor (**proposed, for the owner's review**; Class C) | D | An unexpected pull-up, and alerts the pilot learns to ignore. On the replayed flights about one warning an hour, aerobatics left out. Two evaluations in a row, one alert per episode; the minimum speed can be raised, and the function can be turned off only in the settings, not from the alert. |
+| FHA-RAL-1 | Height callouts from a radar altimeter (addon) | A callout at a wrong height, none, or late | Minor by day, Major at night (**proposed, for the owner's review**) | D | ETSO-C87a gives no class: "depends on the intended use". By day the pilot judges the flare by eye. At night or over smooth water the voice can be the only cue. The sensor is not chosen yet: the validation source is the GPS, which in the tests was −38 to +35 ft at touchdown and must not be used for landing. A failed source is spoken; an alarm is never covered by a callout (RB-HLR-ALR-370). |
+| FHA-RAL-2 | Traffic pattern page of the same addon | Wrong field or runway chosen, wrong distance or height | Minor (**proposed, for the owner's review**) | D | Advisory in VFR. Its button sends a three-point circuit to the autopilot function: the guidance that follows is FHA-AP-2. |
 | FHA-NAV-1 | HSI / VOR / map | Wrong course guidance | Minor–Major | D | Advisory VFR navigation; second baseline. |
 | FHA-NAV-2 | Moving map | The own aircraft is drawn at a wrong position, no indication | Major (**proposed, for the owner's review**, §3.1) | D | Until 2026-12-30 part of FHA-NAV-1. The pilot looks out of the window in VFR (A2), but terrain, airspace and traffic are read against this symbol. |
 | FHA-WX-1 | Weather (FIS-B) | Stale or wrong product | Minor | D/E | Advisory; product age must be shown. |
@@ -129,10 +133,10 @@ lower, the higher class is **proposed for the owner's review**, and nothing is d
 | Direction (magnetic, gyro stabilised) | C6e | any failure: **Major** | HDG-2 Major, HDG-1 (loss) Minor | HDG-2 agrees. HDG-1 is lower: kept, because the loss is annunciated and the required compass remains. To confirm in the review |
 | Vertical speed | C8e | any failure: Minor | VSI-1 Minor | agrees |
 | Turn and slip | C3e | misleading or loss: Minor | TRN-1 Minor | agrees |
-| Terrain alerts | C151d | Class C: Minor; Class A and B: false, missing or misleading: Major | no row yet | for the row of the terrain alerts, still to write |
+| Terrain alerts | C151d | Class C: Minor; Class A and B: false, missing or misleading: Major | TER-1, TER-2 Minor | agrees, if the target is Class C, as proposed. No Class C is claimed: its functions were not compared one by one |
 | Attitude sensor, display, altimeter | C201, C113b, C10c | none in the text: it refers to CS-ETSO, Subpart A, 2.4 | ATT, ALT | our assessment decides |
 | Temperature, fuel flow | C43d, C44c A1 | none in the text, the same reference | EMS-1 | our assessment decides |
-| Radio altimeter; fuel and oil quantity | C87a; C55a A1 | "depends on the intended use"; by the assessment of the installation | none; EMS-1 | our assessment decides |
+| Radio altimeter; fuel and oil quantity | C87a; C55a A1 | "depends on the intended use"; by the assessment of the installation | RAL-1; EMS-1 | our assessment decides |
 | Attitude indicator, airspeed, VOR, localizer, glide slope | C4c, C2d, 2C40c, 2C36f, 2C34f | no class stated | ATT, SPD, NAV-1 | our assessment decides |
 
 No DAL changes: a Major row is D already. What a Major class adds is the failure limit of §1 and the need
@@ -335,3 +339,7 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
    attitudes with the GNSS backup on (RB-HLR-SIT-190); sources that fail together outvote the right one (RB-HLR-QRM-040);
    a USB path that becomes another device (RB-HLR-QRM-010); an offset that hides a wrong source (RB-HLR-QRM-100).
    FHA-DSP-1 and FHA-FWU-1 are new rows with a proposed severity.
+9. **Terrain alerts and radar altimeter** (FHA-TER-1, -2, FHA-RAL-1, -2, written 2026-12-30). Neither function has software requirements
+   here: the terrain alerts have their own list (`docs/tech-debt/terrain-alerts.md`, TER-nnn), which is not in `requirements/`.
+   To decide: Class C as the target; whether "unavailable", spoken and shown once per flight, is enough when no instrument shows the state;
+   whether the callouts may be used at night before the sensor is chosen and flown.
