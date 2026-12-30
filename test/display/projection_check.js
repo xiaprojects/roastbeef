@@ -52,7 +52,8 @@ for (const [rates, curved] of [[[1.9], false], [[2.05], true], [[-2.05], true], 
 }
 // the fixes
 check(near(pathOf(fly(3, { track: 7 })).rate, 3, .01) && near(pathOf(fly(-3, { track: 353 })).rate, -3, .01), "across north, both ways");
-check(near(pathOf(fly(3, { t: 86397 })).rate, 3, .01), "across midnight");
+const night = fly(3, { t: 86397 });
+check(near(pathOf(night).rate, 3, .01) && night.state.fixes.length > 20, "across midnight: the fixes before it still count", night.state.fixes.length);
 check(pathOf(fly(3, { n: 2, step: 1 })).rate === 0 && pathOf(fly(3, { n: 3, step: 1 })).rate !== 0, "two fixes: straight; three: curved");
 let o = fly(3, { n: 2, step: 1 });
 for (let i = 0; i < 10; i++) projectionFix(o.state, situation(40001, 0, 120), o.now + i);
