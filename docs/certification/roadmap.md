@@ -186,13 +186,16 @@ The largest gap. Reverse-engineer from what exists (DO-178C §12.1.4): `docs/htt
 `docs/settings-reference.md`, `docs/integration/gdl90.md`, `docs/hardware/sensors.md`,
 `docs/architecture.md` and the `test/display/` suite are de-facto requirements already.
 
-> **Done for traffic, attitude, alerting, altimetry, speed, heading and the situation.**
-> The mechanism is in place and enforced: [`../../requirements/`](../../requirements/)
-> holds the requirements, [standards/requirements.md](standards/requirements.md) is the
-> rulebook, and `scripts/trace.py --check` runs from `make check`. 204 requirements; 135 of
-> the 157 HLRs verifiable by test are covered, by 181 tags. The twenty-two that are not are
-> in the agreed budget, and twenty of them are findings — requirements the equipment does
-> not meet — rather than tests nobody has written. Remaining function: EMS (AT-18).
+> **Done for traffic, attitude, alerting, altimetry, speed, heading and the situation**, and
+> later for the sensor quorum, the commands to RB devices, the connected displays and the
+> firmware of RB devices. The mechanism is in place and enforced:
+> [`../../requirements/`](../../requirements/) holds the requirements,
+> [standards/requirements.md](standards/requirements.md) is the rulebook, and
+> `scripts/trace.py --check` runs from `make check`. On 2026-12-30: 314 requirements; 253 of
+> the 267 HLRs verifiable by test are covered, by 480 tags. The fourteen that are not are the
+> agreed budget, [`untraced.txt`](../../requirements/untraced.txt). The numbers change with
+> each function: the first line of `scripts/trace.py --check` has those of today. Remaining
+> function: EMS (AT-18).
 
 1. ~~**Pick a text-based, git-native requirements tool.**~~ Neither StrictDoc nor Doorstop
    was adopted: both add a dependency and a build step to a repository that deliberately has
@@ -233,9 +236,7 @@ attitude — the function turns out not to meet nine of its own 26 requirements 
 the other thing this exercise is for. A specification that only ever confirms the code is
 not being written honestly.
 
-Next: **altimetry and speed** (`ALT`, `SPD`), whose evidence already exists in
-`main/airdata_test.go`, then **heading and the situation** (`HDG`, `SIT`) against
-`main/gps_test.go`, then **EMS**. Each open function is written up as an agent-executable
+Altimetry, speed, heading and the situation followed. Next: **EMS**. Each open function is written up as an agent-executable
 brief in [agent-tasks.md](agent-tasks.md). The nine alerting findings want a decision
 before they want code — two of them (no master caution, no re-annunciation of a recurring
 failure) change what the FHA may claim — so they are on the review agenda in
