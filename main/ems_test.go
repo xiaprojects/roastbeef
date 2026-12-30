@@ -449,12 +449,13 @@ func TestEMSDataLostIsQuietWithNoAlarm(t *testing.T) {
 // battery voltage goes last, with one decimal, so an RB-04 that reads nine fields still
 // finds every field where it expects it (#139).
 func TestRBEMSFieldOrder(t *testing.T) {
-	e := EMSStratuxPlugin{emsData: map[string]float32{
+	withEMS(t)
+	ems.postFrame(map[string]float32{
 		"enginerpm": 2450, "manifoldpressure": 28, "oiltemperature": 85, "oilpressure": 62,
 		"coolanttemperature": 90, "outsidetemperature": -15, "fuelpressure": 3,
 		"fuel1": 45, "fuel2": 44, "batteryvoltage": 12.64,
-	}}
-	got := e.makeRBEMSString()
+	})
+	got := ems.makeRBEMSString()
 	want := appendNmeaChecksum("$RBEMS,2450,28,85,62,90,-15,3,45,44,12.6") + "\r\n"
 	if got != want {
 		t.Errorf("makeRBEMSString() = %q, want %q", got, want)
@@ -464,17 +465,18 @@ func TestRBEMSFieldOrder(t *testing.T) {
 // $RBEMS and $RBCYL read back into the EMS keys they were written from, field by field:
 // RB-01's own sentences give every key, at the precision they carry.
 func TestRBEMSAndRBCYLRoundTrip(t *testing.T) {
-	e := EMSStratuxPlugin{emsData: map[string]float32{
+	withEMS(t)
+	ems.postFrame(map[string]float32{
 		"enginerpm": 2450, "manifoldpressure": 28, "oiltemperature": 85, "oilpressure": 62,
 		"coolanttemperature": 90, "outsidetemperature": -15, "fuelpressure": 3,
 		"fuel1": 45, "fuel2": 44, "batteryvoltage": 12.6,
 		"cht1": 145, "cht2": 134, "cht3": 0, "cht4": 137, "egt1": 538, "egt2": 549, "egt3": 546, "egt4": 0,
-	}}
+	})
 	for _, c := range []struct {
 		line  string
 		parse func([]string) (map[string]float32, bool)
 		keys  []string
-	}{{e.makeRBEMSString(), parseRBEMS, rbemsKeys}, {e.makeRBCYLString(), parseRBCYL, rbcylKeys}} {
+	}{{ems.makeRBEMSString(), parseRBEMS, rbemsKeys}, {ems.makeRBCYLString(), parseRBCYL, rbcylKeys}} {
 		body, ok := validateNMEAChecksum(strings.TrimSpace(c.line))
 		if !ok {
 			t.Fatalf("%q: bad checksum", c.line)
@@ -484,11 +486,57 @@ func TestRBEMSAndRBCYLRoundTrip(t *testing.T) {
 			t.Fatalf("%q: %v (%v), want all %d keys", c.line, got, ok, len(c.keys))
 		}
 		for _, key := range c.keys {
-			if got[key] != e.emsData[key] {
-				t.Errorf("%q: %s = %v, want %v", c.line, key, got[key], e.emsData[key])
+			if got[key] != ems.emsData[key] {
+				t.Errorf("%q: %s = %v, want %v", c.line, key, got[key], ems.emsData[key])
 			}
 		}
 	}
+}
+
+// A value nobody sent, or not in the last 5 s, is an empty field with the others in their
+// place; a true 0 is a 0. What is left reads back into the same keys.
+// Covers: RB-HLR-CMD-160
+func TestRBEMSMissingValuesAreEmpty(t *testing.T) {
+	withEMS(t)
+	line := func(body string) string { return appendNmeaChecksum(body) + "\r\n" }
+	check := func(when, rbems, rbcyl string) {
+		t.Helper()
+		if got := ems.makeRBEMSString(); got != rbems {
+			t.Errorf("%s: %q, want %q", when, got, rbems)
+		}
+		if got := ems.makeRBCYLString(); got != rbcyl {
+			t.Errorf("%s: %q, want %q", when, got, rbcyl)
+		}
+	}
+	old := func(key string, age time.Duration) { ems.emsReceivedAt[key] = time.Now().Add(-age) }
+
+	for _, key := range append(append([]string{}, rbemsKeys...), rbcylKeys...) {
+		ems.emsData[key] = 0 // as InitFunc does
+	}
+	check("nothing sent", "", "")
+
+	ems.postFrame(map[string]float32{"enginerpm": 0, "outsidetemperature": 0, "batteryvoltage": 0, "cht2": 134, "egt4": 0})
+	rbems, rbcyl := line("$RBEMS,0,,,,,0,,,,0.0"), line("$RBCYL,,134,,,,,,0")
+	check("some sent", rbems, rbcyl)
+	body, _ := validateNMEAChecksum(strings.TrimSpace(ems.makeRBEMSString()))
+	if got, ok := parseRBEMS(strings.Split(body, ",")); !ok || len(got) != 3 {
+		t.Errorf("%q reads back as %v (%v), want the 3 keys sent", body, got, ok)
+	}
+
+	old("enginerpm", 4*time.Second)
+	old("cht2", 4*time.Second)
+	check("4 s old", rbems, rbcyl)
+	old("enginerpm", 6*time.Second)
+	old("cht2", 6*time.Second)
+	check("6 s old", line("$RBEMS,,,,,,0,,,,0.0"), line("$RBCYL,,,,,,,,0"))
+
+	ems.postFrame(map[string]float32{"enginerpm": 0, "cht2": 134}) // unchanged, and it counts
+	check("sent again with the same value", rbems, rbcyl)
+
+	for _, key := range []string{"enginerpm", "outsidetemperature", "batteryvoltage", "cht2", "egt4"} {
+		old(key, 6*time.Second)
+	}
+	check("all old", "", "")
 }
 
 // An empty field is no reading: an RB-11 EMS node leaves an open or missing probe empty

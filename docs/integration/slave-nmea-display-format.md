@@ -48,9 +48,13 @@ fuel 1, fuel 2 and, optional, battery voltage; `$RBCYL` CHT 1-4 then EGT 1-4. Ea
 into the EMS data as a `POST /setEMS` frame does (rules, Min/Max, log, the EMS feed timer).
 An **empty field is no reading** and leaves that probe as it was; a field that is not a
 number rejects the sentence. No attitude setting is needed: the reader runs whenever the
-device or port is configured. The loopback caveat is worse here: RB-01 writes every field
-of its own `$RBEMS`/`$RBCYL`, zeros for probes nobody sent, so an echo would mark them all
-received and keep the EMS feed alive with frozen values.
+device or port is configured. The loopback caveat is worse here: an echo
+of RB-01's own `$RBEMS`/`$RBCYL` would keep the EMS feed alive with frozen values.
+
+RB-01 leaves a field of its own `$RBEMS`/`$RBCYL` **empty** when no sender has sent that value
+in the last 5 s, and sends no sentence when every field would be empty. A true 0 is a `0`. A
+sender of `POST /setEMS` must therefore repeat a steady value at least every 5 s, changed or
+not. An RB-04 that does not know empty fields reads them as 0.
 
 The Slave NMEA Display plugin (`slaveNMEADisplay`, started by `InitFunc()` and stopped by
 `ShutdownFunc()` from `main/gen_gdl90.go`) runs one loop. It sends `$RBATT` and `$RBAIR`

@@ -50,6 +50,8 @@ type EMSStratuxPlugin struct {
 	// Keys an EMS sender has really posted. emsData is pre-filled with zeros for the NMEA
 	// sentences and the pages, and a rule must not read a zero no sensor sent.
 	emsReceived map[string]bool
+	// When each of them last came, changed or not
+	emsReceivedAt map[string]time.Time
 	// Added Max
 	emsDataMax       map[string]float32
 	emsDataMin       map[string]float32
@@ -195,35 +197,37 @@ func (emsInstance *EMSStratuxPlugin) InitFunc() bool {
 // fields in this order. The battery voltage is the last field, volts with one decimal,
 // added with #139: an RB-04 from before it reads the first nine and ignores the rest.
 func (emsInstance *EMSStratuxPlugin) makeRBEMSString() string {
-	msg := fmt.Sprintf("$RBEMS,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.1f",
-		emsInstance.emsData["enginerpm"],
-		emsInstance.emsData["manifoldpressure"],
-		emsInstance.emsData["oiltemperature"],
-		emsInstance.emsData["oilpressure"],
-		emsInstance.emsData["coolanttemperature"],
-		emsInstance.emsData["outsidetemperature"],
-		emsInstance.emsData["fuelpressure"],
-		emsInstance.emsData["fuel1"],
-		emsInstance.emsData["fuel2"],
-		emsInstance.emsData["batteryvoltage"])
-	msg = appendNmeaChecksum(msg)
-	msg += "\r\n"
-	return msg
+	return emsInstance.makeEMSString("$RBEMS", rbemsKeys)
 }
 
 func (emsInstance *EMSStratuxPlugin) makeRBCYLString() string {
-	msg := fmt.Sprintf("$RBCYL,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%.0f",
-		emsInstance.emsData["cht1"],
-		emsInstance.emsData["cht2"],
-		emsInstance.emsData["cht3"],
-		emsInstance.emsData["cht4"],
-		emsInstance.emsData["egt1"],
-		emsInstance.emsData["egt2"],
-		emsInstance.emsData["egt3"],
-		emsInstance.emsData["egt4"])
-	msg = appendNmeaChecksum(msg)
-	msg += "\r\n"
-	return msg
+	return emsInstance.makeEMSString("$RBCYL", rbcylKeys)
+}
+
+// makeEMSString writes the keys as fields. A value nobody sent in the last EMS_FEED_TIMEOUT
+// is an empty field: a 0, or the last value for ever, would look like a reading. Without any
+// value it is "", so that the display shows its warning. Call it with emsDataMutex held.
+//
+// Requirement: RB-HLR-CMD-160
+func (emsInstance *EMSStratuxPlugin) makeEMSString(name string, keys []string) string {
+	msg, any := name, false
+	for _, key := range keys {
+		msg += ","
+		at, received := emsInstance.emsReceivedAt[key]
+		if !received || time.Since(at) >= EMS_FEED_TIMEOUT {
+			continue
+		}
+		decimals := 0
+		if key == "batteryvoltage" {
+			decimals = 1
+		}
+		msg += strconv.FormatFloat(float64(emsInstance.emsData[key]), 'f', decimals, 32)
+		any = true
+	}
+	if !any {
+		return ""
+	}
+	return appendNmeaChecksum(msg) + "\r\n"
 }
 
 // rbemsKeys and rbcylKeys are the EMS keys of the $RBEMS and $RBCYL fields, in the order
@@ -320,9 +324,13 @@ func (emsInstance *EMSStratuxPlugin) ListenerFunc() bool {
 		// 5 Hz: too much for a 9600 port, so full FLARM NMEA outputs only.
 		// Expires with the 200 ms period, so a backlog never holds stale copies,
 		// and priority 4 (like $RBATT/$RBAIR) lets throttling shed it before position and traffic.
-		sendNetFLARMFull(nmeaRBEMS, 200*time.Millisecond, 4)
+		if nmeaRBEMS != "" {
+			sendNetFLARMFull(nmeaRBEMS, 200*time.Millisecond, 4)
+		}
 		if timerForTemperatures < 1 {
-			sendNetFLARMFull(nmeaRBCYL, time.Second, 0)
+			if nmeaRBCYL != "" {
+				sendNetFLARMFull(nmeaRBCYL, time.Second, 0)
+			}
 			timerForTemperatures = 10
 		}
 		timerForTemperatures = timerForTemperatures - 1
@@ -359,6 +367,10 @@ func (emsInstance *EMSStratuxPlugin) markReceived(key string) {
 		emsInstance.emsReceived = make(map[string]bool)
 	}
 	emsInstance.emsReceived[key] = true
+	if emsInstance.emsReceivedAt == nil {
+		emsInstance.emsReceivedAt = make(map[string]time.Time)
+	}
+	emsInstance.emsReceivedAt[key] = time.Now()
 }
 
 // ruleValue applies the rule algorithm to the probes of data that a sender posted.
