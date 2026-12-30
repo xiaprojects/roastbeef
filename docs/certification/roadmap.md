@@ -55,7 +55,7 @@ self-contained and produces value even if the next one never happens.
 | Attitude, airspeed, altimeter, VSI, turn/slip, heading, G | `main/sensors.go`, `main/gps.go`, `sensors/`, `SixPackInstruments.js` | Hazardously misleading attitude in IMC → Major (Hazardous if used as primary) | D (C if primary) | **Yes — the core** |
 | Alerts (stale data, sensor loss, limits) | `main/alerts.go`, `alerts.js` | Missing alert → Major | D | **Yes** |
 | Traffic display (ADS-B/UAT/OGN/FLARM/AIS) | `main/traffic.go`, `radar.js` | Misleading target → Minor/Major | D | Yes |
-| EMS engine display | `main/ems.go`, `bridge.go`, `ems.js` | Misleading engine data → Major if primary, Minor if supplemental | D | Yes (supplemental only) |
+| EMS engine display | `main/ems.go`, `bridge.go`, `ems.js` | Misleading engine data → Major if primary, Minor if supplemental; Major proposed for fuel, oil and hydraulic pressure in both cases (fha.md §3.1) | D | Yes (supplemental only) |
 | Synthetic vision, HSI/VOR, map, weather | `synthview.js`, `hsi.js`, `map.js`, `uatparse/` | Misleading terrain → Major; depends on DO-200B data quality | D | Second baseline |
 | Autopilot guidance out (`$GPRMB`/`$GPAPB` to an external AP) | `main/autopilot.go`, `autopilotudp.go` | Wrong steering to a coupled AP → Major | C/D | **No** — scope out ("not for coupled AP") |
 | GPIO switchboard | `main/switchboard.go` | Wrong load switching → Major | C/D | **No** |
@@ -67,14 +67,32 @@ self-contained and produces value even if the next one never happens.
    legally required (national ULM rules, FAA experimental). Adopting a DO-178C-shaped process
    is voluntary and a commercial differentiator. Everything in Steps 1–7 applies.
 2. **"Non-required, safety-enhancing" installation in certified light aircraft.**
-   FAA policy PS-AIR-21.8-1602 (**NORSEE**) and EASA **CS-STAN** standard changes let
-   supplemental attitude/traffic/engine displays into Part 23 / ELA aircraft with a
-   manufacturer's declaration, a reduced DO-160 set and DAL D-level software evidence, on the
-   condition that failure is Minor. This is the **recommended first regulatory target**.
+   This is the **recommended first regulatory target**, but the two routes are not the same:
+   - **FAA policy PS-AIR-21.8-1602 (NORSEE)**: an FAA letter of approval, asked for by a U.S.
+     manufacturer, for non-required equipment whose failure is no worse than Minor. The
+     applicant proposes the standard; a reduced DO-160 set and DAL D software evidence are our
+     proposal, and the policy names neither. It approves the equipment, not its installation.
+     It is the first route for attitude.
+   - **EASA CS-STAN Issue 4**: a list of standard changes, each with its own conditions. There
+     is no general rule for non-required equipment, and **a manufacturer's declaration alone is
+     not enough for attitude or engine data**:
+
+     | Change | For | Main conditions |
+     |---|---|---|
+     | CS-SC052d | GNSS, moving map | Situational awareness only; no connection to an AFCS or a required system. In most cases no EASA Form 1. **First target** |
+     | CS-SC062a | Awareness device: checklists, OAT, nearby aerodromes | A new installation on VFR aircraft only. No EASA Form 1. Nothing that another change covers. **First target** |
+     | CS-SC060a | Secondary attitude indicator | ETSO-C4c **and** ETSO-C113 or later, or equivalent standards, **and** certified on a similar aircraft by EASA or a bilateral authority. Not a primary or standby indicator; no input to an AFCS; an installation check flight. **Later target** |
+     | CS-SC201b | Exchange of powerplant instruments | Excludes digital multifunction displays: **no claim** for the EMS page |
+
+     What the maker declares is that the equipment suits the aircraft type and the operation
+     (CS STAN.42) and, for some changes, compatible with other equipment. It is no approval. Other changes, and what each asks for:
+     [avionics-standards-open-source.md §4.2](../tech-debt/avionics-standards-open-source.md).
 3. **ASTM F3153** ("Verification of Avionics Systems") with F3061/F3230/F3227: the LSA /
    Part 23 Level 1–2 consensus-standard route. Lighter than DO-178C; the same artifacts
-   (requirements, tests, traceability, CM) satisfy it.
-4. **(E)TSO authorisation** (e.g. ETSO-C113a multipurpose display, ETSO-C195b ADS-B In,
+   (requirements, tests, traceability, CM) satisfy it. In Europe, EASA accepts F3230-25 or the
+   simplified F3309-24a for the safety assessment and F3233-23b for the instruments (AMC1 23.2510);
+   F3153 is not named in CS-23, so ask before planning on it.
+4. **(E)TSO authorisation** (e.g. ETSO-C113b multipurpose display, ETSO-C195b ADS-B In,
    ETSO-C4c attitude): full DO-178C at the DAL required by the MPS, DO-160, DO-254 for
    hardware. Requires the assurance architecture of Step 7 and most likely a re-implemented
    display path. Multi-year.
@@ -186,13 +204,17 @@ The largest gap. Reverse-engineer from what exists (DO-178C §12.1.4): `docs/htt
 `docs/settings-reference.md`, `docs/integration/gdl90.md`, `docs/hardware/sensors.md`,
 `docs/architecture.md` and the `test/display/` suite are de-facto requirements already.
 
-> **Done for traffic, attitude, alerting, altimetry, speed, heading and the situation.**
-> The mechanism is in place and enforced: [`../../requirements/`](../../requirements/)
-> holds the requirements, [standards/requirements.md](standards/requirements.md) is the
-> rulebook, and `scripts/trace.py --check` runs from `make check`. 204 requirements; 135 of
-> the 157 HLRs verifiable by test are covered, by 181 tags. The twenty-two that are not are
-> in the agreed budget, and twenty of them are findings — requirements the equipment does
-> not meet — rather than tests nobody has written. Remaining function: EMS (AT-18).
+> **Done for traffic, attitude, alerting, altimetry, speed, heading and the situation**, and
+> later for the sensor quorum, the commands to RB devices, the connected displays and the
+> firmware of RB devices. The mechanism is in place and enforced:
+> [`../../requirements/`](../../requirements/) holds the requirements,
+> [standards/requirements.md](standards/requirements.md) is the rulebook, and
+> `scripts/trace.py --check` runs from `make check`. On 2026-12-30: 314 requirements; 253 of
+> the 267 HLRs verifiable by test are covered, by 480 tags. The fourteen that are not are in
+> the agreed budget, [`untraced.txt`](../../requirements/untraced.txt). It has a fifteenth line on
+> purpose: RB-HLR-ALR-160 has tests for some failures only, and is not met for all. The numbers change with
+> each function: the first line of `scripts/trace.py --check` has those of today. Remaining
+> function: EMS (AT-18).
 
 1. ~~**Pick a text-based, git-native requirements tool.**~~ Neither StrictDoc nor Doorstop
    was adopted: both add a dependency and a build step to a repository that deliberately has
@@ -233,9 +255,7 @@ attitude — the function turns out not to meet nine of its own 26 requirements 
 the other thing this exercise is for. A specification that only ever confirms the code is
 not being written honestly.
 
-Next: **altimetry and speed** (`ALT`, `SPD`), whose evidence already exists in
-`main/airdata_test.go`, then **heading and the situation** (`HDG`, `SIT`) against
-`main/gps_test.go`, then **EMS**. Each open function is written up as an agent-executable
+Altimetry, speed, heading and the situation followed. Next: **EMS**. Each open function is written up as an agent-executable
 brief in [agent-tasks.md](agent-tasks.md). The nine alerting findings want a decision
 before they want code — two of them (no master caution, no re-annunciation of a recurring
 failure) change what the FHA may claim — so they are on the review agenda in
@@ -418,6 +438,11 @@ time (months).*
    the DER/CVE, or the equivalent conformity review under NORSEE/CS-STAN.
 4. **Installation and limitations documentation** for the installer/pilot, carrying the
    assumptions from the FHA.
+   The installation practice to follow is FAA **AC 43.13-2C** (29 July 2026), which cancels 2B; no
+   installation text of RB-01 may name 2B. EASA CS-STAN Issue 4 (2022) still names 2B, but its
+   Subpart A says that the latest version of a third-party reference should be considered: that
+   points to 2C. The chapters it names may have changed in 2C, so ask EASA or the CVE before the
+   first CS-STAN installation.
 
 Deliverables: `sci.md`, `seci.md`, `sas.md`, installation manual. **Exit criterion:** the
 authority/DER accepts the package for the chosen route.
@@ -437,7 +462,7 @@ authority/DER accepts the package for the chosen route.
 | G. Package and audits | 10 | 3–6 months of calendar time | all |
 
 Order-of-magnitude total: 40–60 person-weeks of engineering plus laboratory and DER/CVE
-costs; 12–18 months to a DAL D package for the scoped core on the NORSEE/CS-STAN route.
+costs; 12–18 months to a DAL D package for the scoped core on the NORSEE route.
 Anything requiring DAL C or an ETSO adds the native display path of Step 7 and roughly
 doubles the effort.
 
@@ -729,10 +754,12 @@ doubles the effort.
 | DO-254 / ED-80 (+ AC 20-152A, AMC 20-152A) | Airborne electronic hardware | 8 |
 | DO-160G / ED-14G (+ AC 21-16G) | Environmental qualification | 8 |
 | ARP4754A / ED-79A, ARP4761 / ED-135 | System development and safety assessment (FHA) | 3 |
-| AC 23.1309-1E, CS-23 / AMC 23.1309, ASTM F3230 | Failure-condition classification → DAL for small aircraft | 3 |
+| AC 23.1309-1E, CS-23 / AMC 23.1309 | Failure-condition classification → DAL for small aircraft | 3 |
+| ASTM F3230-25, or the simplified F3309/F3309M-24a | Safety assessment of small aircraft; accepted by EASA in AMC1 23.2510 (CS-23, AMC/GM Issue 5). Table 3 of F3230 is not accepted for electric aircraft | 3 |
+| ASTM F3233/F3233M-23b | Flight and navigation instruments of small aircraft; same AMC | 3, 4 |
 | FAA PS-AIR-21.8-1602 (NORSEE), EASA CS-STAN | Non-required safety-enhancing equipment routes | 3, 10 |
 | ASTM F3153, F3061, F3227 | LSA / Part 23 consensus-standard verification and environmental testing | 3, 5, 8 |
 | DO-200B / ED-76A, DO-276 / ED-98 | Aeronautical and terrain data quality | 9 |
 | DO-326A / ED-202A, DO-356A / ED-203A, DO-355 | Airworthiness security | 9 |
 | EASA AMC 20-189 | Open problem report management | 10 |
-| (E)TSO-C113a, -C195b, -C4c, -C10b, -C2d, -C3e, -C6e, -C8e | Minimum performance standards if the ETSO route is ever taken | later |
+| ETSO-C113b, -C195b, -C4c, -C10c, -C2d, -C3e, -C6e, -C8e, all in force in CS-ETSO Amendment 18 (September 2025) | Minimum performance standards if the ETSO route is ever taken | later |
