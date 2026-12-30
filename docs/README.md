@@ -120,6 +120,10 @@ status line of each document says so.
   missing for up to about a minute.
 - **[tech-debt/stratux-interface-map-traffic-age.md](tech-debt/stratux-interface-map-traffic-age.md)** —
   to discuss with the teams: the map of the original Stratux interface draws lost traffic as current.
+- **[tech-debt/stratux-interface-route-time.md](tech-debt/stratux-interface-route-time.md)** —
+  to discuss with the teams: its times to waypoints and airfields are 1.85 times too long.
+- **[tech-debt/helicopter-hover.md](tech-debt/helicopter-hover.md)** — known limit: functions that take
+  a low ground speed for "on the ground" are wrong in a hover.
 - **[tech-debt/dead-code.md](tech-debt/dead-code.md)** — functions, types, and fields that are
   defined but never referenced.
 - **[tech-debt/avionics-standards-open-source.md](tech-debt/avionics-standards-open-source.md)** —

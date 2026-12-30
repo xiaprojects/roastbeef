@@ -373,6 +373,13 @@ RB-01 refuses an update while the aircraft may be flying. `notOnGround()` (`main
 above 5 kt, airspeed above 30 kt, or a GPS fix lost while moving. A hangar with no GPS is accepted. The daemon checks it at the
 start and again just before writing, and the page shows the reason. This is small work, and the first item to add.
 
+**Status (2026-12-30): technical debt, confirmed by the owner. Not part of #309.** Today nothing refuses the update of a device while the
+aircraft moves: only the confirmation says "Only on the ground". The instrument goes dark during the update. The buttons that are disabled
+above 10 km/h (`otaMoving`, `plates/ota.html`) are those of RB-01's own updates, not of the devices.
+
+A possible first step: refuse above 5 kt with a valid GPS speed, both for the matching packages and for the MANUAL list, and allow it with
+the warning when there is no fix. A low ground speed does not prove "on the ground": see [helicopter-hover.md](helicopter-hover.md).
+
 ## 11. For builders
 
 Everybody can build this. The rules are those of [rb-platform](https://github.com/xiaprojects/rb-platform): follow its
