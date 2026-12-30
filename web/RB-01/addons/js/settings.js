@@ -856,6 +856,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         $scope.$applyAsync(function () {
             $scope.remoteSensors = Array.isArray(st.RemoteSensors) ? st.RemoteSensors : [];
             $scope.airspeedSource = st.Airspeed_Source || "";
+            $scope.knobs = Array.isArray(st.ControlDevices) ? st.ControlDevices : [];
             $scope.gpsBackup = { device: st.GPS_Backup_Device || "", ready: st.GPS_Backup_Ready === true,
                 used: st.GPS_Source == "RB-SERIAL" };
             $scope.magChip = typeof st.Mag_Chip === "string" ? st.Mag_Chip : null;
@@ -885,6 +886,30 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     };
     $scope.removeRemoteSensor = function (i) {
         $scope.ahrs.RemoteSensorDevices.splice(i, 1);
+    };
+
+    // ---- Knobs and RB-12 (main/controlport.go). The names of the USB ports are asked for when
+    // the pilot adds one: those in /dev/serial/by-id stay the same in another socket.
+    $scope.knobs = [];       // /status ControlDevices, once a second
+    $scope.serialPorts = [];
+    $scope.addKnob = function () {
+        $scope.ahrs.ControlSerialDevices.push({ Device: "", Baud: 115200 });
+        $http.get(URL_DEVICES + "/ports").then(function (response) {
+            $scope.serialPorts = Array.isArray(response.data) ? response.data : [];
+        }, function () { });
+    };
+    $scope.removeKnob = function (i) {
+        $scope.ahrs.ControlSerialDevices.splice(i, 1);
+    };
+    $scope.knobState = function (knob) {
+        const s = $scope.knobs.find(function (k) { return k.Device == String(knob.Device || "").trim(); });
+        if (!s) {
+            return "device, baud";
+        }
+        if (s.Opened) {
+            return s.AgeMs < 0 ? "open, nothing heard yet: turn it" : "open, last heard " + (s.AgeMs / 1000).toFixed(0) + " s ago";
+        }
+        return s.UsedBy ? "not opened, port used by: " + s.UsedBy : "not plugged in";
     };
 
     // ---- Connected Devices: what each serial port's device says it is, GET /devices. A
@@ -1021,9 +1046,10 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         });
     };
 
+    const SERIAL_LISTS = ["RemoteSensorDevices", "ControlSerialDevices"];
     const ahrsSection = confSection(["IMUMapping", "GLimits", "AltitudeOffset",
         "AttitudeSourcePriority", "AttitudeSerialInDevice", "AttitudeSerialInBaud",
-        "RemoteSensorDevices", "GPS_Backup_RBSerial", "GPS_Backup_StartDelaySec", "Quorum_Offsets"].concat(QUORUM_KEYS), {
+        "RemoteSensorDevices", "ControlSerialDevices", "GPS_Backup_RBSerial", "GPS_Backup_StartDelaySec", "Quorum_Offsets"].concat(QUORUM_KEYS), {
         normalize: function (obj, db) {
             obj.MagAxes = magAxesOf(db);
             obj.MagAxesFound = obj.MagAxes[0] == ""; // turned: not one of the choices
@@ -1044,8 +1070,10 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                     obj[key] = QUORUM_DEFAULTS[key]; // what the daemon assumes when unset
                 }
             });
-            obj.RemoteSensorDevices = (Array.isArray(obj.RemoteSensorDevices) ? obj.RemoteSensorDevices : []).map(function (d) {
-                return { Device: String(d.Device || ""), Baud: d.Baud > 0 ? Number(d.Baud) : 115200 };
+            SERIAL_LISTS.forEach(function (key) {
+                obj[key] = (Array.isArray(obj[key]) ? obj[key] : []).map(function (d) {
+                    return { Device: String(d.Device || ""), Baud: d.Baud > 0 ? Number(d.Baud) : 115200 };
+                });
             });
             obj.Quorum_Offsets = offsetRows((Array.isArray(obj.Quorum_Offsets) ? obj.Quorum_Offsets : []).map(function (o) {
                 const row = offsetRow(o.Source);
@@ -1066,11 +1094,13 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
             if (body.AttitudeSourcePriority !== undefined) {
                 body.AttitudeSourcePriority = obj.AttitudeSourcePriority.filter(function (name) { return name != ""; });
             }
-            if (body.RemoteSensorDevices !== undefined) {
-                body.RemoteSensorDevices = obj.RemoteSensorDevices.map(function (d) {
-                    return { Device: d.Device.trim(), Baud: Number(d.Baud) };
-                }).filter(function (d) { return d.Device != ""; });
-            }
+            SERIAL_LISTS.forEach(function (key) {
+                if (body[key] !== undefined) {
+                    body[key] = obj[key].map(function (d) {
+                        return { Device: d.Device.trim(), Baud: Number(d.Baud) };
+                    }).filter(function (d) { return d.Device != ""; });
+                }
+            });
         },
         validate: function (obj) {
             if (!RE_GLIMITS.test(obj.GLimits)) {
@@ -1122,6 +1152,24 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 }
                 if (ports.indexOf(d.Device.trim()) >= 0) {
                     return "Remote sensor devices: " + d.Device + " is already read as the $RBATT input of a serial output.";
+                }
+            }
+            const knobs = obj.ControlSerialDevices.filter(function (d) { return d.Device.trim() != ""; });
+            for (let i = 0; i < knobs.length; i++) {
+                const name = knobs[i].Device.trim();
+                const same = function (d) { return d.Device.trim() == name; };
+                if (name.indexOf("/") != 0) {
+                    return "Knobs: " + name + " is not a device path, e.g. /dev/ttyACM3.";
+                }
+                if (!(knobs[i].Baud >= ATTITUDE_SERIAL_BAUD_MIN && knobs[i].Baud <= ATTITUDE_SERIAL_BAUD_MAX)) {
+                    return "Knobs: baud " + ATTITUDE_SERIAL_BAUD_MIN + " to " + ATTITUDE_SERIAL_BAUD_MAX + ".";
+                }
+                if (knobs.findIndex(same) != i) {
+                    return "Knobs: " + name + " is listed twice.";
+                }
+                // The daemon compares the real ports too, and says so in the row (knobState)
+                if (name == device || remote.some(same) || ports.indexOf(name) >= 0) {
+                    return "Knobs: " + name + " is already read as a sensor.";
                 }
             }
             for (const o of obj.Quorum_Offsets) {

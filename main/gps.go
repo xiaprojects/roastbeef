@@ -370,7 +370,7 @@ func initGPSSerial() bool {
 		baudrates = []int{4800, 38400, 9600}
 		device = "/dev/prolific0"
 		globalStatus.GPS_detected_type = GPS_TYPE_PROLIFIC
-	} else if _, err := os.Stat("/dev/serialin"); err == nil && !serialHeld("/dev/serialin") && !gpsPortIsRemote("/dev/serialin") {
+	} else if _, err := os.Stat("/dev/serialin"); err == nil && gpsMayOpen("/dev/serialin") {
 		device = "/dev/serialin"
 		globalStatus.GPS_detected_type = GPS_TYPE_SERIAL
 		// OGN Tracker uses 115200, SoftRF 38400

@@ -6,7 +6,7 @@ Design and owner decisions: [`../docs/tech-debt/connected-displays.md`](../docs/
 Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
-Built 2026-12-28. Not tried on a unit.
+Built 2026-12-28. The port of a knob (130 to 140) built 2026-12-30: its keys do nothing yet. Not tried on a unit.
 
 ### RB-HLR-DSP-010 — Every connected display is listed
 
@@ -96,3 +96,41 @@ case and outer spaces apart; a display without a name shall obey every `target`.
 - **Derived:** yes
 
 Derived. Otherwise PUSH sent to a display on that page presses its own PUSH, without end.
+
+### RB-HLR-DSP-130 — A knob is read as long as it is plugged in
+
+**The system shall open each serial device of `ControlSerialDevices`, keep it open while it sends nothing, and open it again
+within 5 s after it was pulled and plugged in.**
+
+- **Parent:** none
+- **Source:** `main/controlport.go` `openControlPort()`, `controlSerialStep()`; `web/RB-01/addons/js/settings.js` `knobState()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-26). A knob is silent until it is turned. The reader of a sensor ends after 2.5 s of silence, and a press
+in the seconds after that would be lost.
+
+### RB-HLR-DSP-135 — A knob is no sensor and no GPS
+
+**The system shall take only the messages `$RBDSP` and `$RBDIA` from the port of a knob, shall not use it as a source of
+attitude, air, engine or position data, shall not raise an alert for its silence, and shall not open it in the GPS search.**
+
+- **Parent:** none
+- **Source:** `main/controlport.go` `handleControlLine()`, `gpsPortIsControl()`, `gpsMayOpen()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-26). udev gives every ESP32 on USB the name `/dev/serialin`, which the GPS search opens when it finds no
+better one.
+
+### RB-HLR-DSP-140 — A port has one reader
+
+**The system shall not open the port of a knob, by any of its names, while the settings give that port to a remote sensor,
+the FLARM input, the GPS or a serial output, or while another function has it open, and shall say in the settings which one.**
+
+- **Parent:** none
+- **Source:** `main/controlport.go` `controlPortTaken()`, `controlReadDevices()`, `controlSerialStep()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived. Two readers of one port take each other's bytes: a GPS set as a knob by mistake must stay the GPS.
