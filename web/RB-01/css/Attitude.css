@@ -181,13 +181,15 @@
     top: 0%;
 }
 
+/* Sky and ground reach 200 % of the plate's height from the horizon: half the
+   diagonal of a 16:9 panel (102 %) and up to 90 degrees of pitch (90 %) */
 .attitude-rollpitch-sky {
     position: absolute;
     background-color: var(--attitude-sky);
     width: 140%;
-    height: 90%;
+    height: 200%;
     left: -20%;
-    top: -40%;
+    top: -150%;
 }
 
 
@@ -195,7 +197,7 @@
     position: absolute;
     background-color: var(--attitude-ground);
     width: 140%;
-    height: 90%;
+    height: 200%;
     left: -20%;
     top: 50%;
 }
