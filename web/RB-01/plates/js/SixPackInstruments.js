@@ -103,8 +103,10 @@ function SixPackInstrumentGmetergauge($rootScope, $scope, $state, $http, $interv
 
   $scope.updateSituation = (situation) => {
     const newValue = Number.parseFloat(situation.AHRSGLoad).toFixed(1);
-    const newLabel = Number.parseFloat(situation.AHRSGLoadMax).toFixed(1)+String.fromCodePoint(9650);
-    const newUnit = Number.parseFloat(situation.AHRSGLoadMin).toFixed(1)+String.fromCodePoint(9660);
+    // No minimum: there was no load factor yet, or after a reset, and the maximum is none either
+    const none = !globalAHRSValueIsValid(situation.AHRSGLoadMin);
+    const newLabel = (none ? "--" : Number.parseFloat(situation.AHRSGLoadMax).toFixed(1))+String.fromCodePoint(9650);
+    const newUnit = (none ? "--" : Number.parseFloat(situation.AHRSGLoadMin).toFixed(1))+String.fromCodePoint(9660);
     // Max/Min also change alone, after a reset at steady G
     if($scope.Speed.speed == newValue && $scope.Speed.label == newLabel && $scope.Speed.unit == newUnit){
       return;
