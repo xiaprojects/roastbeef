@@ -207,13 +207,17 @@ func ParsePMRRCCompact(sentence string, currentStatus RadioStatus) (*RadioStatus
 		currentStatus.Dual = true
 		break
 	}
+	// The sentence has no station name: a new frequency does not keep the name of the one before
+	frequency := fmt.Sprintf("%d.%03d", mhz, 25*khz+rune(offset)*5)
 	switch msgID {
 	case 0:
-		currentStatus.FrequencyActive = fmt.Sprintf("%d.%03d", mhz, 25*khz+rune(offset)*5)
-		break
+		if currentStatus.FrequencyActive != frequency {
+			currentStatus.FrequencyActive, currentStatus.LabelActive = frequency, ""
+		}
 	case 1:
-		currentStatus.FrequencyStandby = fmt.Sprintf("%d.%03d", mhz, 25*khz+rune(offset)*5)
-		break
+		if currentStatus.FrequencyStandby != frequency {
+			currentStatus.FrequencyStandby, currentStatus.LabelStandby = frequency, ""
+		}
 	}
 	return &currentStatus, nil
 }

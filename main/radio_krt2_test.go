@@ -8,6 +8,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +16,8 @@ import (
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/xiaprojects/serial"
 )
 
 func krt2FrequencyFrame(class byte, mhz byte, channel byte, name string) []byte {
@@ -418,5 +421,25 @@ func TestKrt2ClosedPortClearsTheLiveState(t *testing.T) {
 	}
 	if r.Vox == nil {
 		t.Error("the settings went with the live state")
+	}
+}
+
+// A frequency without a station name goes to the KRT2 as a valid frame, with an empty name.
+func TestKrt2SetFrequencyWithoutAName(t *testing.T) {
+	master, slave := openPty(t)
+	port, err := serial.OpenPort(&serial.Config{Name: slave, Baud: 9600, ReadTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer port.Close()
+	if !radioSerialSetFrequency(port, "119.100", true, "") {
+		t.Fatal("the frequency was not sent")
+	}
+	frame := make([]byte, 13)
+	if _, err := io.ReadFull(master, frame); err != nil {
+		t.Fatal(err)
+	}
+	if want := krt2FrequencyFrame('U', 119, 20, ""); !bytes.Equal(frame, want) {
+		t.Errorf("sent % x, want % x", frame, want)
 	}
 }
