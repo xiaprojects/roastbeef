@@ -690,7 +690,7 @@ doubles the effort.
   371 ft at the 850 hPa limit (RB-HLR-ALT-080);
   **(e)** a magnetic heading is held indefinitely when the magnetometer stops, and is 0
   when there is none (RB-HLR-HDG-060, by reading);
-  **(f)** colour arcs on ground speed (RB-HLR-SPD-220), no alert for a barometer lost after
+  **(f)** colour arcs on ground speed (RB-HLR-SPD-220; withdrawn on 2026-12-29, the label `GS` alone), no alert for a barometer lost after
   a glitch (RB-HLR-ALT-060), an explicit no-fix not believed (RB-HLR-SIT-080).
 - Specified as found and sent to the review rather than called defects: AUTO is on at every
   start-up and re-derives the setting from the GPS on every level frame, so in cruise the

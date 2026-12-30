@@ -22,6 +22,19 @@
         <br />SDM: {{items.gssdm}}
         <br />DDM: {{items.gsddm / 1000 | number:3}}
     </div>
+    <!-- RBP-003: the published identifier, to compare with what is heard. No word or colour here
+         may say that the station is identified -->
+    <div ng-if="!ilsMode() && items.vorfreqactive > 0" class="addonVorIdent">
+        <div ng-repeat="ident in items.vorIdents track by ident.id" class="addonVorIdentRow">{{ident.id}} <span class="addonVorMorse">{{ident.morse}}</span></div>
+    </div>
+    <button ng-if="listenVisible()" type="button" class="btn btn-default addonVorListen" ng-class="{'addonVorListenOn': listenShown() > 0}" ng-click="listenPress()" data-keypad="tap" data-keypad-name="LISTEN">
+        <span ng-if="listenShown() == 0">LISTEN</span>
+        <span ng-if="listenShown() == 1">LISTENING</span>
+        <span ng-if="listenShown() == 2">VOICE ON</span>
+        <span ng-if="listenShown() == 3">WAITING</span>
+        <span ng-if="listenShown() == 4">NO SOUND</span>
+        <span ng-if="listenShown() == -1">NO DATA</span>
+    </button>
     <div class="addonVorLabelTopRight" style="font-size: 4cqmin;" ng-click="enableSearchVor()" data-keypad="tap" data-keypad-name="SEARCH">
         <div ng-if="!ilsMode() && vorShown() == 0 && !locUnavailable()" class="label label-default" style="font-size: 4cqmin;">OFF</div>
         <div ng-if="!ilsMode() && vorShown() == 1" class="label label-danger" style="font-size: 4cqmin;">NO SIGNAL</div>

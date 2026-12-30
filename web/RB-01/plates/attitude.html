@@ -2,8 +2,11 @@
         <div class="attitude" ng-class="{'attitude-overlay': Attitude.overlay}">
             <!-- Pitch is a translateY, not a top: the box is the plate's height, so
                  it moves the same 1 % a degree, but costs no layout. With roll in the
-                 same transform the compositor moves the layer and nothing repaints. -->
-            <div class="attitude-rollpitch" id="attitude-rollpitch"  style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});"  >
+                 same transform the compositor moves the layer and nothing repaints.
+                 The order matters: rotate about the aircraft symbol first, then move at
+                 right angles to the horizon. The other way round the pitch reads
+                 pitch x cos(bank). -->
+            <div class="attitude-rollpitch" id="attitude-rollpitch"  style="transform: rotate({{Attitude.rollDegree}}) translateY({{Attitude.pitchTop}});"  >
                 <div class="attitude-rollpitch-sky"></div>
                 <div class="attitude-rollpitch-terrain"></div>
             </div>
@@ -11,12 +14,12 @@
             <div class="attitude-doughnut-inside"></div>
             <!-- Pitch ladder: on the horizon's scale (1 % of the plate's height, 1cqh
                  in the window, a degree) and turned with it, so the rung for the present
-                 pitch sits on the aircraft symbol. The frame is the horizon's box (moved
-                 down by the pitch, rotated about its centre); the clip, which does not turn,
+                 pitch sits on the aircraft symbol. The frame is the horizon's box (rotated
+                 about the symbol, then moved by the pitch at right angles to the horizon); the clip, which does not turn,
                  keeps it to a circle round the symbol. RB-HLR-ATT-550. -->
             <div class="attitude-ladder-window">
               <div class="attitude-ladder-clip">
-                <div class="attitude-ladder" style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});">
+                <div class="attitude-ladder" style="transform: rotate({{Attitude.rollDegree}}) translateY({{Attitude.pitchTop}});">
                   <div ng-repeat="rung in ::ticks.pitch" class="attitude-ladder-rung" ng-class="::{'attitude-ladder-rung-major': rung.major}"
                        data-deg="{{::rung.deg}}" style="top: calc(50% - {{::rung.deg}}cqh);">
                     <span class="attitude-ladder-label attitude-ladder-label-left" ng-if="::rung.major">{{::rung.label}}</span>
@@ -55,7 +58,7 @@
                  the centre (the drift), at 1cqh a degree like the pitch. Grey when it
                  is held at the edge; without a heading it is centred across, has no
                  wings and a dashed ring. Full plate only, see SixPackInstruments.js. -->
-            <div class="attitude-fpm-frame" ng-if="Attitude.standalone==true && FPM.valid==true" style="transform: translateY({{Attitude.pitchTop}}) rotate({{Attitude.rollDegree}});">
+            <div class="attitude-fpm-frame" ng-if="Attitude.standalone==true && FPM.valid==true" style="transform: rotate({{Attitude.rollDegree}}) translateY({{Attitude.pitchTop}});">
               <div class="attitude-fpm" ng-class="{'attitude-fpm-limited': FPM.limited==true, 'attitude-fpm-nodrift': FPM.noDrift==true}" style="left: calc(50% + {{FPM.x}}cqh);top: calc(50% - {{FPM.y}}cqh);">
                 <div class="attitude-fpm-ring"></div>
                 <div class="attitude-fpm-wing attitude-fpm-wing-left"></div>
@@ -134,8 +137,10 @@
             <div class="attitude-left-bar" ng-if="Attitude.standalone==true" style="transform: translateY({{3+(0.6)*(Speed.speed)}}cqmin);left:6%;">
               <div ng-repeat="tick in ticks.speed" class="attitude-left-bar-slider">
                 {{tick.label}}
-                <div class="attitude-left-bar-ias" style="background-color: {{tick.color}};"></div>
+                <div class="attitude-left-bar-ias" style="background: {{tick.color}};"></div>
               </div>
+              <!-- V-speeds: in the bar, so they move with it, level with the pointer at their speed -->
+              <div ng-repeat="mark in VSpeeds track by $index" class="attitude-vspeed" style="bottom: {{mark.bottom}};color: {{mark.color}};--v-column: {{mark.column}};">{{mark.text}}</div>
             </div>
             <!-- Trend vectors: from the pointer line to the value six seconds
                  ahead on each tape, an arrowhead when it runs off the end. The

@@ -42,6 +42,8 @@ hardware integration). User-facing how-tos live in the
 - **[tech-debt/top-bottom-bars.md](tech-debt/top-bottom-bars.md#changing-the-top-bar)** — the
   RB-01 top and bottom bars; how to hide, show, reorder or add top bar slots, per unit or in
   the code.
+- **[v-speeds.md](v-speeds.md)** — the V-speeds of `aircraft.json` (`vSpeeds`): their letters on the speed gauge, the speed tapes and the
+  synthetic view, the arcs made from them, and what they do not say on a ground speed.
 - **[glide-range.md](glide-range.md)** — the glide range on the RB-01 map and synthetic view:
   the `bestGlide` parameters in `aircraft.json`, the `glideRange` curtain style in
   `synthview.json`, how the reachable area is computed over terrain and wind, and what is not

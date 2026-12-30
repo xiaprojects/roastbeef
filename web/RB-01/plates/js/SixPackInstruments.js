@@ -195,6 +195,7 @@ function SixPackInstrumentSpeed($rootScope, $scope, $state, $http, $interval) {
       // update the scope variables
       $scope.Speed = window.aircraftData.GPSGroundSpeed;
       $scope.Speed.speedTicks = createProgressiveTicksForRoundInstrument($scope.Speed.maxSpeed, $scope.Speed.minSpeed, $scope.Speed.endSpeedDegree, $scope.Speed.startSpeedDegree);
+      $scope.VSpeeds = vSpeedDial(window.aircraftData, $scope.Speed.speedTicks);
   } else {
   $http.get(URL_AIRCRAFT_GET).then(function (response) {
         var db = angular.fromJson(response.data);
@@ -203,6 +204,7 @@ function SixPackInstrumentSpeed($rootScope, $scope, $state, $http, $interval) {
         }
         $scope.Speed = db.GPSGroundSpeed;
         $scope.Speed.speedTicks = createProgressiveTicksForRoundInstrument($scope.Speed.maxSpeed, $scope.Speed.minSpeed, $scope.Speed.endSpeedDegree, $scope.Speed.startSpeedDegree);
+        $scope.VSpeeds = vSpeedDial(db, $scope.Speed.speedTicks);
         $scope.updateSituation(window.situation); // the gauge just replaced is unlabelled until then
   });
   }
@@ -256,8 +258,23 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
   }
 
 
-  for(var tickIndex = 40;tickIndex>=0;tickIndex--){
-    $scope.ticks.speed.push({"label":tickIndex+"0","color":"#0000004c","value":tickIndex*10});
+  const SPEED_TAPE_STEP = 10;     // units a cell of the speed tape
+  const SPEED_TAPE_END = 400;
+  const SPEED_TAPE_NONE = "#0000004c";
+  for(var tickIndex = SPEED_TAPE_END/SPEED_TAPE_STEP;tickIndex>=0;tickIndex--){
+    $scope.ticks.speed.push({"label":tickIndex+"0","color":SPEED_TAPE_NONE,"value":tickIndex*SPEED_TAPE_STEP});
+  }
+  // The arcs of the speed gauge as the colours of the tape, and the letters of the V-speeds
+  // (js/vspeeds.js) beside them, in the bar that moves
+  $scope.VSpeeds = [];
+  function colourSpeedTape(aircraft) {
+    $scope.ticks.speed.forEach((tick) => {
+      tick.color = vSpeedCell(tick.value, SPEED_TAPE_STEP, aircraft.GPSGroundSpeed.arcs, SPEED_TAPE_NONE);
+    });
+    $scope.VSpeeds = vSpeedTape(aircraft, VSPEED_LINE_CQMIN / SPEED_TAPE_CQMIN_PER_UNIT, VSPEED_COLUMNS)
+      .filter((mark) => mark.value <= SPEED_TAPE_END)
+      .map((mark) => ({ "text": mark.text, "color": mark.color, "column": mark.column,
+                        "bottom": (3 + SPEED_TAPE_CQMIN_PER_UNIT * mark.value).toFixed(2) + "cqmin" }));
   }
   for(var tickIndex = -6;tickIndex<36+6;tickIndex++){
     switch(tickIndex){
@@ -292,15 +309,7 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
   if(window.aircraftData !== undefined && window.aircraftData.GPSGroundSpeed !== undefined) {
       // update the scope variables
       $scope.Speed = window.aircraftData.GPSGroundSpeed;
-      for(var tickIndex = $scope.ticks.speed.length-1;tickIndex>=0;tickIndex--){
-        for(var colorIndex = $scope.Speed.arcs.length-1;colorIndex>=0;colorIndex--){
-          if($scope.ticks.speed[tickIndex].value > $scope.Speed.arcs[colorIndex].threshold){
-            $scope.ticks.speed[tickIndex].color = $scope.Speed.arcs[colorIndex].color;
-            break;
-          }
-        }
-      }
-      
+      colourSpeedTape(window.aircraftData);
   } else {
     $http.get(URL_AIRCRAFT_GET).then(function (response) {
         var db = angular.fromJson(response.data);
@@ -308,14 +317,7 @@ function SixPackInstrumentAttitude($rootScope, $scope, $state, $http, $interval)
             return;
         }
         $scope.Speed = db.GPSGroundSpeed;
-        for(var tickIndex = $scope.ticks.speed.length-1;tickIndex>=0;tickIndex--){
-          for(var colorIndex = $scope.Speed.arcs.length-1;colorIndex>=0;colorIndex--){
-            if($scope.ticks.speed[tickIndex].value > $scope.Speed.arcs[colorIndex].threshold){
-              $scope.ticks.speed[tickIndex].color = $scope.Speed.arcs[colorIndex].color;
-              break;
-            }
-          }
-        }
+        colourSpeedTape(db);
   });
   }
   $scope.Attitude = {
@@ -1008,6 +1010,9 @@ const TREND_MAX_CQMIN = 30;
 // no tapes but draws its vectors at the same length, so a trend reads the same
 // on both pages (synthview.js updateTrendVectors).
 const SPEED_TAPE_CQMIN_PER_UNIT = 0.6;
+// Letters of the V-speeds beside a tape: the height of a line, and how many side by side
+const VSPEED_LINE_CQMIN = 3.6;
+const VSPEED_COLUMNS = 3;
 const ALTITUDE_TAPE_CQMIN_PER_FT = 0.3;
 const SPEED_TREND_BLANK = 2;      // pilot units in six seconds
 // The altitude vector is the vertical speed over six seconds, blanked where the

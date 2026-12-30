@@ -227,6 +227,9 @@ Notes:
   (`plates/js/airfields.js`, `css/airfields.css`). Tests: `test/display/test_map_glide.py`,
   `test_synthview_glide.py`, `test_settings_glide.py`, `test_airfields_glide.py`. See
   `docs/glide-range.md`.
+- **V-speeds** (`web/RB-01/js/vspeeds.js`, pure): the letters on the speed gauge, the attitude and G5 tapes and the synthetic
+  view, and the arcs of the gauge made from them. Tests: `node test/display/vspeeds_check.js`,
+  `test/display/test_vspeeds.py`. See `docs/v-speeds.md`.
 - **Airfield database** (`web/settings/db.airfields.json`, same rows in
   `databases/airfields_with_freq/IT.json`): rebuilt from OurAirports by
   `tools/airfields/build_airfields.py` (dry run by default, `--write` to write, `--report` for
