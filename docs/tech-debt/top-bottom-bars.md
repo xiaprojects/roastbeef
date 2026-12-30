@@ -72,17 +72,17 @@ hidden by default, for units with no airspeed sensor: see [Changing the top bar]
 | wind | left | `WIND` with the pilot's speed unit, `WIND EST` when the ground speed stood in for a missing airspeed (`WindSource` `gs`) | `270°/28`: direction the wind blows from, true, three digits, `360` for north; then the speed. `---` with no estimate | `WindValid`, `WindDirection`, `WindSpeed`, `WindSource` that `services/windestimator.js` adds to `SituationUpdated` | `#/attitude` (wind arrow) | never |
 | speed | left | `IAS` or `GS`, with the pilot's unit | Speed. **Hidden by default** (`TOP_BAR_SLOTS_HIDDEN`) | `SpeedKt`, `SpeedSource` from `SituationUpdated` | `#/speed` | never |
 | alt | left | `ALT ft` or `ALT m` | Altimeter: `BaroPressureAltitude + 27 × (QNH − 1013.25)` ft, as the altimeter plate; `---` with no baro (`BaroSourceType` 0) | `SituationUpdated` | `#/altimeter` | never |
-| uptime | left | `UPTIME` | Daemon uptime, H:MM; `---` 5 s after the status stops | `StatusUpdated` `Uptime` (ms) | `#/timers` | 3rd |
-| agl | left | `AGL ft` or `AGL m` | Height above the terrain grid cell | `Terrain_AglFt` when `Terrain_AglValid`, `StatusUpdated` (main/terrain.go) | `#/synthview` | 7th |
-| track | left | `TRK` | Track, `°` | `GPSTrueCourse` | `#/heading` | 4th |
-| ap | left | `AP` | Bearing the autopilot steers to and `►`/`◄`, `OFF` when not engaged | `GPRMB.TrueBearing`, `GPRMB.Steer`, `AutopilotUpdated` (1 s, only with the autopilot setting on) | `#/autopilot` | 9th |
-| gmax | left | `MAX G` | Peak load | `AHRSGLoadMax` | `#/gmetergauge` | 2nd |
+| uptime | left | `UPTIME` | Daemon uptime, H:MM; `---` 5 s after the status stops | `StatusUpdated` `Uptime` (ms) | `#/timers` | 2nd |
+| agl | left | `AGL ft` or `AGL m` | Height above the terrain grid cell | `Terrain_AglFt` when `Terrain_AglValid`, `StatusUpdated` (main/terrain.go) | `#/synthview` | 9th |
+| track | left | `TRK` | Track, `°` | `GPSTrueCourse` | `#/heading` | 7th |
+| ap | left | `AP` | Bearing the autopilot steers to and `►`/`◄`, `OFF` when not engaged | `GPRMB.TrueBearing`, `GPRMB.Steer`, `AutopilotUpdated` (1 s, only with the autopilot setting on) | `#/autopilot` | 11th |
+| gmax | left | `MAX G` | Peak load | `AHRSGLoadMax` | `#/gmetergauge` | 6th |
 | com | centre | `COM` | Active frequency of the first radio | `RadioUpdated[0].FrequencyActive` | `#/radio` | never |
-| stby | centre | `STBY` | Standby frequency of the first radio | `RadioUpdated[0].FrequencyStandby` | `#/radio` | 5th |
-| utc | centre | `UTC` | `HH:MM` | Browser clock | `#/aircraft` | 1st |
-| voice | right | `VOICE` | Voice recognition: `INOP` with the recognition off or failed (`voice_recognition` 0), over every other state; `ANSW` while rbvoice speaks its reply, `SPEAK` while the pilot speaks, `THINK` while rb-llm prepares an answer (`THINKING` 1 until `THINKING` 0 or the next `VOICE`, 35 s at most; `SPEAK` wins, rbvoice keeps listening), `LISTNG` with the wake word on or after a push to talk, `MNUAL` when it waits for a push to talk, `---` before rbvoice publishes its keys. rbvoice has no end-of-reply event: `ANSW` lasts the reply length at 14 characters/s, 2 to 20 s | bridge keys `voice_recognition`, `voice_wakeword`, `voice_trigger` (`BridgeUpdated`, `GET /bridge/float` once); `SPEAKING`, `THINKING` and `VOICE` of the `voice` event (keypad socket) | `#/voice` | 1st (added 2026-11-22, the others drop one place later) |
-| oil | right | `OIL °C` or `OIL °F` | Oil temperature | `oiltemperature` from `EMSUpdated` | `#/ems` | 8th |
-| traffic | right | `TRAFFIC` | Targets heard in the last 60 s | `RadarChanged` | `#/radar` | 6th |
+| stby | centre | `STBY` | Standby frequency of the first radio | `RadioUpdated[0].FrequencyStandby` | `#/radio` | 3rd |
+| utc | centre | `UTC` | `HH:MM` | Browser clock | `#/aircraft` | 5th |
+| voice | right | `VOICE` | Voice recognition: `INOP` with the recognition off or failed (`voice_recognition` 0), over every other state; `ANSW` while rbvoice speaks its reply, `SPEAK` while the pilot speaks, `THINK` while rb-llm prepares an answer (`THINKING` 1 until `THINKING` 0 or the next `VOICE`, 35 s at most; `SPEAK` wins, rbvoice keeps listening), `LISTNG` with the wake word on or after a push to talk, `MNUAL` when it waits for a push to talk, `---` before rbvoice publishes its keys. rbvoice has no end-of-reply event: `ANSW` lasts the reply length at 14 characters/s, 2 to 20 s | bridge keys `voice_recognition`, `voice_wakeword`, `voice_trigger` (`BridgeUpdated`, `GET /bridge/float` once); `SPEAKING`, `THINKING` and `VOICE` of the `voice` event (keypad socket) | `#/voice` | 4th |
+| oil | right | `OIL °C` or `OIL °F` | Oil temperature | `oiltemperature` from `EMSUpdated` | `#/ems` | 10th |
+| traffic | right | `TRAFFIC` | Targets heard in the last 60 s | `RadarChanged` | `#/radar` | 8th |
 | alerts | right | `ALERTS` | All alerts, lamp until seen | `AlertsUpdated` (see below) | `#/alerts` | never |
 | hide | right | `▴` | Hide the top bar | | | never |
 

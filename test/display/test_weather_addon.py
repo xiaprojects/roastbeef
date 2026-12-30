@@ -7,8 +7,8 @@ serviceweather.js): the fake backend sends each /wx answer there as main/wx.go d
 UAT-style report pushed there alone shows up too.
 
 The fake backend answers /wx/metar and /wx/taf with reports recorded from aviationweather.gov
-on 2026-12-09 (fixtures/wx/), their observation times moved to a few minutes ago so the ages
-and the OAT check do not depend on the day the suite runs. The decoder itself is checked in the
+on 2026-12-09 (fixtures/wx/), their observation times moved to a few minutes ago, and
+the clock of the page set to that evening, so nothing depends on the day the suite runs. The decoder itself is checked in the
 page against the provider's own decoded fields and the hand-written cases (wxcrosscheck.js,
 also runnable alone with node). The addon is not in the fixture's /addons: the suite adds it.
 Screenshots go to shots/weather_*.png.
@@ -35,6 +35,20 @@ LIRZ = {"GPSLatitude": 43.0959, "GPSLongitude": 12.5132, "GPSAltitudeMSL": 676.0
         "GPSGroundSpeed": 0.0}
 
 
+# The reports are of one evening: with the clock of another day the forecast has ended. The page
+# and this suite run as on 2026-12-09, 20:00 UTC
+OFFSET = 1796846400 - time.time()
+PAGE_CLOCK = """(() => { const Real = Date, offset = %d;
+    window.Date = class extends Real {
+        constructor(...a) { if (a.length) super(...a); else super(Real.now() + offset); }
+        static now() { return Real.now() + offset; }
+    }; })()""" % (OFFSET * 1000)
+
+
+def clock():
+    return time.time() + OFFSET
+
+
 def load(name):
     with open(os.path.join(WX, name)) as fh:
         return json.load(fh)
@@ -45,7 +59,7 @@ def fresh(reports, minutes=10):
     out = copy.deepcopy(reports)
     for o in out:
         if "obsTime" in o:
-            o["obsTime"] = int(time.time()) - minutes * 60
+            o["obsTime"] = int(clock()) - minutes * 60
     return out
 
 
@@ -169,7 +183,7 @@ def check_fisb(d, res):
     kept = d.page.eval("Object.keys(window.weatherReports).filter(k => k.indexOf('TAF ') == 0).length")
     res.check(kept >= 3, "the TAFs came over /weather too", kept)
     # A UAT report: no position, no name, no ObsTime; db.airfields.json places it (LIAF, 24 km)
-    t = time.gmtime(time.time() - 300)
+    t = time.gmtime(clock() - 300)
     stamp = "%02d%02d%02dZ" % (t.tm_mday, t.tm_hour, t.tm_min)
     n = d.srv.push("/weather", {"Type": "METAR", "Location": "LIAF", "Time": stamp,
                                 "Data": "27005KT 9999 FEW030 07/02 Q1018", "LocaltimeReceived": "0001-01-01T00:00:00Z",
@@ -337,6 +351,7 @@ def check_glass(d, res, w, h, label):
 def main():
     res = Result()
     d = kt.boot((1024, 600), setup)
+    d.page.eval(PAGE_CLOCK)
     try:
         ready(d)
         check_decoder(d, res)
