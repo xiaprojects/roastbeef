@@ -9,6 +9,7 @@ from the situation socket to the line and the pixels.
     speed      none below 30 kt, back at 35
     setting    0 draws nothing, 10 minutes ten times as long, no answer no path, an old daemon 1 minute
     marks      one a minute, gone when they are closer than 12 px
+    own        the own symbol: an aircraft turned to the track, a ring without a current one
     layer      switched off, also after a reload; above the glide range, below the symbols
     settings   the field, what blocks Save, what is posted
 """
@@ -199,6 +200,41 @@ def check_marks(d, res):
     res.check(styles == 2, "zoomed out: marks closer than 12 px are left out", styles)
 
 
+def own_symbol(d):
+    """[file, turned by]. The place is the centre of the symbol: a pin stood on it, and hid the path."""
+    return d.page.eval("""(() => { const l = %s.gpsLayer, s = l.getStyle(), f = l.getSource().getFeatures()[0]; const i = (f.getStyle() || s).getImage();
+        if (!i) return null;
+        return [i.getSrc().split('/').pop(), Math.round((i.getRotation() * 180 / Math.PI + 360) %% 360)]; })()""" % SCOPE)
+
+
+# Covers: RB-HLR-SIT-258
+def check_own(d, res):
+    open_map(d, 1)
+    for track in (0, 90, 213):
+        fly(d, n=3, track=track)
+        res.check(own_symbol(d) == ["own.svg", track], "own symbol: an aircraft turned to %d" % track, own_symbol(d))
+    fly(d, n=3, speed=10, track=45)
+    res.check(own_symbol(d) == ["own.svg", 45] and line(d) is None, "own symbol: turned when it taxies too, where there is no path", own_symbol(d))
+    fly(d, n=3, speed=2, track=45)
+    res.check(own_symbol(d) == ["own-nodirection.svg", 0], "own symbol: standing: the receiver has no track: a ring", own_symbol(d))
+    fly(d, n=3, track=90)
+    fly(d, n=1, track=90, fix=0)
+    res.check(own_symbol(d) == ["own-nodirection.svg", 0], "own symbol: no fix: a ring at once", own_symbol(d))
+    fly(d, n=3, track=90)
+    before = own_symbol(d)
+    d.page.pump(3.8)
+    res.check(before == ["own.svg", 90] and own_symbol(d) == ["own-nodirection.svg", 0], "own symbol: no new fix for 3 s: a ring", (before, own_symbol(d)))
+    fly(d, n=3, track=90)
+    d.page.eval("(v => { v.cancelAnimations(); v.setCenter(ol.proj.fromLonLat([10.0, 44.0])); v.setZoom(12); })(%s.map.getView())" % SCOPE)
+    d.page.pump(0.8)
+    fly(d, n=2, track=90)
+    d.page.pump(0.3)
+    w, _, rgb = _png_rgb(d.shot("map_own_symbol"))
+    x, y = [int(v) for v in pixel(d, (44.0, 10.0))]
+    seen = [list(rgb[(q * w + p) * 3:(q * w + p) * 3 + 3]) for p, q in ((x, y), (x - 8, y), (x - 1, y - 10), (x - 1, y + 10))]    # flies east: its tail and its wings
+    res.check(all(max(abs(a - b) for a, b in zip(c, (0, 255, 255))) < 40 for c in seen), "own symbol: cyan, its centre on the own position", seen)
+
+
 # Covers: RB-HLR-SIT-256, RB-HLR-SIT-257
 def check_layer(d, res):
     open_map(d, 1)
@@ -240,7 +276,7 @@ def main():
     d.srv.rest["/addons"] = d.srv.rest["/addons"] + [ADDON]
     with d:
         d.page.wait("window.aircraftData !== undefined && !!angular.element(document.body).injector().get('$state').get('settings')", timeout=25, label="addon registered")
-        for part in sys.argv[1:] or ["line", "fix", "setting", "marks", "layer", "settings"]:
+        for part in sys.argv[1:] or ["line", "fix", "setting", "marks", "own", "layer", "settings"]:
             globals()["check_" + part](d, res)
         res.check(not d.js_errors(), "no JS errors", d.js_errors()[:2])
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))

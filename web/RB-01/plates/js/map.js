@@ -265,9 +265,21 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			$scope.projectionSource.addFeature(new ol.Feature({ geometry: line, path: path }));
 		}
 	}
+	// Our own symbol, its centre on the position: an aircraft turned to the track, a ring when there is none
+	const ownSymbol = (file) => new ol.style.Style({ image: new ol.style.Icon({ src: 'img/actype/' + file }) });
+	const ownAircraft = ownSymbol('own.svg'), ownNoDirection = ownSymbol('own-nodirection.svg');
+	function drawOwnSymbol() {
+		if (!$scope.gpsLayer)
+			return;
+		const track = projectionTrack(projection, performance.now());
+		const style = track === null ? ownNoDirection : ownAircraft;
+		style.getImage().setRotation(toRadians(track || 0));
+		$scope.gpsLayer.getSource().getFeatures()[0].setStyle(style);
+	}
 	function updateProjection(msg) {
 		projectionFix(projection, msg, performance.now());
 		drawProjection();
+		drawOwnSymbol();
 	}
 
 	// The projected paths of the traffic: straight, at the speed and track each target reports.
@@ -314,6 +326,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	// When the messages stop, nothing else would take the paths away
 	const projectionTimer = $interval(() => {
 		drawProjection();
+		drawOwnSymbol();
 		$scope.aircraft.forEach(drawTrafficPath);
 	}, 500, 0, false);
 	let projectionRetry = null;
@@ -434,6 +447,10 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	let aircraftTrailsLayer = new ol.layer.Vector({
 		title: 'Aircraft trails 5NM',
 		source: $scope.aircraftTrails,
+		// where a target has been: grey dots, not to be read as its path, a line in its colour
+		style: [['rgba(255, 255, 255, 0.7)', 5], ['#505050', 3]].map(([color, width]) => new ol.style.Style({
+			stroke: new ol.style.Stroke({ color: color, width: width, lineDash: [0, 8], lineCap: 'round' })
+		})),
 		zIndex: 9
 	});
 
@@ -796,13 +813,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 					})
 				]
 			}),
-			style: new ol.style.Style({
-				text: new ol.style.Text({
-					text: '\uf041',
-					font: 'normal 35px FontAwesome',
-					textBaseline: 'bottom'
-				})
-			})
+			style: ownNoDirection	// until drawOwnSymbol() knows better
 		});
 		$scope.map.addLayer($scope.gpsLayer);
 		return $scope.gpsLayer;
