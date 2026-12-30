@@ -59,6 +59,7 @@ type displayInfo struct {
 	AudioAlerts bool     `json:"audioAlerts"` // the alert sounds
 	Page        string   `json:"page"`
 	Panels      []string `json:"panels"`
+	Default     bool     `json:"default"` // a knob works it (displaycmd.go), false from an old page
 	Address     string   `json:"address"` // set here, never taken from the display
 	AgeMs       int64    `json:"ageMs"`   // set here, since the last heartbeat
 }

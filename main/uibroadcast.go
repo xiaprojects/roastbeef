@@ -45,6 +45,21 @@ func (u *uibroadcaster) SendJSON(i interface{}) {
 	u.Send(j)
 }
 
+// TrySendJSON is SendJSON for a caller that must not wait: false, and nothing sent, when
+// pending messages are still on their way.
+func (u *uibroadcaster) TrySendJSON(i interface{}, pending int) bool {
+	if u == nil || u.messages == nil || len(u.messages) >= pending {
+		return false
+	}
+	j, _ := json.Marshal(&i)
+	select {
+	case u.messages <- j:
+		return true
+	default:
+		return false
+	}
+}
+
 func (u *uibroadcaster) AddSocket(sock *websocket.Conn) {
 	u.sockets_mu.Lock()
 	u.sockets = append(u.sockets, sock)

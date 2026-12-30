@@ -6,7 +6,7 @@ Design and owner decisions: [`../docs/tech-debt/connected-displays.md`](../docs/
 Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
-Built 2026-12-28. The port of a knob (130 to 140) built 2026-12-30: its keys do nothing yet. Not tried on a unit.
+Built 2026-12-28. The port of a knob and its keys (120 to 140) built 2026-12-30. Not tried on a unit, nor with a real knob.
 
 ### RB-HLR-DSP-010 — Every connected display is listed
 
@@ -97,6 +97,44 @@ case and outer spaces apart; a display without a name shall obey every `target`.
 
 Derived. Otherwise PUSH sent to a display on that page presses its own PUSH, without end.
 
+### RB-HLR-DSP-120 — A key of a knob works the default displays
+
+**On a `$RBCMD,NAV` with an empty display name from a serial input, the system shall send the key within 200 ms to each display
+that says it is the default and was heard in the last 25 s, and to no other, without holding up the reader of the port.**
+
+- **Parent:** none
+- **Source:** `main/displaycmd.go` `handleDisplayCommand()`, `defaultDisplays()`; `main/uibroadcast.go` `TrySendJSON()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-20). The keys are those of the USB knob, and the keypad mapping of the pages gives them their meaning.
+Attitude can come on the same port: when the displays do not take their messages, the press is dropped and not kept.
+
+### RB-HLR-DSP-122 — The pilot sets the default display
+
+**The settings page of each display shall let the pilot say that it is the default, off until then, keep it in that display only,
+and name the other default displays.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/settings.js` `displaySection`; `web/RB-01/services/servicedisplay.js` `displayDefaultGet()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-22). A page that does not send the field is not the default.
+
+### RB-HLR-DSP-125 — A key that is not good is dropped
+
+**The system shall drop, with no effect, a `NAV` with a wrong checksum, an unknown key, a field missing or one too many, or a display
+name; one in the first second after its port was opened; the lines of a port beyond 40 in a second; and every `NAV` that does not
+come from a serial input.**
+
+- **Parent:** none
+- **Source:** `main/displaycmd.go` `navAllowed()`, `noteSerialOpened()`; `main/remotesensor.go` `handleSerialMessage()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-015-24). A sender can have old presses in its buffer when the port is opened. A name comes with step 3 of RBP-015.
+
 ### RB-HLR-DSP-130 — A knob is read as long as it is plugged in
 
 **The system shall open each serial device of `ControlSerialDevices`, keep it open while it sends nothing, and open it again
@@ -112,7 +150,7 @@ in the seconds after that would be lost.
 
 ### RB-HLR-DSP-135 — A knob is no sensor and no GPS
 
-**The system shall take only the messages `$RBDSP` and `$RBDIA` from the port of a knob, shall not use it as a source of
+**The system shall take only the messages `$RBCMD,NAV`, `$RBDSP` and `$RBDIA` from the port of a knob, shall not use it as a source of
 attitude, air, engine or position data, shall not raise an alert for its silence, and shall not open it in the GPS search.**
 
 - **Parent:** none

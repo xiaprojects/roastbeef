@@ -151,8 +151,8 @@ func gpsPortIsControl(dev string) bool {
 	return false
 }
 
-// handleControlLine takes one line of the knob dev. Only its messages are used ($RBDSP,
-// $RBDIA): attitude, air, engine and GNSS sentences are dropped, and it is no source.
+// handleControlLine takes one line of the knob dev. Only its messages are used ($RBCMD,NAV,
+// $RBDSP, $RBDIA): attitude, air, engine and GNSS sentences are dropped, and it is no source.
 //
 // Requirement: RB-HLR-DSP-135
 func handleControlLine(dev, line string, now time.Time) {
@@ -183,6 +183,7 @@ func openControlPort(dev string, baud int) (*controlPort, error) {
 		p.Close()
 		return nil, err
 	}
+	noteSerialOpened(dev, stratuxClock.Time)
 	c := &controlPort{port: p, baud: baud, done: make(chan struct{})}
 	go func() {
 		defer close(c.done)

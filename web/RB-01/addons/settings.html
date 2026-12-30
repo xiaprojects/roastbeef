@@ -691,9 +691,16 @@
                             <div class="col-xs-7"><input type="text" class="form-control" maxlength="32"
                                 ng-model="display.displayName" /></div>
                         </div>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">This display is the default</label>
+                            <div class="col-xs-7"><ui-switch ng-model="display.displayDefault"></ui-switch></div>
+                        </div>
                     </form>
                     <div class="addonSettingsHint">Voice commands reach this display by this name. Known to voice: primario,
                         secondario, display. A display with no name obeys every voice command.</div>
+                    <div class="addonSettingsHint">Default: a knob or an RB-12 works this display. Add the knob in AHRS, Knobs and
+                        RB-12. It does nothing on this settings page.
+                        <b ng-if="otherDefaults && display.displayDefault">{{otherDefaults}}</b></div>
                 </div>
             </div>
             <div class="panel panel-default">
