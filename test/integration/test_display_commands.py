@@ -39,7 +39,7 @@ class Port(threading.Thread):
 
     def __init__(self, hello):
         super().__init__(daemon=True)
-        self.hello, self.lines, self.halt = nmea(hello), [], threading.Event()
+        self.hello, self.lines, self.halt = hello, [], threading.Event()
         # The other end is left closed: RB-01 does not open a port that another program has open
         self.master, slave = pty.openpty()
         self.device = os.ttyname(slave)
@@ -59,7 +59,7 @@ class Port(threading.Thread):
                 hello = time.monotonic() + 0.5
             if time.monotonic() >= hello:
                 hello = time.monotonic() + 10
-                self.send(self.hello)
+                self.send(nmea(self.hello))
             if events & select.POLLIN:
                 rest += os.read(self.master, 4096)
                 *lines, rest = rest.split(b"\r\n")
@@ -80,6 +80,32 @@ class Port(threading.Thread):
             if number == many:
                 out.append((when, rows))
         return out
+
+
+def prepare(tmp, settings, *flags):
+    """The daemon, its settings and a copy of the pages in tmp: it writes in them."""
+    env = dict(os.environ, GOWORK="off", LIBRARY_PATH=ROOT, CGO_CFLAGS_ALLOW="-L" + ROOT)
+    subprocess.run(["go", "build", *flags, "-o", os.path.join(tmp, "stratuxrun"), "./main/"], cwd=ROOT, env=env, check=True)
+    for name in subprocess.run(["git", "ls-files", "-z", "web"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0"):
+        if name and os.path.isfile(os.path.join(ROOT, name)):
+            os.makedirs(os.path.join(tmp, os.path.dirname(name)), exist_ok=True)
+            shutil.copy(os.path.join(ROOT, name), os.path.join(tmp, name))
+    # The GPS off: the daemon must not look for one on the ports of this computer
+    with open(os.path.join(tmp, ".stratux.conf"), "w") as fh:
+        json.dump(dict({"GPS_Enabled": False, "UAT_Enabled": False, "ES_Enabled": False, "OGN_Enabled": False,
+                        "AIS_Enabled": False, "IMU_Sensor_Enabled": False, "BMP_Sensor_Enabled": False,
+                        "Audio_Enabled": False}, **settings), fh)
+
+
+def start(tmp, **env):
+    """The daemon on a free port: (process, http address). The log is daemon.log."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with open(os.path.join(tmp, "daemon.log"), "wb") as log:
+        daemon = subprocess.Popen([os.path.join(tmp, "stratuxrun"), "-port", str(port)], cwd=tmp, stdout=log, stderr=log,
+                                  start_new_session=True, env=dict(os.environ, HOME=tmp, LD_LIBRARY_PATH=ROOT, **env))
+    return daemon, "http://127.0.0.1:%d" % port
 
 
 def family(pid):
@@ -140,28 +166,13 @@ def main():
             failed.append(label)
 
     tmp = tempfile.mkdtemp(prefix="displays-", dir=os.environ.get("DISPLAYS_TMP"))
-    binary, log_path = os.path.join(tmp, "stratuxrun"), os.path.join(tmp, "daemon.log")
-    env = dict(os.environ, GOWORK="off", LIBRARY_PATH=ROOT, CGO_CFLAGS_ALLOW="-L" + ROOT)
+    log_path = os.path.join(tmp, "daemon.log")
     daemon, knob, rb12, screens = None, Port(KNOB), Port(RB12), []
     try:
-        subprocess.run(["go", "build", "-o", binary, "./main/"], cwd=ROOT, env=env, check=True)
-        for name in subprocess.run(["git", "ls-files", "-z", "web"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0"):
-            if name and os.path.isfile(os.path.join(ROOT, name)):  # a copy: the daemon writes in it
-                os.makedirs(os.path.join(tmp, os.path.dirname(name)), exist_ok=True)
-                shutil.copy(os.path.join(ROOT, name), os.path.join(tmp, name))
-        # The GPS off: the daemon must not look for one on the ports of this computer
-        with open(os.path.join(tmp, ".stratux.conf"), "w") as fh:
-            json.dump({"ControlSerialDevices": [{"Device": knob.device}, {"Device": rb12.device}], "GPS_Enabled": False,
-                       "UAT_Enabled": False, "ES_Enabled": False, "OGN_Enabled": False, "AIS_Enabled": False,
-                       "IMU_Sensor_Enabled": False, "BMP_Sensor_Enabled": False, "Audio_Enabled": False}, fh)
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            base = "http://127.0.0.1:%d" % s.getsockname()[1]
+        prepare(tmp, {"ControlSerialDevices": [{"Device": knob.device}, {"Device": rb12.device}]})
         knob.start()
         rb12.start()
-        with open(log_path, "wb") as log:
-            daemon = subprocess.Popen([binary, "-port", base.rsplit(":", 1)[1]], cwd=tmp, stdout=log, stderr=log, start_new_session=True,
-                                      env=dict(os.environ, HOME=tmp, LD_LIBRARY_PATH=ROOT))
+        daemon, base = start(tmp)
 
         def get(path):
             with urllib.request.urlopen(base + path, timeout=3) as r:
@@ -258,11 +269,11 @@ def main():
         reset()
         two.freeze(True)
         ages = lambda: {d["name"]: d["ageMs"] for d in get("/display").values()}
-        start = time.monotonic() - ages()["tablet"] / 1000
+        since = time.monotonic() - ages()["tablet"] / 1000
         rb12.send(nmea("RBCMD,SHOW,primario,MAP"))
         check(until(lambda: one.at() == "#/map", 3) is not None, "one display frozen: the other one still obeys", one.at())
         gone = until(lambda: names() == ["primario"], 40)
-        age = time.monotonic() - start
+        age = time.monotonic() - since
         check(gone is not None and 24.8 <= age <= 26, "silent: out of the list after 25 s (%.1f s)" % age, last())
         rb12.send(nmea("RBCMD,SHOW,tablet,MAP"))
         time.sleep(1)
