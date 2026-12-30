@@ -143,6 +143,13 @@
 	stroke-dasharray: 2px;
 }
 
+/* where a target will be in the projection time */
+.radar .traffic-path {
+	fill: none;
+	stroke: white;
+	stroke-width: 1.5px;
+}
+
 .radar .plane {
 	fill: white;
 	stroke: none;

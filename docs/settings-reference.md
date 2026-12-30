@@ -163,7 +163,7 @@ GXAirCom / SoftRF). See [hardware/ogn-ais-receivers.md](hardware/ogn-ais-receive
 
 | Field | Type | Description |
 |---|---|---|
-| `Projection_Minutes` | int | How far ahead the RB-01 map draws the projected path of the own aircraft, in minutes: a whole number from 0 to 20, 0 = no path. `/setSettings` refuses and logs any other value; another value in `stratux.conf` is used as 1. A map that is open shows a change after it is opened again. Default `1`. See [projected-path.md](projected-path.md). |
+| `Projection_Minutes` | int | How far ahead RB-01 draws the projected path of the own aircraft (map) and of the traffic (map and radar), in minutes: a whole number from 0 to 20, 0 = no path. `/setSettings` refuses and logs any other value; another value in `stratux.conf` is used as 1. A map or a radar that is open shows a change after it is opened again. Default `1`. See [projected-path.md](projected-path.md). |
 
 ## Terrain alerts
 
