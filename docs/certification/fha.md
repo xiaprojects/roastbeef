@@ -285,6 +285,9 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-FWU-600 | Only the same image with a higher number is a match | Reduces FHA-FWU-1: the main barrier against a wrong image. MANUAL goes past it, after its own warning. |
 | RB-HLR-FWU-620 | The page opens in AUTO | Reduces FHA-FWU-1. |
 | RB-HLR-FWU-720 | AUTO offers only the matches, says why there is none, and installs nothing by itself | Reduces FHA-FWU-1. |
+| RB-HLR-DSP-210 | A switch to listen to the VOR, showing what the receiver reports | No new condition. "LISTENING" with no sound would mislead, so the state is the receiver's own and becomes NO DATA when it stops. |
+| RB-HLR-DSP-215 | The published identifier of the VOR in letters and Morse | Reduces FHA-NAV-1, a needle steady on the wrong station. A wrong identifier in the station list would work against it: with a shared channel and no choice both are shown. |
+| RB-HLR-DSP-220 | No word says that the station is identified | Reduces FHA-NAV-1: an identification claimed by the system could be believed. |
 
 ## 5. Items to resolve in the review
 
