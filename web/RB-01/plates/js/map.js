@@ -204,6 +204,88 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		updateGlide(null, true);
 	});
 
+	// The projected path of the own aircraft (js/projection.js, docs/projected-path.md): where it
+	// will be in the projection time if speed and turn stay as they are. None without a current fix.
+	const PROJECTION_COLOR = '#00ffff';
+	const PROJECTION_MARK_PX = 6;		// half the length of a minute mark
+	const PROJECTION_MARKS_APART_PX = 12;	// closer than this: no marks
+	const PROJECTION_SETTINGS_RETRY_MS = 5000;
+	const projection = projectionCreate();
+	$scope.projectionMinutes = null;	// null until the daemon has answered: no path
+	$scope.projectionShown = null;		// the path drawn, for the tests
+	$scope.projectionSource = new ol.source.Vector();
+	const projectionLines = (geometry) => [
+		new ol.style.Style({ geometry: geometry, stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.8)', width: 6 }) }),
+		new ol.style.Style({ geometry: geometry, stroke: new ol.style.Stroke({ color: PROJECTION_COLOR, width: 3 }) })
+	];
+	function projectionStyle(feature, resolution) {
+		const styles = projectionLines(feature.getGeometry());
+		const path = feature.get('path');
+		const meters = ol.proj.getPointResolution('EPSG:3857', resolution, feature.getGeometry().getFirstCoordinate());
+		if (path.minuteNm * 1852 / meters < PROJECTION_MARKS_APART_PX)
+			return styles;
+		path.marks.forEach((mark) => {
+			const p = ol.proj.fromLonLat([mark.at[1], mark.at[0]]), a = mark.track * Math.PI / 180;
+			const x = Math.cos(a) * PROJECTION_MARK_PX * resolution, y = -Math.sin(a) * PROJECTION_MARK_PX * resolution;
+			styles.push(...projectionLines(new ol.geom.LineString([[p[0] - x, p[1] - y], [p[0] + x, p[1] + y]])));
+		});
+		const last = path.marks[path.marks.length - 1];
+		if (path.whole && last)
+			styles.push(new ol.style.Style({
+				geometry: new ol.geom.Point(ol.proj.fromLonLat([last.at[1], last.at[0]])),
+				text: new ol.style.Text({
+					text: last.minute + ' min',
+					font: 'bold 14px sans-serif',
+					// ahead of the end, clear of the line
+					offsetX: 28 * Math.sin(last.track * Math.PI / 180),
+					offsetY: -16 * Math.cos(last.track * Math.PI / 180),
+					fill: new ol.style.Fill({ color: PROJECTION_COLOR }),
+					stroke: new ol.style.Stroke({ color: 'rgba(0, 0, 0, 0.8)', width: 4 })
+				})
+			}));
+		return styles;
+	}
+	const projectionLayer = new ol.layer.Vector({
+		title: 'My path',
+		type: 'overlay',
+		className: 'map-projection',
+		source: $scope.projectionSource,
+		visible: localStorage.getItem('stratux.map.layers.My path.visible') !== 'false',
+		zIndex: 8.5,	// above the glide range, below traffic trails and symbols
+		style: projectionStyle
+	});
+	function drawProjection() {
+		const path = projectionPath(projection, performance.now(), $scope.projectionMinutes);
+		if (path === null && $scope.projectionShown === null)
+			return;
+		$scope.projectionShown = path;
+		$scope.projectionSource.clear();
+		if (path) {
+			const line = new ol.geom.LineString(path.points.map((p) => ol.proj.fromLonLat([p[1], p[0]])));
+			$scope.projectionSource.addFeature(new ol.Feature({ geometry: line, path: path }));
+		}
+	}
+	function updateProjection(msg) {
+		projectionFix(projection, msg, performance.now());
+		drawProjection();
+	}
+	// When the messages stop, nothing else would take the path away
+	const projectionTimer = $interval(drawProjection, 500, 0, false);
+	let projectionRetry = null;
+	function readProjectionMinutes() {
+		$http.get(URL_SETTINGS_GET).then((response) => {
+			$scope.projectionMinutes = projectionMinutes(angular.fromJson(response.data));
+			drawProjection();
+		}, () => {
+			projectionRetry = setTimeout(readProjectionMinutes, PROJECTION_SETTINGS_RETRY_MS);
+		});
+	}
+	readProjectionMinutes();
+	$scope.$on('$destroy', () => {
+		$interval.cancel(projectionTimer);
+		clearTimeout(projectionRetry);
+	});
+
 	function updateTerrainAltitude(msg) {
 			terrainPosition = [msg.GPSLatitude, msg.GPSLongitude];
 			followTerrain();
@@ -315,7 +397,8 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			osm,
 			terrainLayer,	// above the base maps, below the aeronautical overlays
 			openaip,
-			glideLayer
+			glideLayer,
+			projectionLayer
 		],
 		view: new ol.View({
 			center: ol.proj.fromLonLat([10.0, 52.0]),
@@ -643,6 +726,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 
 
 		$scope.gpsLayer = new ol.layer.Vector({
+			zIndex: 10,	// with the other symbols, above our glide range and path
 			source: new ol.source.Vector({
 				features: [
 					new ol.Feature({
@@ -680,6 +764,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		}
 		updateMyLocation(event.detail);
 		updateTerrainAltitude(event.detail);
+		updateProjection(event.detail);
 		const noFix = !(event.detail.GPSFixQuality > 0);
 		if (noFix !== $scope.gpsNoFix) {
 			$scope.gpsNoFix = noFix;

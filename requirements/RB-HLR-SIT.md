@@ -402,3 +402,103 @@ The limits and the marks are those the daemon uses elsewhere (`isAHRSValid()`, `
 `ahrs.Invalid`). The displays do not judge the attitude or the GPS by their times, so old values
 alone would be shown as current: `docs/tech-debt/display-data-age.md`. The barometer they do
 (RB-HLR-ALT-070).
+
+## Projected path of the own aircraft
+
+The line on the 2D map: `docs/projected-path.md`. No alert, guidance or voice uses it.
+
+### RB-HLR-SIT-250 — The projected path is where the aircraft goes if nothing changes
+
+**The map shall draw a line from the present position to where the aircraft will be during the projection time with the present ground speed and
+turn rate: straight along the ground track without a turn, else an arc of the radius speed / turn rate, to the side of the turn.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `projectionOffset()`, `projectionPath()`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). At 120 kt: 2 NM in 1 min; at 3°/s half a circle of 1.273 NM across. Wind, terrain and traffic are not in it.
+
+### RB-HLR-SIT-251 — The turn rate comes from the GPS track
+
+**The system shall take the turn rate of the projected path from the ground tracks of the fixes of the last 5 s, each fix once, at least three
+of them, across north and midnight. After a hole of more than 3 s, or a time that goes back, it shall start again.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `projectionFix()`, `projectionRate()`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). Not from `GPSTurnRate`: it is 0 while an IMU is connected. The same fix comes in many situation messages.
+
+### RB-HLR-SIT-252 — Curved from 2.0°/s until below 1.0°/s
+
+**The projected path shall become curved at a turn rate of 2.0°/s, and straight again below 1.0°/s.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `PROJECTION_CURVED_DEG_S`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017-12, with the limits the owner decided on 2026-12-30). On the recorded flights 1.0 and 0.5°/s made the line bend 16 times per
+hour of cruise without a turn, 2.0 and 1.0°/s about 2 to 3 times.
+
+### RB-HLR-SIT-253 — At most one full turn
+
+**The projected path shall end after 360° of turn, also when the projection time is longer.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `projectionPath()`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). More turns would lie on each other.
+
+### RB-HLR-SIT-254 — No path without a current position or on the ground
+
+**The map shall draw no projected path without a GPS fix, when the last new fix is 3 s old, also when the messages stop, and below 30 kt of
+ground speed until 35 kt.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `projectionFix()`, `projectionPath()`; `web/RB-01/plates/js/map.js` `drawProjection()`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). The age counts from the arrival of a fix with a new time: an old fix that is repeated stays old. After a gap the second fix
+brings the path back, because the first can be an old one.
+
+### RB-HLR-SIT-255 — The projection time
+
+**`Projection_Minutes` shall be a whole number from 0 to 20, 1 when it is missing, and 0 shall draw no path. `/setSettings` shall refuse and log
+any other value. Another value in `stratux.conf` shall be used as 1 and logged. The map shall draw no path before it has read the setting.**
+
+- **Parent:** none
+- **Source:** `main/projection.go`; `web/RB-01/js/projection.js` `projectionMinutes()`; `web/RB-01/plates/js/map.js`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). A wrong value does not stop the reading of the other settings.
+
+### RB-HLR-SIT-256 — The path on the map
+
+**The map shall draw the projected path as a solid cyan line with a dark edge, above the glide range and below the traffic and the own symbol,
+again at each new fix, as a layer that can be switched off and stays off.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/map.js` `projectionLayer`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017).
+
+### RB-HLR-SIT-257 — A mark each minute
+
+**The projected path shall have a mark across it at each minute and the number of minutes at its end. Marks closer than 12 pixels shall be
+left out.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/map.js` `projectionStyle()`; RBP-017
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). After one full turn before the projection time there is no number at the end.

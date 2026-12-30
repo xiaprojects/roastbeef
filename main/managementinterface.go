@@ -2043,6 +2043,12 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						} else {
 							log.Printf("handleSettingsSetRequest:json: Terrain_Alerts_MinSpeedKmh %v refused, not 0 to %d km/h\n", val, TERRAIN_SPEED_SETTING_MAX_KMH)
 						}
+					case "Projection_Minutes":
+						if m, ok := validProjectionMinutes(val); ok {
+							globalSettings.Projection_Minutes = m
+						} else {
+							log.Printf("handleSettingsSetRequest:json: Projection_Minutes %v refused, not a whole number from 0 to %d\n", val, projectionMinutesMax)
+						}
 					case "Callouts_Enabled":
 						globalSettings.Callouts_Enabled = val.(bool)
 					case "Callouts_SpeedSource":

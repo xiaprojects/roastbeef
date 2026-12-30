@@ -1261,6 +1261,22 @@
                 </div>
             </div>
         </div>
+        <!-- Projected path on the 2D map: js/projection.js, stratux.conf Projection_Minutes -->
+        <div class="panel-group col-sm-12">
+            <div class="panel panel-default">
+                <div class="panel-heading">Projected Path</div>
+                <div class="panel-body">
+                    <form class="form-horizontal" ng-submit="$event.preventDefault()">
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Time<br /><small>minutes, 0 to 20, 0 = no path</small></label>
+                            <input class="col-xs-7" type="number" step="1" min="0" max="20" ng-model="hardware.Projection_Minutes" />
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">The cyan line on the map: where the aircraft will be if speed and turn stay as they are.
+                        It is not guidance. A map that is open shows a change after it is opened again.</div>
+                </div>
+            </div>
+        </div>
         <!-- Callouts: main/ems.go callout probes, stratux.conf Callouts_*; the limits are rules in rbvoice-aircraft-rules.json -->
         <div class="panel-group col-sm-12">
             <div class="panel panel-default">
