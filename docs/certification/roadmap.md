@@ -67,10 +67,26 @@ self-contained and produces value even if the next one never happens.
    legally required (national ULM rules, FAA experimental). Adopting a DO-178C-shaped process
    is voluntary and a commercial differentiator. Everything in Steps 1–7 applies.
 2. **"Non-required, safety-enhancing" installation in certified light aircraft.**
-   FAA policy PS-AIR-21.8-1602 (**NORSEE**) and EASA **CS-STAN** standard changes let
-   supplemental attitude/traffic/engine displays into Part 23 / ELA aircraft with a
-   manufacturer's declaration, a reduced DO-160 set and DAL D-level software evidence, on the
-   condition that failure is Minor. This is the **recommended first regulatory target**.
+   This is the **recommended first regulatory target**, but the two routes are not the same:
+   - **FAA policy PS-AIR-21.8-1602 (NORSEE)**: an FAA letter of approval, asked for by a U.S.
+     manufacturer, for non-required equipment whose failure is no worse than Minor. The
+     applicant proposes the standard; a reduced DO-160 set and DAL D software evidence are our
+     proposal, and the policy names neither. It approves the equipment, not its installation.
+     It is the first route for attitude.
+   - **EASA CS-STAN Issue 4**: a list of standard changes, each with its own conditions. There
+     is no general rule for non-required equipment, and **a manufacturer's declaration alone is
+     not enough for attitude or engine data**:
+
+     | Change | For | Main conditions |
+     |---|---|---|
+     | CS-SC052d | GNSS, moving map | Situational awareness only; no connection to an AFCS or a required system. In most cases no EASA Form 1. **First target** |
+     | CS-SC062a | Awareness device: checklists, OAT, nearby aerodromes | A new installation on VFR aircraft only. No EASA Form 1. Nothing that another change covers. **First target** |
+     | CS-SC060a | Secondary attitude indicator | ETSO-C4c **and** ETSO-C113 or later, or equivalent standards, **and** certified on a similar aircraft by EASA or a bilateral authority. Not a primary or standby indicator; no input to an AFCS; an installation check flight. **Later target** |
+     | CS-SC201b | Exchange of powerplant instruments | Excludes digital multifunction displays: **no claim** for the EMS page |
+
+     What the maker declares is that the equipment suits the aircraft type and the operation
+     (CS STAN.42) and, for some changes, compatible with other equipment. It is no approval. Other changes, and what each asks for:
+     [avionics-standards-open-source.md §4.2](../tech-debt/avionics-standards-open-source.md).
 3. **ASTM F3153** ("Verification of Avionics Systems") with F3061/F3230/F3227: the LSA /
    Part 23 Level 1–2 consensus-standard route. Lighter than DO-178C; the same artifacts
    (requirements, tests, traceability, CM) satisfy it.
@@ -437,7 +453,7 @@ authority/DER accepts the package for the chosen route.
 | G. Package and audits | 10 | 3–6 months of calendar time | all |
 
 Order-of-magnitude total: 40–60 person-weeks of engineering plus laboratory and DER/CVE
-costs; 12–18 months to a DAL D package for the scoped core on the NORSEE/CS-STAN route.
+costs; 12–18 months to a DAL D package for the scoped core on the NORSEE route.
 Anything requiring DAL C or an ETSO adds the native display path of Step 7 and roughly
 doubles the effort.
 
