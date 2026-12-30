@@ -2137,6 +2137,7 @@ func main() {
 		go attitudeSourceManager()
 		go attitudeSerialManager()
 		go controlSerialManager()
+		go displayStatusSender()
 		// The barometer follows the same list: the BMP, the EFIS over CAN, the RB-02 $RBAIR.
 		go baroSourceManager()
 	}

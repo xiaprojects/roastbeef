@@ -98,7 +98,8 @@ Notes:
   §12 of the same doc),
   `rbdsp_test.go` (the hello `$RBDSP` of an RB-02 or RB-11, `GET /devices`, a hello is not data),
   `controlport_test.go` (the serial port of a knob: read through silence, no sensor, no GPS, one reader),
-  `displaycmd_test.go` (`$RBCMD,NAV`: the keys of a knob for the default displays, and what is dropped),
+  `displaycmd_test.go` (`$RBCMD,NAV` and `SHOW`: a key or a screen for the default displays or those with a name, and what is dropped),
+  `displaystatus_test.go` (`$RBSTA,DSP`: the list of the displays, to the port of an RB-12 only),
   `rbcmd_test.go`, `rbcmd_catalogue_test.go` (the rules of the commands `$RBCMD`: the line, the limits, who may send and what is confirmed; the catalogue
   against the table of rb-platform, copied in `testdata/`),
   `gpsbackup_test.go` (the GNSS of the `RB-SERIAL` device as a backup: when the source changes and
@@ -194,6 +195,10 @@ Notes:
   and a simulated RB-11 on a pseudo-terminal, loses the own GPS by silence and by disconnection, and
   checks that every position is of the receiver `GPSSource` names. `--device /dev/ttyACM0` uses a
   real RB-11 whose image sends GNSS.
+- **Display command integration test** in `test/integration/` (also needs Chromium, no root, no
+  hardware): `python3 test_display_commands.py` runs the real daemon, two real browsers and a
+  simulated knob and RB-12 on pseudo-terminals, and checks which display moves on each `$RBCMD`,
+  the list `$RBSTA,DSP`, and a display that goes silent and comes back.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,

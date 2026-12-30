@@ -345,7 +345,7 @@ func serialInputHandler(conn *serialConnection) func(string) {
 		log.Printf("serialout %s: parsing $RBATT/$RBAIR as the source SERIAL:%s, $RBEMS/$RBCYL as EMS data\n", dev, dev)
 		return func(line string) { handleSerialLine(dev, line, stratuxClock.Time) }
 	case SERIAL_INPUT_MESSAGES:
-		log.Printf("serialout %s: reading $RBDSP, $RBDIA and $RBCMD,NAV only\n", dev)
+		log.Printf("serialout %s: reading $RBDSP, $RBDIA and $RBCMD only\n", dev)
 		return func(line string) { handleSerialMessages(dev, line, stratuxClock.Time) }
 	}
 	return nil
