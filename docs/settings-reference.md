@@ -159,6 +159,12 @@ GXAirCom / SoftRF). See [hardware/ogn-ais-receivers.md](hardware/ogn-ais-receive
 | `OGNReg` | string | Aircraft registration. |
 | `OGNTxPower` | int | Transmit power. |
 
+## Projected path
+
+| Field | Type | Description |
+|---|---|---|
+| `Projection_Minutes` | int | How far ahead the RB-01 map draws the projected path of the own aircraft, in minutes: a whole number from 0 to 20, 0 = no path. `/setSettings` refuses and logs any other value; another value in `stratux.conf` is used as 1. A map that is open shows a change after it is opened again. Default `1`. See [projected-path.md](projected-path.md). |
+
 ## Terrain alerts
 
 `main/terrain.go`, step 1 of [tech-debt/terrain-alerts.md](tech-debt/terrain-alerts.md). All
