@@ -271,7 +271,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	}
 
 	// The projected paths of the traffic: straight, at the speed and track each target reports.
-	// Not at the track that computeTrackFromPositions works out: that comes with Speed_valid false.
+	// Not in the direction that computeTrackFromPositions works out: that only turns the symbol.
 	$scope.trafficPaths = new ol.source.Vector();
 	const trafficPathsLayer = new ol.layer.Vector({
 		title: 'Traffic paths',
