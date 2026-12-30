@@ -406,8 +406,10 @@ func handleSerialMessages(dev, line string, now time.Time) {
 // handleSerialMessage takes the fields of one checked sentence of dev that is no data.
 func handleSerialMessage(dev string, fields []string, now time.Time) {
 	if d, ok := parseRBDIA(fields); ok {
-		applyRBDIA(d, now)
-		applyBootText(dev, d, now)
+		if d, ok := rbcmdObserve(dev, d, now); ok { // rbcmd_journal.go
+			applyRBDIA(d, now)
+			applyBootText(dev, d, now)
+		}
 	} else if h, ok := parseRBDSP(fields); ok {
 		applyRBDSP(dev, h, now)
 	} else if fields[0] == "RBCMD" {

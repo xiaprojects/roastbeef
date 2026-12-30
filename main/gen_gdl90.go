@@ -1304,6 +1304,10 @@ type settings struct {
 	AttitudeSerialInBaud   int          // baud for AttitudeSerialInDevice; default: 115200
 	RemoteSensorDevices    []RemoteSensorDevice // more serial devices to read (RB-11 nodes), each a source SERIAL:<device>
 	ControlSerialDevices   []RemoteSensorDevice // the knobs that move the pages (main/controlport.go), empty = none
+	// Commands to the RB devices (main/rbcmd_rest.go)
+	RBCMD_Enabled        bool              // default true
+	RBCMD_NetworkAllowed bool              // also from the network, not only from the screen; default false, set from the screen only
+	RBCMD_Devices        map[string]string // device path: its model, for a device with no hello. Replaced whole, never changed
 	// Sensor quorum thresholds (docs/tech-debt/sensor-quorum.md section 3.3); 0 = the default
 	Quorum_PitchDeg      float64 // default 5
 	Quorum_RollDeg       float64 // default 6
@@ -1611,6 +1615,9 @@ func defaultSettings() {
 	globalSettings.AttitudeSerialInBaud = 115200
 	globalSettings.RemoteSensorDevices = nil
 	globalSettings.ControlSerialDevices = nil
+	globalSettings.RBCMD_Enabled = true
+	globalSettings.RBCMD_NetworkAllowed = false
+	globalSettings.RBCMD_Devices = nil
 	globalSettings.Quorum_Offsets = nil
 	applyQuorumDefaults()
 }
@@ -1634,6 +1641,7 @@ func readSettings() {
 	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
 	globalSettings.RemoteSensorDevices = validRemoteSensorDevices(globalSettings.RemoteSensorDevices)
 	globalSettings.ControlSerialDevices = validRemoteSensorDevices(globalSettings.ControlSerialDevices)
+	globalSettings.RBCMD_Devices = validRbcmdDevices(globalSettings.RBCMD_Devices)
 	globalSettings.Quorum_Offsets = validQuorumOffsets(globalSettings.Quorum_Offsets)
 	globalSettings.GPS_Backup_StartDelaySec = validGPSBackupStartDelay(globalSettings.GPS_Backup_StartDelaySec)
 	applyQuorumDefaults()

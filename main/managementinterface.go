@@ -2086,6 +2086,26 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						} else {
 							log.Printf("handleSettingsSetRequest:GPS_Backup_RBSerial: expected a bool, got %v\n", val)
 						}
+					case "RBCMD_Enabled", "RBCMD_NetworkAllowed":
+						b, ok := val.(bool)
+						if !ok || key == "RBCMD_NetworkAllowed" && !requestIsLocal(r) {
+							log.Printf("handleSettingsSetRequest:%s refused: not a bool, or not from the screen of RB-01\n", key)
+						} else if key == "RBCMD_Enabled" {
+							globalSettings.RBCMD_Enabled = b
+						} else {
+							globalSettings.RBCMD_NetworkAllowed = b
+						}
+					case "RBCMD_Devices":
+						models, ok := val.(map[string]interface{})
+						if !ok {
+							log.Printf("handleSettingsSetRequest:RBCMD_Devices: expected {path: model}, got %v\n", val)
+							continue
+						}
+						devs := map[string]string{}
+						for dev, model := range models {
+							devs[dev], _ = model.(string)
+						}
+						globalSettings.RBCMD_Devices = validRbcmdDevices(devs)
 					case "GPS_Backup_StartDelaySec":
 						if f, ok := val.(float64); ok && f >= 0 && f <= gpsBackupStartDelayMax {
 							globalSettings.GPS_Backup_StartDelaySec = int(f)
@@ -3277,6 +3297,7 @@ func managementInterface() {
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	http.HandleFunc("/cloud/flights", handleCloudFlights)
+	registerRbcmd() // the commands to them (rbcmd_rest.go)
 	http.HandleFunc("/devices/ports", handleDevicePortsGet) // the USB serial ports, by name (controlport.go)
 	http.HandleFunc("/devices", handleDevicesGet) // the RB devices on the serial ports, from their hello (rbdsp.go)
 	http.HandleFunc("/display", handleDisplayGet) // the connected displays, from their heartbeat (displays.go)
