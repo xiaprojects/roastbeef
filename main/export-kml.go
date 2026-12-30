@@ -88,7 +88,7 @@ func (exportKMLInstance *ExportKMLStratuxPlugin) generatePointBySample(sample Ch
 	ret := fmt.Sprintf("%.6f,%.6f,%.0f\n",
 		sample.GPSLongitude,
 		sample.GPSLatitude,
-		sample.Alt/3.33)
+		sample.Alt*EXPORT_METERS_PER_FOOT)
 	return ret
 
 }
