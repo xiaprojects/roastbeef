@@ -69,7 +69,7 @@ New test file: `test/display/test_hsi_nav.py` (both plates, synthview HSI includ
 - The daemon's leg origin on a direct-to is the position where the leg became active; a direct-to
   made while turning gives a leg the pilot did not expect. Same on the G5 today; documented, not changed.
 - Daemon status arrives at 1 Hz: the needle moves in steps. Acceptable for Z; interpolation is A.
-- The VOR addon shares `hsiUpdate`: a regression there shows in `test_vor_hsi` (keep 221/251).
+- The VOR addon shares `hsiUpdate`: a regression there shows in `test_vor_hsi` (221/251 then; 271/271 since the page was corrected on 2026-12-30).
 
 ### 2.1 Phase Z as built (2026-12-11)
 
