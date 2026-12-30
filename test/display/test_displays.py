@@ -32,7 +32,7 @@ def store(d, key, value):
 def check_heartbeat(d, res):
     d.page.eval("window.location.hash = '#/timers'")
     f = last(d)
-    res.check(set(f) == {"type", "id", "name", "width", "height", "audio", "audioAlerts", "page", "panels"},
+    res.check(set(f) == {"type", "id", "name", "width", "height", "audio", "audioAlerts", "page", "panels", "default"},
               "the heartbeat has every field", sorted(f))
     res.check(f["type"] == "heartbeat" and len(f["id"]) == 16 and f["name"] == "", "its id, and no name yet", f)
     res.check([f["width"], f["height"]] == d.page.eval("[window.innerWidth, window.innerHeight]"), "its size", f)
@@ -54,6 +54,11 @@ def check_heartbeat(d, res):
     for script in ("togglePanel('uiSidebarRight')", "togglePanel('uiSidebarLeft')", "toggleBar('top')", "toggleBar('bottom')"):
         d.page.eval("%s.$apply('%s')" % (UI, script.replace("'", "\\'")))
     res.check(last(d)["panels"] == [], "all closed again", frames(d)[-1][1]["panels"])
+    off = last(d)["default"]
+    store(d, "displayDefault", "true")
+    on = last(d)["default"]
+    store(d, "displayDefault", None)
+    res.check([off, on, last(d)["default"]] == [False, True, False], "the default for a knob: off until switched on", (off, on))
     known = d.srv.displays()
     res.check(list(known) == [f["id"]], "one id for the whole session", list(known))
 
@@ -106,6 +111,30 @@ def check_filter(d, res):
     store(d, "displayName", None)
 
 
+# Covers: RB-HLR-DSP-120
+def check_device_keys(d, res):
+    """The keys of a knob on a serial port, as main/displaycmd.go sends them."""
+    own = d.srv.heartbeats[-1][1]["id"]
+
+    def press(key, start, wait=0.5, target=own):
+        d.page.eval("window.location.hash = %r" % start)
+        d.page.pump(0.6)
+        d.srv.push("/keypad", {"source": "device", "target": "", "targetId": target, "key": key, "in": "", "out": "", "status": 0})
+        d.page.pump(wait)
+        return d.hash().split("?")[0]
+
+    for key, page in (("A", "#/"), ("B", "#/radar"), ("C", "#/airfields"), ("D", "#/timers")):
+        got = press(key, "#/timers")
+        res.check(got == page, "key %s on the timers page: %s" % (key, page), got)
+    res.check(press("B", "#/timers", target="other") == "#/timers", "a key for another display does nothing here")
+    d.page.eval("window.turned = []; addEventListener('keypad', e => window.turned.push(e.key))")
+    for key in "132":
+        press(key, "#/timers")
+    got = d.page.eval("window.turned")
+    res.check(got == ["KEYPAD_MAPPING_PREV", "KEYPAD_MAPPING_NEXT", "KEYPAD_MAPPING_TAP"],
+              "left, right and push are those of the USB knob", got)
+
+
 def main():
     res = Result()
     d = kt.boot()
@@ -113,6 +142,7 @@ def main():
         d.srv.wait_for_client("/keypad", timeout=10)
         check_heartbeat(d, res)
         check_filter(d, res)
+        check_device_keys(d, res)
         check_period(d, res)
         res.check(not kt.errors(d, "timers"), "no JS error", kt.errors(d, "timers")[:3])
     finally:

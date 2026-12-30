@@ -209,8 +209,8 @@ the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 
 ## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
-RB-01 sends only `$RBDSP` today. The `RB-SERIAL` input (§1) reads `$RBDIA` and `$RBDSP`; it skips
-`$RBCMD`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
+RB-01 sends only `$RBDSP` today. Every serial input reads `$RBDIA`, `$RBDSP` and, of `$RBCMD`, only
+`NAV`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
 
@@ -247,7 +247,17 @@ entry in the alert list and the flight log, titled `<component>: <text>`:
 
 ### `$RBCMD` — a command to a node
 
-RB-01 neither obeys nor sends it today. The table of commands, devices and priorities:
+RB-01 sends none today, and obeys one, from a serial input only (`main/displaycmd.go`, 2026-12-30):
+
+```
+$RBCMD,NAV,,UP*2A
+```
+
+A knob or an RB-12 sends it for each step and press. The key is `UP`, `DOWN`, `PUSH`, `A`, `B`, `C` or `D`: the key `1`, `3`, `2`, `A`, `B`,
+`C` or `D` of the keypad mapping, on each display with "This display is the default" on. A name between the commas drops the
+line for now. What else is dropped: [the lines](https://github.com/xiaprojects/rb-platform/blob/main/docs/display-control/interfaces.md).
+
+The table of commands, devices and priorities:
 [rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md). The plan to send it:
 [`docs/tech-debt/rbcmd-plan.md`](../tech-debt/rbcmd-plan.md). What each class can do wrong:
 [`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).

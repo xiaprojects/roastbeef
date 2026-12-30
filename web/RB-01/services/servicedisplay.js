@@ -27,6 +27,7 @@
 
 const DISPLAY_NAME_KEY = "displayName";
 const DISPLAY_ID_KEY = "displayId";
+const DISPLAY_DEFAULT_KEY = "displayDefault";
 const DISPLAY_NAME_MAX = 32;            // characters, as main/displays.go
 const DISPLAY_HEARTBEAT_SECONDS = 10;
 const DISPLAY_ADDON_PAGE = "#/addons/displays";
@@ -43,6 +44,20 @@ function displayNameStore(name) {
         window.localStorage.removeItem(DISPLAY_NAME_KEY);
     } else {
         window.localStorage.setItem(DISPLAY_NAME_KEY, name);
+    }
+}
+
+// A knob or an RB-12 on a serial port of RB-01 works the default displays (main/displaycmd.go).
+// Off until the pilot switches it on in the settings of this display
+function displayDefaultGet() {
+    return localDisplayGetFlag(DISPLAY_DEFAULT_KEY) === "true";
+}
+
+function displayDefaultStore(on) {
+    if (on === true) {
+        window.localStorage.setItem(DISPLAY_DEFAULT_KEY, "true");
+    } else {
+        window.localStorage.removeItem(DISPLAY_DEFAULT_KEY);
     }
 }
 
@@ -103,7 +118,8 @@ function DisplayService($scope) {
             "audio": localDisplayGetFlag("Display_Audio_Enabled") == "true",
             "audioAlerts": localDisplayGetFlag("Display_Audio_Alerts_Enabled") == "true",
             "page": displayPage(),
-            "panels": panels
+            "panels": panels,
+            "default": displayDefaultGet()
         });
     }
 

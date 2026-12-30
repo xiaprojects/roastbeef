@@ -95,7 +95,7 @@ Derived (RBP-008-14). It has priority 4, after position, traffic and attitude, s
 
 ### RB-HLR-CMD-110 — An input read for messages only gives no data
 
-**A serial output with the input setting "messages only" shall read `$RBDSP` and `$RBDIA` and nothing else, and shall
+**A serial output with the input setting "messages only" shall read `$RBDSP`, `$RBDIA` and `$RBCMD,NAV` (RB-HLR-DSP-120) and nothing else, and shall
 not be a source of attitude, air, engine or position data.**
 
 - **Parent:** none

@@ -1054,6 +1054,39 @@ def display_test(d, res):
     display_name_check(d, res)
 
 
+# Covers: RB-HLR-DSP-122
+def display_default_check(d, res):
+    """Display: "This display is the default", in localStorage and in the heartbeat."""
+    stored = "window.localStorage.getItem('displayDefault')"
+    hint = "Array.from(document.querySelectorAll('[ui-view] .addonSettingsHint')).map(e => e.innerText).join(' ')"
+    own = d.srv.heartbeats[-1][1]["id"]
+    entry = lambda name, on, age: {"name": name, "default": on, "ageMs": age}
+    d.srv.rest["/display"] = {own: entry("Tablet sx", True, 10), "b": entry("primario", True, 9000),
+                              "c": entry("off", False, 10), "e": entry("gone", True, 26000)}
+    tab(d, "Audio")
+    tab(d, "Display")
+    d.page.pump(0.5)
+    res.check(d.page.eval(SCOPE + ".display.displayDefault") is False and "Also default" not in d.page.eval(hint),
+              "a display is not the default until the pilot says so")
+    d.page.eval(SCOPE + ".display.displayDefault = true; " + SCOPE + ".$apply()")
+    d.page.pump(0.3)
+    text = d.page.eval(hint)
+    res.check("Also default: primario. Both will move." in text and "nothing on this settings page" in text,
+              "the other default display is named: not this one, one that is off, or one gone", text)
+    d.page.eval("document.querySelector('[ui-view] [ng-model=\"display.displayDefault\"]').scrollIntoView({block:'center'})")
+    d.shot("settings_display_default")
+    save(d)
+    d.page.pump(1.6)
+    res.check(d.page.eval(stored) == "true" and d.srv.heartbeats[-1][1]["default"] is True,
+              "saved: kept in this browser, and in the heartbeat", d.page.eval(stored))
+    press(d, "Reload")
+    res.check(d.page.eval(SCOPE + ".display.displayDefault") is True, "still on after a reload")
+    d.page.eval(SCOPE + ".display.displayDefault = false; " + SCOPE + ".$apply()")
+    save(d)
+    res.check(d.page.eval(stored) is None, "switched off: removed", d.page.eval(stored))
+    d.srv.rest["/display"] = d.srv.displays
+
+
 # Covers: RB-HLR-DSP-060
 def display_name_check(d, res):
     """Display: the name, in localStorage as the voice filter and the heartbeat read it."""
@@ -1073,6 +1106,7 @@ def display_name_check(d, res):
     d.page.pump(1.6)
     sent = d.srv.heartbeats[-1][1]["name"]
     res.check(sent == "Tablet sx", "the heartbeat carries it at once, no reload", sent)
+    display_default_check(d, res)
     set_input(d, "display.displayName", "")
     save(d)
     res.check(d.page.eval(stored) is None, "an empty name removes it", d.page.eval(stored))

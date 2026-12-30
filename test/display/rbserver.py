@@ -350,7 +350,7 @@ class FakeStratux:
                     return self._json(outer.settings)
                 if path == "/getStatus":
                     return self._json(outer.status)
-                if self.path in outer.rest:    # an answer for one query only
+                if self.path != path and self.path in outer.rest:    # an answer for one query only
                     return self._json(outer.rest[self.path])
                 if path in outer.rest:
                     value = outer.rest[path]

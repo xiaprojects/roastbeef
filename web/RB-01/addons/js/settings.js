@@ -1668,13 +1668,32 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         d.template = same ? same.id : "custom";
     };
 
+    // The other default displays, asked for when the pilot opens the section: they move too
+    $scope.otherDefaults = "";
+    $scope.$watch("section", function (section) {
+        if (section != "display") {
+            return;
+        }
+        $http.get(URL_HOST_PROTOCOL + URL_HOST_BASE + "/display").then(function (response) {
+            const list = response.data || {};
+            const names = Object.keys(list).filter(function (id) {
+                return id != displayIdGet() && list[id].default === true && list[id].ageMs < 25000;
+            }).map(function (id) { return list[id].name || "a display with no name"; });
+            $scope.otherDefaults = names.length == 0 ? "" :
+                "Also default: " + names.join(", ") + ". " + (names.length == 1 ? "Both" : "All") + " will move.";
+        }, function () {
+            $scope.otherDefaults = "";
+        });
+    });
+
     const displaySection = {
         local: true, name: "this display (browser storage)",
         load: function () {
-            return angular.extend({ displayName: displayNameGet() }, attitudeColorsLoad());
+            return angular.extend({ displayName: displayNameGet(), displayDefault: displayDefaultGet() }, attitudeColorsLoad());
         },
         store: function (obj) {
             displayNameStore(obj.displayName);
+            displayDefaultStore(obj.displayDefault);
             attitudeColorsStore(obj);
         },
         normalize: function (db) { return db; },

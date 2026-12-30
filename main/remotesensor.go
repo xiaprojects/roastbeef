@@ -353,8 +353,8 @@ func handleAttitudeSerialLine(line string, now time.Time) {
 // handleSerialLine takes one line of dev: $RBATT feeds the attitude functions, $RBAIR the
 // barometer (RB-HLR-ALT-260) and the airspeed and OAT, $RBEMS and $RBCYL the EMS data as
 // POST /setEMS does (an RB-11 EMS node, ems.go), $RBDIA an alert (rbdia.go), $RBDSP says which device it is
-// (rbdsp.go) and is no data, the GNSS sentences the backup position (gpsbackup.go). Other names,
-// $RBCMD included, are skipped. A read may hold several sentences, and the RB-02 console
+// (rbdsp.go) and is no data, $RBCMD,NAV a key for the default display (displaycmd.go), the GNSS
+// sentences the backup position (gpsbackup.go). Other names are skipped. A read may hold several sentences, and the RB-02 console
 // can put ESP log text in front of one: split on '$' as the FLARM reader does. Whatever
 // has no valid checksum is dropped silently.
 func handleSerialLine(dev, line string, now time.Time) {
@@ -392,7 +392,7 @@ func handleSerialLine(dev, line string, now time.Time) {
 }
 
 // handleSerialMessages takes one line of a device read for its messages only
-// (SERIAL_INPUT_MESSAGES): $RBDIA and $RBDSP. Everything else is dropped, and not counted.
+// (SERIAL_INPUT_MESSAGES): $RBDIA, $RBDSP and $RBCMD,NAV. Everything else is dropped, and not counted.
 //
 // Requirement: RB-HLR-CMD-110
 func handleSerialMessages(dev, line string, now time.Time) {
@@ -410,6 +410,8 @@ func handleSerialMessage(dev string, fields []string, now time.Time) {
 		applyBootText(dev, d, now)
 	} else if h, ok := parseRBDSP(fields); ok {
 		applyRBDSP(dev, h, now)
+	} else if fields[0] == "RBCMD" {
+		handleDisplayCommand(dev, fields, now) // displaycmd.go
 	}
 }
 
@@ -646,6 +648,7 @@ func openRemoteReader(dev string, baud int) *remoteReader {
 		return nil
 	}
 	logInf("Remote sensor: connected on %s @ %d", dev, baud)
+	noteSerialOpened(dev, stratuxClock.Time)
 	rd := &remoteReader{port: p, baud: baud, done: make(chan struct{})}
 	go func() {
 		defer close(rd.done)
