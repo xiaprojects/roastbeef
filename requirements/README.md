@@ -11,6 +11,7 @@ mechanical half of it.
 | File | Function | Requirements | Tests |
 |---|---|---|---|
 | [`RB-SYS.md`](RB-SYS.md) | System level, all core functions | system | — |
+| [`RB-HLR-SYS.md`](RB-HLR-SYS.md) | The equipment as a whole: the version and build of the installed software | software | `test/integration/test_device_update.py` |
 | [`RB-HLR-ALR.md`](RB-HLR-ALR.md) | Alerts: raise, classify, annunciate, retain | software | `main/alerts_test.go` |
 | [`RB-HLR-ATT.md`](RB-HLR-ATT.md) | Attitude: sample, calibrate, fuse, annunciate; the flight path marker, the pitch ladder | software | `main/sensors_test.go`, `main/attitudesource_test.go`, `test/display/test_flight_path_marker.py`, `test/display/test_pitch_ladder.py` |
 | [`RB-HLR-ALT.md`](RB-HLR-ALT.md) | Altimetry: pressure altitude, altimeter setting (pilot and AUTO), vertical speed, altitude trend | software | `main/airdata_test.go`, `main/gps_test.go`, `common/equations_test.go`, `test/display/test_keypad_altimeter.py`, `test/display/test_variometer.py`, `test/display/test_baro.py`, `test/display/test_trend_vectors.py` |
