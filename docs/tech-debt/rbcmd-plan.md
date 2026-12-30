@@ -2,8 +2,8 @@
 
 **Status:** plan, written 2026-12-23, corrected 2026-12-25 for RBP-008. Built 2026-12-27: RB-01 reads the hello
 and shows it (`main/rbdsp.go`, `GET /devices`, Settings > AHRS). Built 2026-12-30: `InputProtocol` 2, RB-01's own hello,
-the boot texts of an older RB-11. The rules of phase 2 too (`main/rbcmd.go`, `rbcmd_catalogue.go`, `rbcmd_gate.go`): what may go, and with which question. Nothing uses them yet. Not built: the choice of `InputProtocol` 2 in the settings page, the rest of phase 2, and phases 3 to 5. RB-01 still skips `$RBCMD` on every
-input (`TestRBCMDIsSkipped`) and sends none.
+the boot texts of an older RB-11. The rules of phase 2 too (`main/rbcmd.go`, `rbcmd_catalogue.go`, `rbcmd_gate.go`): what may go, and with which question. The ports, the history with the answers, the flight log row and
+the HTTP addresses (`main/rbcmd_targets.go`, `rbcmd_journal.go`, `rbcmd_rest.go`). Not built: the page and the presets. No real device tried.
 
 The protocol, the hello `$RBDSP`, the handshake and the table of commands, devices and priorities
 are in rb-platform, [docs/remote-commands.md](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md): the reference for every repository. The

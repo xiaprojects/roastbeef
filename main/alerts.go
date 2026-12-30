@@ -158,6 +158,8 @@ const (
 	ALERT_LOG_RAISE  = "raise"  // a new alert, Active false for a one-shot event
 	ALERT_LOG_REOPEN = "reopen" // a closed alert is active again, same AlertId
 	ALERT_LOG_CLOSE  = "close"  // the condition went, TimestampEnd is its last sight
+	// No alert: a command sent to a device (rbcmd_journal.go), Title is its line, origin and port
+	ALERT_LOG_COMMAND = "rbcmd"
 )
 
 // One row of the flight log's alerts table. Alert cannot be logged as it is: its Id
