@@ -50,6 +50,9 @@ def synthview_json(locked):
     with open(os.path.join(HERE, "..", "..", "web", "settings", "synthview.json")) as f:
         setup = json.load(f)
     setup["cameraLockedToAircraft"] = locked
+    # The camera is lifted over the ground under it (test_synthview_terrain.py). With a coarse
+    # grid it rides kilometres behind, so nose up it would be lifted: here only the lock counts
+    setup["cameraClearanceMeters"] = -1e6
     return setup
 
 
