@@ -43,7 +43,7 @@ CONF_TYPES = {
     "MagAxisMappingX": list, "MagAxisMappingY": list, "MagAxisMappingZ": list,
     "IMUMapping": list, "GLimits": str, "AltitudeOffset": int,
     "AttitudeSourcePriority": list, "AttitudeSerialInDevice": str, "AttitudeSerialInBaud": int,
-    "RemoteSensorDevices": list, "GPS_Backup_RBSerial": bool, "GPS_Backup_StartDelaySec": int,
+    "RemoteSensorDevices": list, "ControlSerialDevices": list, "GPS_Backup_RBSerial": bool, "GPS_Backup_StartDelaySec": int,
     "Quorum_PitchDeg": float, "Quorum_RollDeg": float, "Quorum_HeadingDeg": float, "Quorum_AltitudeFt": float,
     "Quorum_AirspeedKt": float, "Quorum_AirspeedMinKt": float, "Quorum_SetSec": float, "Quorum_ClearSec": float,
     "Quorum_Offsets": list,
@@ -452,6 +452,42 @@ def ahrs_test(d, res):
     res.check(body == {"GPS_Backup_RBSerial": True, "GPS_Backup_StartDelaySec": 20}, "the backup and its wait are posted",
               json.dumps(body))
     d.shot("settings_ahrs")
+
+
+# Covers: RB-HLR-DSP-130, RB-HLR-DSP-140
+def knobs_test(d, res):
+    """Knobs and RB-12: the list ControlSerialDevices, and what /status says of each (main/controlport.go)."""
+    knob = "/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_A1:B2-if00"
+    row = "(document.querySelector('[ui-view] [ng-model=\"k.Device\"]') || {parentNode: {textContent: ''}}).parentNode.textContent"
+    d.srv.rest["/devices/ports"] = [knob]
+    res.check(d.page.eval(SCOPE + ".ahrs.ControlSerialDevices.length") == 0, "a new installation has no knob")
+    d.page.eval(SCOPE + ".addKnob(); " + SCOPE + ".$apply()")
+    d.page.pump(0.6)
+    res.check(d.page.eval("Array.from(document.querySelectorAll('#serialPortNames option')).map(o => o.value).join()") == knob,
+              "the names that stay the same in another socket are offered")
+    for name, reason in (("ttyACM5", "device path"), ("/dev/ttyACM3", "sensor")):   # ttyACM3: ahrs_test's remote sensor
+        set_input_nth(d, "k.Device", name)
+        disabled, why = blocked(d)
+        res.check(disabled and "Knobs" in why and reason in why, "a knob on %s blocks Save" % name, why)
+    set_input_nth(d, "k.Device", knob)
+    before = count(d)
+    save(d)
+    body = posts(d, since=before)[-1]
+    res.check(body == {"ControlSerialDevices": [{"Device": knob, "Baud": 115200}]}, "the knob is posted, and nothing else",
+              json.dumps(body))
+    status = lambda **kv: d.srv.push("/status", dict(d.srv.status, ControlDevices=[dict(
+        {"Device": knob, "Opened": False, "UsedBy": "", "AgeMs": -1, "Sentences": 0}, **kv)]))
+    for state, text in (({}, "not plugged in"), ({"UsedBy": "GPS"}, "used by: GPS"),
+                        ({"Opened": True}, "turn it"), ({"Opened": True, "AgeMs": 65000}, "65 s ago")):
+        status(**state)
+        d.page.pump(1.2)                 # the page takes one status a second
+        res.check(text in d.page.eval(row), "the row says: %s" % text, d.page.eval(row))
+    d.page.eval("document.querySelector('[ui-view] [ng-model=\"k.Device\"]').scrollIntoView({block:'center'})")
+    d.shot("settings_knobs")
+    d.page.eval(SCOPE + ".removeKnob(0); " + SCOPE + ".$apply()")
+    before = count(d)
+    save(d)
+    res.check(posts(d, since=before)[-1] == {"ControlSerialDevices": []}, "removed: the empty list is posted")
 
 
 # Covers: RB-HLR-CMD-130
@@ -1330,7 +1366,7 @@ def main():
 
         load_test(d, res)
         for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
-                             autopilot_test, ahrs_test, devices_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
+                             autopilot_test, ahrs_test, knobs_test, devices_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)
         posted_bodies_test(d, res)

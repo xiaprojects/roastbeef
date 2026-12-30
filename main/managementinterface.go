@@ -2404,31 +2404,22 @@ func handleSettingsSetRequest(w http.ResponseWriter, r *http.Request) {
 						globalSettings.PWMDutyMin = int(val.(float64))
 						reconfigureFancontrol = true
 
-					case "RemoteSensorDevices":
+					case "RemoteSensorDevices", "ControlSerialDevices":
 						// More serial devices to read, each the source SERIAL:<Device>
-						// (main/remotesensor.go): a list of {"Device": "/dev/...", "Baud": n}.
-						// Relative paths and duplicates are dropped, a baud outside 1200 to
-						// 4000000 reads as the default 115200 (0).
-						list, ok := val.([]interface{})
-						devs := make([]RemoteSensorDevice, 0, len(list))
-						for _, v := range list {
-							m, isMap := v.(map[string]interface{})
-							if !isMap {
-								ok = false
-								break
-							}
-							d := RemoteSensorDevice{}
-							d.Device, _ = m["Device"].(string)
-							if b, isNum := m["Baud"].(float64); isNum {
-								d.Baud = int(b)
-							}
-							devs = append(devs, d)
-						}
+						// (main/remotesensor.go), and the knobs (main/controlport.go): a
+						// list of {"Device": "/dev/...", "Baud": n}. Relative paths and
+						// duplicates are dropped, a baud outside 1200 to 4000000 reads as
+						// the default 115200 (0).
+						devs, ok := parseSerialDevices(val)
 						if !ok {
-							log.Printf("handleSettingsSetRequest:RemoteSensorDevices: expected a list of {Device, Baud}, got %v\n", val)
+							log.Printf("handleSettingsSetRequest:%s: expected a list of {Device, Baud}, got %v\n", key, val)
 							continue
 						}
-						globalSettings.RemoteSensorDevices = validRemoteSensorDevices(devs)
+						if key == "ControlSerialDevices" {
+							globalSettings.ControlSerialDevices = devs
+						} else {
+							globalSettings.RemoteSensorDevices = devs
+						}
 
 					case "Quorum_Offsets":
 						// Each source's installation error (main/quorumsettings.go).
@@ -3286,6 +3277,7 @@ func managementInterface() {
 	http.HandleFunc("/cloud/status", handleCloudStatusGet)
 	http.HandleFunc("/cloud/config", handleCloudConfigPost)
 	http.HandleFunc("/cloud/flights", handleCloudFlights)
+	http.HandleFunc("/devices/ports", handleDevicePortsGet) // the USB serial ports, by name (controlport.go)
 	http.HandleFunc("/devices", handleDevicesGet) // the RB devices on the serial ports, from their hello (rbdsp.go)
 	http.HandleFunc("/display", handleDisplayGet) // the connected displays, from their heartbeat (displays.go)
 	http.HandleFunc("/quorum", handleQuorumGet) // the sources compared, for the sensors addon (quorum.go)

@@ -1303,6 +1303,7 @@ type settings struct {
 	AttitudeSerialInDevice string       // RB-02 serial device ($RBATT in), e.g. /dev/ttyACM2; empty = no reader. RB-SERIAL stands for it
 	AttitudeSerialInBaud   int          // baud for AttitudeSerialInDevice; default: 115200
 	RemoteSensorDevices    []RemoteSensorDevice // more serial devices to read (RB-11 nodes), each a source SERIAL:<device>
+	ControlSerialDevices   []RemoteSensorDevice // the knobs that move the pages (main/controlport.go), empty = none
 	// Sensor quorum thresholds (docs/tech-debt/sensor-quorum.md section 3.3); 0 = the default
 	Quorum_PitchDeg      float64 // default 5
 	Quorum_RollDeg       float64 // default 6
@@ -1393,6 +1394,7 @@ type status struct {
 	AttitudeSerialIn_connected                 bool   // RB-02 attitude serial-in device (AttitudeSerialInDevice) open
 	AttitudeSerialIn_receiving                 bool   // a valid $RBATT, with roll and pitch or without, arrived in the last second, from any serial input
 	RemoteSensors                              []RemoteSensorStatus // every serial input: what it offers now, once a second (main/remotesensor.go)
+	ControlDevices                             []ControlDeviceStatus // every knob of ControlSerialDevices, once a second (main/controlport.go)
 	Airspeed_Source                            string // the airspeed source: INTERNAL (pitot), a serial source, "" for none or the bridge
 	GPS_solution                               string
 	GPS_Source                                 string // the receiver of the position: OWN, RB-SERIAL (the backup), "" without a valid fix (main/gpsbackup.go)
@@ -1608,6 +1610,7 @@ func defaultSettings() {
 	globalSettings.AttitudeSerialInDevice = ""
 	globalSettings.AttitudeSerialInBaud = 115200
 	globalSettings.RemoteSensorDevices = nil
+	globalSettings.ControlSerialDevices = nil
 	globalSettings.Quorum_Offsets = nil
 	applyQuorumDefaults()
 }
@@ -1630,6 +1633,7 @@ func readSettings() {
 	}
 	globalSettings.AttitudeSourcePriority = normalizeAttitudePriority(globalSettings.AttitudeSourcePriority)
 	globalSettings.RemoteSensorDevices = validRemoteSensorDevices(globalSettings.RemoteSensorDevices)
+	globalSettings.ControlSerialDevices = validRemoteSensorDevices(globalSettings.ControlSerialDevices)
 	globalSettings.Quorum_Offsets = validQuorumOffsets(globalSettings.Quorum_Offsets)
 	globalSettings.GPS_Backup_StartDelaySec = validGPSBackupStartDelay(globalSettings.GPS_Backup_StartDelaySec)
 	applyQuorumDefaults()
@@ -2132,6 +2136,7 @@ func main() {
 		// Choose the attitude source from AttitudeSourcePriority, and read the RB-02.
 		go attitudeSourceManager()
 		go attitudeSerialManager()
+		go controlSerialManager()
 		// The barometer follows the same list: the BMP, the EFIS over CAN, the RB-02 $RBAIR.
 		go baroSourceManager()
 	}

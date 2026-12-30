@@ -325,6 +325,26 @@ func validRemoteSensorDevices(in []RemoteSensorDevice) []RemoteSensorDevice {
 	return out
 }
 
+// parseSerialDevices is a list of serial devices as /setSettings gets it, cleaned. False:
+// it is no list of {Device, Baud}.
+func parseSerialDevices(val interface{}) ([]RemoteSensorDevice, bool) {
+	list, ok := val.([]interface{})
+	devs := make([]RemoteSensorDevice, 0, len(list))
+	for _, v := range list {
+		m, isMap := v.(map[string]interface{})
+		if !isMap {
+			return nil, false
+		}
+		d := RemoteSensorDevice{}
+		d.Device, _ = m["Device"].(string)
+		if b, isNum := m["Baud"].(float64); isNum {
+			d.Baud = int(b)
+		}
+		devs = append(devs, d)
+	}
+	return validRemoteSensorDevices(devs), ok
+}
+
 // handleAttitudeSerialLine is handleSerialLine for the device RB-SERIAL stands for.
 func handleAttitudeSerialLine(line string, now time.Time) {
 	handleSerialLine(aliasSerialDevice(), line, now)

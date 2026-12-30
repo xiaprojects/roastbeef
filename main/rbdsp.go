@@ -242,6 +242,9 @@ func serialDevices(now time.Time) []serialDevice {
 	for _, dev := range attitudeSerialInputs() {
 		ports[dev] = true
 	}
+	for _, d := range globalSettings.ControlSerialDevices { // the knobs
+		ports[d.Device] = true
+	}
 	rbdspMu.Lock()
 	for dev := range rbdspOutputs {
 		ports[dev] = true
@@ -268,6 +271,13 @@ func serialDevices(now time.Time) []serialDevice {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Device < out[j].Device })
 	return out
+}
+
+// handleDevicePortsGet is GET /devices/ports.
+func handleDevicePortsGet(w http.ResponseWriter, r *http.Request) {
+	setNoCache(w)
+	setJSONHeaders(w)
+	json.NewEncoder(w).Encode(serialPortNames())
 }
 
 // handleDevicesGet is GET /devices.

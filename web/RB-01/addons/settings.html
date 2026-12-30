@@ -267,6 +267,17 @@
                             <label class="control-label col-xs-5">Remote Sensors<br /><small>RB-02 / RB-11 on USB serial</small></label>
                             <a ng-click="addRemoteSensor()" class="btn col-xs-7"><i class="fa fa-plus"></i> Add a device</a>
                         </div>
+                        <div class="form-group addonSettingsRow" ng-repeat="k in ahrs.ControlSerialDevices">
+                            <label class="control-label col-xs-5">Knob {{$index + 1}}<br /><small>{{knobState(k)}}</small></label>
+                            <input class="col-xs-4" type="text" ng-model="k.Device" list="serialPortNames" placeholder="/dev/serial/by-id/..." />
+                            <input class="col-xs-2" type="number" step="1" min="1200" max="4000000" ng-model="k.Baud" />
+                            <a ng-click="removeKnob($index)" class="btn col-xs-1"><i class="fa fa-minus"></i></a>
+                        </div>
+                        <datalist id="serialPortNames"><option ng-repeat="p in serialPorts" value="{{p}}"></option></datalist>
+                        <div class="form-group addonSettingsRow">
+                            <label class="control-label col-xs-5">Knobs and RB-12<br /><small>they move the pages, and are no sensors</small></label>
+                            <a ng-click="addKnob()" class="btn col-xs-7"><i class="fa fa-plus"></i> Add a knob</a>
+                        </div>
                         <div class="form-group addonSettingsRow">
                             <label class="control-label col-xs-5">GNSS Backup<br /><small>{{gpsBackupState()}}</small></label>
                             <div class="col-xs-7"><ui-switch ng-model="ahrs.GPS_Backup_RBSerial"></ui-switch></div>
