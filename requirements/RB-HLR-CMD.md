@@ -10,7 +10,8 @@ Plan:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
-start texts of an older RB-11; the commands over HTTP (010 to 080 and 120). RB-01 has no page for them yet. Not tried with a real device.
+start texts of an older RB-11; the commands over HTTP (010 to 080 and 120). RB-01 has no page for them yet. Tried on 2026-12-30 with one real
+RB-11 (ESP32-C3, simulated flight) on a computer, not on a unit: an answer, a refusal, no answer, and the flight log row.
 
 ### RB-HLR-CMD-010 — A command goes to one serial port
 
