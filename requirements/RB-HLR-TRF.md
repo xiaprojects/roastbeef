@@ -337,7 +337,7 @@ unchanged, and shall base each extrapolation step on the previous extrapolated p
 - **Derived:** no
 
 Basing each step on the previous extrapolation rather than on the fix is what stops the
-same elapsed time being applied twice.
+same elapsed time being applied twice. A target without a direction: RB-HLR-TRF-373.
 
 ### RB-HLR-TRF-200 — Turn is carried through extrapolation
 
@@ -625,7 +625,7 @@ reported, turns the symbol and gives no path.
 
 ### RB-HLR-TRF-361 — No path for a target that is not current, not flying or not known
 
-**The RB-01 map and radar shall draw no projected path for a target without a valid position or without a valid speed and track, whose last
+**The RB-01 map and radar shall draw no projected path for a target without a valid position or without a valid speed and track (RB-HLR-TRF-370), whose last
 position or last speed is 6 s old or older, or of unknown age, also when the messages stop, that is on the ground, or that is a vessel.**
 
 - **Parent:** RB-SYS-TRF-020
@@ -674,3 +674,56 @@ the targets or the own path, and stays off.**
 - **Derived:** yes
 
 Derived (RBP-017).
+
+## Traffic without a direction
+
+### RB-HLR-TRF-370 — The direction of a target is known or not
+
+**The system shall say for each target whether its last report that can carry a direction had one (`Track_valid`), for every source, and shall
+take a direction of 0° that was sent as north.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `main/traffic.go` `TrafficInfo.Track_valid` and the receivers of 1090ES, UAT, FLARM, OGN, AIS, Ping and Cursor-on-Target; issue #404
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-30 a missing direction was stored as 0 and shown as a flight to the north. No direction is: an empty `<Track>` in `$PFLAA`; a
+velocity message of 1090 without one; UAT with both velocities 0, or one not available, and on the ground a track type of 0; an AIS course or heading
+that is not available; a heading of 0 from a Ping receiver that does not mark it as valid; no `course` in a Cursor-on-Target event. `$PFLAU`
+carries none by design and leaves what the `$PFLAA` of the same second said. An empty `<GroundSpeed>` in `$PFLAA` is no speed, not 0.
+
+### RB-HLR-TRF-371 — A target without a direction is drawn without one
+
+**The RB-01 map, radar and synthetic view shall draw a target whose direction is not known as a diamond, not as an aircraft that points
+somewhere. The map shall turn the symbol as the target moved instead, once it has moved 500 m.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `web/RB-01/js/projection.js` `trafficTrackKnown()`; `web/RB-01/plates/js/map.js` `createPlaneSvg()`; `web/RB-01/plates/js/radar.js` `setAircraft()`; `web/RB-01/plates/js/synthview.js` `updateNoDirection()`; issue #404
+- **Verification:** test
+- **Derived:** no
+
+The map did so before for a target without a speed, and showed north until it had moved. A balloon and a parachute have no nose: the map draws them
+as they are, upright. A daemon that does not send `Track_valid`: the direction counts as long as the speed does.
+
+### RB-HLR-TRF-372 — The outputs say that a direction is not known
+
+**The system shall mark the track of a GDL90 traffic report as not valid, and leave the track of a `$PFLAA` empty, for a target whose direction is
+not known.**
+
+- **Parent:** RB-SYS-TRF-050
+- **Source:** `main/traffic.go` `makeTrafficReportMsg()`; `main/flarm-nmea.go` `makeFlarmPFLAAString()`; issue #404
+- **Verification:** test
+- **Derived:** no
+
+The X-Plane traffic message has no way to say it, and still sends 0.
+
+### RB-HLR-TRF-373 — No dead reckoning without a direction
+
+**The system shall leave a target that moves in a direction that is not known where it was last heard.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `main/traffic.go` `extrapolateStaleTraffic()`; issue #404
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-30 it was moved north. Not dead-reckoned, it leaves the outputs after 6 s without a report (RB-HLR-TRF-150), not after 25.

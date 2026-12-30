@@ -46,6 +46,7 @@ var posangle = Math.PI;  //global var for angle position of text
 
 // Aircraft silhouette, shared by own ship and traffic (bound as ng-attr-d in radar.html).
 // Its bounding box is 0.9,6.5 .. 63.1,57.6; the template uses it as the viewBox.
+const RADAR_NO_DIRECTION_PATH = 'M32,12 48,28 32,44 16,28 z';  // a diamond: a target whose direction is not known
 const RADAR_PLANE_PATH = 'm 32,6.5 0.5,0.9 0.4,1.4 5.3,0.1 -5.3,0.1 0.1,0.5 0.3,0.1 0.6,0.4 0.4,0.4 0.4,0.8 1.1,7.1 0.1,0.8 3.7,1.7 22.2,1.3 0.5,0.1 0.3,0.3 0.3,0.7 0.2,6 -0.1,0.1 -26.5,2.8 -0.3,0.1 -0.4,0.3 -0.3,0.5 -0.1,0.3 -0.9,6.3 -1.7,10.3 9.5,0 0.2,0.1 0.2,0.2 -0.1,4.6 -0.2,0.2 -8.8,0 -1.1,-2.4 -0.2,2.5 -0.3,2.5 -0.3,-2.5 -0.2,-2.5 -1.1,2.4 -8.8,0 -0.2,-0.2 -0.1,-4.6 0.2,-0.2 0.2,-0.1 9.5,0 -1.7,-10.3 -0.9,-6.3 -0.1,-0.3 -0.3,-0.5 -0.4,-0.3 -0.3,-0.1 -26.5,-2.8 -0.1,-0.1 0.2,-6 0.3,-0.7 0.3,-0.3 0.5,-0.1 22.2,-1.3 3.7,-1.7 0,-0.8 1.2,-7.1 0.4,-0.8 0.4,-0.4 0.6,-0.4 0.3,-0.1 0.1,-0.5 -5.3,-0.1 5.3,-0.1 0.4,-1.4 z';
 
 // The radar box is 402 units wide, centred on the own ship: a position of v units is (201 + v) / 4.02 percent
@@ -473,8 +474,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 			} else {
 				traffic.alarms = 0;  // reset counter ones outside alarm circle
 			}
-			var heading = 0;
-			if (traffic.heading != '---') heading = traffic.heading;  //sometimes heading is missing, then set to zero
+			var heading = traffic.heading === '---' ? 0 : traffic.heading;
 
 			var vorzeichen = '+';
 			if (altDiff < 0) vorzeichen = '-';
@@ -523,11 +523,12 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 
 		if (obj.Speed_valid) {
 			new_traffic.nspeed = Math.round(obj.Speed / 5) * 5;
-			new_traffic.heading = Math.round(obj.Track / 5) * 5;
 		} else {
 			new_traffic.nspeed = '-';
-			new_traffic.heading = '---';
 		}
+		var trackKnown = trafficTrackKnown(obj);  // 0 is north only then
+		new_traffic.heading = trackKnown ? Math.round(obj.Track / 5) * 5 : '---';
+		new_traffic.symbol = trackKnown ? RADAR_PLANE_PATH : RADAR_NO_DIRECTION_PATH;
 		new_traffic.vspeed = Math.round(obj.Vvel / 100) * 100
 
 

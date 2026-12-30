@@ -418,7 +418,7 @@ func TestTrafficReportMatchesGDL90Example(t *testing.T) {
 	withTrafficState(t)
 	ti := TrafficInfo{
 		Icao_addr: 0xAB4549, Addr_type: 0, Lat: 44.90708, Lng: -122.99488, Alt: 5000,
-		NIC: 10, NACp: 9, Speed: 123, Speed_valid: true, Vvel: 64, Track: 45,
+		NIC: 10, NACp: 9, Speed: 123, Speed_valid: true, Vvel: 64, Track: 45, Track_valid: true,
 		Emitter_category: 1, Tail: "N825V", BearingDist_valid: true, Distance: 10000,
 	}
 	want := []byte{0x14, 0x00, 0xAB, 0x45, 0x49, 0x1F, 0xEF, 0x15, 0xA8, 0x89, 0x78, 0x0F, 0x09, 0xA9,

@@ -244,7 +244,7 @@ func parseAprsMessage(data string, fakeCurrentTime bool) {
 			Lat_deg:   float32(lat),
 			Lon_deg:   float32(lon),
 			Alt_msl_m: float32(alt * 0.3048),
-			Track_deg: track,
+			Track_deg: &track,
 			Speed_mps: speed * 0.514444}
 
 		if globalSettings.DEBUG {

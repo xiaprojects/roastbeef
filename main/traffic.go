@@ -100,6 +100,7 @@ type TrafficInfo struct {
 	NIC                 int       // Navigation Integrity Category.
 	NACp                int       // Navigation Accuracy Category for Position.
 	Track               float32   // common.Degrees true
+	Track_valid         bool      // set when the last report that can carry a track had one; Track is not a direction otherwise, 0 is north only with it
 	TurnRate            float32   // Turn rate in deg/sec (negative = turning left, positive = right)
 	Speed               uint16    // knots
 	Speed_valid         bool      // set when speed report received.
@@ -539,6 +540,7 @@ func calculateModeSFakeTargets(bearinglessTi TrafficInfo) []TrafficInfo {
 		ti.Icao_addr = uint32(i) // So that the EFB shows it as a different aircraft
 		ti.Speed = 0
 		ti.Speed_valid = true
+		ti.Track_valid = false
 		ti.Tail = "MODE S"
 		result[i] = ti
 	}
@@ -659,7 +661,7 @@ func makeTrafficReportMsg(ti TrafficInfo) []byte {
 	// 1 - - -   Airborne
 
 	// Define tt type / validity
-	if ti.Speed_valid {
+	if ti.Track_valid {
 		msg[12] = msg[12] | 0x01 // assume true track
 	}
 
@@ -948,6 +950,7 @@ func parseDownlinkReport(s string, signalLevel int) {
 	ns_vel := int32(0) // int16 won't work. Worst case (supersonic), we need 26 bits (25 bits + sign) for root sum of squares speed calculation
 	ew_vel := int32(0)
 	track := float32(0)
+	track_valid := false
 	speed_valid := false
 	speed := uint16(0)
 	vvel := int16(0)
@@ -984,6 +987,7 @@ func parseDownlinkReport(s string, signalLevel int) {
 		if ns_vel_valid && ew_vel_valid {
 			if ns_vel != 0 || ew_vel != 0 {
 				//TODO: Track type
+				track_valid = true // standing still has no direction
 				track = float32((360 + 90 - (int16(math.Atan2(float64(ns_vel), float64(ew_vel)) * 180 / math.Pi))) % 360)
 			}
 			speed_valid = true
@@ -1009,8 +1013,8 @@ func parseDownlinkReport(s string, signalLevel int) {
 		}
 
 		raw_track := ((uint16(frame[13]) & 0x03) << 9) | (uint16(frame[14]) << 1) | ((uint16(frame[15]) & 0x80) >> 7)
-		//tt := ((raw_track & 0x0600) >> 9)
-		//FIXME: tt == 1 TT_TRACK. tt == 2 TT_MAG_HEADING. tt == 3 TT_TRUE_HEADING.
+		track_valid = raw_track&0x0600 != 0 // 0: not available
+		//FIXME: tt := raw_track >> 9; tt == 1 TT_TRACK. tt == 2 TT_MAG_HEADING. tt == 3 TT_TRUE_HEADING.
 		track = float32(uint32(raw_track&0x1ff) * 360 / 512) // uint32: 511*360 overflows uint16
 
 		// Dimensions of vehicle - skip.
@@ -1040,6 +1044,7 @@ func parseDownlinkReport(s string, signalLevel int) {
 	}
 
 	ti.Track = track
+	ti.Track_valid = track_valid
 	ti.Speed = speed
 	ti.Vvel = vvel
 	ti.Vvel_valid = vvel_valid
@@ -1303,6 +1308,7 @@ func parseDump1090Message(buf string) {
 			//log.Printf("Missing vertical speed in DF=17/18 TC19 airborne velocity message\n")
 		}
 
+		ti.Track_valid = valid_speed
 		if valid_speed {
 			ti.Track = track
 			ti.Speed = speed
@@ -1311,6 +1317,7 @@ func parseDump1090Message(buf string) {
 		}
 	} else if ((newTi.DF == 17) || (newTi.DF == 18)) && (newTi.TypeCode == 19) { // invalid speed on velocity message only
 		ti.Speed_valid = false
+		ti.Track_valid = false
 	}
 
 	// Determine NIC (navigation integrity category) from type code and subtype code
@@ -1460,6 +1467,9 @@ func extrapolateStaleTraffic() {
 		if stratuxClock.Since(ti.Last_seen).Seconds() < 2 || !ti.Position_valid || !ti.Speed_valid {
 			continue
 		}
+		if !ti.Track_valid && ti.Speed != 0 { // it moves, nobody knows where to
+			continue
+		}
 		extrapolateTraffic(&ti)
 		//log.Printf("Extrapolating " + ti.Tail + " oldPos: %f,%f,%d, newPos: %f,%f,%d", ti.Lat_fix, ti.Lng_fix, ti.Alt_fix, ti.Lat, ti.Lng, ti.Alt)
 		traffic[key] = ti
@@ -1575,6 +1585,7 @@ func updateDemoTraffic(icao uint32, tail string, relAlt float32, gs float64, off
 	ti.ExtrapolatedPosition = false
 	ti.Alt = int32(mySituation.GPSAltitudeMSL + relAlt)
 	ti.Track = float32(hdg)
+	ti.Track_valid = true
 	ti.Speed = uint16(gs)
 	if hdg >= 240 && hdg < 270 {
 		ti.OnGround = true

@@ -38,6 +38,9 @@ The `projectionSize` key on the own aircraft in `items` is read only by the lega
 
 A target with no speed report has no predicted path, only the vertical tube.
 
+A target with no direction (`Track_valid` false) has no path either, and a diamond takes the place of
+its model: a model always points somewhere, and `Track` 0 is north only when it was sent.
+
 `Vvel_valid` on each `/traffic` target is true when the last report carried a vertical rate.
 When it is false, the path is drawn level in a lighter grey (`TUBE_COLOR_NO_VERTICAL`), so it
 doesn't look like confirmed level flight. Each source sets it as follows:

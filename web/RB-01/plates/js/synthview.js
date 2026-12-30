@@ -1251,6 +1251,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
         // across, a unit a metre up), so a path that meets the terrain or
         // another aircraft's path does so in that time. No ground speed, no path.
         updateTubes(item, setup) {
+            this.updateNoDirection(item);
             const vertical = item.referenceTubeVertical;
             if (vertical != null) {
                 const height = Math.max(this.sceneY(item.elevation), 0);
@@ -1265,13 +1266,34 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                 projection.seconds, setup.unitsPerMeter || 0);
             d[1] = this.sceneY(d[1]);
             const length = Math.hypot(d[0], d[1], d[2]);
-            path.visible = projection.enabled && item.groundSpeedKt > 0 && isFinite(length) && length > 1;
+            path.visible = projection.enabled && item.directionKnown !== false && item.groundSpeedKt > 0 && isFinite(length) && length > 1;
             if (!path.visible) return;
             path.material.color.setHex(item.verticalKnown === false ? TUBE_COLOR_NO_VERTICAL : TUBE_COLOR);
             path.scale.y = length;
             path.position.set(item.x + d[0] / 2, this.sceneY(item.elevation) + d[1] / 2, item.y + d[2] / 2);
             path.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0),
                 new THREE.Vector3(d[0] / length, d[1] / length, d[2] / length));
+        }
+
+        // A model has a nose: with no direction to point it to, a diamond as wide
+        // as the model takes its place, until the target reports a direction.
+        updateNoDirection(item) {
+            if (item.reference == null) return;
+            const model = item.reference.scene;
+            const unknown = item.directionKnown === false;
+            if (unknown && item.referenceNoDirection == null) {
+                const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+                item.referenceNoDirection = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(Math.max(size.x, size.z) / 2 || TUBE_RADIUS * 4),
+                    new THREE.MeshStandardMaterial({ color: item.color || TUBE_COLOR, flatShading: true }));
+                item.referenceNoDirection.scale.y = 0.5; // or it hides the label above it
+                item.referenceNoDirection.name = "noDirection";
+                this.scene.add(item.referenceNoDirection);
+            }
+            model.visible = !unknown;
+            if (item.referenceNoDirection == null) return;
+            item.referenceNoDirection.visible = unknown;
+            item.referenceNoDirection.position.copy(model.position);
         }
 
         generateThreshold(item, setup) {
@@ -1739,11 +1761,13 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
             item.removed = true;
             if (item.reference != null) this.disposeObject(item.reference.scene);
             this.disposeObject(item.referenceTubeFront);
+            this.disposeObject(item.referenceNoDirection);
             this.disposeObject(item.referenceTubeVertical);
             this.disposeObject(item.referenceThreshold);
             this.disposeObject(item.referenceLabel);
             item.reference = null;
             item.referenceTubeFront = null;
+            item.referenceNoDirection = null;
             item.referenceTubeVertical = null;
             item.referenceThreshold = null;
             item.referenceLabel = null;
@@ -2326,10 +2350,12 @@ function trafficAltitudeMeters(traffic, situation) {
 }
 
 // A traffic report onto its scene item: track, ground speed, vertical speed
-// and altitude. No speed report, no ground speed, so no predicted path; no
+// and altitude. No speed report, no ground speed, so no predicted path, and
+// none without a direction: a diamond is drawn then, not the model; no
 // vertical rate, a level path in TUBE_COLOR_NO_VERTICAL.
 function applyTrafficMotion(item, traffic, situation) {
-    item.direction = traffic.Track || 0;
+    item.directionKnown = trafficTrackKnown(traffic); // 0 is north only then
+    item.direction = item.directionKnown ? (traffic.Track || 0) : 0;
     item.groundSpeedKt = traffic.Speed_valid === false ? 0 : (traffic.Speed || 0);
     // Vvel_valid false: the source sends no vertical rate. Absent (an older
     // daemon): taken as known, as before

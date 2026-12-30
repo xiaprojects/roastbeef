@@ -245,7 +245,7 @@ Notes on `NetworkOutputs`:
 ```
 
 
-* `ws://192.168.10.1/traffic` - traffic stream. On initial connect, all currently tracked traffic targets are dumped. Updates are streamed as they are received. Example output:
+* `ws://192.168.10.1/traffic` - traffic stream. On initial connect, all currently tracked traffic targets are dumped. Updates are streamed as they are received. `Track` is the direction of the target only when `Track_valid` is true (a field since 2026-12-30): 0 is north then, and not known otherwise. Example output:
 
 Initial connect:
 

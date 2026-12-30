@@ -249,8 +249,13 @@ func makeFlarmPFLAAString(ti TrafficInfo) (msg string, valid bool, alarmLevel ui
 		idstr += "!" + ti.Tail
 	}
 
+	track := "" // left empty when not known: 0 is north
+	if ti.Track_valid {
+		track = strconv.Itoa(int(ti.Track))
+	}
+
 	if ti.Position_valid {
-		msg = fmt.Sprintf("$PFLAA,%d,%d,%d,%d,%d,%s,%d,%d,%d,%0.1f,%s", alarmLevel, relativeNorth, relativeEast, relativeVertical, idType, idstr, uint16(ti.Track), int32(ti.TurnRate), groundSpeed, climbRate, acType) // turn rate is signed, + = right
+		msg = fmt.Sprintf("$PFLAA,%d,%d,%d,%d,%d,%s,%s,%d,%d,%0.1f,%s", alarmLevel, relativeNorth, relativeEast, relativeVertical, idType, idstr, track, int32(ti.TurnRate), groundSpeed, climbRate, acType) // turn rate is signed, + = right
 	} else {
 		msg = fmt.Sprintf("$PFLAA,%d,%d,,%d,%d,%s,,,,%0.1f,%s", alarmLevel, int32(math.Abs(dist)), relativeVertical, idType, idstr, climbRate, acType) // prototype for bearingless traffic
 	}
@@ -722,10 +727,13 @@ func parseFlarmPFLAA(message []string) {
 	}
 	
 	ti.Track = track
+	ti.Track_valid = message[7] != "" // Track and GroundSpeed are optional in PFLAA
 	ti.TurnRate = turn
 	ti.Speed = uint16(speed * 1.94384) // m/s to knots
-	ti.Speed_valid = true
-	ti.Last_speed = stratuxClock.Time
+	ti.Speed_valid = message[9] != ""
+	if ti.Speed_valid {
+		ti.Last_speed = stratuxClock.Time
+	}
 	ti.Vvel = int16(vspeed * 196.85) // m/s to feet/min
 	ti.Vvel_valid = message[10] != "" // ClimbRate is optional in PFLAA
 

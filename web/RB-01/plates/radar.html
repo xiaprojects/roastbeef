@@ -14,7 +14,7 @@
 		</svg>
 		<div class="radar-target" ng-repeat="t in data_list" ng-if="t.shown" style="left: {{t.x}}; top: {{t.y}};">
 			<svg class="radar-plane" viewBox="0.9 6.5 62.2 51.1" preserveAspectRatio="none" style="transform: rotate({{t.headingDeg}});">
-				<path class="plane" ng-attr-d="{{planePath}}"></path>
+				<path class="plane" ng-attr-d="{{t.symbol}}"></path>
 			</svg>
 			<div class="radar-dot"></div>
 			<div class="radar-labels" style="transform: rotate({{Radar.counter}});">
