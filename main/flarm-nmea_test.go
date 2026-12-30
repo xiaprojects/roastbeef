@@ -136,7 +136,7 @@ func TestPFLAAEncodesAPositionedTarget(t *testing.T) {
 	// 2 km from ownship on a bearing of 330: 1732 m north, 1000 m west.
 	lat, lng := calcLocationForBearingDistance(43, 12, 330, 2000/1852.0)
 	ti := TrafficInfo{Icao_addr: 0x4B1A2C, Tail: "HBXYZ", Position_valid: true, Lat: float32(lat), Lng: float32(lng),
-		Alt: 3500, Track: 271.6, Speed: 100, Speed_valid: true, Vvel: -500, Emitter_category: 1}
+		Alt: 3500, Track: 271.6, Track_valid: true, Speed: 100, Speed_valid: true, Vvel: -500, Emitter_category: 1}
 	s, valid, alarm := makeFlarmPFLAAString(ti)
 	f := nmeaFields(t, s)
 	if !valid || alarm != 0 || len(f) != 12 || f[0] != "PFLAA" {

@@ -109,16 +109,17 @@ check([undefined, 0, 1, 20, 21, -1, 1.5, "3", null].map((m) => projectionMinutes
 
 // the traffic
 const clock = (s) => "0001-01-01T00:" + new Date(s * 1000).toISOString().slice(14, 23) + "456789Z";   // stratuxClock, as Go writes it
-const target = (more) => Object.assign({ Position_valid: true, Speed_valid: true, OnGround: false, TargetType: 1, Lat: 44, Lng: 10, Track: 0, Speed: 120, Age: .5, Last_seen: clock(100), Last_speed: clock(100) }, more);
+const target = (more) => Object.assign({ Position_valid: true, Speed_valid: true, Track_valid: true, OnGround: false, TargetType: 1, Lat: 44, Lng: 10, Track: 0, Speed: 120, Age: .5, Last_seen: clock(100), Last_speed: clock(100) }, more);
 const targetEnd = (more, minutes, age) => { const t = target(more); return projectionTarget(t, projectionReport(t, 1e6, null), 1e6 + (age || 0) * 1000, minutes === undefined ? 1 : minutes); };
 for (const [track, speed, minutes, n, e] of [[0, 120, 1, 2, 0], [90, 450, 1, 0, 7.5], [213, 97, 10, -13.558, -8.805]]) {
     const got = targetEnd({ Track: track, Speed: speed }, minutes);
     check(near(got[0], n, .001) && near(got[1], e, .001), `a target at ${speed} kt, track ${track}, ${minutes} min: ${n} N ${e} E`, got);
 }
 check(targetEnd({ TurnRate: 3 })[1] === 0, "a target that turns: straight");
-for (const bad of [{ Position_valid: false }, { Speed_valid: false }, { OnGround: true }, { TargetType: 5 }, { Track: undefined }, { Speed: undefined }, { Speed: 0 }, { Lat: null }, { Age: undefined }, { Age: 6 }])
+for (const bad of [{ Position_valid: false }, { Speed_valid: false }, { Track_valid: false }, { OnGround: true }, { TargetType: 5 }, { Track: undefined }, { Speed: undefined }, { Speed: 0 }, { Lat: null }, { Age: undefined }, { Age: 6 }])
     check(targetEnd(bad) === null, "no path of a target with " + JSON.stringify(bad) + " " + Object.keys(bad)[0]);
 check(targetEnd({ Age: 5 }) && targetEnd({ Age: 5.9 }) && targetEnd({ Age: 1 }, 1, 4.9) && !targetEnd({ Age: 1 }, 1, 5), "heard 5 s ago: a path; 6 s, by the message or by the time since: none");
+check(targetEnd({ Track_valid: undefined }), "a daemon that does not know Track_valid: a path");
 check(!targetEnd({}, 0) && !targetEnd({}, null) && !projectionTarget(target(), null, 0, 1), "0 minutes, a setting not read, a position no longer valid: none");
 check(targetEnd({ Last_speed: clock(95.6) }) && !targetEnd({ Last_speed: clock(94.5) }) && !targetEnd({ Last_speed: clock(40) }), "a fresh position with a speed 4.9 s old: a path; 6 s, 60 s: none");
 check(targetEnd({ Last_speed: clock(97) }, 1, 2.4) && !targetEnd({ Last_speed: clock(97) }, 1, 2.5), "the speed gets older with the time since the message");

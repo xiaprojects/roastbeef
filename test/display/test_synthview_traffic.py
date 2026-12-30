@@ -17,6 +17,7 @@ ground speed, track and vertical speed.
     update       a new altitude, speed or vertical speed resizes both tubes
     north        a 000 track gets a path (it used to get none)
     no speed     Speed_valid false: no path
+    no direction Track_valid false: a diamond in place of the model, no path
     no vertical  Vvel_valid false: a level path in the lighter grey
     ownship      the aircraft's own path from GPS ground speed and vertical speed
     height       no "verticalExaggeration": one unit a metre, as always; with 1,
@@ -65,11 +66,11 @@ GEOMETRY = """(() => {
 })()""" % SV
 
 
-def target(icao, lat, lon, alt, track, speed, vvel, gnss=False, speed_valid=True, vvel_valid=True):
-    return {"Icao_addr": icao, "Tail": "", "Reg": "", "Lat": lat, "Lng": lon,
+def target(icao, lat, lon, alt, track, speed, vvel, gnss=False, speed_valid=True, vvel_valid=True, **more):
+    return dict({"Icao_addr": icao, "Tail": "", "Reg": "", "Lat": lat, "Lng": lon,
             "Alt": alt, "AltIsGNSS": gnss, "Track": track, "Speed": speed,
             "Speed_valid": speed_valid, "Vvel": vvel, "Vvel_valid": vvel_valid, "Position_valid": True,
-            "Emitter_category": 1, "OnGround": False, "Age": 0.5}
+            "Emitter_category": 1, "OnGround": False, "Age": 0.5}, **more)
 
 
 def push(d, *targets, rounds=3):
@@ -257,6 +258,29 @@ def main():
                   and got["path"]["color"] == 0x1c1c1c,
                   "drawn lighter grey, a known rate dark",
                   unknown and unknown["path"] and hex(unknown["path"]["color"]))
+
+        # -- no direction -----------------------------------------------------
+        shape = """(it => { const R = %s.remote.rendering, m = it.reference.scene, n = it.referenceNoDirection;
+            const s = o => new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+            return {model: m.visible, diamond: !!n && n.visible, there: !!n && n.parent === R.scene, yaw: m.rotation.y,
+                near: !!n && n.position.distanceTo(m.position), size: n ? Math.max(s(n).x, s(n).z) / Math.max(s(m).x, s(m).z) : 0};
+        })(%s.resources.items.find(i => i.name === 'AAA005'))""" % (SV, SV)
+        where = (LAT + 0.02, LON - 0.02, 3500)
+        push(d, target("AAA005", *where, 0.0, 100, 0, Track_valid=False))
+        got, s = wait_item(d, "AAA005"), d.page.eval(shape)
+        res.check(got and not got["path"]["visible"] and got["vVisible"], "no direction: no path, the vertical tube stays", got)
+        res.check(not s["model"] and s["diamond"] and s["there"] and s["near"] < 0.01 and 0.5 < s["size"] < 1.5,
+                  "no direction: a diamond of the size of the model in its place", s)
+        d.shot("synthview_traffic_no_direction")
+        push(d, target("AAA005", *where, 0.0, 100, 0, Track_valid=True))
+        got, s = d.page.eval(PROBE % "AAA005"), d.page.eval(shape)
+        res.check(s["model"] and not s["diamond"], "a track of 0 is sent: the model again, no diamond", s)
+        check_path(res, got, "and its path north", 100, 0.0, 0, seconds)
+        push(d, target("AAA005", *where, 0.0, 100, 0, Track_valid=False))
+        s = d.page.eval(shape)
+        left = d.page.eval("""(() => { const s = %s, r = s.resources, k = r.items.findIndex(i => i.name === 'AAA005'), n = r.items[k].referenceNoDirection;
+            s.remote.rendering.disposeItem(r.items[k]); r.removeItem(k); return n.parent; })()""" % SV)
+        res.check(s["diamond"] and not s["model"] and left is None, "lost again: the diamond; it leaves the scene with the target", (s, left))
 
         # -- ownship -------------------------------------------------------
         d.fly(frames=3, interval=0.3, **START)

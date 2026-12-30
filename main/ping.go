@@ -377,7 +377,9 @@ func mavLinkFormat(x []byte) {
 			// New
 			ti.Last_seen = stratuxClock.Time
 		}
-		if mavLink.heading != 0 {
+		// 0 is north when the receiver says that the heading is valid (ADSB_FLAGS_VALID_HEADING), else not known
+		ti.Track_valid = mavLink.heading != 0 || mavLink.validFlags&4 != 0
+		if ti.Track_valid {
 			ti.Track = float32(mavLink.heading / 100)
 		} else {
 			signalLevelSimulated -= 5

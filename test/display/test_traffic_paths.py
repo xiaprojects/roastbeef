@@ -6,6 +6,7 @@ projection_check.js has the arithmetic, without a browser. Here the two pages, f
 
     ends      three targets: from the symbol to where they will be, at the speed and track received
     none      each reason for no path alone, the target itself stays
+    direction a target that sends no track: a symbol that shows none; 0 is north
     age       5 s and 6 s; a target that stops reporting, with no message to say so
     setting   0 minutes, 10 minutes, no answer, a daemon that does not know it
     layer     off, also after a reload, while the targets and the own path stay; its place
@@ -32,7 +33,7 @@ def target(icao=0x300001, lat=44.05, lon=10.05, track=0.0, speed=120, age=0.5, s
     """speed_behind: how long before the position the speed came, s; None: the source does not say."""
     SEEN[0] += 1          # each call is a new report
     return dict({"Icao_addr": icao, "Addr_type": 0, "TargetType": 1, "Emitter_category": 1, "SurfaceVehicleType": 0, "Tail": "T%X" % (icao & 15),
-                 "Reg": "", "Lat": lat, "Lng": lon, "Position_valid": True, "Alt": 3000, "Track": float(track), "Speed": speed, "Speed_valid": True,
+                 "Reg": "", "Lat": lat, "Lng": lon, "Position_valid": True, "Alt": 3000, "Track": float(track), "Speed": speed, "Speed_valid": True, "Track_valid": True,
                  "OnGround": False, "TurnRate": 0, "Vvel": 0, "Vvel_valid": True, "Age": age, "Last_source": 1, "SignalLevel": -10, "Distance": 5000,
                  "DistanceEstimated": 0, "Timestamp": "2026-12-30T10:00:00Z", "Last_seen": clock(30 + SEEN[0] / 1000),
                  "Last_speed": "0001-01-01T00:00:00Z" if speed_behind is None else clock(30 + SEEN[0] / 1000 - speed_behind),
@@ -116,7 +117,7 @@ def check_ends(d, res):
 def check_none(d, res):
     for page in ("map", "radar"):
         open_page(d, page)
-        reasons = [("speed and track not valid", {"Speed_valid": False}), ("on the ground", {"OnGround": True}), ("a vessel", {"TargetType": 5, "SurfaceVehicleType": 70}),
+        reasons = [("speed and track not valid", {"Speed_valid": False}), ("a speed without a track", {"Track_valid": False}), ("on the ground", {"OnGround": True}), ("a vessel", {"TargetType": 5, "SurfaceVehicleType": 70}),
                    ("0 kt", {"speed": 0}), ("6 s old", {"age": 6.0}), ("a fresh position, the speed 6 s old", {"speed_behind": 6.0}),
                    ("no time of the speed", {"speed_behind": None}), ("extrapolated, 12 s old", {"age": 12.0, "ExtrapolatedPosition": True})]
         for n, (what, bad) in enumerate(reasons):
@@ -134,6 +135,53 @@ def check_none(d, res):
         res.check(had not in (None, "gone") and PATH[page](d) in (None, "gone"), "%s: the position is no longer valid: the path goes at once" % page, PATH[page](d))
         hear(d, page, target())
         res.check(PATH[page](d) not in (None, "gone"), "%s: valid again: the path is back" % page)
+
+
+def map_symbol(d, icao=0x300001):
+    """[file, turned by, degrees, 0 to 360] of the symbol drawn."""
+    return d.page.eval("""(() => { const i = %s.aircraft.find(a => a.Icao_addr === %d).marker.getStyle().getImage();
+        return [i.getSrc().split('/').pop(), Math.round((i.getRotation() * 180 / Math.PI + 360) %% 360)]; })()""" % (SCOPE, icao))
+
+
+def radar_symbol(d, icao=0x300001):
+    """["diamond" or "plane", turned by]: read from the page."""
+    return d.page.eval("""(() => { const s = [...document.querySelectorAll('[ui-view] .radar-target')].find(e => angular.element(e).scope().t.icao_int === %d).querySelector('.radar-plane');
+        return [s.querySelector('path').getAttribute('d').length < 60 ? 'diamond' : 'plane', +s.style.transform.match(/-?[0-9.]+/)[0]]; })()""" % icao)
+
+
+# Covers: RB-HLR-TRF-371
+def check_direction(d, res):
+    none = {"Track_valid": False}
+    cases = [("a track of 0 that was sent", {"track": 0}, 0), ("a track of 90", {"track": 90}, 90), ("no track", none, None), ("no track, no speed", dict(none, Speed_valid=False), None),
+             ("a track without a speed", {"track": 90, "Speed_valid": False}, 90)]
+    for page, symbol, plane, diamond in (("map", map_symbol, "light.svg", "nodirection.svg"), ("radar", radar_symbol, "plane", "diamond")):
+        open_page(d, page)
+        for n, (what, more, turned) in enumerate(cases):
+            hear(d, page, target(0x300010 + n, lon=9.9 + 0.05 * n, **more))
+            got = symbol(d, 0x300010 + n)
+            res.check(got == ([diamond, 0] if turned is None else [plane, turned]), "%s: %s: %s" % (page, what, "a diamond" if turned is None else "the aircraft at %d" % turned), got)
+        if page == "map":
+            d.page.eval("(v => { v.cancelAnimations(); v.setCenter(ol.proj.fromLonLat([10.0, 44.05])); v.setZoom(12); })(%s.map.getView())" % SCOPE)
+            d.page.pump(0.8)
+        d.shot("traffic_direction_" + page)
+        hear(d, page, target(track=90))
+        hear(d, page, target(**none))
+        lost = symbol(d)
+        hear(d, page, target(track=180))
+        res.check(lost == [diamond, 0] and symbol(d) == [plane, 180], "%s: the track is no longer sent: a diamond, and back with the next one" % page, (lost, symbol(d)))
+        old = target(track=90)
+        del old["Track_valid"]
+        hear(d, page, old)
+        res.check(symbol(d) == [plane, 90] and PATH[page](d) not in (None, "gone"), "%s: a daemon that does not know the field: as before" % page, symbol(d))
+        hear(d, page, {k: v for k, v in target(0x300030, Speed_valid=False).items() if k != "Track_valid"})
+        res.check(symbol(d, 0x300030) == [diamond, 0], "%s: and its target without a speed: a diamond, not north" % page, symbol(d, 0x300030))
+    open_map(d)
+    for n in range(8):      # east, 200 m each
+        hear(d, "map", target(lon=10.05 + n * 0.0025, **none))
+    res.check(map_symbol(d) == ["light.svg", 90] and map_path(d) is None, "map: no track, but it has moved 500 m: turned as it moved, without a path", (map_symbol(d), map_path(d)))
+    hear(d, "map", target(0x300002, Emitter_category=10, **none), target(0x300003, Emitter_category=10, track=90), target(0x300004, TargetType=5, SurfaceVehicleType=70, **none))
+    got = [map_symbol(d, 0x300000 + i) for i in (2, 3, 4)]
+    res.check(got == [["lighter-than-air.svg", 0]] * 2 + [["nodirection.svg", 0]], "map: a balloon has no nose: itself, upright; a vessel without a heading: a diamond", got)
 
 
 # Covers: RB-HLR-TRF-361
@@ -242,7 +290,7 @@ def main():
     res = Result()
     with Display(window="1024,768") as d:
         d.page.wait("!!window.situation", timeout=25, label="page")
-        for part in sys.argv[1:] or ["ends", "none", "age", "setting", "layer", "radar"]:
+        for part in sys.argv[1:] or ["ends", "none", "direction", "age", "setting", "layer", "radar"]:
             globals()["check_" + part](d, res)
         res.check(not d.js_errors(), "no JS errors", d.js_errors()[:2])
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))

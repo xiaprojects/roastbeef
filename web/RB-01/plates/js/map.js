@@ -461,9 +461,14 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	/** 
 		Returns path to SVG icon and bool indicating if it's a rotatable icon (not ballon/skydiver)
 	 */
+	// [symbol, whether it turns with the direction]. Those with a nose need a direction to show:
+	// without one they are drawn as a diamond.
 	function createPlaneSvg(aircraft) {
-		let html = ``;
-		let color = craftService.getTransportColor(aircraft);
+		const symbol = emitterSvg(aircraft);
+		return symbol[1] && aircraft.direction === null ? ['img/actype/nodirection.svg', false] : symbol;
+	}
+
+	function emitterSvg(aircraft) {
 		if (aircraft.TargetType === TARGET_TYPE_AIS)
 			return ['img/actype/vessel.svg', true];
 
@@ -544,7 +549,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		if (dist != 0 && i >= 0) {
 			return bearing(aircraft.posHistory[i][0], aircraft.posHistory[i][1], aircraft.Lng, aircraft.Lat);
 		}
-		return 0;
+		return null;
 	}
 
 	function clipPosHistory(aircraft, maxLenKm) {
@@ -632,7 +637,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		}
 		aircraft.receivedTs = Date.now();
 		let prevColor = undefined;
-		let prevEmitterCat = undefined;
+		let oldIcon = undefined;
 
 		// It is only a 'real' update, if the traffic's Age actually changes.
 		// If it doesn't, don't restart animation (only interpolated position).
@@ -641,7 +646,6 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			if (isSameAircraft($scope.aircraft[i].Icao_addr, $scope.aircraft[i].Addr_type, aircraft.Icao_addr, aircraft.Addr_type)) {
 				let oldAircraft = $scope.aircraft[i];
 				prevColor = craftService.getTransportColor(oldAircraft);
-				prevEmitterCat = oldAircraft.Emitter_category
 				aircraft.marker = oldAircraft.marker;
 				aircraft.trail = oldAircraft.trail;
 				aircraft.path = oldAircraft.path;
@@ -657,10 +661,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 				// At most 9.25km per aircraft
 				aircraft.posHistroy = clipPosHistory(aircraft, 9.25);
 
-				if (!aircraft.Speed_valid) {
-					// Compute fake track from last to current position
-					aircraft.Track = computeTrackFromPositions(aircraft);
-				}
+				oldIcon = oldAircraft.icon;
 				$scope.aircraft[i] = aircraft;
 				updateIndex = i;
 			}
@@ -670,6 +671,9 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			$scope.aircraft.push(aircraft);
 			aircraft.posHistory = [[aircraft.Lng, aircraft.Lat]];
 		}
+
+		// Not sent: from the last positions, null when it has not moved far enough. Track stays as received.
+		aircraft.direction = trafficTrackKnown(aircraft) ? aircraft.Track : computeTrackFromPositions(aircraft);
 
 		let acPosition = [aircraft.Lng, aircraft.Lat];
 
@@ -701,12 +705,12 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 
 		drawTrafficPath(aircraft);
 		updateVehicleText(aircraft);
-		if (!prevColor || prevColor != craftService.getTransportColor(aircraft) || prevEmitterCat != aircraft.Emitter_category) {
-			const [icon, rotatable] = createPlaneSvg(aircraft);
+		const [icon, rotatable] = createPlaneSvg(aircraft);
+		aircraft.icon = icon;
+		if (!prevColor || prevColor != craftService.getTransportColor(aircraft) || oldIcon != icon) {
 			let imageStyle = new ol.style.Icon({
 				opacity: 1.0,
 				src: icon,
-				rotation: rotatable ? aircraft.Track : 0,
 				anchor: [0.5, 0.5],
 				anchorXUnits: 'fraction',
 				anchorYUnits: 'fraction',
@@ -715,7 +719,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			aircraft.marker.getStyle().setImage(imageStyle); // to update the color if latest source changed
 		}
 		updateOpacity(aircraft);
-		aircraft.marker.getStyle().getImage().setRotation(toRadians(aircraft.Track));
+		aircraft.marker.getStyle().getImage().setRotation(rotatable ? toRadians(aircraft.direction) : 0);
 	}
 
 	$scope.updateAges = function () {

@@ -16,6 +16,7 @@ import (
 	"encoding/xml"
 	"hash/fnv"
 	"log"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -46,7 +47,7 @@ type CotDetail struct {
 
 type CotTrack struct {
 	Speed float32 `xml:"speed,attr"`
-	Course float32 `xml:"course,attr"`
+	Course *float32 `xml:"course,attr"` // nil: not sent
 }
 
 
@@ -120,7 +121,11 @@ func processCotMessage(msg string) {
 	if ti.Speed_valid {
 		ti.Last_speed = ti.Last_seen
 	}
-	ti.Track = event.Detail.Track.Course
+	course := event.Detail.Track.Course
+	ti.Track, ti.Track_valid = 0, course != nil && !math.IsNaN(float64(*course)) && !math.IsInf(float64(*course), 0)
+	if ti.Track_valid {
+		ti.Track = *course
+	}
 
 	// convert altitudes..
 	alt := event.Point.Hae * 3.28084 - mySituation.GPSGeoidSep // to feet above sea level

@@ -38,7 +38,7 @@ type OgnMessage struct {
 	Alt_msl_m float32
 	Alt_hae_m float32
 	Alt_std_m float32
-	Track_deg float64
+	Track_deg *float64 // nil: not sent
 	Speed_mps float64
 	Climb_mps float64
 	Turn_dps float64
@@ -312,7 +312,10 @@ func importOgnTrafficMessage(msg OgnMessage, data string, fakeCurrentTime bool) 
 	ti.Vvel_valid = true
 	ti.Lat = msg.Lat_deg
 	ti.Lng = msg.Lon_deg
-	ti.Track = float32(msg.Track_deg)
+	ti.Track, ti.Track_valid = 0, msg.Track_deg != nil
+	if ti.Track_valid {
+		ti.Track = float32(*msg.Track_deg)
+	}
 	ti.Speed = uint16(msg.Speed_mps * 1.94384)
 	ti.Speed_valid = true
 	ti.SignalLevel = msg.SNR_dB

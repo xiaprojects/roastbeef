@@ -156,9 +156,9 @@ func importAISTrafficMessage(msg *aisnmea.VdmPacket) {
 		ti.Lat = float32(positionReport.Latitude)
 		ti.Lng = float32(positionReport.Longitude)
 
-		if positionReport.Cog != 511 {
-			cog := float32(positionReport.Cog)
-			ti.Track = cog
+		ti.Track_valid = positionReport.Cog < 360 // 511: not available
+		if ti.Track_valid {
+			ti.Track = float32(positionReport.Cog)
 		}
 		if positionReport.Sog < 63 {
 			ti.Speed = uint16(positionReport.Sog)
@@ -186,13 +186,15 @@ func importAISTrafficMessage(msg *aisnmea.VdmPacket) {
 		// Otherwise Track will be heading so boats will orient correctly
 		if positionReport.Sog > 0.0 && positionReport.Sog < 102.3 {
 			var cog float32 = 0.0
-			if positionReport.Cog != 360 {
+			ti.Track_valid = positionReport.Cog < 360 // 360: not available
+			if ti.Track_valid {
 				cog = float32(positionReport.Cog)
 			}
 			ti.Track = cog
 		} else {
 			var heading float32 = 0.0
-			if positionReport.TrueHeading != 511 {
+			ti.Track_valid = positionReport.TrueHeading < 360 // 511: not available
+			if ti.Track_valid {
 				heading = float32(positionReport.TrueHeading)
 			}
 			ti.Track = heading

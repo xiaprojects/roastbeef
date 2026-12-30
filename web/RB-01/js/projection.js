@@ -170,13 +170,19 @@ function projectionReport(target, now, last) {
     return { age: target.Age, seen: target.Last_seen, at: at, speedAt: at - behind };
 }
 
+// Whether Track is the direction of the target, 0 north included. A daemon from before Track_valid does not
+// say: then the track counts as long as the speed does.
+function trafficTrackKnown(target) {
+    return target.Track_valid === undefined ? target.Speed_valid !== false : target.Track_valid;
+}
+
 // North and east of the target at the end of its path, in NM, or null for no path.
 // target is the message of /traffic or /radar as received, report what projectionReport gave for it,
 // null when its position is no longer valid.
 function projectionTarget(target, report, now, minutes) {
     if (!report || !(minutes > 0) || !(now - report.at < PROJECTION_TARGET_OLD_MS) || !(now - report.speedAt < PROJECTION_TARGET_OLD_MS))
         return null;
-    if (!target.Position_valid || !target.Speed_valid || target.OnGround || target.TargetType === TARGET_TYPE_AIS)
+    if (!target.Position_valid || !target.Speed_valid || !trafficTrackKnown(target) || target.OnGround || target.TargetType === TARGET_TYPE_AIS)
         return null;
     if (![target.Lat, target.Lng, target.Track, target.Speed].every(Number.isFinite) || !(target.Speed > 0))
         return null;
