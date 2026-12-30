@@ -54,6 +54,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -413,9 +414,18 @@ func saveCloudConfig(path string, upd CloudConfigUpdate, now time.Time) error {
 	return writeFileAtomic(path, data)
 }
 
+// writeFileMutex: one writer at a time, two would share the sibling file.
+var writeFileMutex sync.Mutex
+
 // writeFileAtomic writes a sibling file and renames it over path, so a power
-// loss leaves the old file or the new one, never half of it.
+// loss leaves the old file or the new one, never half of it. A link stays a link:
+// the file it names is replaced.
 func writeFileAtomic(path string, data []byte) error {
+	writeFileMutex.Lock()
+	defer writeFileMutex.Unlock()
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}

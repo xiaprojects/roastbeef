@@ -253,6 +253,8 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-DSP-160 | An RB-12 gets the list of the displays, and a port that does not take it holds up nothing | No new condition. With more than 8 displays, some are not in the list. |
 | RB-HLR-DSP-165 | A display silent for 25 s gets no command and is not in the list of the RB-12 | Reduces FHA-DSP-1: a command is not kept for a display that comes back later. |
 | RB-HLR-DSP-170 | A command with a name is for that name only, and for none if there is no such display | Reduces FHA-DSP-1. |
+| RB-HLR-DSP-180 | Without a usable `navigation.json`, the page keys walk a built-in list | Reduces FHA-DSP-1: an instrument stays one key away. The order is not the pilot's. |
+| RB-HLR-SYS-020 | A save that is cut short leaves the previous settings | Reduces FHA-SYS-1 and FHA-ATT-2: with an empty `stratux.conf` the unit starts with the default settings, without the mounting correction. |
 | RB-HLR-FWU-100 | The package chosen is written whole to the device chosen, or nothing is written | Covered by FHA-FWU-1. The MD5 finds a damaged file, not a wrong choice. |
 | RB-HLR-FWU-180 | The user confirms the device and the package, after the warning to do it on the ground | Reduces FHA-FWU-1. It is the only barrier against an install in flight: RB-01 does not check that it is on the ground (owner's decision). |
 | RB-HLR-FWU-220 | RB-01 does not open the port of a device during its install | Reduces FHA-FWU-1: a second reader would break the write. The device gives no data meanwhile. |

@@ -11,6 +11,7 @@ press is a real Chromium key event or a frame on the /keypad socket, never a dis
 - F2: a key typed into a text field is text, not a keypad key.
 - F3: a mapped key does only its keypad work: no page scroll.
 - F6: a keypad.json missing one list does not throw.
+- An empty, broken or absent navigation.json (#241): the swipe keys walk the built-in list.
 - A hold from the Pi is a keypadHold, not a press.
 
 What each plate does with the key is the plate's own suite (test_keypad_radio.py).
@@ -48,8 +49,10 @@ ENVIRONMENTAL = ("getusermedia", "notallowederror", "notfounderror", "permission
                  "speechrecognition", "mediadevices", "notreadableerror", "404")
 
 
-def boot(width, height, keypad=None):
+def boot(width, height, keypad=None, navigation=None):
     d = Display()
+    if navigation is not None:
+        d.srv.rest["/settings/navigation.json"] = navigation
     if keypad is not None:
         d.srv.rest["/settings/keypad.json"] = keypad
     d.__enter__()
@@ -246,6 +249,38 @@ def check_partial_mapping(res):
             d.__exit__(None, None, None)
 
 
+# Covers: RB-HLR-DSP-180
+def check_no_navigation(res):
+    """navigation.json as a power cut left it (0 bytes), cut short, without a list, and as JSON of another kind."""
+    import os
+    from plates import WEB
+    with open(os.path.join(WEB, "settings", "navigation.json")) as fh:
+        released = json.load(fh)
+    for name, blob in (("empty", b""), ("cut short", b'{"navigationSort": ["#/", "#/res'), ("no list", b"{}"), ("not lists", b'{"navigationSort": 5}')):
+        d = boot(1280, 800, navigation=blob)
+        try:
+            built_in = d.page.eval("KEYPAD_NAVIGATION_DEFAULT")
+            res.check(built_in == released["navigationSort"], "the built-in list is the released navigationSort")
+            go(d, "resources")
+            d.key("b", settle=0.5)
+            right = d.hash()
+            d.key("a", settle=0.5)
+            left = d.hash()
+            at = built_in.index("#/resources")
+            res.check((right, left) == (built_in[at + 1], "#/resources"),
+                      "navigation.json %s: the swipe keys walk the built-in list" % name, (right, left))
+        finally:
+            d.__exit__(None, None, None)
+    own = {"navigationSortLandscape": ["#/radio", "#/map"], "navigationSort": []}
+    d = boot(1280, 800, navigation=json.dumps(own).encode())
+    try:
+        go(d, "radio")
+        d.key("b", settle=0.5)
+        res.check(d.hash() == "#/map", "a list of the pilot is used as it is", d.hash())
+    finally:
+        d.__exit__(None, None, None)
+
+
 class open_keypad:
     def __enter__(self):
         from plates import WEB
@@ -262,6 +297,7 @@ def main():
     check_routes(res)
     check_socket_and_keys(res)
     check_partial_mapping(res)
+    check_no_navigation(res)
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0
 

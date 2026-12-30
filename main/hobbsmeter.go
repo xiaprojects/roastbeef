@@ -182,12 +182,7 @@ func (hobbsInstance *HobbsMeterStratuxPlugin) save() {
 		return
 	}
 	data = append(data, '\n')
-	tmp := hobbsInstance.filePath + ".tmp"
-	if err := os.WriteFile(tmp, data, 0644); err != nil {
-		addSingleSystemErrorf("hobbsmeter", "can't save %s: %s", tmp, err.Error())
-		return
-	}
-	if err := os.Rename(tmp, hobbsInstance.filePath); err != nil {
+	if err := writeFileAtomic(hobbsInstance.filePath, data); err != nil {
 		addSingleSystemErrorf("hobbsmeter", "can't save %s: %s", hobbsInstance.filePath, err.Error())
 		return
 	}
