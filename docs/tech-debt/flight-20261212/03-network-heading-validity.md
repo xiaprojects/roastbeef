@@ -1,6 +1,6 @@
 # 3. EFIS heading used while wrong
 
-**Found in the 2026-12-12 log. Safety. Open, re-checked 2026-12-24.** Narrower than on the flight:
+**Found in the 2026-12-12 log. Safety. Built 2026-12-30 (#407, RB-HLR-ATT-580), not flown; the text below is from before.** Narrower than on the flight:
 `AHRSMagHeading` now comes only from the internal magnetometer or a serial source
 (RB-HLR-ATT-480), never from `NETWORK`. But `writeNetworkAttitude()` still publishes the EFIS
 `heading_deg` as `AHRSGyroHeading` with a range check only (RB-HLR-ATT-440).

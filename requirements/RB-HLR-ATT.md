@@ -753,7 +753,7 @@ available when field 18 is absent (older senders, 17 fields).
 
 **The system shall count the `NETWORK` source healthy while `roll_deg` and `pitch_deg` are
 both present in the bridge with |roll| <= 180 deg and |pitch| <= 90 deg, and shall publish
-its roll, pitch, and its heading and turn rate when present and in range.**
+its roll, pitch, and its heading (RB-HLR-ATT-580) and turn rate when present and in range.**
 
 - **Parent:** none
 - **Source:** `main/attitudesource.go` `networkAttitudeNow()`, `writeNetworkAttitude()`
@@ -990,3 +990,22 @@ or while an airspeed newer than 3 s is above 30 kt, and shall say why.**
 
 With no GPS fix since the start and no airspeed source nothing tells the ground from flight,
 and the trim is accepted: that is the hangar.
+
+### RB-HLR-ATT-580 — The heading of the EFIS is used only while it agrees with the GPS track
+
+**The system shall publish the heading of `NETWORK` only after it has been within 30° of the GPS track for 10 s of level flight, and shall stop when it
+is more than 45° from it for 5 s of level flight, or at once when the compass bridge says that it sends the EFIS no compass
+(`mag_tx_valid` 0). Its roll, pitch and turn rate shall stay in use.**
+
+- **Parent:** none
+- **Source:** `main/efisheading.go` `efisHeadingTrust.step()`, `checkEFISHeading()`; issue #407
+- **Verification:** test
+- **Derived:** yes
+
+Derived (maintainer, 2026-12-30). An EFIS without a working compass goes on sending a heading: on two recorded legs it was up to 174° and 102° off in
+level flight. Level flight is a bank under 10° and more than 50 kt, with a current GPS track; the track is corrected with the magnetic
+variation. In a turn, when slow, or without a GPS track there is no conclusion: the state stays and the times start again. A missing
+`mag_tx_valid` says nothing: an EFIS with its own compass never sends it. 45° because drift is real: 35 kt across at 60 kt is 36°.
+
+Known limits: an error under 45° is not found, nor one in a turn until the next level flight; if the bridge stops, its last `mag_tx_valid` stays
+(RB-HLR-ATT-440). On the one recorded leg with a right heading `mag_tx_valid` was 0 for the whole flight: this rule would not have used it.

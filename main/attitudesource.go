@@ -287,7 +287,7 @@ type networkAttitude struct {
 
 // networkAttitudeNow is the bridge's attitude, and whether it is healthy: roll_deg and
 // pitch_deg present, |roll| <= 180 and |pitch| <= 90. Heading and turn rate are Invalid
-// when missing or out of range.
+// when missing or out of range. Whether that heading can be used: efisheading.go.
 //
 // There is NO freshness check, a known limitation and not an oversight (owner,
 // 2026-12-07). mag-can-bridge posts at 1 Hz, only the keys whose value changed plus a
@@ -338,6 +338,9 @@ func writeNetworkAttitude(now time.Time) {
 	mySituation.muAttitude.Lock()
 	active := attitudeSourceIs(ATT_SRC_NETWORK)
 	if active {
+		if !efisHeading.trusted { // efisheading.go
+			a.heading = ahrs.Invalid
+		}
 		publishAttitudeLocked(a.roll, a.pitch, a.heading, now)
 	}
 	if activeTurnSource == ATT_SRC_NETWORK {
@@ -691,6 +694,9 @@ func attitudeSourceStep(hold attitudeHold, now time.Time) {
 	priority := effectiveAttitudePriority(globalSettings.AttitudeSourcePriority)
 	healthy := attitudeSourceHealth(priority, now)
 	network, networkOK := networkAttitudeNow()
+	if networkOK { // also while it is not in use: the answer is there when it is needed
+		checkEFISHeading(network, now)
+	}
 	// The serial sources of the list, with the record of each device.
 	serialNames := make([]string, 0, len(priority))
 	serialRec := make(map[string]remoteSensor, len(priority))
