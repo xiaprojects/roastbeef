@@ -209,7 +209,7 @@ the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 
 ## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
-RB-01 does not send any of them today. The `RB-SERIAL` input (§1) reads `$RBDIA` and `$RBDSP`; it skips
+RB-01 sends only `$RBDSP` today. The `RB-SERIAL` input (§1) reads `$RBDIA` and `$RBDSP`; it skips
 `$RBCMD`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
@@ -256,5 +256,12 @@ RB-01 neither obeys nor sends it today. The table of commands, devices and prior
 
 The RB-02 family sends it at boot and every 10 s (rb-esp 1.7.4, 14 fields): product line, software version, serial
 number, health. rb-esp 1.7.5 adds four (protocol version, command groups, chip, image name) and RB-11 sends it too.
-RB-01 reads it (`main/rbdsp.go`, 2026-12-27) and shows the device in Settings > AHRS, `GET /devices`; it does not send its own yet. Fields:
+RB-01 reads it (`main/rbdsp.go`, 2026-12-27) and shows the device in Settings > AHRS, `GET /devices`. Since 2026-12-30 it sends its own every 10 s, on the serial
+outputs that carry NMEA (`Capability` 8 or 64), never to a UDP, TCP or Bluetooth client:
+
+```
+$RBDSP,1,,v2.4.3,,,,,5400,,,,,,,1,0,,*25
+```
+
+A display must ignore it. **An RB-09 prints it back**, with everything else it receives: read such a port with `InputProtocol` `2`, messages only. Fields:
 [rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md#the-hello). It never decides whether data is valid.

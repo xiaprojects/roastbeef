@@ -34,7 +34,7 @@ func TestSerialInputSettings(t *testing.T) {
 			t.Errorf("validSerialDumpFile(%q) = %q, want %q", in, got, want)
 		}
 	}
-	for in, want := range map[int]int{-1: 0, 0: 0, 1: 1, 2: 0} {
+	for in, want := range map[int]int{-1: 0, 0: 0, 1: 1, 2: 2, 3: 0} {
 		if got := validSerialInputProtocol(in); got != want {
 			t.Errorf("validSerialInputProtocol(%d) = %d, want %d", in, got, want)
 		}
@@ -48,6 +48,7 @@ func TestSerialInputSettings(t *testing.T) {
 		{serialConnection{DumpFile: "relative.log", InputProtocol: 7}, false},
 		{serialConnection{DumpFile: "/var/log/x.log"}, true},
 		{serialConnection{InputProtocol: SERIAL_INPUT_RBATT}, true},
+		{serialConnection{InputProtocol: 2}, true},
 	} {
 		if got := serialInputNeeded(c.conn); got != c.want {
 			t.Errorf("serialInputNeeded(%+v) = %v, want %v", c.conn, got, c.want)
@@ -211,6 +212,62 @@ func TestSerialInputReaderDumpsAndParsesRBATT(t *testing.T) {
 
 	if _, err := p.Write([]byte("out\r\n")); err != nil {
 		t.Fatalf("write on a port that is read: %v", err)
+	}
+	conn.Close()
+	select {
+	case <-done:
+	case <-time.After(2 * serialInputReadTimeout):
+		t.Fatal("reader still running after the port was closed")
+	}
+}
+
+// A port read for its messages only (InputProtocol 2) on a real tty: what an RB-09 prints back
+// of RB-01's own attitude, air and engine data changes nothing and is not counted, the port is
+// no source, and the device's hello and message are taken. Closed, the reader ends.
+// Covers: RB-HLR-CMD-110, RB-HLR-CMD-090
+func TestSerialInputReaderMessagesOnly(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	withDevices(t)
+	withEMS(t)
+	master, slave := openPty(t)
+	globalSettings.AttitudeSerialInDevice, globalSettings.RemoteSensorDevices = "", nil
+	globalSettings.SerialOutputs = map[string]serialConnection{slave: {DeviceString: slave, InputProtocol: 2}}
+	refreshAttitudeSerialOutputs()
+	if in := attitudeSerialInputs(); len(in) != 0 || aliasSerialDevice() != "" {
+		t.Errorf("sources %v, RB-SERIAL %q; want none", in, aliasSerialDevice())
+	}
+	p, err := serial.OpenPort(&serial.Config{Name: slave, Baud: 38400, ReadTimeout: serialInputReadTimeout})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn := &serialConnection{DeviceString: slave, InputProtocol: 2, serialPort: p, Queue: NewMessageQueue(16)}
+	done := make(chan struct{})
+	go func() { serialInputReader(conn); close(done) }()
+	situation, engine := mySituation, len(ems.emsData)
+	for _, s := range []string{
+		"$RBATT,1.35,8.19,119.03,1.02,-0.02,0.15,0.06,0.14,-0.14,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.96",
+		"$RBAIR,26.8154,29.92124,,-750,180,,", "$RBEMS,2450,28,85,62,90,-15,3,45,44,12.6", "$RBCYL,145,140,138,140,612,630,640,655",
+		"$RBCMD,LIGHT,60", "$GPRMC,120000,A,4400.000,N,01100.000,E,100.0,090.0,301226,,,A",
+	} {
+		master.Write([]byte("Slave Data: " + appendNmeaChecksum(s) + "\r\n"))
+	}
+	master.Write([]byte(helloRB01 + "\r\nI (99) RB09: " + helloRB02 + "\r\n" + appendNmeaChecksum("$RBDIA,1,MAG,no compass chip") + "\r\n"))
+	for end := time.Now().Add(3 * time.Second); len(queued()) == 0 && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if a := queued(); len(a) != 1 || a[0].Title != "MAG: no compass chip" {
+		t.Errorf("alerts %+v; want the message of the device only", a)
+	}
+	if h, ok := deviceHello(slave, stratuxClock.Time); !ok || h.Product != 2 || h.Version != "1.7.5" {
+		t.Errorf("the device is %+v (%v); want the RB-02 of its hello", h, ok)
+	}
+	if mySituation.AHRSPitch != situation.AHRSPitch || mySituation.BaroPressureAltitude != situation.BaroPressureAltitude ||
+		mySituation.GPSLatitude != situation.GPSLatitude || len(ems.emsData) != engine {
+		t.Error("data printed back was taken for the data of a device")
+	}
+	if r, known := remoteSnapshot(slave); known {
+		t.Errorf("the port has a sensor record: %+v", r)
 	}
 	conn.Close()
 	select {

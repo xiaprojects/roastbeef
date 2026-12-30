@@ -86,6 +86,9 @@ func TestFirmwareMatches(t *testing.T) {
 	if !firmwareMatches(rb11, "RB-11", "C3-SIM-BENCH-2-20261228") || !firmwareMatches(rb11, "RB-11", "RB-11-C3-SIM-BENCH-2-20261228") {
 		t.Error("an RB-11 package matches with and without RB-11- in its name")
 	}
+	if rb11.Source = "boot"; firmwareMatches(rb11, "RB-11", "C3-SIM-BENCH-2-20261228") {
+		t.Error("a package matches an identity from the start texts, which can be of a device no longer there")
+	}
 }
 
 // Each device gets its own packages, the newest first, or the reason why it has none, and
@@ -99,6 +102,7 @@ func TestFirmwareOffers(t *testing.T) {
 		device("a", "RB-02-X", "1.7.4"), device("b", "RB-02-Y", "1.7.4"), device("c", "RB-04-Z", "1.0.0"),
 		{Device: "d"}, device("e", "", "1.7.4"), device("f", "RB-02-X", "1.7.4-dirty"), device("g", "RB-02-X", "9.9.9"),
 		device("h", "RB-09-Q", "1.0.0"), device("i", "OTHER-1", "1.0.0"),
+		{Device: "j", Available: true, Source: "boot", Product: 11, Image: "RB-11-X", Version: "1.0.0"},
 	}
 	asked := map[string]int{}
 	list := func(model string) ([]UpdateInfo, error) {
@@ -112,7 +116,7 @@ func TestFirmwareOffers(t *testing.T) {
 		return nil, errors.New("no network")
 	}
 	want := map[string][]string{"a": {"RB-02-X-200-20270301", "RB-02-X-175-20270101"}, "b": {"RB-02-Y-180-20270101"}, "c": {"RB-04-Z-101-20270101"}}
-	reasons := map[string]string{"d": "does not say what it is", "e": "which firmware", "f": "cannot be compared", "g": "No newer", "h": "RB-Cloud", "i": "no updates for this product"}
+	reasons := map[string]string{"d": "does not say what it is", "e": "which firmware", "f": "cannot be compared", "g": "No newer", "h": "RB-Cloud", "i": "no updates for this product", "j": "does not say what it is"}
 	offers := firmwareOffers(devices, list)
 	if len(offers) != len(devices) {
 		t.Fatalf("%d offers for %d devices", len(offers), len(devices))

@@ -83,13 +83,15 @@ func firmwarePackageName(model, file string) (image string, number int, ok bool)
 	return image, number, true
 }
 
-// firmwareMatches is whether the package is for the image the device runs, and newer.
+// firmwareMatches is whether the package is for the image the device runs, and newer. The
+// identity must come from the hello: the start texts of an older RB-11 are sent once, so they
+// can be of a device that is no longer there.
 //
 // Requirement: RB-HLR-FWU-600
 func firmwareMatches(d serialDevice, model, file string) bool {
 	have, numbered := firmwareVersionNumber(d.Version)
 	image, number, named := firmwarePackageName(model, file)
-	return d.Available && d.Image != "" && numbered && named && image == d.Image && number > have
+	return d.Available && d.Source != "boot" && d.Image != "" && numbered && named && image == d.Image && number > have
 }
 
 // firmwareOffer is one entry of GET /updates/remote/matches: a device and the packages that match
@@ -117,7 +119,7 @@ func firmwareOffers(devices []serialDevice, list func(model string) ([]UpdateInf
 		o := firmwareOffer{Device: d.Device, Image: d.Image, Version: d.Version, Model: firmwareModel(d.Image), Packages: []UpdateInfo{}}
 		_, numbered := firmwareVersionNumber(d.Version)
 		switch {
-		case !d.Available:
+		case !d.Available || d.Source == "boot":
 			o.Reason = "The device does not say what it is."
 		case d.Image == "":
 			o.Reason = "The device does not say which firmware it has."

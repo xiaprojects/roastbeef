@@ -133,7 +133,7 @@ type serialConnection struct {
 	Baud         int
 	Capability   uint8
 	DumpFile      string // absolute path that everything received on the port is appended to (serialInputReader, network.go); "" = off
-	InputProtocol int    // what the port's input is parsed as: SERIAL_INPUT_NONE (0) or SERIAL_INPUT_RBATT (1), network.go
+	InputProtocol int    // what the port's input is parsed as: SERIAL_INPUT_NONE (0), SERIAL_INPUT_RBATT (1) or SERIAL_INPUT_MESSAGES (2), network.go
 	serialPort   *serial.Port
 	Queue        *MessageQueue `json:"-"` // don't store in settings
 

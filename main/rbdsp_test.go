@@ -153,3 +153,90 @@ func TestHelloIsNotData(t *testing.T) {
 		t.Errorf("alerts %+v", a)
 	}
 }
+
+// An RB-11 with no hello says who it is in two texts at its start. They show it until its port
+// is closed, with no command, and a hello takes their place. No other message is an identity.
+// Covers: RB-HLR-CMD-090
+func TestDeviceFromItsStartTexts(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	start := withDevices(t)
+	const dev = "/dev/ttyACM2"
+	dia := func(body string, at time.Time) { handleSerialLine(dev, appendNmeaChecksum("$RBDIA,"+body), at) }
+	get := func(at time.Time) serialDevice { return serialDevices(at)[0] }
+
+	for _, body := range []string{"0,SYS,settings: loaded", "0,SYS, RBCMD;LIGHT;60 02", "0,SYS,RB-02-TOUCH 1.0", "0,SYS,RB-11-C3 1.0 x",
+		"0,MAG,RB-11-C3 1.0", "0,SYS,serial A1B2C3D4E5F6; reset reason 1"} {
+		if dia(body, start); get(start).Available {
+			t.Errorf("%q taken for an identity: %+v", body, get(start))
+		}
+	}
+	dia("0,SYS,RB-11-C3-GY91-NOGNSS 0.9", start)
+	dia("2,SYS,serial A1B2C3D4E5F6; reset reason 4; crash", start)
+	want := serialDevice{dev, true, "boot", 3600000, 11, "0.9", "A1B2C3D4E5F6", "", 0, "0", "", "RB-11-C3-GY91-NOGNSS"}
+	if got := get(start.Add(time.Hour)); got != want {
+		t.Errorf("an hour after the start texts:\n got %+v\nwant %+v", got, want)
+	}
+	if _, ok := deviceHello(dev, start); ok {
+		t.Error("the start texts count as a hello")
+	}
+	dia("0,SYS,RB-11-C3-EMS-K9 1.0", start.Add(time.Hour)) // another one, and its serial number lost
+	if got := get(start.Add(time.Hour)); got.Image != "RB-11-C3-EMS-K9" || got.Serial != "" {
+		t.Errorf("another device: %+v; want no old serial number", got)
+	}
+	forgetBootText(dev)
+	if got := get(start.Add(time.Hour)); got.Available || got.Source != "none" {
+		t.Errorf("port closed: %+v", got)
+	}
+
+	dia("0,SYS,RB-11-C3-GY91-NOGNSS 0.9", start)
+	handleSerialLine(dev, helloRB11, start)
+	if got := get(start); got.Source != "hello" || got.Image != "RB-11-C3-GY91-GNSS-USB" {
+		t.Errorf("with a hello: %+v", got)
+	}
+	if got := get(start.Add(31 * time.Second)); got.Available {
+		t.Errorf("31 s after the hello: %+v; want nothing, and not the older start texts", got)
+	}
+}
+
+// RB-01 says hello on each serial output that carries NMEA, and to nobody else.
+// Covers: RB-HLR-CMD-100
+func TestOwnHelloOnSerialOutputsOnly(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	withDevices(t)
+	if got := ownHello("v2.4.3", 90*time.Minute); got != helloRB01+"\r\n" {
+		t.Errorf("own hello %q, want %q", got, helloRB01)
+	}
+	if got := ownHello("v2.4.3,x*", 0); !strings.HasPrefix(got, "$RBDSP,1,,,,,,,0,") {
+		t.Errorf("a version that breaks the sentence: %q; want it empty", got)
+	}
+	stratuxVersion, stratuxClock.Milliseconds = "v2.4.3", 5400*1000
+	out := func(capability uint8) *serialConnection {
+		return &serialConnection{Capability: capability, Queue: NewMessageQueue(16)}
+	}
+	all := uint8(0xFF)
+	clientConnections = map[string]connection{
+		"nmea": out(NETWORK_FLARM_NMEA), "nmea9600": out(NETWORK_FLARM_NMEA_9600), "both": out(NETWORK_FLARM_NMEA | NETWORK_GDL90_STANDARD),
+		"gdl90": out(NETWORK_GDL90_STANDARD), "ahrs": out(NETWORK_AHRS_GDL90), "off": out(NETWORK_DISABLED),
+		"udp": &networkConnection{Capability: all, Queue: NewMessageQueue(16)},
+		"tcp": &tcpConnection{Capability: all, Queue: NewMessageQueue(16)},
+		"ble": &bleConnection{Capability: all, Queue: NewMessageQueue(16)},
+	}
+	sendOwnHello()
+	for name, conn := range clientConnections {
+		var got []string
+		for _, d := range conn.MessageQueue().GetQueueDump(false) {
+			got = append(got, string(d.([]byte)))
+		}
+		var want []string
+		if name == "nmea" || name == "nmea9600" || name == "both" {
+			want = []string{helloRB01 + "\r\n"}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
+	}
+}

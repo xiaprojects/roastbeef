@@ -1,8 +1,8 @@
 # `$RBCMD` in RB-01: implementation plan
 
 **Status:** plan, written 2026-12-23, corrected 2026-12-25 for RBP-008. Built 2026-12-27: RB-01 reads the hello
-and shows it (`main/rbdsp.go`, `GET /devices`, Settings > AHRS). Not built: the rest of phase 1 (`InputProtocol` 2, RB-01's own hello,
-the boot texts of an older RB-11) and phases 2 to 5. RB-01 still skips `$RBCMD` on every
+and shows it (`main/rbdsp.go`, `GET /devices`, Settings > AHRS). Built 2026-12-30: `InputProtocol` 2, RB-01's own hello,
+the boot texts of an older RB-11. Not built: the choice of `InputProtocol` 2 in the settings page, and phases 2 to 5. RB-01 still skips `$RBCMD` on every
 input (`TestRBCMDIsSkipped`) and sends none.
 
 The protocol, the hello `$RBDSP`, the handshake and the table of commands, devices and priorities
