@@ -127,14 +127,13 @@ VOR_SCOPE = "angular.element(document.querySelector('%s')).scope()" % VOR_ROOT
 # The HSI's deviation bar: drawn or parked, and where, in the course pointer's frame
 # (viewbox units, -12.5 per +1 of `vertical`) and on the screen against the rose's centre
 VOR_BAR = """(() => {
-    const s = %s;
-    if (!s || !s.vorHSI) return null;
-    const bar = s.vorHSI.verticalLineDirection;
-    const svg = document.querySelector('#vorHSI svg').getBoundingClientRect();
-    const r = bar.node.getBoundingClientRect(), k = svg.width / 280;
-    return {drawn: bar.visible() && r.width > 0, frame: bar.cx(),
-            dx: (r.left + r.width / 2 - svg.left - svg.width / 2) / k,
-            dy: (r.top + r.height / 2 - svg.top - svg.height / 2) / k,
+    const s = %s, bar = document.querySelector('#vorHSI .hsi-cdi');
+    if (!s || !s.HSI || !bar) return null;
+    const root = document.querySelector('#vorHSI').getBoundingClientRect();
+    const r = bar.getBoundingClientRect(), k = root.width / 280;
+    return {drawn: !!s.HSI.showCdi && r.width > 0 && r.height > 0, frame: parseFloat(s.HSI.cdi) * 2.8,
+            dx: (r.left + r.width / 2 - root.left - root.width / 2) / k,
+            dy: (r.top + r.height / 2 - root.top - root.height / 2) / k,
             track: s.items.GPSTrueCourse};
 })()""" % VOR_SCOPE
 
@@ -253,6 +252,7 @@ class Bench:
             with open(os.path.join(repo, "config", name)) as fp:
                 cfg = json.load(fp)
             cfg["bridge"].update(bridge)
+            cfg.get("sdr", {}).pop("devices", None)    # the installation's dongles, by serial number
             for section, values in sections.items():
                 cfg[section].update(values)
             with open(self.path(name), "w") as fp:
@@ -264,7 +264,8 @@ class Bench:
                      loc={"enabled": True, "solution_csv": self.path("loc.csv")})
         self.vor_config = cfg
         self.start_vor()
-        cfg = config(RB_SDR_RADIO, "rb-sdr-radio.json", audio={"player": player},
+        # An empty device, as an installation can have, is no sound at all
+        cfg = config(RB_SDR_RADIO, "rb-sdr-radio.json", audio={"player": player, "device": "default"},
                      record={"dir": self.playback})
         self.receiver("radio", RB_SDR_RADIO, "--config", cfg)
         self.wait_for(lambda: {"vorstatus", "sdrradiostatus"} <= set(self.bridge()), 30,
