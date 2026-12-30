@@ -153,6 +153,7 @@ exactly as it is. Change only the write:
   the external device may be connected to an independent compass system. On the test aircraft
   today it is fed by RB-01's own magnetometer through mag-can-bridge. That is known and
   accepted, and needs no code.
+  **Since 2026-12-30** only while it agrees with the GPS track (#407, RB-HLR-ATT-580).
 - `AHRSTurnRate = turn_rate_dps` when present, otherwise `ahrs.Invalid`.
 - Slip and G: the meaning and sign of `accel_lat_mps2`, `accel_vert_mps2` and
   `accel_norm_mps2` are **not established** (in the 2026-12-06 log `accel_norm_mps2` spans
@@ -365,7 +366,7 @@ Leave everything uncommitted. The owner reviews and commits.
 | 4 | RB-02 pitch sign | Checked on the bench: + up, − down. Bench line in §7 |
 | 5 | Source label on the attitude plate | No UI changes |
 | — | Frozen network data | Not handled today. Note opened in mag-can-bridge |
-| — | EFIS `heading_deg` as backup heading | Used. The external device may have an independent compass |
+| — | EFIS `heading_deg` as backup heading | Used. The external device may have an independent compass. Since 2026-12-30 only while it agrees with the GPS track (#407, RB-HLR-ATT-580) |
 | — | RB-02 yaw unreferenced | Heading Invalid from RB-SERIAL. Note opened in rb-esp, separate session. Since 2026-12-14 the heading is the RB-02 compass, `$RBATT` field 16, when the sentence carries one; the yaw is still never used |
 | — | RB-02 port also an RB-01 output | Allowed: the RB-02 build ignores the loopback. Loopback only with an RB-09, documented |
 

@@ -520,7 +520,8 @@ func TestAttitudeSourceManager(t *testing.T) {
 		t.Error("attitude-source not raised on the fail-over")
 	}
 
-	// RB-SERIAL stops too; the bridge holds an attitude: NETWORK.
+	// RB-SERIAL stops too; the bridge holds an attitude: NETWORK. Its heading has agreed with the GPS track.
+	efisHeading.trusted = true
 	postBridge(map[string]float32{"roll_deg": 33.5, "pitch_deg": -12.25, "heading_deg": 271.5, "turn_rate_dps": -3.25})
 	for i := 0; i < 12; i++ {
 		step(100 * time.Millisecond)
