@@ -867,9 +867,7 @@ func sendNetFLARMFull(msg string, maxAge time.Duration, priority int32) {
 	sendNetFLARMTo(msg, NETWORK_FLARM_NMEA, maxAge, priority)
 }
 
-// sendNetFLARMTo also sends what a Bluetooth or UDP client gave to pass on, checked by its
-// beginning only. A command to a device must not hide behind that: RB-01 sends its own to
-// one port (rbcmd_targets.go), and never through here.
+// sendNetFLARMTo never passes on a command to a device: a command goes to one port only.
 //
 // Requirement: RB-HLR-CMD-020
 func sendNetFLARMTo(msg string, msgType uint8, maxAge time.Duration, priority int32) {

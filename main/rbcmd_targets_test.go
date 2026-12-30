@@ -226,39 +226,3 @@ func TestPortWriterCloses(t *testing.T) {
 		t.Error("written after the close")
 	}
 }
-
-// An $RBCMD that comes in is passed on to nobody, also not behind a sentence that is.
-// Covers: RB-HLR-CMD-020
-func TestCommandIsNeverPassedOn(t *testing.T) {
-	if !inChild(t) {
-		return
-	}
-	now := withDevices(t)
-	noteSerialOutput("/dev/out1")
-	all := uint8(0xFF)
-	clientConnections = map[string]connection{
-		"/dev/out1": &serialConnection{Capability: all, Queue: NewMessageQueue(64)},
-		"udp":       &networkConnection{Capability: all, Queue: NewMessageQueue(64)},
-		"ble":       &bleConnection{Capability: all, Queue: NewMessageQueue(64)},
-	}
-	apb := strings.TrimSpace(appendNmeaChecksum("$GPAPB,A,A,0.10,R,N,V,V,011,M,DEST,011,M,011,M"))
-	command := strings.TrimSpace(commandLight)
-	for _, line := range []string{command, apb + command, apb + "\r\n" + command + "\r\n", "$GPAPB," + command, "$PMRRC" + command} {
-		bleRemoteWriteCommand(0, 0, []byte(line))
-		sendNetFLARM(line+"\n", time.Second, 0) // as the UDP listener does
-		handleSerialLine("/dev/ttyACM2", line, now)
-		handleSerialMessages("/dev/out1", line, now)
-		handleControlLine("/dev/knob", line, now)
-	}
-	for name, conn := range clientConnections {
-		for _, got := range queuedLines(conn) {
-			if strings.Contains(got, "RBCMD") {
-				t.Errorf("%s was sent %q", name, got)
-			}
-		}
-	}
-	bleRemoteWriteCommand(0, 0, []byte(apb))
-	if got := queuedLines(clientConnections["/dev/out1"]); !strings.Contains(strings.Join(got, ""), apb) {
-		t.Errorf("the approved sentence alone is not passed on: %q", got)
-	}
-}

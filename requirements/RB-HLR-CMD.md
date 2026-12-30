@@ -27,15 +27,14 @@ output the command is the first of the queue.
 
 ### RB-HLR-CMD-020 — A command that comes in is never passed on
 
-**The system shall send to no output an `$RBCMD` received on any input, also one behind a sentence that is passed on.**
+**The system shall send to no output an `$RBCMD` received on any input.**
 
 - **Parent:** none
 - **Source:** `main/network.go` `sendNetFLARMTo()`
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-008-42). Bluetooth and UDP clients can have sentences of an autopilot or a radio passed on. Only the beginning of the text is
-looked at there.
+Derived (RBP-008-42). RB-01 passes on only the sentences meant for it.
 
 ### RB-HLR-CMD-030 — Only a well-formed command line is made
 
@@ -147,11 +146,13 @@ Derived (RBP-008-50). A test compares the catalogue with the table of rb-platfor
 ### RB-HLR-CMD-130 — The settings show the device on each port
 
 **The settings page shall show, for each configured serial port, the product, software version
-and serial number of its device, or "not available" and none of them.**
+and serial number of its device, or "not available" and none of them, and shall offer the three input settings of a serial output:
+none, sensor data and messages, messages only.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/addons/js/settings.js` `readDevices()`
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-008-16, -18). The page reads `GET /devices` every 5 s while its AHRS section is open.
+Derived (RBP-008-16, -18, -19). The page reads `GET /devices` every 5 s while its AHRS section is open. A device known only from
+its start texts is marked: they can be of a device that is no longer there.

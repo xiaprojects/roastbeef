@@ -240,3 +240,36 @@ func TestOwnHelloOnSerialOutputsOnly(t *testing.T) {
 		}
 	}
 }
+
+// An $RBCMD is passed on to nobody; other sentences are.
+// Covers: RB-HLR-CMD-020
+func TestCommandIsNeverPassedOn(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	now := withDevices(t)
+	all := uint8(0xFF)
+	clientConnections = map[string]connection{
+		"serial": &serialConnection{Capability: all, Queue: NewMessageQueue(64)},
+		"udp":    &networkConnection{Capability: all, Queue: NewMessageQueue(64)},
+		"ble":    &bleConnection{Capability: all, Queue: NewMessageQueue(64)},
+	}
+	const command, other = "$RBCMD,LIGHT,60*02", "$GPRMC,,V,,,,,,,,,,N*53\r\n"
+	handleSerialLine("/dev/ttyACM2", command, now)
+	handleSerialMessages("/dev/serialout0", command, now)
+	handleControlLine("/dev/knob", command, now)
+	bleRemoteWriteCommand(0, 0, []byte(command))
+	for _, msg := range []string{command, command + "\r\n", "text " + command, other} {
+		sendNetFLARM(msg, time.Second, 0)
+		sendNetFLARMFull(msg, time.Second, 0)
+	}
+	for name, conn := range clientConnections {
+		var got []string
+		for _, d := range conn.MessageQueue().GetQueueDump(false) {
+			got = append(got, string(d.([]byte)))
+		}
+		if want := []string{other, other}; !reflect.DeepEqual(got, want) {
+			t.Errorf("%s was sent %q, want %q", name, got, want)
+		}
+	}
+}

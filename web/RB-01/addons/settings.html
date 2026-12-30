@@ -327,12 +327,14 @@
                         <div><b>{{d.available ? deviceProduct(d.product) : 'Not available'}}</b>
                             <span ng-if="d.available">{{d.version || 'version not known'}}</span>
                             <small class="pull-right">{{d.device}}</small></div>
+                        <div ng-if="d.source == 'boot'" class="addonSettingsHint">Older software: it says what it is only when it starts.
+                            After another device is connected, this can be wrong.</div>
                         <div ng-if="d.available"><small>Serial {{d.serial || '-'}} &middot; Model {{d.image || '-'}} &middot;
                             Chip {{d.chip || '-'}} &middot; Features {{d.features || '-'}} &middot;
                             Protocol {{d.protocol || '-'}} &middot; Commands {{d.groups}}</small></div>
                     </div>
                     <div class="addonSettingsHint">The RB-02 family and the RB-11 say what they are every 10 s, on the ports
-                        RB-01 reads: the devices of Attitude Source, and the serial outputs set to Input: $RBATT in Receiver.
+                        RB-01 reads: the devices of Attitude Source, and the serial outputs with an Input set in Receiver.
                         Not available: nothing heard for 30 s, the port is not read, or older software.</div>
                 </div>
             </div>
@@ -1135,7 +1137,7 @@
                         </div>
                     </form>
                     <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length == 0">No serial output ports on this Stratux.</div>
-                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new settings on save. A dump file gets every byte the port receives, appended. $RBATT input feeds the RB-02 serial attitude source (list it in AHRS attitude sources); do not also set this port as the RB-02 device there.</div>
+                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new settings on save. A dump file gets every byte the port receives, appended. $RBATT input feeds the RB-02 serial attitude source (list it in AHRS attitude sources); do not also set this port as the RB-02 device there. For a display, as an RB-04 or RB-09, use messages only: RB-01 then reads what the display says, and never takes attitude or engine data from it.</div>
                 </div>
             </div>
         </div>
