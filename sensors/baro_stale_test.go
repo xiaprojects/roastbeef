@@ -96,6 +96,68 @@ func TestBMP280StaleSample(t *testing.T) {
 	read("chip answers again", nil)
 }
 
+// The first read after start has a measurement (#240): start waits for the driver's first one, whose time is positive, and
+// not for ever. A driver that stops, or Close, ends the reading.
+// Covers: RB-HLR-ALT-038
+func TestBMP280FirstRead(t *testing.T) {
+	c := make(chan *bmp280.BMPData, 2)
+	c <- &bmp280.BMPData{T: -1} // the driver before its first measurement
+	c <- &bmp280.BMPData{Temperature: 21, Pressure: 1002, T: time.Millisecond}
+	bmp := &BMP280{}
+	bmp.start(c, 5*time.Second)
+	temp, errT := bmp.Temperature()
+	press, errP := bmp.Pressure()
+	if errT != nil || errP != nil || temp != 21 || press != 1002 {
+		t.Errorf("first read: %v, %v and %v, %v; want 21 and 1002", temp, errT, press, errP)
+	}
+
+	bmp.fresh.mark(time.Now().Add(-2 * BaroStaleAfter))
+	if _, err := bmp.Pressure(); !errors.Is(err, ErrPressureStale) {
+		t.Errorf("a measurement of 2 s ago: error %v; want ErrPressureStale", err)
+	}
+
+	close(c) // the driver stops
+	for end := time.Now().Add(2 * time.Second); bmp.isRunning(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("still running after the driver closed its channel")
+		}
+	}
+	if _, err := bmp.Pressure(); !errors.Is(err, errBMP) {
+		t.Errorf("driver stopped: error %v; want errBMP", err)
+	}
+
+	silent := &BMP280{}
+	began := time.Now()
+	silent.start(make(chan *bmp280.BMPData), 50*time.Millisecond)
+	if took := time.Since(began); took > time.Second {
+		t.Errorf("start waited %v for a silent chip", took)
+	}
+	if _, err := silent.Pressure(); !errors.Is(err, ErrPressureStale) {
+		t.Errorf("silent chip: error %v; want ErrPressureStale", err)
+	}
+}
+
+// Samples and reads at the same time: for go test -race.
+func TestBMP280ReadWhileMeasuring(t *testing.T) {
+	c := make(chan *bmp280.BMPData)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 1; i <= 4; i++ {
+			c <- &bmp280.BMPData{Pressure: 1002, T: time.Duration(i) * time.Millisecond}
+		}
+		close(c)
+	}()
+	bmp := &BMP280{}
+	bmp.start(c, time.Second)
+	for bmp.isRunning() {
+		if p, err := bmp.Pressure(); err == nil && p != 1002 {
+			t.Fatalf("read %v", p)
+		}
+	}
+	<-done
+}
+
 // A BMP388 read that fails keeps the last values and their time, so they go
 // stale; a read that works makes them current again. The wrapper used to drop
 // the read errors and keep the last values as current.
