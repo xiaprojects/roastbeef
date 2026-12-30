@@ -523,3 +523,24 @@ func TestEveryGPSFieldHasAWriter(t *testing.T) {
 		}
 	}
 }
+
+// Each GpsManualChip of docs/hardware/gps.md chooses its receiver type, which decides the
+// configuration; a u-blox 6 has that of a u-blox 7. Issue #289.
+func TestManualGPSChipChoosesTheReceiverType(t *testing.T) {
+	set, detected := globalSettings, globalStatus.GPS_detected_type
+	t.Cleanup(func() { globalSettings, globalStatus.GPS_detected_type = set, detected })
+	globalSettings.GpsManualConfig = true
+	globalSettings.GpsManualDevice = t.TempDir() + "/none" // the type is chosen before the port is opened
+	globalSettings.GpsManualTargetBaud = 115200
+	for chip, want := range map[string]uint{
+		"ublox6": GPS_TYPE_UBX6or7, "ublox7": GPS_TYPE_UBX6or7, "ublox8": GPS_TYPE_UBX8, "ublox9": GPS_TYPE_UBX9,
+		"ublox10": GPS_TYPE_UBX10, "ublox": GPS_TYPE_UBX_GEN, "": GPS_TYPE_ANY, "another": GPS_TYPE_ANY,
+	} {
+		globalSettings.GpsManualChip = chip
+		globalStatus.GPS_detected_type = 0
+		initGPSSerial()
+		if got := uint(globalStatus.GPS_detected_type & 0x0f); got != want {
+			t.Errorf("GpsManualChip %q: receiver type %d, want %d", chip, got, want)
+		}
+	}
+}
