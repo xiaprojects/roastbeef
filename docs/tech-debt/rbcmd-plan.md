@@ -2,7 +2,7 @@
 
 **Status:** plan, written 2026-12-23, corrected 2026-12-25 for RBP-008. Built 2026-12-27: RB-01 reads the hello
 and shows it (`main/rbdsp.go`, `GET /devices`, Settings > AHRS). Built 2026-12-30: `InputProtocol` 2, RB-01's own hello,
-the boot texts of an older RB-11. Not built: the choice of `InputProtocol` 2 in the settings page, and phases 2 to 5. RB-01 still skips `$RBCMD` on every
+the boot texts of an older RB-11. The rules of phase 2 too (`main/rbcmd.go`, `rbcmd_catalogue.go`, `rbcmd_gate.go`): what may go, and with which question. Nothing uses them yet. Not built: the choice of `InputProtocol` 2 in the settings page, the rest of phase 2, and phases 3 to 5. RB-01 still skips `$RBCMD` on every
 input (`TestRBCMDIsSkipped`) and sends none.
 
 The protocol, the hello `$RBDSP`, the handshake and the table of commands, devices and priorities
@@ -265,6 +265,11 @@ class.
 **One table (§7.5).** The table for people is rb-platform `docs/remote-commands.md`. This file is the same table for
 the program. `tools/rbcmd_catalogue_check.py` compares the two, and with `rs_cmd.c` of RB-11. A copy in
 `main/testdata/` lets CI run it here, as rb-platform `docs/parallel-work.md` rule 8 asks for a copied file.
+
+**As built, 2026-12-30**, where it differs: no fixed value ends in `*` (`MAG` and `AXIS` check their whole text by pattern); there is no `answer`, `protocol`
+or `ack` (RB-01 shows what the device says, and FLARM is phase 5); an entry can have its own `warning`; `check` names the limits between its values. A device that needs
+other values has its own entry: `PANEL` takes whole degrees on RB-11 and decimals on RB-02. The comparison with the table is a Go test,
+`TestRbcmdCatalogueIsTheTable`, and no tool in `tools/`. When the table changes, copy it to `main/testdata/remote-commands.md`: the test then says what is missing.
 
 ## 5. Custom commands
 

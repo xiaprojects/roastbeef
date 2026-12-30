@@ -36,13 +36,13 @@ endif
 
 all: libdump978.so xdump1090 xrtlais stratuxrun $(PLATFORMDEPENDENT)
 
-stratuxrun: main/*.go common/*.go earthfield/*.go earthfield/WMM.COF libdump978.so
+stratuxrun: main/*.go main/rbcmd_catalogue.json common/*.go earthfield/*.go earthfield/WMM.COF libdump978.so
 	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go build $(BUILDINFO) -o stratuxrun ./main/
 
 fancontrol: fancontrol_main/*.go common/*.go
 	go build $(BUILDINFO) -o fancontrol -p 4 ./fancontrol_main/
 
-stratuxrun-sim: main/*.go common/*.go earthfield/*.go earthfield/WMM.COF libdump978.so
+stratuxrun-sim: main/*.go main/rbcmd_catalogue.json common/*.go earthfield/*.go earthfield/WMM.COF libdump978.so
 	LIBRARY_PATH=$(CURDIR) CGO_CFLAGS_ALLOW="-L$(CURDIR)" go build $(BUILDINFO_SIM) -o stratuxrun-sim ./main/
 
 xdump1090:
