@@ -25,6 +25,59 @@
 }
 
 
+/* An arc over another one (flaps, over the normal range): the inner third of the ring */
+.arc.speed-arc-thin {
+  width: 92.6%;
+  left: 3.7%;
+  top: 3.7%;
+  padding: 1.7%;
+}
+
+/* V-speeds. The tick turns about the centre of the dial, as the needle does */
+.speed-vtick {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.speed-vtick::before {
+  content: "";
+  position: absolute;
+  left: 49.5%;
+  top: 0;
+  width: 1%;
+  height: 7%;
+  box-sizing: content-box;
+  margin-left: -0.4%;
+  border: solid black;
+  border-width: 0 0.4cqw;
+  background-color: var(--v-color);
+}
+
+/* From the tick to letters that had no room beside it */
+.speed-vlines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: 0.4;
+  pointer-events: none;
+}
+
+.speed-vletters {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+  font-size: 4.6cqw;
+  font-weight: bolder;
+  line-height: 1;
+  white-space: nowrap;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 1cqw black;
+  pointer-events: none;
+}
+
+
 .speed-fi_needle {
   transform-origin: 77% 50%;
   background-repeat: no-repeat;

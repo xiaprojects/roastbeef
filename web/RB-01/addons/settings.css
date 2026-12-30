@@ -114,6 +114,22 @@
     border-radius: 4px;
 }
 
+.addonSettings .addonSettingsVSpeedAdd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+
+.addonSettings .addonSettingsVSpeedAdd .btn {
+    min-width: 64px;
+    min-height: 40px;
+}
+
+.addonSettings .addonSettingsFill {
+    margin-bottom: 10px;
+}
+
 .addonSettings .addonSettingsArcs {
     width: 100%;
     margin: 0;

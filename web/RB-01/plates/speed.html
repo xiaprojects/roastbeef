@@ -1,13 +1,19 @@
 <div ui-content-for="title">Speed</div>
 <div class="speed">
-	<div class="arc"
+	<div class="arc" ng-class="{'speed-arc-thin': arc.thin==true}"
 		style="transform: rotate({{arc.startDegree}});background-color: {{arc.color}};--a:{{arc.sizeDegree}};"
 		ng-repeat="arc in Speed.arcs"></div>
 	<div class="speed-number" style="left:{{arc.left}};top:{{arc.top}};" ng-repeat="arc in Speed.speedTicks">
 		{{arc.speed}}</div>
+	<!-- V-speeds (js/vspeeds.js): a tick across the arcs at each, its letters inside -->
+	<div class="speed-vtick" style="transform: rotate({{tick.angle}}deg);--v-color: {{tick.color}};" ng-repeat="tick in VSpeeds.ticks track by $index"></div>
+	<svg class="speed-vlines" viewBox="0 0 100 100" aria-hidden="true">
+		<line ng-repeat="label in VSpeeds.labels track by $index" ng-if="label.line" ng-attr-x1="{{label.line.x}}" ng-attr-y1="{{label.line.y}}" ng-attr-x2="{{label.x}}" ng-attr-y2="{{label.y}}" ng-attr-stroke="{{label.color}}" />
+	</svg>
 	<div class="speed-label" >{{Speed.sourceName}}</div>
 	<div class="speed-unit" >{{Speed.unit}}</div>
 	<div class="speed-fi_needle" style="transform: rotate({{Speed.speedDegree}});"></div>
+	<div class="speed-vletters" style="left: {{label.x}}%;top: {{label.y}}%;color: {{label.color}};" ng-repeat="label in VSpeeds.labels track by $index">{{label.text}}</div>
 	<div class="speed-value" style="background-color: {{Speed.backgroundColor}};">{{Speed.speed}}</div>
 	
 	<!-- No GPS fix: the same red X as an attitude failure, see -->

@@ -12,6 +12,66 @@
     padding: 1%;
     text-shadow: 1px 1px #1c1c1c;
 }
+/* V-speed scale: 30cqmin up and down from the ground speed, right of its trend vector */
+.SynthView-speed-scale {
+    position: absolute;
+    top: 48%;
+    left: calc(26cqmin + 1%);
+    pointer-events: none;
+}
+
+.SynthView-speed-bands {
+    position: absolute;
+    top: -30cqmin;
+    left: 0;
+    width: 1.4cqmin;
+    height: 60cqmin;
+    overflow: hidden;
+    background-color: #0000004c;
+}
+
+.SynthView-speed-bands > div {
+    position: absolute;
+    left: 0;
+    width: 100%;
+}
+
+.SynthView-speed-pointer {
+    position: absolute;
+    top: -1.2cqmin;
+    left: -1.8cqmin;
+    border: 1.2cqmin solid transparent;
+    border-left: 1.8cqmin solid #ffffff;
+    border-right: none;
+    filter: drop-shadow(0 0 0.3cqmin #000000);
+}
+
+.SynthView-vspeed {
+    position: absolute;
+    left: calc(3.4cqmin + var(--v-column) * 7cqmin);
+    z-index: calc(9 - var(--v-column));   /* the letters lie over the ticks of the columns after them */
+    height: 3.6cqmin;
+    line-height: 3.6cqmin;
+    transform: translateY(-50%);
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    font-size: 3.6cqmin;
+    font-weight: bolder;
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.8cqmin #000000;
+}
+
+.SynthView-vspeed::before {
+    content: "";
+    position: absolute;
+    right: calc(100% + 0.4cqmin);
+    top: 1.5cqmin;
+    width: calc(3cqmin + var(--v-column) * 7cqmin);
+    height: 0.6cqmin;
+    background-color: currentColor;
+    outline: 0.2cqmin solid #000000;
+}
+
 .SynthView-side-right {
     top: 48%;
     right: 0px;

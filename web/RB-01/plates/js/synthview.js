@@ -282,7 +282,7 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
     // synthetic view as well - it is the attitude display when it is on screen
     $scope.Attitude = { "chevrons": "" };
     $scope.pilotGPSGroundSpeed = 0;
-    $scope.pilotGPSGroundSpeedUnit = "Kt";
+    $scope.pilotGPSGroundSpeedUnit = "GS Kt";
     $scope.pilotGPSAltitudeMSL = 0;
     $scope.pilotGPSAltitudeMSLUnit = "Meters";
 
@@ -312,6 +312,30 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
                                            ALTITUDE_TAPE_CQMIN_PER_FT, ALTITUDE_TREND_BLANK);
     }
 
+    // The V-speeds and the arc colours beside the ground speed: a moving scale, the readout's
+    // level is the speed (RB-HLR-SPD-310). The speeds are IAS, this one is not: the label says GS.
+    const SPEED_SCALE_CQMIN = 30;   // up and down
+    $scope.SpeedScale = { "valid": false };
+    function updateSpeedScale(situation) {
+        const speed = pilotDisplayedSpeedFromKT(situation.GPSGroundSpeed);
+        const marks = situation.GPSFixQuality > 0 && isFinite(speed)
+            ? vSpeedTape(window.aircraftData, VSPEED_LINE_CQMIN / SPEED_TAPE_CQMIN_PER_UNIT, 2) : [];
+        if (marks.length == 0) {
+            $scope.SpeedScale = { "valid": false };
+            return;
+        }
+        const y = (value) => (speed - value) * SPEED_TAPE_CQMIN_PER_UNIT;     // cqmin below the readout
+        $scope.SpeedScale = {
+            "valid": true,
+            "marks": marks.filter((m) => Math.abs(y(m.value)) <= SPEED_SCALE_CQMIN)
+                .map((m) => ({ "text": m.text, "color": m.color, "column": m.column, "top": y(m.value).toFixed(2) })),
+            "bands": vSpeedBands(window.aircraftData?.GPSGroundSpeed?.arcs)
+                .map((b) => ({ "color": b.color, "from": Math.max(-SPEED_SCALE_CQMIN, y(b.to)), "to": Math.min(SPEED_SCALE_CQMIN, y(b.from)) }))
+                .filter((b) => b.to > b.from)
+                .map((b) => ({ "color": b.color, "top": (b.from + SPEED_SCALE_CQMIN).toFixed(2), "height": (b.to - b.from).toFixed(2) }))
+        };
+    }
+
     // ************
     function situationUpdateEventListener(event) {
         if (($scope === undefined) || ($scope === null) || $state.current.controller != 'SynthViewCtrl') {
@@ -328,12 +352,13 @@ function SynthViewCtrl($rootScope, $scope, $state, $http, $interval) {
         if (requireRefresh == true) {
             $scope.situation = situation;
             $scope.pilotGPSGroundSpeed = parseInt(pilotDisplayedSpeedFromKT($scope.situation.GPSGroundSpeed));
-            $scope.pilotGPSGroundSpeedUnit = window.aircraftData?.units?.speed ?? "Kmh";
+            $scope.pilotGPSGroundSpeedUnit = "GS " + (window.aircraftData?.units?.speed ?? "Kmh");  // never an airspeed here (RB-HLR-SPD-320)
             $scope.pilotGPSAltitudeMSLUnit = window.aircraftData?.units?.altimeter ?? "Meters";
             $scope.pilotGPSAltitudeMSL = parseInt(pilotDisplayedAltitudeFromMeters($scope.situation.GPSAltitudeMSL/3.28084));
             $scope.gpsNoFix = !(situation.GPSFixQuality > 0);
             $scope.Attitude.chevrons = globalPitchChevrons(situation.AHRSPitch, $scope.Attitude.chevrons);
             updateTrendVectors(situation);
+            updateSpeedScale(situation);
             loadSituationInSynthView(situation);
             $scope.synthviewFault = currentFault(situation);
             loadSituationInAHRS(situation);

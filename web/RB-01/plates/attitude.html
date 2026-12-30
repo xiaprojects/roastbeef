@@ -137,8 +137,10 @@
             <div class="attitude-left-bar" ng-if="Attitude.standalone==true" style="transform: translateY({{3+(0.6)*(Speed.speed)}}cqmin);left:6%;">
               <div ng-repeat="tick in ticks.speed" class="attitude-left-bar-slider">
                 {{tick.label}}
-                <div class="attitude-left-bar-ias" style="background-color: {{tick.color}};"></div>
+                <div class="attitude-left-bar-ias" style="background: {{tick.color}};"></div>
               </div>
+              <!-- V-speeds: in the bar, so they move with it, level with the pointer at their speed -->
+              <div ng-repeat="mark in VSpeeds track by $index" class="attitude-vspeed" style="bottom: {{mark.bottom}};color: {{mark.color}};--v-column: {{mark.column}};">{{mark.text}}</div>
             </div>
             <!-- Trend vectors: from the pointer line to the value six seconds
                  ahead on each tape, an arrowhead when it runs off the end. The

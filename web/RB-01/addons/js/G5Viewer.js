@@ -36,6 +36,7 @@ angular.module('appControllers').controller('G5ViewerCtrl', G5ViewerCtrl);
 const G5_GPS_CDI_FULL_SCALE_NM = 2.0;
 const G5_PITCH_PX_PER_DEG = 6;
 const G5_TREND_SECONDS = 6;
+const G5_VSPEED_LINE = 13;     // px, the letters of the V-speeds beside the speed tape
 const G5_COLORS = {
     sky: "#1f66d1", ground: "#7a4a1c", white: "#ffffff", black: "#000000",
     tape: "rgba(40,40,40,0.72)", magenta: "#ff40ff", cyan: "#00e5ff", green: "#00ff00",
@@ -90,20 +91,9 @@ function G5ViewerCtrl($rootScope, $scope, $state, $http, $interval) {
         tempLabel: function () { return pilotTemperatureUnit(); }
     };
 
-    // Speed bands from aircraft.json (the round speed gauge's arcs), in the pilot's unit:
-    // each arc runs from its threshold to the next one. Black arcs are "no band".
+    // Speed bands from aircraft.json (the round speed gauge's arcs), in the pilot's unit
     function speedBands() {
-        const arcs = window.aircraftData?.GPSGroundSpeed?.arcs;
-        if (!Array.isArray(arcs)) return [];
-        const out = [];
-        for (let i = 0; i < arcs.length; i++) {
-            const from = Number(arcs[i].threshold);
-            const to = i + 1 < arcs.length ? Number(arcs[i + 1].threshold) : from + 1000;
-            const c = String(arcs[i].color || "").toLowerCase();
-            if (!isFinite(from) || c == "#000000" || c == "#0000ff") continue;
-            out.push({ from: from, to: to, color: c });
-        }
-        return out;
+        return vSpeedBands(window.aircraftData?.GPSGroundSpeed?.arcs);
     }
 
     function num(v) {
@@ -539,6 +529,27 @@ function G5ViewerCtrl($rootScope, $scope, $state, $http, $interval) {
             ctx.fillRect(x + w - 4, Math.min(cy, cy - len), 4, Math.abs(len));
         }
         ctx.restore();
+        // V-speeds, right of the tape: a tick at each, and its letters. The far columns first:
+        // the letters lie over the ticks of the columns after them
+        vSpeedTape(window.aircraftData, G5_VSPEED_LINE / pxPer, 3).sort((a, b) => b.column - a.column).forEach(function (mark) {
+            const y = cy - (mark.value - v) * pxPer;
+            if (y < top + G5_VSPEED_LINE / 2 || y > bottom - G5_VSPEED_LINE / 2) return;
+            const from = x + w + 1, to = from + 8 + mark.column * 26;
+            ctx.fillStyle = G5_COLORS.black;
+            ctx.fillRect(from, y - 2, to - from, 4);
+            ctx.fillStyle = mark.color;
+            ctx.fillRect(from, y - 1, to - from, 2);
+            if (mark.text) {
+                ctx.font = font(G5_VSPEED_LINE);
+                ctx.textAlign = "left";
+                ctx.textBaseline = "middle";
+                ctx.strokeStyle = G5_COLORS.black;
+                ctx.lineWidth = 3;
+                ctx.lineJoin = "round";
+                ctx.strokeText(mark.text, to + 2, y);
+                text(mark.text, to + 2, y, mark.color, G5_VSPEED_LINE, "left");
+            }
+        });
         drawTapeReadout(x + 4, cy, w - 18, 34, st.speed === null ? "---" : String(Math.round(Math.max(0, st.speed))), true);
         // Source and unit; GS read as airspeed is annunciated (FHA-SPD-2)
         box(x, top - 26, w, 24, G5_COLORS.white);
