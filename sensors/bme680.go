@@ -375,7 +375,7 @@ func (b *BME680) readCalibration() error {
 	if err := b.readReg(BME680_REG_RANGE_SW_ERR, bufH); err != nil {
 		return err
 	}
-	b.rangeSwitchErr = int8((bufH[0] >> 4) & 0x0F)
+	b.rangeSwitchErr = int8(bufH[0]) >> 4 // signed, -8 to 7
 
 	log.Printf("BME680 Calibration: T1=%d T2=%d T3=%d P1=%d", b.parT1, b.parT2, b.parT3, b.parP1)
 	return nil
@@ -418,7 +418,8 @@ func (b *BME680) calcHeaterRes(targetTemp uint16) byte {
 	}
 
 	var1 := (int32(BME680_AMB_TEMP) * int32(b.parGH3)) / 1000 * 256
-	var2 := (int32(b.parGH1) + 784) * (((int32(b.parGH2)+154009)*int32(targetTemp)*5)/100 + 3276800) / 10
+	// Divided by 10 before the product, as Bosch does: the product of the two is more than an int32 holds
+	var2 := (int32(b.parGH1) + 784) * ((((int32(b.parGH2)+154009)*int32(targetTemp)*5)/100 + 3276800) / 10)
 	var3 := var1 + (var2 / 2)
 	var4 := var3 / (int32(b.resHeatRange) + 4)
 	var5 := (131 * int32(b.resHeatVal)) + 65536

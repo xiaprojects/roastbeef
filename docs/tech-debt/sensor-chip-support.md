@@ -67,7 +67,7 @@ sample, and a spike in the field magnitude are rejected (RB-HLR-ATT-310, -312, -
 | 16 | **BMI055** | gyro + accel, two dies | ❌ not supported | Same gyro as the BMI088 (`0x0F`); accel answers `0xFA` at `0x18`/`0x19` | 2 (with 5) | S after 5 |
 | 17 | **ICM-20948** | 9-axis | ✅ supported | Its magnetometer (AK09916) was thought to be read, but the driver left it off. Read from the release with the new goflying drivers, see the build status above | – | – |
 | 18 | **BHI260** | sensor hub with own fusion | ❌ not supported | Needs a Bosch firmware image uploaded at every boot; its default address `0x28` is the MS4525DO pitot sensor's | out (see below) | L |
-| 19 | **BME680** | baro + humidity + gas | ✅ supported | BME688 too | – | – |
+| 19 | **BME680** | baro + humidity + gas | ✅ supported | BME688 too, but not its gas part: Bosch's driver switches that on with another bit, reads it from other registers and uses another formula when variant ID (`0xF0`) is 1. Ours treats it as a BME680 (found 2026-12-30, read in the code, not tried) | – | – |
 | 20 | **ENS160** | air quality | ✅ supported | Not AHRS or baro: air-quality addon and alerts, see [sensors.md](../hardware/sensors.md#air-quality-sensor) | – | – |
 
 Totals: 4 supported (BMI270, ICM-20948, BME680, ENS160), 4 partly (GY-85, ITG3205,
