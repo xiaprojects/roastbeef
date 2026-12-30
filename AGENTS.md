@@ -158,6 +158,7 @@ Notes:
   recorded SQLite flight log through it (`flightlog.py`; `test_flight.py` verifies the plates
   against `expected/<log>.json` derived from a specific recording). See its `README.md`.
   The home page's GPS tile (tracked/seen, red until a 3D fix) is covered by `test_home_gps_tile.py`.
+  The timers plate is covered by `test_timers.py` (STOP holds the value).
   The sensors status addon is covered by `test_sensors_addon.py`, the GNSS diagnostics addon
   (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. The connected
   displays: `test_displays.py` (the heartbeat, which messages a display obeys) and

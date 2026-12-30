@@ -187,6 +187,9 @@ function TimersCtrl($rootScope, $scope, $state, $http, $interval) {
         if ($scope.timers[timerId].Fired == true) {
             $scope.timers[timerId].triggered = "timerTriggered";
         }
+        else if ($scope.timers[timerId].Status == TIMER_STATUS_STOPPED && $scope.timers[timerId].Epoch != 0) {
+            return; // Stopped: the text stays at the value of the STOP, Epoch is not the start any more
+        }
         if ($scope.timers[timerId].CountDown > 0) {
             if ($scope.timers[timerId].Epoch == 0) {
                 $scope.timers[timerId].text = textBySeconds($scope.timers[timerId].CountDown);
@@ -279,13 +282,24 @@ function TimersCtrl($rootScope, $scope, $state, $http, $interval) {
         if (!Array.isArray(status)) {
             return;
         }
+        // A timer was deleted: those after it keep their own text
+        while (status.length < $scope.timers.length) {
+            var gone = status.findIndex(function (timer, i) {
+                return timer.Epoch != $scope.timers[i].Epoch || timer.CountDown != $scope.timers[i].CountDown;
+            });
+            $scope.timers.splice(gone < 0 ? status.length : gone, 1);
+        }
         for (var timerId = 0; timerId < status.length; timerId++) {
             if ($scope.timers.length <= timerId) {
                 $scope.timers.push(JSON.parse(JSON.stringify($scope.timerTemplate)));
             }
             $scope.timers[timerId].name = "Timer " + (timerId + 1);
             $scope.timers[timerId].timerId = timerId;
-            if (status[timerId].hasOwnProperty("CountDown")) $scope.timers[timerId].CountDown = status[timerId].CountDown;
+            if (status[timerId].hasOwnProperty("CountDown") && $scope.timers[timerId].CountDown != status[timerId].CountDown) {
+                // Also a stopped timer this page did not see running: the whole countdown, not 00:00
+                $scope.timers[timerId].CountDown = status[timerId].CountDown;
+                $scope.timers[timerId].text = textBySeconds(status[timerId].CountDown);
+            }
             if (status[timerId].hasOwnProperty("Epoch")) $scope.timers[timerId].Epoch = status[timerId].Epoch;
             if (status[timerId].hasOwnProperty("Status")) $scope.timers[timerId].Status = status[timerId].Status;
             if (status[timerId].hasOwnProperty("Fired")) $scope.timers[timerId].Fired = status[timerId].Fired;
@@ -293,7 +307,6 @@ function TimersCtrl($rootScope, $scope, $state, $http, $interval) {
             $scope.timers[timerId].triggered = $scope.timers[timerId].Fired ? "timerTriggered" : "";
             $scope.timerElaborate(timerId);
         }
-        $scope.timers.splice(status.length);
     }
 
     /**
