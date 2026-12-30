@@ -24,12 +24,21 @@ the installation manual (roadmap Step 10.4).
 Two facts from the hardware assessment
 ([hardware/platform-assessment.md](hardware/platform-assessment.md)) shape every row below:
 
-- **The platform's own failure rate rules out any Major failure condition that depends on
+- **The platform's own failure rate leaves no room for a Major failure condition that depends on
   the platform working.** The closest published figure for this class of board is the
-  Compute Module 5's ground-mobile MTBF of 16 000 h ≈ **6 × 10⁻⁵ failures per hour** — about
-  six times the usual 10⁻⁵/flight-hour budget for a Major condition, before software. The
-  safety case therefore only closes if every credible platform failure produces **loss,
-  annunciated** (Minor), never silent misleading information.
+  Compute Module 5's ground-mobile MTBF of 16 000 h ≈ **6 × 10⁻⁵ failures per hour**, for the
+  computer alone: no display, sensors, power supply or software. The limit for a Major
+  condition depends on the class of aeroplane (AC 23.1309-1E, figure 2; an order of magnitude,
+  its note 1):
+
+  | Class, typical aeroplane | Major, per flight hour | 6 × 10⁻⁵ is |
+  |---|---|---|
+  | I: single reciprocating engine, 6,000 lb or less | below 10⁻⁴ | inside, with less than a factor of two left for all the rest |
+  | II: more engines or a turbine, 6,000 lb or less; III and IV | below 10⁻⁵ | about six times over |
+
+  The safety case therefore only closes if every credible platform failure produces **loss,
+  annunciated** (Minor), never silent misleading information. Microlights and homebuilts are in
+  none of these classes; class I is used for them here.
 - **Annunciation is a regulatory requirement on the chosen route, not a nicety.** NORSEE
   policy §1.5: *"The system status (that is, operation or failure) should be conveyed to the
   pilot/flightcrew."* That is the hook for FHA-ATT-3 / FHA-ALT-3 below, and the reason the

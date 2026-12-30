@@ -204,8 +204,10 @@ no temperature or humidity control — a light aircraft is harsher than ground-m
 vibration and worse for temperature):
 
 - 16 000 h MTBF ≈ **6 × 10⁻⁵ failures per hour**.
-- A **Major** failure condition budget is on the order of 10⁻⁵ per flight hour. A single
-  Pi, unmonitored, is **~6× over budget on its own** before any software failure is counted.
+- The budget of a **Major** failure condition is below 10⁻⁴ per flight hour in class I (single
+  reciprocating engine, 6,000 lb or less) and below 10⁻⁵ in classes II to IV (AC 23.1309-1E, figure 2). A single
+  Pi, unmonitored, takes **more than half of it in class I and is ~6× over it in the others**, before
+  the display, the sensors, the power supply or any software failure is counted.
 - A **Minor** failure condition has no such numerical constraint under AC 23.1309-1E for
   this class, and NORSEE assumes failure outright.
 
