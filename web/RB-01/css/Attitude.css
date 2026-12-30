@@ -127,8 +127,8 @@
     clip-path: circle(28cqh at 50% 50%);
 }
 
-/* The horizon's box: .attitude-rollpitch is rotated about its own centre, which
-   is where the horizon line is */
+/* The horizon's box: .attitude-rollpitch is rotated about the aircraft symbol, then
+   moved by the pitch at right angles to the horizon */
 .attitude-ladder {
     position: absolute;
     left: 0%;
@@ -181,22 +181,25 @@
     top: 0%;
 }
 
+/* Sky and ground reach every corner at any bank. Height, from the horizon: half the
+   diagonal of a 16:9 panel (102 %) and up to 90 degrees of pitch (90 %). Width: the
+   whole diagonal of a tall 9:20 phone (244 %) */
 .attitude-rollpitch-sky {
     position: absolute;
     background-color: var(--attitude-sky);
-    width: 140%;
-    height: 90%;
-    left: -20%;
-    top: -40%;
+    width: 260%;
+    height: 200%;
+    left: -80%;
+    top: -150%;
 }
 
 
 .attitude-rollpitch-terrain {
     position: absolute;
     background-color: var(--attitude-ground);
-    width: 140%;
-    height: 90%;
-    left: -20%;
+    width: 260%;
+    height: 200%;
+    left: -80%;
     top: 50%;
 }
 
@@ -812,8 +815,8 @@
     left: calc(50cqw - 50cqmin);
 }
 
-/* Flight path marker. The frame copies .attitude-rollpitch's box (moved down by
-   the pitch, rotated about its centre by the roll) and is a size container, so 1cqh
+/* Flight path marker. The frame copies .attitude-rollpitch's box (rotated
+   about the symbol by the roll, then moved by the pitch) and is a size container, so 1cqh
    inside it is one degree of pitch: the marker's offsets come in cqh from
    SixPackInstruments.js. Green like a PFD's FPM, grey when held at the edge. */
 .attitude-fpm-frame {
