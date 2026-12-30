@@ -194,6 +194,10 @@ func selectAttitudeSource(priority []string, healthy map[string]bool, current st
 // aircraft's and carry across a change of source (owner, 2026-12-07). The caller holds
 // mySituation.muAttitude.
 func updateGLoadExtremesLocked(g float64) {
+	if isAHRSInvalidValue(mySituation.AHRSGLoadMin) { // none yet: the first one is both
+		mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax = g, g
+		return
+	}
 	if g < mySituation.AHRSGLoadMin || mySituation.AHRSGLoadMin == 0 {
 		mySituation.AHRSGLoadMin = g
 	}

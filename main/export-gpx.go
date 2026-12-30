@@ -174,8 +174,11 @@ func (exportGPXInstance *ExportGPXStratuxPlugin) generatePointBySample(sample Ch
 	line28 := fmt.Sprintf("			<cputemp>%.1f</cputemp>", sample.CPUTemp)
 	line29 := fmt.Sprintf("			<barotemp>%.1f</barotemp>", sample.BaroTemperature)
 	line30 := fmt.Sprintf("			<gload>%.1f</gload>", sample.AHRSGLoad)
-	line31 := fmt.Sprintf("			<gloadmax>%.1f</gloadmax>", sample.AHRSGLoadMax)
-	line32 := fmt.Sprintf("			<gloadmin>%.1f</gloadmin>", sample.AHRSGLoadMin)
+	line31, line32 := "", ""
+	if !isAHRSInvalidValue(sample.AHRSGLoadMin) {
+		line31 = fmt.Sprintf("			<gloadmax>%.1f</gloadmax>", sample.AHRSGLoadMax)
+		line32 = fmt.Sprintf("			<gloadmin>%.1f</gloadmin>", sample.AHRSGLoadMin)
+	}
 	line33 := fmt.Sprintf("		</status>")
 	line34 := fmt.Sprintf("		<traffic count=\"%d\">", sample.TrafficCount)
 	//line35 := fmt.Sprintf("			<t callsign=\"I-1234\" speed=\"123\" track=\"180\" ele=\"4000\" dist=\"15\" /> ")

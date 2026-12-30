@@ -307,7 +307,9 @@ function ChartsCtrl($rootScope, $scope, $state, $http, $interval) {
         fill: false,
         cubicInterpolationMode: 'monotone',
         tension: 0.4, yAxisID: yAxisID,
-        data: updateData[key]
+        // An attitude value that was not available is a gap in the line, not 3276.7
+        data: key.startsWith("AHRS") && Array.isArray(updateData[key])
+          ? updateData[key].map(value => globalAHRSValueIsValid(value) ? value : null) : updateData[key]
       }
     );
     $scope.chartConfig[groupName].data.labels = labels;

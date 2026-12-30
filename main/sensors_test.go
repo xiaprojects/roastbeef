@@ -1437,11 +1437,51 @@ func TestAHRSLogStartsWithAGPSFix(t *testing.T) {
 func TestResettingTheGMeterKeepsTheCurrentLoad(t *testing.T) {
 	sit := mySituation
 	t.Cleanup(func() { mySituation = sit })
+	mySituation.muAttitude = &sync.Mutex{}
 	mySituation.AHRSGLoad, mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax = 2.4, -0.8, 3.9
 	ResetAHRSGLoad()
 	if mySituation.AHRSGLoadMin != 2.4 || mySituation.AHRSGLoadMax != 2.4 {
 		t.Errorf("g min/max %.2f/%.2f after a reset at %.2f g; want both 2.40",
 			mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax, mySituation.AHRSGLoad)
+	}
+}
+
+// Reset while no source gives the load factor (IMU lost, or not up yet): 3276.7, "not
+// available", is not kept as the maximum, and the extremes start with the first load
+// factor, also a negative one. The reset waits for who has the attitude. Issue #287.
+// Covers: RB-HLR-ATT-190
+func TestResettingTheGMeterWithoutALoad(t *testing.T) {
+	sit := mySituation
+	t.Cleanup(func() { mySituation = sit })
+	mySituation.muAttitude = &sync.Mutex{}
+	for _, c := range []struct {
+		loads    []float64
+		min, max float64
+	}{{[]float64{1.0, 1.3, 0.9}, 0.9, 1.3}, {[]float64{-0.5, -0.8, -0.6}, -0.8, -0.5}} {
+		mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax = -0.8, 3.9
+		mySituation.muAttitude.Lock()
+		blankLoadLocked()
+		done := make(chan struct{})
+		go func() {
+			handleResetGMeter(httptest.NewRecorder(), httptest.NewRequest("POST", "/resetGMeter", nil))
+			close(done)
+		}()
+		select {
+		case <-done:
+			t.Error("the reset did not wait for the lock of the attitude")
+		case <-time.After(50 * time.Millisecond):
+		}
+		mySituation.muAttitude.Unlock()
+		<-done
+		mySituation.muAttitude.Lock()
+		for _, g := range c.loads {
+			mySituation.AHRSGLoad = g
+			updateGLoadExtremesLocked(g)
+		}
+		mySituation.muAttitude.Unlock()
+		if mySituation.AHRSGLoadMin != c.min || mySituation.AHRSGLoadMax != c.max {
+			t.Errorf("g min/max %.1f/%.1f after loads of %v; want %.1f/%.1f", mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax, c.loads, c.min, c.max)
+		}
 	}
 }
 

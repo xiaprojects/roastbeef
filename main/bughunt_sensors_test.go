@@ -1,38 +1,8 @@
 package main
 
 import (
-	"net/http/httptest"
-	"sync"
 	"testing"
 )
-
-// Symptom: G-meter reset pressed while no source gives the load factor (IMU lost or not up
-// yet): the maximum reads 3276.7 g, and stays there once the load factor is back.
-// Cause: main/sensors.go ResetAHRSGLoad copies AHRSGLoad without looking for ahrs.Invalid,
-// and updateGLoadExtremesLocked (main/attitudesource.go) only ever raises the maximum.
-// Authority: RB-HLR-ATT-190 (reset to the current load factor), RB-HLR-ATT-380 (not
-// available, not a value); resetGLoadExtremesLocked shows the intended empty state.
-// Issue: #287
-func TestBugSensorsGMeterResetWithoutLoad(t *testing.T) {
-	sit := mySituation
-	t.Cleanup(func() { mySituation = sit })
-	mySituation.muAttitude = &sync.Mutex{}
-
-	mySituation.muAttitude.Lock()
-	blankLoadLocked()
-	resetGLoadExtremesLocked()
-	mySituation.muAttitude.Unlock()
-	handleResetGMeter(httptest.NewRecorder(), httptest.NewRequest("POST", "/resetGMeter", nil))
-	mySituation.muAttitude.Lock()
-	for _, g := range []float64{1.0, 1.3, 0.9} { // the load factor is back
-		mySituation.AHRSGLoad = g
-		updateGLoadExtremesLocked(g)
-	}
-	mySituation.muAttitude.Unlock()
-	if mySituation.AHRSGLoadMin != 0.9 || mySituation.AHRSGLoadMax != 1.3 {
-		t.Errorf("g min/max %.1f/%.1f after loads of 1.0, 1.3, 0.9; want 0.9/1.3", mySituation.AHRSGLoadMin, mySituation.AHRSGLoadMax)
-	}
-}
 
 // Symptom: GpsManualChip "ublox6" is accepted but the receiver is never configured: it
 // stays at its 1 Hz default, with none of the messages and the baud rate asked for.

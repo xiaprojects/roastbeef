@@ -1586,8 +1586,15 @@ func CalibrateAHRS() {
 	cal <- "cal"
 }
 
-// ResetAHRSGLoad resets the min and max to the current G load value.
+// ResetAHRSGLoad resets the min and max to the current G load value, or to none while there
+// is no load factor: then they start with the next one.
 func ResetAHRSGLoad() {
+	mySituation.muAttitude.Lock()
+	defer mySituation.muAttitude.Unlock()
+	if isAHRSInvalidValue(mySituation.AHRSGLoad) {
+		resetGLoadExtremesLocked()
+		return
+	}
 	mySituation.AHRSGLoadMax = mySituation.AHRSGLoad
 	mySituation.AHRSGLoadMin = mySituation.AHRSGLoad
 }

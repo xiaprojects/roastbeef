@@ -55,6 +55,11 @@ def main():
             d.key(kt.TAP)
             got.append(d.page.eval("window.__ext"))
         res.check(got == ["kml", "gpx", "csv"], "TAP on KML, GPX, CSV downloads that format", got)
+        # 3276.7 is "not available": a gap in the line, not a point (#287)
+        d.page.eval(SCOPE + """.refreshChart({AHRSGLoadMin: [3276.7, 0.9], AHRSGLoadMax: [0, 1.3], CPUTemp: [3276.7]}, 'AHRSGLoadMin', ['1', '2'])""")
+        d.page.eval(SCOPE + """.refreshChart({CPUTemp: [3276.7]}, 'CPUTemp', ['1'])""")
+        drawn = d.page.eval("(() => { const all = {}; Object.values(%s.chartConfig).forEach(c => c.data.datasets.forEach(s => { all[s.label] = s.data; })); return [all.AHRSGLoadMin, all.CPUTemp]; })()" % SCOPE)
+        res.check(drawn == [[None, 0.9], [3276.7]], "an attitude value that is not available is a gap in the chart", drawn)
         res.check(not kt.errors(d, "charts"), "no JS error", kt.errors(d, "charts")[:3])
     finally:
         kt.close(d)

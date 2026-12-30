@@ -278,10 +278,12 @@ reset.**
 ### RB-HLR-ATT-190 — Load factor extremes are resettable
 
 **The system shall set both retained load factor extremes to the current load factor on
-request.**
+request or, while the load factor is not available, to the first one that is, and shall show
+no extremes until then.**
 
 - **Parent:** RB-SYS-ATT-030
-- **Source:** `main/sensors.go` `ResetAHRSGLoad()`; `main/managementinterface.go`
+- **Source:** `main/sensors.go` `ResetAHRSGLoad()`; `main/attitudesource.go`
+  `updateGLoadExtremesLocked()`; `main/managementinterface.go`; `web/RB-01/plates/js/SixPackInstruments.js`
 - **Verification:** test
 - **Derived:** no
 

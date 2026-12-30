@@ -52,3 +52,16 @@ func TestTrackExportUnits(t *testing.T) {
 		near("CSV "+want.name, row[i], want.value, 0.1)
 	}
 }
+
+// A load factor that never came is not in the GPX: 3276.7 means "not available". Issue #287.
+func TestTrackExportWithoutLoadExtremes(t *testing.T) {
+	sample := ChartDataCurrent{Epoch: 1, AHRSGLoadMin: 3276.7, AHRSGLoadMax: 0}
+	if gpx := (&ExportGPXStratuxPlugin{}).generatePointBySample(sample); strings.Contains(gpx, "<gloadm") {
+		t.Errorf("extremes without a load factor are exported: %s", gpx)
+	}
+	sample.AHRSGLoadMin, sample.AHRSGLoadMax = 0.9, 1.3
+	gpx := (&ExportGPXStratuxPlugin{}).generatePointBySample(sample)
+	if !strings.Contains(gpx, "<gloadmax>1.3</gloadmax>") || !strings.Contains(gpx, "<gloadmin>0.9</gloadmin>") {
+		t.Errorf("extremes are missing: %s", gpx)
+	}
+}
