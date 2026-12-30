@@ -810,6 +810,8 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	addEventListener("keypad", keypadEventListener);
 	$scope.$on('$destroy', function () {
 		removeEventListener("keypad", keypadEventListener);
+		// The next map gets the same message object: a map left behind would put its own marker on it
+		removeEventListener("TrafficUpdated", $scope.onMessage);
 	});
 
 	$scope.updateTimer = $interval($scope.update, 1000);
