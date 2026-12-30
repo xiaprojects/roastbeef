@@ -709,6 +709,43 @@ func TestFlarmInputTargetsFromPFLAURX(t *testing.T) {
 
 // PFLAA ClimbRate is optional: an empty field is no vertical rate, not a level
 // target, so Vvel_valid tells the displays which of the two they are drawing.
+// The displays draw no projected path at an old speed (RBP-017): each source that gives a
+// speed says when, also on a target whose speed came from another source before.
+// Covers: RB-HLR-TRF-364
+func TestFlarmAndCotSayWhenTheSpeedWasReceived(t *testing.T) {
+	withTrafficState(t)
+	ownshipAt(43.0, 12.0, 3000)
+	flarmIn(t, "PFLAA,0,1732,-1000,61,1,4B1A2C!HBXYZ,270,,51,2.5,8")
+	ti := traffic[0x4B1A2C]
+	if !ti.Speed_valid || ti.Last_speed.IsZero() || !ti.Last_speed.Equal(ti.Last_seen) {
+		t.Errorf("PFLAA: speed valid %v, received at %v, position at %v; want the same time", ti.Speed_valid, ti.Last_speed, ti.Last_seen)
+	}
+	ti.Last_speed = ti.Last_speed.Add(-time.Minute)
+	traffic[0x4B1A2C] = ti
+	flarmIn(t, "PFLAA,0,1732,-1000,61,1,4B1A2C!HBXYZ,270,,51,2.5,8")
+	if ti = traffic[0x4B1A2C]; !ti.Last_speed.Equal(ti.Last_seen) {
+		t.Errorf("PFLAA after a speed of a minute before: received at %v, position at %v; want the same time", ti.Last_speed, ti.Last_seen)
+	}
+
+	cot := func(speed string) TrafficInfo {
+		processCotMessage(`<event uid="COT1"><point lat="43.1" lon="12.1" hae="900"/><detail><track speed="` + speed + `" course="90"/></detail></event>`)
+		for _, ti := range traffic {
+			if ti.Reg == "COT1" {
+				return ti
+			}
+		}
+		t.Fatal("no CoT target")
+		return TrafficInfo{}
+	}
+	moving := cot("50")
+	if !moving.Speed_valid || moving.Last_speed.IsZero() || !moving.Last_speed.Equal(moving.Last_seen) {
+		t.Errorf("CoT: speed valid %v, received at %v, position at %v; want the same time", moving.Speed_valid, moving.Last_speed, moving.Last_seen)
+	}
+	if still := cot("0"); still.Speed_valid || !still.Last_speed.Equal(moving.Last_speed) {
+		t.Errorf("CoT without a speed: valid %v at %v; want not valid, the time of the last one", still.Speed_valid, still.Last_speed)
+	}
+}
+
 func TestPFLAAClimbRateSetsVvelValid(t *testing.T) {
 	withTrafficState(t)
 	ownshipAt(43.0, 12.0, 3000)

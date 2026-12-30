@@ -9,6 +9,7 @@
 		<div class="textDir radar-dir radar-dir-w">W</div>
 		<div class="textDir radar-dir radar-dir-e">E</div>
 		<svg class="radar-traces" viewBox="-201 -201 402 402">
+			<polyline class="traffic-path" ng-repeat="t in data_list" ng-attr-points="{{t.pathPoints}}"></polyline>
 			<polyline class="trace" ng-repeat="t in data_list" ng-attr-points="{{t.tracePoints}}"></polyline>
 		</svg>
 		<div class="radar-target" ng-repeat="t in data_list" ng-if="t.shown" style="left: {{t.x}}; top: {{t.y}};">

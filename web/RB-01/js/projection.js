@@ -28,7 +28,8 @@
     altitude. No alert, guidance or voice uses it. docs/projected-path.md.
 
     Pure: no Angular, no DOM, no OpenLayers, no clock of its own ("now" is a
-    parameter, in ms). The map (plates/js/map.js) draws it.
+    parameter, in ms). The map (plates/js/map.js) draws it, and the radar
+    (plates/js/radar.js) the part of the traffic.
 */
 
 const PROJECTION_WINDOW_S = 5;          // the fixes that give the turn rate
@@ -150,4 +151,44 @@ function projectionPath(state, now, minutes) {
     for (let m = 1; m * 60 <= end; m++)
         marks.push({ minute: m, at: at(m * 60), track: fix.track + rate * m * 60 });
     return { points: points, marks: marks, whole: end === minutes * 60, rate: rate, minuteNm: fix.speed / 60 };
+}
+
+// ---- the traffic: straight, at the speed and track the target reports ----
+
+const PROJECTION_TARGET_OLD_MS = 6000;  // the last position or speed is older: no path (as RB-HLR-TRF-150)
+
+// When the last report of a target was heard, on the clock of "now". last is what this function gave
+// for the message before, if any. A message sent between two cycles of the daemon repeats the Age of
+// the last cycle: then Last_seen says if the target has reported again.
+// The speed and the track come in messages of their own and can stop alone: Last_speed is on the clock
+// of Last_seen. Without it speedAt is NaN, and there is no path.
+function projectionReport(target, now, last) {
+    let at = now - target.Age * 1000;
+    if (last && target.Age === last.age && target.Last_seen !== undefined)
+        at = target.Last_seen === last.seen ? last.at : now;
+    const behind = Math.max(0, Date.parse(target.Last_seen) - Date.parse(target.Last_speed));
+    return { age: target.Age, seen: target.Last_seen, at: at, speedAt: at - behind };
+}
+
+// North and east of the target at the end of its path, in NM, or null for no path.
+// target is the message of /traffic or /radar as received, report what projectionReport gave for it,
+// null when its position is no longer valid.
+function projectionTarget(target, report, now, minutes) {
+    if (!report || !(minutes > 0) || !(now - report.at < PROJECTION_TARGET_OLD_MS) || !(now - report.speedAt < PROJECTION_TARGET_OLD_MS))
+        return null;
+    if (!target.Position_valid || !target.Speed_valid || target.OnGround || target.TargetType === TARGET_TYPE_AIS)
+        return null;
+    if (![target.Lat, target.Lng, target.Track, target.Speed].every(Number.isFinite) || !(target.Speed > 0))
+        return null;
+    return projectionOffset(target.Speed, target.Track, 0, minutes * 60);
+}
+
+// The end of a line from a point inside a circle around 0,0, cut where it leaves the circle
+function projectionCut(from, to, radius) {
+    if (Math.hypot(to[0], to[1]) <= radius)
+        return to;
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    const a = dx * dx + dy * dy, b = from[0] * dx + from[1] * dy, c = from[0] * from[0] + from[1] * from[1] - radius * radius;
+    const k = Math.max(0, (Math.sqrt(Math.max(0, b * b - a * c)) - b) / a);
+    return [from[0] + k * dx, from[1] + k * dy];
 }

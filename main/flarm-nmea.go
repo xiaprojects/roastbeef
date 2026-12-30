@@ -725,6 +725,7 @@ func parseFlarmPFLAA(message []string) {
 	ti.TurnRate = turn
 	ti.Speed = uint16(speed * 1.94384) // m/s to knots
 	ti.Speed_valid = true
+	ti.Last_speed = stratuxClock.Time
 	ti.Vvel = int16(vspeed * 196.85) // m/s to feet/min
 	ti.Vvel_valid = message[10] != "" // ClimbRate is optional in PFLAA
 

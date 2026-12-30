@@ -595,7 +595,7 @@ false position: never connect it to an RB-01 that is going to fly.
 
 ### 12.9 The settings are kept
 
-**Built 2026-12-30, part 2 of #309**, not tried on a device. `main/firmwaresettings.go`, RB-HLR-FWU-300.
+**Built 2026-12-30, part 2 of #309**, seen on a real RB-11 (§12.10), not on an RB-02. `main/firmwaresettings.go`, RB-HLR-FWU-300.
 
 The settings and the compass calibration are in the `nvs` partition. An RB-02 family image covers it (0x9000 to 0xF000) and used to erase it.
 An RB-11 image ends before it (0x200000).
@@ -607,3 +607,24 @@ An RB-11 image ends before it (0x200000).
 `esptool` runs twice, so the device restarts once more, before the write. **On the bench, on an RB-02 and an RB-11:** read the settings
 before and after an update (`read_flash 0x9000 0x6000`, or `0x200000 0x6000`) and compare them, and check that the second start of `esptool`
 finds the device.
+
+### 12.10 Bench, 2026-12-30: a real RB-11
+
+RB-01's daemon and OTA page on a PC, a real ESP32-C3 on its USB port with the simulator image `RB-11-C3-SIM-BENCH`, a simulated RB-Cloud on the same PC.
+
+| Step | Seen |
+|---|---|
+| The image on the board has the version `c0b4df6-dirty` | AUTO offers nothing and says that the version cannot be compared |
+| MANUAL, 0.0.1, `esptool` 4.12 | the page warns; written and verified in 2 s; RB-01 reads 0.0.1 from the board 10 s later |
+| AUTO | offers 0.0.2 only |
+| 0.0.2, `esptool` 5.3.1 | written and verified in 2 s; RB-01 reads 0.0.2 at once; AUTO then says "No newer firmware" |
+| MANUAL, the first image again | the same; its digest in the flash is right (`verify_flash`) |
+
+- **The settings are kept:** `read_flash 0x200000 0x6000` before the first and after the third install: the same bytes.
+- **The second start of `esptool` finds the device**, and the board starts the new firmware by itself. No cable was pulled.
+- The page can show the old version for some seconds after "done", until the next hello and the next reading of the list.
+- A read of the whole image (`read_flash`, 358 kB, 4.12) failed twice on this USB port, and the board stayed silent until the next reset by `esptool`. RB-01 reads
+  only 3 kB, which worked each time. `verify_flash` worked too.
+
+**Not seen:** a Raspberry Pi, the real RB-Cloud, a USB hub or a long cable, a cable pulled during the write, an RB-02 (its settings are inside the image), an RB-11 with
+real sensors.
