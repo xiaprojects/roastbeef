@@ -195,6 +195,10 @@ Notes:
   and a simulated RB-11 on a pseudo-terminal, loses the own GPS by silence and by disconnection, and
   checks that every position is of the receiver `GPSSource` names. `--device /dev/ttyACM0` uses a
   real RB-11 whose image sends GNSS.
+- **Display command integration test** in `test/integration/` (also needs Chromium, no root, no
+  hardware): `python3 test_display_commands.py` runs the real daemon, two real browsers and a
+  simulated knob and RB-12 on pseudo-terminals, and checks which display moves on each `$RBCMD`,
+  the list `$RBSTA,DSP`, and a display that goes silent and comes back.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
