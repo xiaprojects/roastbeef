@@ -29,7 +29,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -157,43 +156,38 @@ func displayStatusLines(k keypadPages, now time.Time) []string {
 	return lines
 }
 
-// displayStatusPort is what went to one RB-12.
-type displayStatusPort struct {
-	sent string // the lines
+// displayStatusSent is what went to one RB-12.
+type displayStatusSent struct {
+	text string // the lines
 	at   time.Time
-	busy sync.Mutex // held while its port takes the lines
 }
 
 // displayStatusStep sends the list to the port of each RB-12, if it changed or the last one
-// is 2 s old. A port that does not take its lines misses the next ones and holds up nobody.
+// is 2 s old. A port with no room for it gets a new list at the next look.
 //
 // Requirement: RB-HLR-DSP-160
-func displayStatusStep(k func() keypadPages, ports map[string]*displayStatusPort, now time.Time) {
+func displayStatusStep(k func() keypadPages, sent map[string]displayStatusSent, now time.Time) {
 	for _, dev := range controlOpenPorts() {
 		h, ok := deviceHello(dev, now)
 		if !ok || h.Product != rbdspProductRB12 {
-			delete(ports, dev)
+			delete(sent, dev)
 			continue
 		}
 		lines := displayStatusLines(k(), now)
-		p := ports[dev]
-		if p == nil {
-			p = &displayStatusPort{}
-			ports[dev] = p
-		}
 		text := strings.Join(lines, "\n")
-		if text == p.sent && now.Sub(p.at) < displayStatusPeriod || !p.busy.TryLock() {
+		if s := sent[dev]; text == s.text && now.Sub(s.at) < displayStatusPeriod {
 			continue
 		}
-		p.sent, p.at = text, now
-		go func(dev string) {
-			defer p.busy.Unlock()
-			for _, line := range lines {
-				if controlWrite(dev, line) != nil {
-					return // pulled: controlSerialStep sees it
-				}
+		delete(sent, dev)
+		var err error
+		for _, line := range lines {
+			if err = controlWrite(dev, line); err != nil {
+				break
 			}
-		}(dev)
+		}
+		if err == nil {
+			sent[dev] = displayStatusSent{text, now}
+		}
 	}
 }
 
@@ -225,8 +219,8 @@ func keypadPagesReader(path string) func() keypadPages {
 // displayStatusSender looks every displayStatusLook.
 func displayStatusSender() {
 	pages := keypadPagesReader(STRATUX_WWW_DIR + "settings/keypad.json")
-	ports := map[string]*displayStatusPort{}
+	sent := map[string]displayStatusSent{}
 	for range time.Tick(displayStatusLook) {
-		displayStatusStep(pages, ports, stratuxClock.Time)
+		displayStatusStep(pages, sent, stratuxClock.Time)
 	}
 }
