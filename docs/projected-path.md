@@ -2,7 +2,7 @@
 
 The cyan line on the RB-01 map starts at the aircraft and shows where it will be during the projection time, 1 minute unless changed, **if
 ground speed and turn stay as they are**. At 120 kt it is 2 NM long. Requirement of all repositories: RBP-017 in `rb-platform`; here
-RB-HLR-SIT-250 to -257, and RB-HLR-TRF-360 to -364 for the [traffic](#traffic). State: built, not flown.
+RB-HLR-SIT-250 to -258, and RB-HLR-TRF-360 to -365 for the [traffic](#traffic). State: built, not flown.
 
 > It is a projection, not guidance and not a clearance. It does not know wind in a turn, terrain, obstacles, airspace or other aircraft, and
 > says nothing about altitude. No alert, guidance or voice uses it.
@@ -18,6 +18,9 @@ RB-HLR-SIT-250 to -257, and RB-HLR-TRF-360 to -364 for the [traffic](#traffic). 
 A mark crosses the line at each minute, and the number of minutes is at the end. When the marks would be closer than 12 pixels they are
 left out: zoom in.
 
+The own aircraft is a cyan aircraft turned to the GPS track. It becomes a ring when there is no track to show: no fix, no new fix for 3
+seconds, or 3 kt or less. The ring is at the last position known.
+
 - **Hide it:** layer switch of the map, **My path**. The browser remembers it.
 - **Projection time:** RB-01 settings, Hardware, **Projected Path**: 0 to 20 minutes (`Projection_Minutes`,
   [settings-reference.md](settings-reference.md)). Open the map again to see a change.
@@ -31,6 +34,7 @@ map and on the radar (`#/radar` and its copy in the sidebar), where it is cut at
 > do not cross can still come close.
 
 - **Always straight,** also when the target turns.
+- **The grey dots** on the map are where the target has been.
 - **No line** without a valid position, or a valid speed and track; when the last position or the last speed is 6 seconds old or older; at 0 kt; on the ground; for a
   vessel. The target itself stays as before. No line does not mean that the target stands still.
 - **Hide them on the map:** layer switch, **Traffic paths**. The targets and the own path stay. The radar has no switch; 0 minutes hides all paths.

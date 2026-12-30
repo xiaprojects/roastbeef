@@ -39,6 +39,7 @@ const PROJECTION_STRAIGHT_DEG_S = 1.0;  // straight again below this
 const PROJECTION_SLOW_KT = 30;          // no path below this,
 const PROJECTION_FAST_KT = 35;          // and again from here
 const PROJECTION_OLD_MS = 3000;         // the last fix is older: no path
+const PROJECTION_STILL_KT = 3;          // the daemon keeps the last track up to here (main/gps.go)
 const PROJECTION_STEP_DEG = 5;          // of turn, between two points
 const PROJECTION_MAX_MINUTES = 20;
 
@@ -113,6 +114,14 @@ function projectionFix(state, situation, now) {
     const rate = Math.abs(projectionRate(state.fixes));
     state.curved = rate >= (state.curved ? PROJECTION_STRAIGHT_DEG_S : PROJECTION_CURVED_DEG_S);
     state.slow = speed < (state.slow ? PROJECTION_FAST_KT : PROJECTION_SLOW_KT);
+}
+
+// The present track of the aircraft, or null: no current fix, or it stands still
+function projectionTrack(state, now) {
+    const fix = state.fixes[state.fixes.length - 1];
+    if (!fix || state.receivedAt === null || now - state.receivedAt >= PROJECTION_OLD_MS || !(fix.speed > PROJECTION_STILL_KT))
+        return null;
+    return fix.track;
 }
 
 // North and east of the aircraft after t seconds, in NM. rate in deg/s, 0 = straight

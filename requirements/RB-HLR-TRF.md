@@ -650,6 +650,18 @@ other sources.**
 
 Until 2026-12-30 these two left it at zero, or at the time of another source: a new speed looked old. The test is of these two sources.
 
+### RB-HLR-TRF-365 — The trail of a target does not look like its path
+
+**The RB-01 map shall draw where a target has been as grey dots, and not in the colour or as the solid line of its projected path.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/map.js` `aircraftTrailsLayer`; issue #392
+- **Verification:** test
+- **Derived:** yes
+
+Derived. Both were blue lines on the same course: with several targets it was not clear which end was ahead (screenshots of recorded traffic,
+2026-12-30).
+
 ### RB-HLR-TRF-362 — The projected path of a target on the radar
 
 **The RB-01 radar page shall draw the path of RB-HLR-TRF-360 for each target it shows with a position, at the speed and track as received, cut

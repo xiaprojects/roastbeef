@@ -503,3 +503,17 @@ left out.**
 - **Derived:** yes
 
 Derived (RBP-017). After one full turn before the projection time there is no number at the end.
+
+### RB-HLR-SIT-258 — The own symbol shows the track, or that there is none
+
+**The map shall draw the own position as an aircraft turned to the GPS track, its centre on the position, and as a ring without a direction when
+there is no fix, no new fix for 3 s, or the ground speed is 3 kt or less.**
+
+- **Parent:** RB-SYS-SYS-020
+- **Source:** `web/RB-01/js/projection.js` `projectionTrack()`; `web/RB-01/plates/js/map.js` `drawOwnSymbol()`; RBP-017; issue #390
+- **Verification:** test
+- **Derived:** no
+
+Until 2026-12-30 it was a pin that stood on the position: it showed no direction and hid the start of the projected path. At 3 kt or less the
+daemon keeps the last track. The page looks twice a second, so the ring can come up to 0.5 s later. The ring says nothing about the position, which
+stays at the last one known, as before.

@@ -107,6 +107,18 @@ check(!pathOf(fly(0), 0) && pathOf(fly(0), 20), "0 minutes: no path; 20: a path"
 check([undefined, 0, 1, 20, 21, -1, 1.5, "3", null].map((m) => projectionMinutes({ Projection_Minutes: m })).join() === "1,0,1,20,1,1,1,1,1" && projectionMinutes(null) === 1,
     "the setting: a whole number from 0 to 20, else 1");
 
+// Covers: RB-HLR-SIT-258
+{ const s = projectionCreate(), at = (t, more) => projectionFix(s, Object.assign({ GPSFixQuality: 1, GPSLastFixSinceMidnightUTC: t, GPSTrueCourse: 0, GPSGroundSpeed: 120, GPSLatitude: 44, GPSLongitude: 10 }, more), t * 1000);
+  check(projectionTrack(s, 0) === null, "no fix yet: no track");
+  at(1); at(2);
+  check(projectionTrack(s, 2000) === 0 && projectionTrack(s, 4900) === 0 && projectionTrack(s, 5000) === null, "a track of 0 is one, until the fix is 3 s old");
+  at(3, { GPSGroundSpeed: 3 });
+  check(projectionTrack(s, 3000) === null, "3 kt: none");
+  at(4, { GPSGroundSpeed: 3.1, GPSTrueCourse: 213 });
+  check(projectionTrack(s, 4000) === 213, "above: the track");
+  at(5, { GPSFixQuality: 0 });
+  check(projectionTrack(s, 5000) === null, "no fix: none"); }
+
 // the traffic
 const clock = (s) => "0001-01-01T00:" + new Date(s * 1000).toISOString().slice(14, 23) + "456789Z";   // stratuxClock, as Go writes it
 const target = (more) => Object.assign({ Position_valid: true, Speed_valid: true, OnGround: false, TargetType: 1, Lat: 44, Lng: 10, Track: 0, Speed: 120, Age: .5, Last_seen: clock(100), Last_speed: clock(100) }, more);

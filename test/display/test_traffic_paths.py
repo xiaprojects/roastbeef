@@ -8,7 +8,7 @@ projection_check.js has the arithmetic, without a browser. Here the two pages, f
     none      each reason for no path alone, the target itself stays
     age       5 s and 6 s; a target that stops reporting, with no message to say so
     setting   0 minutes, 10 minutes, no answer, a daemon that does not know it
-    layer     off, also after a reload, while the targets and the own path stay; its place
+    layer     off, also after a reload, while the targets and the own path stay; its place; the trails are grey dots
     radar     the same at each range, cut at the outer ring, only for the targets it shows
 """
 
@@ -184,8 +184,27 @@ def check_setting(d, res):
     d.page.wait(SCOPE + ".projectionMinutes !== null", timeout=8, label="asked again")
 
 
+# Covers: RB-HLR-TRF-365
+def check_trail(d, res):
+    open_map(d)
+    for n in range(12):     # east, 400 m each
+        hear(d, "map", target(lon=10.0 + n * 0.005, track=90))
+    d.page.eval("(v => { v.cancelAnimations(); v.setCenter(ol.proj.fromLonLat([10.055, 44.05])); v.setZoom(12.5); })(%s.map.getView())" % SCOPE)
+    d.page.pump(0.8)
+    strokes = d.page.eval("""(() => { const l = %s.map.getLayers().getArray().find(l => l.get('title') === 'Aircraft trails 5NM'), f = l.getSource().getFeatures();
+        const s = l.getStyle(); return [f.length, (Array.isArray(s) ? s : [s]).map(s => [ol.color.asArray(s.getStroke().getColor()).slice(0, 3), s.getStroke().getLineDash()])]; })()""" % SCOPE)
+    grey = [c for c, _ in strokes[1]]
+    res.check(strokes[0] == 1 and all(max(c) - min(c) < 10 for c in grey) and all(dash for _, dash in strokes[1]), "map: the trail is grey and dotted", strokes)
+    w, _, rgb = _png_rgb(d.shot("traffic_trail"))
+    a, b = [pixel(d, (44.05, lon)) for lon in (10.005, 10.045)]
+    dark = [sum(rgb[(int(a[1]) * w + x) * 3:(int(a[1]) * w + x) * 3 + 3]) < 400 for x in range(int(a[0]), int(b[0]))]
+    dots = sum(1 for p, q in zip(dark, dark[1:]) if q and not p)
+    res.check(dots > 8, "map: the dots are on the screen", dots)
+
+
 # Covers: RB-HLR-TRF-363
 def check_layer(d, res):
+    check_trail(d, res)
     open_map(d)
     z = "(t => %s.map.getLayers().getArray().find(l => l.get('title') === t).getZIndex())" % SCOPE
     order = d.page.eval("['Glide range', 'Traffic paths', 'My path', 'Aircraft trails 5NM', 'Aircraft symbols'].map%s" % z)
