@@ -192,8 +192,9 @@ The largest gap. Reverse-engineer from what exists (DO-178C §12.1.4): `docs/htt
 > [`../../requirements/`](../../requirements/) holds the requirements,
 > [standards/requirements.md](standards/requirements.md) is the rulebook, and
 > `scripts/trace.py --check` runs from `make check`. On 2026-12-30: 314 requirements; 253 of
-> the 267 HLRs verifiable by test are covered, by 480 tags. The fourteen that are not are the
-> agreed budget, [`untraced.txt`](../../requirements/untraced.txt). The numbers change with
+> the 267 HLRs verifiable by test are covered, by 480 tags. The fourteen that are not are in
+> the agreed budget, [`untraced.txt`](../../requirements/untraced.txt). It has a fifteenth line on
+> purpose: RB-HLR-ALR-160 has tests for some failures only, and is not met for all. The numbers change with
 > each function: the first line of `scripts/trace.py --check` has those of today. Remaining
 > function: EMS (AT-18).
 
