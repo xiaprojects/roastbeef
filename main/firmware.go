@@ -15,10 +15,10 @@
 	You should have received a copy of the GNU Affero General Public License
 	along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-	firmware.go: install an RB-Cloud package on a device connected by USB (RB-11), with
-	esptool. The user chooses the package and the device, at their own risk: whether they
-	belong together, or whether the aircraft is on the ground, is not checked. Plan and what
-	is left out: docs/tech-debt/usb-firmware-update.md §12.5.
+	firmware.go: install an RB-Cloud package on a device connected by USB (the RB-02 family,
+	RB-11), with esptool. The user asks for it: a package that matches the device
+	(firmwarematch.go), or by hand any package, at their own risk. Whether the aircraft is on
+	the ground is not checked. Plan and what is left out: docs/tech-debt/usb-firmware-update.md §12.
 */
 
 package main
@@ -271,25 +271,38 @@ func firmwareError(err error) string {
 	return err.Error()
 }
 
-// handleFirmwareInstallPost is POST /updates/remote/install {model, file, device}: file from
-// GET /updates/remote, device from GET /devices. 202 started, 409 one is running.
+// handleFirmwareInstallPost is POST /updates/remote/install {model, file, device, manual}: file
+// from GET /updates/remote, device from GET /devices. Without manual the package must match what
+// the device says now: another one may have been connected since the page was read.
+// 202 started, 409 one is running or no match.
+//
+// Requirement: RB-HLR-FWU-600
 func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 	setNoCache(w)
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
-	var req struct{ Model, File, Device string }
+	var req struct {
+		Model, File, Device string
+		Manual              bool
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Model == "" || req.File == "" {
 		http.Error(w, "model, file and device are needed", http.StatusBadRequest)
 		return
 	}
-	known := false
+	known, matches := false, false
 	for _, d := range serialDevices(stratuxClock.Time) {
-		known = known || d.Device == req.Device
+		if d.Device == req.Device {
+			known, matches = true, firmwareMatches(d, req.Model, req.File)
+		}
 	}
 	if !known {
 		http.Error(w, "the device is not in the settings", http.StatusNotFound)
+		return
+	}
+	if !matches && !req.Manual {
+		http.Error(w, "the package does not match the device", http.StatusConflict)
 		return
 	}
 	firmwareMu.Lock()
@@ -300,7 +313,7 @@ func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 	}
 	firmwareStatus = FirmwareStatus{State: "running", Message: "starting", Device: req.Device, File: req.File}
 	firmwareMu.Unlock()
-	log.Printf("Firmware: installing %s %q on %s\n", req.Model, req.File, req.Device)
+	log.Printf("Firmware: installing %s %q on %s, match %v, manual %v\n", req.Model, req.File, req.Device, matches, req.Manual)
 	go func() {
 		out, err := installFirmware(req.Model, req.File, req.Device)
 		if len(out) > firmwareLogMax {

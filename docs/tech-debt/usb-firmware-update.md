@@ -2,7 +2,8 @@
 
 **Status:** plan, written 2026-12-25, with the owner's answers of 2026-12-25 and 26 (§9). **First step built 2026-12-28, not on a Raspberry Pi yet:**
 the user picks an RB-11 package of RB-Cloud and a device on the OTA page, and RB-01 installs it with `esptool`, all by hand and at the user's risk
-([§12.5](#125-part-2-through-rb-01)). The upload of a file and the guards of this plan are not built.
+([§12.5](#125-part-2-through-rb-01)). **Built 2026-12-30:** the packages that match each device are shown first, for the RB-02 family too
+([§12.8](#128-auto-and-manual)). The upload of a file and the guards of this plan are not built.
 
 - **Next: the simulated update of an RB-11** with a package from RB-Cloud, [§12](#12-simulated-update-of-an-rb-11-from-rb-cloud) (2026-12-28).
 
@@ -579,3 +580,16 @@ false position: never connect it to an RB-01 that is going to fly.
 | Q1 | How does RB-01 know that the cloud version is newer? | Build the published images with the package number as version, so the hello says `1` and RB-01 can compare it. No change in RB-Cloud |
 | Q2 | May a package be built from a modified tree (`-dirty`)? | Only simulators. A published image for an aircraft comes from a commit |
 | Q3 | Does the simulator stay in the public list after the test? | Remove it, or keep it only if S3 is built first |
+
+### 12.8 AUTO and MANUAL
+
+**Built 2026-12-30, part 1 of #309** (owner, 2026-12-30). `main/firmwarematch.go`, the "Device Updates" section of the OTA page,
+[RB-HLR-FWU](../../requirements/RB-HLR-FWU.md) -560 to -720. RB-01 never starts an update by itself.
+
+- **AUTO**, shown first: for each device the packages with the same image name and a higher number, or why there is none.
+- **MANUAL**, behind a button: every package of RB-02, 04, 05, 07, 09 and 11, for any device, with a warning.
+- Q1 is answered: a version `N.N.N` is a number, `1.7.4` = 174. A build with another version has no match.
+- The daemon compares again at the install, unless it was asked for in MANUAL.
+
+**Not built yet:** the settings area is kept (part 2): until then the confirmation says that the settings of an RB-02 family device can be
+erased. The hello is not compared after the update (RBP-010-32): "done" is still the word of `esptool`.

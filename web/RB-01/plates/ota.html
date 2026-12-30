@@ -116,23 +116,30 @@
     <div class="panel-group">
         <div class="panel panel-default" id="otaRemoteUpdates">
             <div class="panel-heading" style="text-align: center;">
-                {{remoteModel}} Remote Sensor Updates
+                Device Updates
+                <button id="otaRemoteManual" ng-click="remoteManualToggle()" class="btn btn-default"
+                    style="margin-left: 8px;">{{remoteManual ? 'AUTO' : 'MANUAL'}}</button>
             </div>
             <div class="panel-body text-center" style="overflow:hidden;padding:0px;">
-                <div id="otaRemoteEmpty" ng-show="remoteUpdates.length == 0" style="padding:4px;font-size: 4cqmin;">
+                <div id="otaRemoteEmpty" ng-show="remoteUpdatesLoading || (remoteManual ? remoteUpdates.length == 0 : remoteOffers.length == 0)"
+                    style="padding:4px;font-size: 4cqmin;">
                     <span ng-show="remoteUpdatesLoading">Looking for updates...</span>
-                    <span ng-hide="remoteUpdatesLoading">No updates found. An internet connection is needed to look for them.</span>
+                    <span ng-show="!remoteUpdatesLoading && remoteManual">No updates found. An internet connection is needed to look for them.</span>
+                    <span ng-show="!remoteUpdatesLoading && !remoteManual">No device: add its serial port in Settings, AHRS.</span>
                 </div>
                 <div id="otaRemoteConfirm" ng-show="pendingRemote" class="alert alert-info"
                     style="margin: 0px;padding:4px;font-size: 4cqmin;">
-                    <div>Install {{pendingRemote.component}} version {{pendingRemote.version}} on:</div>
-                    <select id="otaRemoteDevice" ng-model="remote.device" style="max-width:100%;color:#fff;background-color:#000;"
+                    <div>Install {{pendingRemote.update.file}} on:</div>
+                    <strong ng-show="pendingRemote.offer">{{pendingRemote.offer.device}} - {{pendingRemote.offer.image}} {{pendingRemote.offer.version}}</strong>
+                    <select id="otaRemoteDevice" ng-show="!pendingRemote.offer" ng-model="remote.device" style="max-width:100%;color:#fff;background-color:#000;"
                         ng-options="d.device as remoteDeviceName(d) for d in remoteDevices">
                         <option value="">Select the device</option>
                     </select>
-                    <div ng-show="remoteDevices.length == 0">No device: add its serial port in Settings, AHRS.</div>
-                    <div>At your own risk: RB-01 does not check that this software is right for the device.
-                        Only on the ground. Do not remove power or the cable.</div>
+                    <div ng-show="!pendingRemote.offer && remoteDevices.length == 0">No device: add its serial port in Settings, AHRS.</div>
+                    <div id="otaRemoteRisk" ng-show="!pendingRemote.offer">At your own risk: RB-01 does not check that this software is right for the device.</div>
+                    <div id="otaRemoteNoMatch" ng-show="remoteNoMatch()"><strong>This package does not match the device.</strong></div>
+                    <div id="otaRemoteErase" ng-show="pendingRemote.model != 'RB-11'">The settings and the compass calibration of the device can be erased.</div>
+                    <div>Only on the ground. Do not remove power or the cable.</div>
                     <button id="otaRemoteConfirmInstall" ng-click="confirmRemote()" ng-disabled="!remote.device" class="btn btn-danger">CONFIRM</button>
                     <button id="otaRemoteCancel" ng-click="cancelRemote()" class="btn btn-default">CANCEL</button>
                 </div>
@@ -144,7 +151,17 @@
                     <pre ng-show="remoteStatus.state == 'failed' && remoteStatus.log"
                         style="max-height:40cqmin;overflow:auto;text-align:left;font-size: 3cqmin;">{{remoteStatus.log}}</pre>
                 </div>
-                <table ng-show="remoteUpdates.length > 0" style="width:100%;margin: 0px;padding:0px;">
+                <div ng-if="!remoteManual" ng-repeat="offer in remoteOffers" class="otaRemoteOffer"
+                    style="border-top: 1px #acacac solid;padding:4px;font-size: 4cqmin;overflow-wrap: anywhere;">
+                    <div><strong>{{offer.image || offer.device}}</strong> {{offer.version}}</div>
+                    <div ng-show="offer.image">{{offer.device}}</div>
+                    <div ng-show="offer.reason" class="otaRemoteReason">{{offer.reason}}</div>
+                    <div ng-repeat="update in offer.packages" class="otaRemoteMatch">
+                        {{update.file}}
+                        <button ng-click="installRemote(update, offer)" ng-disabled="remoteStatus.state == 'running'" class="btn btn-default">INSTALL</button>
+                    </div>
+                </div>
+                <table ng-show="remoteManual && remoteUpdates.length > 0" style="width:100%;margin: 0px;padding:0px;">
                     <tr
                         style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
                         <td
@@ -164,12 +181,12 @@
                             Package
                         </td>
                     </tr>
-                    <tr ng-repeat="update in remoteUpdates | orderBy:['component', '-version', '-file']"
+                    <tr ng-repeat="update in remoteUpdates | orderBy:['model', 'component', '-version', '-file']"
                         class="otaRemoteUpdate"
                         style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">
-                            {{update.component}}
+                            {{update.model}} {{update.component}}
                         </td>
                         <td
                             style="margin: 0px;padding:0px;border-right: 1px #acacac solid;align-items:center;font-size: 4cqmin;">

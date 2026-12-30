@@ -35,6 +35,8 @@ angular.module('appControllers').controller('OtaCtrl', OtaCtrl);
 var URL_OTA_REMOTE_GET = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/available";
 // The packages RB-Cloud has for the product ?model=, not compared with what is installed
 var URL_OTA_MODEL_GET = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/remote?model=";
+// The packages that match each connected device: main/firmwarematch.go
+var URL_OTA_MODEL_MATCHES = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/remote/matches";
 // Install one of them on a device connected by USB, and how it goes: main/firmware.go
 var URL_OTA_MODEL_INSTALL = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/remote/install";
 var URL_OTA_MODEL_STATUS = URL_HOST_PROTOCOL + URL_HOST_BASE + "/updates/remote/status";
@@ -98,17 +100,49 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
 
     });
 
-    // The remote sensors connected to this RB-01 have their own packages on RB-Cloud. The user
-    // chooses the package and the device: nothing checks that they belong together
-    // (docs/tech-debt/usb-firmware-update.md, 12.5)
-    $scope.remoteModel = "RB-11";
+    // The RB devices connected by USB have their own packages on RB-Cloud. The page opens in AUTO:
+    // for each device only the packages that match it, or why there is none. MANUAL has every
+    // package, for any device, at the user's risk. In both the user installs and confirms
+    // (docs/tech-debt/usb-firmware-update.md, 12.8)
+    const REMOTE_MODELS = ["RB-02", "RB-04", "RB-05", "RB-07", "RB-09", "RB-11"];
+    $scope.remoteManual = false;
+    $scope.remoteOffers = [];
     $scope.remoteUpdates = [];
-    $scope.remoteUpdatesLoading = true;
-    $http.get(URL_OTA_MODEL_GET + encodeURIComponent($scope.remoteModel)).then(function (response) {
-        $scope.remoteUpdates = angular.fromJson(response.data) || [];
-    }).finally(function () {
-        $scope.remoteUpdatesLoading = false;
-    });
+    $scope.remoteUpdatesLoading = 0;
+    function remoteLoad(url, then) {
+        $scope.remoteUpdatesLoading++;
+        $http.get(url).then(function (response) {
+            then(angular.fromJson(response.data) || []);
+        }).finally(function () {
+            $scope.remoteUpdatesLoading--;
+        });
+    }
+    function remoteOffersLoad() {
+        remoteLoad(URL_OTA_MODEL_MATCHES, function (offers) {
+            $scope.remoteOffers = offers;
+        });
+    }
+    $scope.remoteManualToggle = function () {
+        $scope.remoteManual = !$scope.remoteManual;
+        $scope.pendingRemote = null;
+        if (!$scope.remoteManual) {
+            remoteOffersLoad();
+            return;
+        }
+        $scope.remoteUpdates = [];
+        REMOTE_MODELS.forEach(function (model) {
+            remoteLoad(URL_OTA_MODEL_GET + encodeURIComponent(model), function (updates) {
+                if ($scope.remoteUpdates.some(function (u) { return u.model == model; })) {
+                    return; // MANUAL pressed again before the first answer
+                }
+                updates.forEach(function (update) {
+                    update.model = model;
+                    $scope.remoteUpdates.push(update);
+                });
+            });
+        });
+    };
+    remoteOffersLoad();
 
     $scope.remoteDevices = [];
     $scope.remote = { device: null };
@@ -117,9 +151,13 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.remoteDeviceName = function (d) {
         return d.device + " - " + (d.available ? (d.image || "RB-" + d.product) + " " + d.version : "not answering");
     };
-    $scope.installRemote = function (update) {
-        $scope.pendingRemote = update;
-        $scope.remote.device = null;
+    // offer: the device of a match, in AUTO; none in MANUAL, where the user selects it
+    $scope.installRemote = function (update, offer) {
+        $scope.pendingRemote = { update: update, model: offer ? offer.model : update.model, offer: offer || null };
+        $scope.remote.device = offer ? offer.device : null;
+        if (offer) {
+            return;
+        }
         $http.get(URL_OTA_DEVICES).then(function (response) {
             $scope.remoteDevices = angular.fromJson(response.data) || [];
         });
@@ -127,20 +165,31 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.cancelRemote = function () {
         $scope.pendingRemote = null;
     };
+    // The selected device is not one that the package matches
+    $scope.remoteNoMatch = function () {
+        const pending = $scope.pendingRemote;
+        return !!pending && !!$scope.remote.device && !$scope.remoteOffers.some(function (offer) {
+            return offer.device == $scope.remote.device
+                && offer.packages.some(function (p) { return p.file == pending.update.file; });
+        });
+    };
     $scope.confirmRemote = function () {
-        const update = $scope.pendingRemote;
+        const pending = $scope.pendingRemote;
         const device = $scope.remote.device;
-        if (!update || !device) {
+        if (!pending || !device) {
             return;
         }
         $scope.pendingRemote = null;
-        const request = { model: $scope.remoteModel, file: update.file, device: device };
+        const file = pending.update.file;
+        const request = { model: pending.model, file: file, device: device, manual: !pending.offer };
         $http.post(URL_OTA_MODEL_INSTALL, JSON.stringify(request)).then(remoteStatusPoll, function (response) {
-            $scope.remoteStatus = { state: "failed", message: response.data || "RB-01 does not answer", file: update.file, device: device };
+            $scope.remoteStatus = { state: "failed", message: response.data || "RB-01 does not answer", file: file, device: device };
         });
     };
     // Once when the page opens, for an install started before; then every second while one runs
+    const REMOTE_HELLO_MS = 15000;
     var remoteStatusTimer = null;
+    var remoteOffersTimer = null;
     function remoteStatusStop() {
         $interval.cancel(remoteStatusTimer);
         remoteStatusTimer = null;
@@ -149,6 +198,10 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
         $http.get(URL_OTA_MODEL_STATUS).then(function (response) {
             $scope.remoteStatus = angular.fromJson(response.data) || {};
             if ($scope.remoteStatus.state != "running") {
+                if (remoteStatusTimer && !$scope.$$destroyed) {
+                    // just ended: the device says its new version within 10 s of its start
+                    remoteOffersTimer = $interval(remoteOffersLoad, REMOTE_HELLO_MS, 1);
+                }
                 remoteStatusStop();
             } else if (!remoteStatusTimer && !$scope.$$destroyed) {
                 remoteStatusTimer = $interval(remoteStatusPoll, 1000);
@@ -156,7 +209,10 @@ function OtaCtrl($rootScope, $scope, $state, $http, $interval) {
         });
     }
     remoteStatusPoll();
-    $scope.$on('$destroy', remoteStatusStop);
+    $scope.$on('$destroy', function () {
+        remoteStatusStop();
+        $interval.cancel(remoteOffersTimer);
+    });
 
     // No install while moving: above 10 km/h GPS ground speed the INSTALL and UPDATE buttons
     // are disabled. GPSGroundSpeed is in knots. Without a fix the speed is unknown and the

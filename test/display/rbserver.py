@@ -269,6 +269,7 @@ class FakeStratux:
             "/magnetometer": {}, "/checklist/default/status": {},
             "/updates/available": [],   # ota.js does db.forEach - must be an array
             "/updates/remote": [],      # ?model=RB-11, the same page
+            "/updates/remote/matches": [],
             "/updates/remote/status": {"state": "idle"},
             "/tiles/tilesets": [],
             # The daemon serves /playback from Go, but web/playback/ is also a real
@@ -349,6 +350,8 @@ class FakeStratux:
                     return self._json(outer.settings)
                 if path == "/getStatus":
                     return self._json(outer.status)
+                if self.path in outer.rest:    # an answer for one query only
+                    return self._json(outer.rest[self.path])
                 if path in outer.rest:
                     value = outer.rest[path]
                     value = value() if callable(value) else value

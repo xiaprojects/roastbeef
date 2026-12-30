@@ -265,11 +265,14 @@ The packages RB-Cloud has for another product, such as a remote sensor connected
 curl 'http://192.168.10.1/updates/remote?model=RB-11'
 ```
 
+#### `GET /updates/remote/matches`
+For each device of `GET /devices`, the packages that match it, as an array: `device`, `image` and `version` from its hello, `model` (the RB-Cloud folder), `packages` (rows of `/updates/remote`, the newest first) and `reason`, why there is none. A match has the whole image name of the device and a number higher than its version: `1.7.4` is 174. It asks RB-Cloud, so it can take some seconds.
+
 #### `POST /updates/remote/install`
-Downloads one of these packages and writes it with `esptool` on a device connected by USB, in the background. `file` is a row of `/updates/remote`, `device` one of `GET /devices`. RB-01 stops using that serial port during the install. **Nothing checks that the package is right for the device, or that the aircraft is on the ground.** Answers `202` started, `400` a field is missing, `404` the device is not in the settings, `409` an install is running.
+Downloads one of these packages and writes it with `esptool` on a device connected by USB, in the background. `file` is a row of `/updates/remote`, `device` one of `GET /devices`. RB-01 stops using that serial port during the install. The package must match the device at that moment; `"manual":true` takes any package, at your own risk. **The content of the package, and whether the aircraft is on the ground, are not checked. On an RB-02 family device the settings can be erased.** Answers `202` started, `400` a field is missing, `404` the device is not in the settings, `409` an install is running or the package does not match.
 
 ```sh
-curl -X POST http://192.168.10.1/updates/remote/install -d '{"model":"RB-11","file":"C3-SIM-BENCH-1-20261228","device":"/dev/ttyACM0"}'
+curl -X POST http://192.168.10.1/updates/remote/install -d '{"model":"RB-11","file":"C3-SIM-BENCH-1-20261228","device":"/dev/ttyACM0","manual":true}'
 ```
 
 #### `GET /updates/remote/status`
