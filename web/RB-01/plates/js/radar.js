@@ -117,6 +117,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	$scope.OldDisplayRadius = 0;
 	$scope.AltDiffThreshold = null;  // in 100 feet display value
 	$scope.OldAltDiffThreshold = 0;
+	$scope.projectionMinutes = null;  // Projection_Minutes, comes with the limits; null: no paths
 
 	function limitsKnown() {
 		return $scope.DisplayRadius !== null && $scope.AltDiffThreshold !== null;
@@ -141,7 +142,32 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 		});
 	}
 	var destroyed = false;
-	$scope.$on('$destroy', function () { destroyed = true; });
+	$scope.$on('$destroy', function () {
+		destroyed = true;
+		$interval.cancel(pathTimer);
+	});
+
+	// The projected path of a target (js/projection.js, docs/projected-path.md), from its symbol to
+	// where it will be in the projection time, cut at the outer ring. The speed and the track are those
+	// of the message: setAircraft() rounds its own for the labels. Returns true when it has changed.
+	function drawTargetPath(traffic) {
+		var end = traffic.shown ? projectionTarget(traffic.message, traffic.report, performance.now(), $scope.projectionMinutes) : null;
+		var points = '';
+		if (end !== null) {
+			var scale = 200 / $scope.DisplayRadius;
+			var from = traffic.at;
+			var to = projectionCut(from, [from[0] + end[1] * scale, from[1] - end[0] * scale], 200);
+			points = from[0].toFixed(2) + ',' + from[1].toFixed(2) + ' ' + to[0].toFixed(2) + ',' + to[1].toFixed(2);
+		}
+		var changed = traffic.pathPoints !== points;
+		traffic.pathPoints = points;
+		return changed;
+	}
+
+	// The daemon sends no message when a target is no longer heard: the time takes the path away
+	var pathTimer = $interval(function () {
+		if ($scope.data_list.filter(drawTargetPath).length > 0) applyScope();
+	}, 500, 0, false);
 
 
 
@@ -455,6 +481,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 			var pfeil = '';
 			if (traffic.vspeed > 0) pfeil = '\u2191';
 			if (traffic.vspeed < 0) pfeil = '\u2193';
+			traffic.at = [200 / $scope.DisplayRadius * distanceLng, -200 / $scope.DisplayRadius * distanceLat];
 			traffic.x = radarPct(distx);
 			traffic.y = radarPct(disty);
 			traffic.headingDeg = heading + 'deg';
@@ -475,6 +502,8 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 	}
 
 	function setAircraft(obj, new_traffic) {
+		new_traffic.message = obj;
+		new_traffic.report = projectionReport(obj, performance.now(), new_traffic.report);
 		new_traffic.icao_int = obj.Icao_addr;
 		new_traffic.targettype = obj.TargetType;
 		var timestamp = Date.parse(obj.Timestamp);
@@ -536,6 +565,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 			if ($scope.data_list[i].icao_int === message.Icao_addr) {
 				setAircraft(message, $scope.data_list[i]);
 				if (message.Position_valid) checkCollisionVectorValid($scope.data_list[i], $scope);
+				drawTargetPath($scope.data_list[i]);
 				validIdx = i;
 				break;  // break in anycase, if once found
 			}
@@ -559,6 +589,7 @@ function RadarCtrl($rootScope, $scope, $state, $http, $interval, $timeout) {
 				// optimization: only store ADSB aircraft if inside altDiff
 				setAircraft(message, new_traffic);
 				checkCollisionVectorValid(new_traffic, $scope);
+				drawTargetPath(new_traffic);
 				$scope.data_list.unshift(new_traffic);  // add to start of valid array.
 			}                                               // else not added in list, since not relevant
 		}
@@ -734,6 +765,7 @@ function clearRadarTraces($scope) {
 		t.shown = false;       // hide plane + texts until the next packet
 		t.alarms = 0;          //reset alarm counter
 		t.tracePoints = '';
+		t.pathPoints = '';
 	}
 	for (var i = $scope.data_list_invalid.length; i > 0; i--) {  //clear circles
 		$scope.data_list_invalid[i - 1].circleShown = false;
@@ -759,4 +791,7 @@ function communicateLimits(threshold, radarrange, $http, $scope) {  //tell raspi
 function onSettingsMessage(message, $scope) {
 	$scope.AltDiffThreshold = message.RadarLimits / 100;
 	$scope.DisplayRadius = message.RadarRange;
+	if ('Projection_Minutes' in message || $scope.projectionMinutes === null) {
+		$scope.projectionMinutes = projectionMinutes(message);  // an old daemon does not send it: 1
+	}
 }

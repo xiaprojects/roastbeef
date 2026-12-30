@@ -44,7 +44,7 @@ hardware integration). User-facing how-tos live in the
   the code.
 - **[v-speeds.md](v-speeds.md)** — the V-speeds of `aircraft.json` (`vSpeeds`): their letters on the speed gauge, the speed tapes and the
   synthetic view, the arcs made from them, and what they do not say on a ground speed.
-- **[projected-path.md](projected-path.md)** — the projected path of the own aircraft on the RB-01 map: what the line says, when it is
+- **[projected-path.md](projected-path.md)** — the projected paths of the own aircraft (map) and of the traffic (map and radar): what a line says, when it is
   not there, its setting and its limits.
 - **[glide-range.md](glide-range.md)** — the glide range on the RB-01 map and synthetic view:
   the `bestGlide` parameters in `aircraft.json`, the `glideRange` curtain style in

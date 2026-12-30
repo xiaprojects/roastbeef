@@ -228,8 +228,8 @@ Notes:
   `test_synthview_glide.py`, `test_settings_glide.py`, `test_airfields_glide.py`. See
   `docs/glide-range.md`.
 - **Projected path** (`web/RB-01/js/projection.js`, pure): where the own aircraft goes in the next `Projection_Minutes`, a layer of the
-  map (`plates/js/map.js`). The turn rate comes from the GPS track, not from `GPSTurnRate`. Tests: `node test/display/projection_check.js`,
-  `test/display/test_map_projection.py`, `main/projection_test.go`. See `docs/projected-path.md`.
+  map (`plates/js/map.js`), and the straight paths of the traffic on the map and the radar (`plates/js/radar.js`). The own turn rate comes from the GPS track, not from `GPSTurnRate`. Tests: `node test/display/projection_check.js`,
+  `test/display/test_map_projection.py`, `test/display/test_traffic_paths.py`, `main/projection_test.go`. See `docs/projected-path.md`.
 - **V-speeds** (`web/RB-01/js/vspeeds.js`, pure): the letters on the speed gauge, the attitude and G5 tapes and the synthetic
   view, and the arcs of the gauge made from them. Tests: `node test/display/vspeeds_check.js`,
   `test/display/test_vspeeds.py`. See `docs/v-speeds.md`.

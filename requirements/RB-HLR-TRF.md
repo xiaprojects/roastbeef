@@ -607,3 +607,57 @@ time since it was last heard, from full strength to zero at 59 s, and shall remo
 
 Until 2026-12-29 the opacity ended at 15 s and then went negative, which a canvas ignores: the
 oldest targets were drawn as the freshest. The map of the main web UI (`web/plates/`) still does.
+
+## Projected paths
+
+### RB-HLR-TRF-360 — The projected path of a target on the map
+
+**The RB-01 map shall draw for each target a straight line from its position along its reported track, as long as the distance
+flown in the projection time (RB-HLR-SIT-255) at its reported speed.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/js/projection.js` `projectionTarget()`; `web/RB-01/plates/js/map.js` `drawTrafficPath()`; RBP-017; issue #392
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). Straight also when the target reports a turn. The track that the map works out from the positions, when none is
+reported, turns the symbol and gives no path.
+
+### RB-HLR-TRF-361 — No path for a target that is not current, not flying or not known
+
+**The RB-01 map and radar shall draw no projected path for a target without a valid position or without a valid speed and track, whose last
+report is 6 s old or older, also when the messages stop, that is on the ground, or that is a vessel.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `web/RB-01/js/projection.js` `projectionReport()`, `projectionTarget()`; RBP-017; issue #392
+- **Verification:** test
+- **Derived:** no
+
+The 6 s are the limit of RB-HLR-TRF-150, and count for a dead-reckoned position too: it can be shown up to 25 s, without a path. The page
+looks twice a second, so a path can stay up to 0.5 s longer. A message sent between two cycles of the daemon repeats the age of the last
+cycle: it does not make the report younger. The age is that of the position: the daemon does not say when a speed is old.
+
+### RB-HLR-TRF-362 — The projected path of a target on the radar
+
+**The RB-01 radar page shall draw the path of RB-HLR-TRF-360 for each target it shows with a position, at the speed and track as received, cut
+at the edge of the outer ring, and shall draw none before it has read the projection time.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/radar.js` `drawTargetPath()`; RBP-017; issue #392
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017). The labels round the speed and the symbol rounds the track to 5; the path does not. After a change of the range or of the
+altitude band a path comes back with the next report, as the symbol does.
+
+### RB-HLR-TRF-363 — The paths of the traffic can be switched off
+
+**The RB-01 map shall draw the paths of the traffic below the own path, in the colour of the target, as a layer that can be switched off without
+the targets or the own path, and stays off.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/plates/js/map.js` `trafficPathsLayer`; RBP-017; issue #392
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-017).

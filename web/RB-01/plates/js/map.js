@@ -269,13 +269,59 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 		projectionFix(projection, msg, performance.now());
 		drawProjection();
 	}
-	// When the messages stop, nothing else would take the path away
-	const projectionTimer = $interval(drawProjection, 500, 0, false);
+
+	// The projected paths of the traffic: straight, at the speed and track each target reports.
+	// Not at the track that computeTrackFromPositions works out: that comes with Speed_valid false.
+	$scope.trafficPaths = new ol.source.Vector();
+	const trafficPathsLayer = new ol.layer.Vector({
+		title: 'Traffic paths',
+		type: 'overlay',
+		className: 'map-traffic-paths',
+		source: $scope.trafficPaths,
+		visible: localStorage.getItem('stratux.map.layers.Traffic paths.visible') !== 'false',
+		zIndex: 8.3	// above the glide range, below our own path
+	});
+	function removeTrafficPath(aircraft) {
+		if (aircraft.path)
+			$scope.trafficPaths.removeFeature(aircraft.path);
+		aircraft.path = null;
+	}
+	function drawTrafficPath(aircraft) {
+		const minutes = $scope.projectionMinutes;
+		const end = projectionTarget(aircraft, aircraft.report, performance.now(), minutes);
+		if (end === null) {
+			removeTrafficPath(aircraft);
+			return;
+		}
+		const points = [];
+		for (let i = 0; i <= minutes; i++) {
+			const p = projectionPlace(aircraft.Lat, aircraft.Lng, [end[0] * i / minutes, end[1] * i / minutes]);
+			points.push(ol.proj.fromLonLat([p[1], p[0]]));
+		}
+		if (!aircraft.path) {
+			aircraft.path = new ol.Feature({ geometry: new ol.geom.LineString(points) });
+			$scope.trafficPaths.addFeature(aircraft.path);
+		} else {
+			aircraft.path.getGeometry().setCoordinates(points);
+		}
+		const color = craftService.getTransportColor(aircraft);
+		if (aircraft.path.get('color') !== color) {
+			aircraft.path.set('color', color);
+			aircraft.path.setStyle(new ol.style.Style({ stroke: new ol.style.Stroke({ color: color, width: 2 }) }));
+		}
+	}
+
+	// When the messages stop, nothing else would take the paths away
+	const projectionTimer = $interval(() => {
+		drawProjection();
+		$scope.aircraft.forEach(drawTrafficPath);
+	}, 500, 0, false);
 	let projectionRetry = null;
 	function readProjectionMinutes() {
 		$http.get(URL_SETTINGS_GET).then((response) => {
 			$scope.projectionMinutes = projectionMinutes(angular.fromJson(response.data));
 			drawProjection();
+			$scope.aircraft.forEach(drawTrafficPath);
 		}, () => {
 			projectionRetry = setTimeout(readProjectionMinutes, PROJECTION_SETTINGS_RETRY_MS);
 		});
@@ -398,6 +444,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			terrainLayer,	// above the base maps, below the aeronautical overlays
 			openaip,
 			glideLayer,
+			trafficPathsLayer,
 			projectionLayer
 		],
 		view: new ol.View({
@@ -576,6 +623,11 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	$scope.onMessage = function (event) {
 		let aircraft = event.detail;
 		if (!aircraft.Position_valid || craftService.isTrafficAged(aircraft)) {
+			// The symbol stays and fades, but where the target goes is no longer known
+			$scope.aircraft.filter((a) => isSameAircraft(a.Icao_addr, a.Addr_type, aircraft.Icao_addr, aircraft.Addr_type)).forEach((a) => {
+				a.report = null;
+				removeTrafficPath(a);
+			});
 			return;
 		}
 		aircraft.receivedTs = Date.now();
@@ -592,6 +644,8 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 				prevEmitterCat = oldAircraft.Emitter_category
 				aircraft.marker = oldAircraft.marker;
 				aircraft.trail = oldAircraft.trail;
+				aircraft.path = oldAircraft.path;
+				aircraft.report = projectionReport(aircraft, performance.now(), oldAircraft.report);
 				aircraft.posHistory = oldAircraft.posHistory;
 
 				let prevRecordedPos = aircraft.posHistory[aircraft.posHistory.length - 1];
@@ -612,6 +666,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			}
 		}
 		if (updateIndex < 0) {
+			aircraft.report = projectionReport(aircraft, performance.now(), null);
 			$scope.aircraft.push(aircraft);
 			aircraft.posHistory = [[aircraft.Lng, aircraft.Lat]];
 		}
@@ -644,6 +699,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 			updateAircraftTrail(aircraft);
 		}
 
+		drawTrafficPath(aircraft);
 		updateVehicleText(aircraft);
 		if (!prevColor || prevColor != craftService.getTransportColor(aircraft) || prevEmitterCat != aircraft.Emitter_category) {
 			const [icon, rotatable] = createPlaneSvg(aircraft);
@@ -682,6 +738,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 					$scope.aircraftSymbols.removeFeature(aircraft.marker);
 				if (aircraft.trail)
 					$scope.aircraftTrails.removeFeature(aircraft.trail);
+				removeTrafficPath(aircraft);
 				$scope.aircraft.splice(i, 1);
 				i--;
 			}
@@ -810,7 +867,7 @@ function MapCtrl($rootScope, $scope, $state, $http, $interval, craftService) {
 	addEventListener("keypad", keypadEventListener);
 	$scope.$on('$destroy', function () {
 		removeEventListener("keypad", keypadEventListener);
-		// The next map gets the same message object: a map left behind would put its own marker on it
+		// The next map gets the same message object: a map left behind would put its own marker and path on it
 		removeEventListener("TrafficUpdated", $scope.onMessage);
 	});
 
