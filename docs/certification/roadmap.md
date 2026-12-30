@@ -90,7 +90,7 @@ self-contained and produces value even if the next one never happens.
 3. **ASTM F3153** ("Verification of Avionics Systems") with F3061/F3230/F3227: the LSA /
    Part 23 Level 1–2 consensus-standard route. Lighter than DO-178C; the same artifacts
    (requirements, tests, traceability, CM) satisfy it.
-4. **(E)TSO authorisation** (e.g. ETSO-C113a multipurpose display, ETSO-C195b ADS-B In,
+4. **(E)TSO authorisation** (e.g. ETSO-C113b multipurpose display, ETSO-C195b ADS-B In,
    ETSO-C4c attitude): full DO-178C at the DAL required by the MPS, DO-160, DO-254 for
    hardware. Requires the assurance architecture of Step 7 and most likely a re-implemented
    display path. Multi-year.
@@ -751,4 +751,4 @@ doubles the effort.
 | DO-200B / ED-76A, DO-276 / ED-98 | Aeronautical and terrain data quality | 9 |
 | DO-326A / ED-202A, DO-356A / ED-203A, DO-355 | Airworthiness security | 9 |
 | EASA AMC 20-189 | Open problem report management | 10 |
-| (E)TSO-C113a, -C195b, -C4c, -C10b, -C2d, -C3e, -C6e, -C8e | Minimum performance standards if the ETSO route is ever taken | later |
+| ETSO-C113b, -C195b, -C4c, -C10c, -C2d, -C3e, -C6e, -C8e, all in force in CS-ETSO Amendment 18 (September 2025) | Minimum performance standards if the ETSO route is ever taken | later |
