@@ -61,6 +61,28 @@ check(o.state.fixes.length === 2 && pathOf(o).rate === 0, "the same fix ten time
 o = projectionCreate();     // the position first, the track of the same fix in the next message
 for (let i = 0; i < 6; i++) { projectionFix(o, situation(100 + i, 3 * (i - 1), 120), i * 1000); projectionFix(o, situation(100 + i, 3 * i, 120), i * 1000 + 50); }
 check(near(projectionRate(o.fixes), 3, .001) && near(projectionPath(o, 5100, 1).marks[0].track, 15 + 180, .1), "a fix in two messages: its last track counts");
+// GGA then RMC, as a receiver sends them: the time and the position of a fix come before its track
+function sentences(rates, each) {
+    const s = projectionCreate();
+    let track = 0;
+    rates.forEach((r, i) => {
+        const old = track;
+        track += r;
+        [[old, i - 1], [track, i]].forEach(([c, stamp], k) => {
+            projectionFix(s, situation(100 + i, c, 120, { GPSLastGroundTrackTime: `0001-01-01T00:01:${String(stamp + 1).padStart(2, "0")}Z` }), i * 1000 + k * 50);
+            each(i, projectionPath(s, i * 1000 + k * 50, 1));
+        });
+    });
+}
+let rates = [];
+sentences(Array(20).fill(3), (i, q) => { if (i >= 5) rates.push(q.rate); });
+check(rates.every((r) => near(r, 3, .001)), "GGA then RMC, a steady turn of 3 deg/s: the same rate at each message", rates.slice(0, 4));
+rates = [];
+sentences(Array(15).fill(3).concat(Array(25).fill(1.15)), (i, q) => { if (i >= 22) rates.push(q.rate); });
+check(rates.every((r) => near(r, 1.15, .001)), "GGA then RMC, a turn that eases to 1.15 deg/s stays curved", rates.slice(0, 4));
+o = projectionCreate();     // the track stops, the position goes on
+for (let i = 0; i < 9; i++) projectionFix(o, situation(100 + i, 0, 120, { GPSLastGroundTrackTime: "t" + Math.min(i, 4) }), i * 1000);
+check(!projectionPath(o, 8000, 1), "positions without a new track for 3 s: no path");
 o = fly(3); const before = o.state.fixes.length;
 projectionFix(o.state, situation(40050, 0, 120), o.now + 45000);
 check(before > 20 && o.state.fixes.length === 1 && pathOf(Object.assign(o, { now: o.now + 45000 })).rate === 0, "after a hole the turn starts again");

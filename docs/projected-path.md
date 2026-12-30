@@ -24,7 +24,7 @@ left out: zoom in.
 
 ## How the turn is found
 
-The slope of the GPS tracks of the last 5 seconds, each fix once. So the line follows the start and the end of a turn a few seconds late.
+The slope of the GPS tracks of the last 5 seconds, each fix once, when its own track has come. So the line follows the start and the end of a turn a few seconds late.
 `GPSTurnRate` of `/situation` is not used: it is 0 while an IMU is connected.
 
 The limits 2.0 and 1.0 °/s come from recorded flights. With 1.0 and 0.5 °/s the line bent about 16 times per hour of cruise without a turn;

@@ -37,7 +37,8 @@ def fly(d, rate=0.0, track=0.0, speed=120.0, n=26, step=0.2, lat=44.0, fix=2, **
     for i in range(n):
         CLOCK[0] += step
         s = dict({"GPSLastFixSinceMidnightUTC": CLOCK[0], "GPSTrueCourse": (track - rate * (n - 1 - i) * step) % 360, "GPSGroundSpeed": float(speed),
-                  "GPSFixQuality": fix, "GPSLatitude": lat, "GPSLongitude": 10.0, "GPSAltitudeMSL": 3000.0, "GPSTurnRate": 0.0}, **more)
+                  "GPSFixQuality": fix, "GPSLatitude": lat, "GPSLongitude": 10.0, "GPSAltitudeMSL": 3000.0, "GPSTurnRate": 0.0,
+                  "GPSLastGroundTrackTime": "fix %.1f" % CLOCK[0]}, **more)
         send(d, s)
 
 
@@ -152,7 +153,7 @@ def check_fix(d, res):
         res.check((line(d) is not None) == want, "%s kt: %s" % (speed, "path" if want else "none"))
     # through the real socket: the path moves with each fix
     t = time.time()
-    d.srv.push("/situation", dict(d.srv.situation, GPSLastFixSinceMidnightUTC=CLOCK[0] + 0.2, GPSLatitude=45.0, GPSLongitude=9.0, GPSGroundSpeed=120.0, GPSTrueCourse=0.0, GPSFixQuality=2))
+    d.srv.push("/situation", dict(d.srv.situation, GPSLastFixSinceMidnightUTC=CLOCK[0] + 0.2, GPSLastGroundTrackTime="fix pushed", GPSLatitude=45.0, GPSLongitude=9.0, GPSGroundSpeed=120.0, GPSTrueCourse=0.0, GPSFixQuality=2))
     try:
         d.page.wait("(l => l && Math.abs(l[0][0] - 45) < 0.001)(%s)" % LINE, timeout=3, label="moved")
         moved = time.time() - t
@@ -204,7 +205,7 @@ def check_layer(d, res):
     order = d.page.eval("(z => [z('Glide range'), z('My path'), z('Aircraft trails 5NM'), z('Aircraft symbols')])(t => %s.map.getLayers().getArray().find(l => l.get('title') === t).getZIndex())" % SCOPE)
     fly(d)
     own = d.page.eval(SCOPE + ".gpsLayer.getZIndex()")
-    res.check(order == sorted(order) and len(set(order)) == 4 and own > order[1], "above the glide range, below the trails, the targets and the own symbol", (order, own))
+    res.check(order == sorted(order) and len(set(order)) == 4 and order[1] < own < order[2], "above the glide range, below the own symbol, and that below the trails and the targets", (order, own))
     names = d.page.eval("(p => { document.querySelector('.layer-switcher button').click(); return document.querySelector('.layer-switcher').innerText; })()")
     res.check("My path" in names, "it is in the list of layers", names)
     d.page.eval(LAYER + ".setVisible(false)")

@@ -422,14 +422,15 @@ Derived (RBP-017). At 120 kt: 2 NM in 1 min; at 3°/s half a circle of 1.273 NM 
 ### RB-HLR-SIT-251 — The turn rate comes from the GPS track
 
 **The system shall take the turn rate of the projected path from the ground tracks of the fixes of the last 5 s, each fix once, at least three
-of them, across north and midnight. After a hole of more than 3 s, or a time that goes back, it shall start again.**
+of them, across north and midnight. A fix shall count when its own track has come. After a hole of more than 3 s, or a time that goes back, it shall start again.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/js/projection.js` `projectionFix()`, `projectionRate()`; RBP-017
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-017). Not from `GPSTurnRate`: it is 0 while an IMU is connected. The same fix comes in many situation messages.
+Derived (RBP-017). Not from `GPSTurnRate`: it is 0 while an IMU is connected. The same fix comes in many situation messages, and its position can
+come before its track: with the track of the fix before, the turn looked slower for that moment, and the path could become straight too early.
 
 ### RB-HLR-SIT-252 — Curved from 2.0°/s until below 1.0°/s
 
@@ -456,7 +457,7 @@ Derived (RBP-017). More turns would lie on each other.
 
 ### RB-HLR-SIT-254 — No path without a current position or on the ground
 
-**The map shall draw no projected path without a GPS fix, when the last new fix is 3 s old, also when the messages stop, and below 30 kt of
+**The map shall draw no projected path without a GPS fix, when the last new fix with its track is 3 s old, also when the messages stop, and below 30 kt of
 ground speed until 35 kt.**
 
 - **Parent:** none
@@ -481,8 +482,8 @@ Derived (RBP-017). A wrong value does not stop the reading of the other settings
 
 ### RB-HLR-SIT-256 — The path on the map
 
-**The map shall draw the projected path as a solid cyan line with a dark edge, above the glide range and below the traffic and the own symbol,
-again at each new fix, as a layer that can be switched off and stays off.**
+**The map shall draw the projected path as a solid cyan line with a dark edge, above the glide range and below the own symbol, and the own symbol below
+the traffic, again at each new fix, as a layer that can be switched off and stays off.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/plates/js/map.js` `projectionLayer`; RBP-017
