@@ -303,7 +303,7 @@ straight to an [STC in 2018][dynon], then to [592 models][dynon-592], selling ha
 
 ### 4.2 EASA CS-STAN Issue 4
 
-The roadmap treats CS-STAN as equivalent to NORSEE. It is not: there is no application to an authority
+CS-STAN is not equivalent to NORSEE (the roadmap said so until 2026-12-30): there is no application to an authority
 and no general rule for non-required equipment, only a list of specific changes, each with its
 own conditions. Eligible aircraft are generally aeroplanes that are not complex motor-powered
 aircraft, plus ELA2.
