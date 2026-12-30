@@ -44,6 +44,44 @@ def manual(d):
     d.page.eval("document.querySelector('[ui-view] #otaRemoteManual').click()")
 
 
+# Covers: RB-HLR-FWU-300
+def check_erase(d, res, shown, click, sent):
+    """RB-01 cannot keep the settings: the page asks again, and only ERASE AND INSTALL sends it."""
+    def status(**more):
+        d.srv.rest["/updates/remote/status"] = dict({"state": "failed", "message": "Nothing was written", "device": "/dev/serialout_nmea0",
+                                                     "file": OFFERS[0]["packages"][0]["file"], "log": "esptool", "erase": True}, **more)
+    d.srv.posted.clear()
+    status(erase=False)
+    click(".otaRemoteMatch button")
+    click("#otaRemoteConfirmInstall")
+    d.page.wait("document.querySelector('[ui-view] #otaRemoteStatus').innerText.includes('Nothing was written')", timeout=5, label="failed")
+    res.check(not shown("otaRemoteErase"), "erase: another failure does not offer to erase the settings")
+    status()
+    click(".otaRemoteMatch button")
+    click("#otaRemoteConfirmInstall")
+    d.page.wait("document.querySelector('[ui-view] #otaRemoteErase').offsetParent !== null", timeout=5, label="asks")
+    text = d.page.eval("document.querySelector('[ui-view] #otaRemoteStatus').innerText")
+    res.check("can be erased" in text and "compass" in text and "Only on the ground" in text, "erase: says what can be lost, and on the ground", text)
+    d.page.eval(SECTION + ".scrollIntoView({block: 'center'})")
+    d.shot("ota_erase")
+    click("#otaRemoteEraseCancel")
+    d.page.pump(0.3)
+    res.check(not shown("otaRemoteErase") and [b["erase"] for b in sent()] == [False, False], "erase: CANCEL sends nothing", sent())
+    click(".otaRemoteMatch button")
+    click("#otaRemoteConfirmInstall")
+    d.page.wait("document.querySelector('[ui-view] #otaRemoteErase').offsetParent !== null", timeout=5, label="asks again")
+    status(state="done", message="written and verified", erase=False)
+    d.page.eval("(() => { const b = document.querySelector('[ui-view] #otaRemoteEraseInstall'); b.click(); b.click(); })()")
+    d.page.wait("document.querySelector('[ui-view] #otaRemoteStatus').innerText.includes('written and verified')", timeout=5, label="done")
+    last = sent()
+    res.check([b["erase"] for b in last] == [False, False, False, True] and dict(last[3], erase=False) == last[2],
+              "erase: ERASE AND INSTALL sends the same install once, with erase", last)
+    res.check(not shown("otaRemoteErase"), "erase: nothing more to accept after it")
+    d.srv.rest["/updates/remote/status"] = {"state": "idle"}
+    d.show("emsegt", None)
+    kt.route(d, "ota", READY)
+
+
 # Covers: RB-HLR-FWU-180, RB-HLR-FWU-620, RB-HLR-FWU-720
 def check_auto(d, res):
     """AUTO first: each device with its matches or the reason; INSTALL asks, CONFIRM sends."""
@@ -65,15 +103,16 @@ def check_auto(d, res):
     panel = ev("document.querySelector('[ui-view] #otaRemoteConfirm').innerText")
     res.check(shown("otaRemoteConfirm") and OFFERS[0]["packages"][0]["file"] in panel and "/dev/serialout_nmea0" in panel,
               "AUTO: the confirmation names the package and the device", panel)
-    res.check("Only on the ground" in panel and "can be erased" in panel and "own risk" not in panel and "does not match" not in panel
-              and not shown("otaRemoteDevice"), "AUTO: on the ground, settings can be erased; no device to select", panel)
+    res.check("Only on the ground" in panel and "settings of the device are kept" in panel and "own risk" not in panel and "does not match" not in panel
+              and not shown("otaRemoteDevice"), "AUTO: on the ground, the settings are kept; no device to select", panel)
     click("#otaRemoteCancel")
     res.check(not shown("otaRemoteConfirm") and not sent(), "AUTO: CANCEL sends nothing", sent())
     click(".otaRemoteMatch button")
     click("#otaRemoteConfirmInstall")
     d.page.pump(0.5)
-    res.check(sent() == [{"model": "RB-02", "file": OFFERS[0]["packages"][0]["file"], "device": "/dev/serialout_nmea0", "manual": False}],
+    res.check(sent() == [{"model": "RB-02", "file": OFFERS[0]["packages"][0]["file"], "device": "/dev/serialout_nmea0", "manual": False, "erase": False}],
               "AUTO: CONFIRM sends the package once, not as manual", sent())
+    check_erase(d, res, shown, click, sent)
     d.srv.posted.clear()
 
 
@@ -92,7 +131,7 @@ def check_install(d, res):
     colors = ev("['#otaRemoteDevice', '#otaRemoteDevice option'].map(s => getComputedStyle(document.querySelector('[ui-view] ' + s))).map(c => [c.color, c.backgroundColor])")
     res.check(colors == [["rgb(255, 255, 255)", "rgb(0, 0, 0)"], ["rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"]], "install: the device list is white on black", colors)
     res.check("own risk" in ev("document.querySelector('[ui-view] #otaRemoteConfirm').innerText"), "install: says it is not checked")
-    res.check(not shown("otaRemoteNoMatch") and not shown("otaRemoteErase"), "install: no device yet, and an RB-11 keeps its settings")
+    res.check(not shown("otaRemoteNoMatch") and shown("otaRemoteKeep"), "install: no device yet, and the settings are kept")
     res.check(ev("document.querySelector('[ui-view] #otaRemoteConfirmInstall').disabled"), "install: no CONFIRM without a device")
     click("#otaRemoteCancel")
     res.check(not shown("otaRemoteConfirm") and not sent(), "install: CANCEL sends nothing", sent())
@@ -102,7 +141,7 @@ def check_install(d, res):
     res.check(shown("otaRemoteNoMatch"), "install: a package that does not match the selected device says so")
     click("#otaRemoteConfirmInstall")
     d.page.wait("document.querySelector('[ui-view] #otaRemoteStatus').innerText.includes('running: writing')", timeout=5, label="running")
-    res.check([json.loads(b) for b in sent()] == [{"model": "RB-11", "file": "firmware-10-20261220", "device": "/dev/ttyACM0", "manual": True}],
+    res.check([json.loads(b) for b in sent()] == [{"model": "RB-11", "file": "firmware-10-20261220", "device": "/dev/ttyACM0", "manual": True, "erase": False}],
               "install: package, model and device are sent once", sent())
     res.check(ev("[...document.querySelectorAll('[ui-view] .otaRemoteUpdate button')].every(b => b.disabled)"), "install: one at a time")
     d.srv.rest["/updates/remote/status"] = {"state": "failed", "message": "esptool: exit status 2", "device": "/dev/ttyACM0", "file": "firmware-10-20261220", "log": "No serial data"}

@@ -6,16 +6,16 @@ Requirement of all repositories: RBP-010 in [rb-platform](https://github.com/xia
 `RB-HLR-FWU-220` here. Plan: [`../docs/tech-debt/usb-firmware-update.md`](../docs/tech-debt/usb-firmware-update.md).
 
 Built 2026-12-28: everything by hand, at the user's risk (owner). Built 2026-12-30: the packages that match each device are
-offered first (-560 to -720). The other RBP-010 requirements are not built.
+offered first (-560 to -720), and the settings of the device are kept (-300). The other RBP-010 requirements are not built.
 
 ### RB-HLR-FWU-100 — The chosen package goes to the chosen device
 
-**The system shall write the firmware image of the RB-Cloud package chosen by the user, whole and unchanged, from address
-0x0 of the configured serial device chosen by the user, one install at a time, and shall write nothing when the package is
+**The system shall write the firmware image of the RB-Cloud package chosen by the user, unchanged and whole but for the settings
+that it keeps (RB-HLR-FWU-300), from address 0x0 of the configured serial device chosen by the user, one install at a time, and shall write nothing when the package is
 not in the list of RB-Cloud, does not match its MD5 or does not contain exactly one image.**
 
 - **Parent:** none
-- **Source:** `main/firmware.go` `installFirmware()`
+- **Source:** `main/firmware.go` `installFirmware()`; `main/firmwaresettings.go` `writeFirmware()`
 - **Verification:** test
 - **Derived:** yes
 
@@ -24,8 +24,8 @@ Derived (RBP-010-10, -28, -40). The content of the image is not checked.
 ### RB-HLR-FWU-180 — The user confirms the device and the package
 
 **The OTA page shall send an install only after the user has pressed INSTALL and confirmed, with the device named or selected by
-the user. It shall say before it that the update is to be done on the ground, that the settings of a device other than an RB-11
-can be erased, and, in MANUAL, that the software is not checked to be right for the device or does not match it.**
+the user. It shall say before it that the update is to be done on the ground, that the settings are kept
+or it is asked again, and, in MANUAL, that the software is not checked to be right for the device or does not match it.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/plates/js/ota.js` `confirmRemote()`
@@ -56,6 +56,20 @@ stopped using it.**
 - **Derived:** yes
 
 Derived (RBP-010-24, which says 5 s: a reader of RB-01 can take 3.5 s to end).
+
+### RB-HLR-FWU-300 — The settings of the device are kept, or the user is asked
+
+**The system shall write no byte of the nvs partitions of the device when its partition table and that of the image have them in the
+same place, and shall otherwise write nothing until the user has accepted that the settings and the compass calibration can be
+erased.**
+
+- **Parent:** none
+- **Source:** `main/firmwaresettings.go` `writeFirmware()`; `web/RB-01/plates/js/ota.js` `confirmRemoteErase()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-010-30). The image of an RB-02 covers them at 0x9000, that of an RB-11 ends before them. When the user accepts, the whole
+image is written.
 
 ### RB-HLR-FWU-380 — The port is given back
 

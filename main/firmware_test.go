@@ -85,9 +85,10 @@ func firmwareSetup(t *testing.T, pkg []byte, sum, script string) (link, port, wr
 	return link, port, wrote
 }
 
-// firmwarePost asks by hand: the port of these tests says no hello.
+// firmwarePost asks by hand and accepts that the settings are lost: the port of these tests
+// says no hello, and their images have no partition table.
 func firmwarePost(device, file string) *httptest.ResponseRecorder {
-	js, _ := json.Marshal(map[string]any{"model": "RB-11", "file": file, "device": device, "manual": true})
+	js, _ := json.Marshal(map[string]any{"model": "RB-11", "file": file, "device": device, "manual": true, "erase": true})
 	rec := httptest.NewRecorder()
 	handleFirmwareInstallPost(rec, httptest.NewRequest("POST", "/updates/remote/install", bytes.NewReader(js)))
 	return rec

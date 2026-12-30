@@ -64,6 +64,8 @@ type FirmwareStatus struct {
 	Device  string `json:"device"`
 	File    string `json:"file"`
 	Log     string `json:"log"` // the end of esptool's output
+	// Failed before writing: the settings cannot be kept. To go on, ask again with erase
+	Erase bool `json:"erase"`
 }
 
 // firmwareMu guards firmwareStatus and firmwareHeld. A leaf lock.
@@ -195,9 +197,9 @@ func firmwareImage(pkg []byte) ([]byte, error) {
 	return image, nil
 }
 
-// runEsptool writes the whole image at 0x0. The command names are those of version 4,
-// which version 5 still takes.
-func runEsptool(port, image string) (string, error) {
+// runEsptool runs one command of esptool on the port. The command names are those of version
+// 4, which version 5 still takes.
+func runEsptool(port string, args ...string) (string, error) {
 	program := ""
 	for _, name := range firmwarePrograms {
 		if p, err := exec.LookPath(name); err == nil {
@@ -210,7 +212,7 @@ func runEsptool(port, image string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), firmwareTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, program, "--port", port, "write_flash", "0x0", image)
+	cmd := exec.CommandContext(ctx, program, append([]string{"--port", port}, args...)...)
 	cmd.WaitDelay = 5 * time.Second
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -222,10 +224,11 @@ func runEsptool(port, image string) (string, error) {
 	return string(out), err
 }
 
-// installFirmware does the whole install and returns esptool's output.
+// installFirmware does the whole install and returns esptool's output. erase: the settings of
+// the device may be lost (writeFirmware).
 //
 // Requirement: RB-HLR-FWU-100, RB-HLR-FWU-220
-func installFirmware(model, file, device string) (string, error) {
+func installFirmware(model, file, device string, erase bool) (string, error) {
 	updates, err := ota.FetchAvailableUpdates(model)
 	if err != nil {
 		return "", err
@@ -255,8 +258,7 @@ func installFirmware(model, file, device string) (string, error) {
 		if err := takeSerialPort(port); err != nil {
 			return "", err
 		}
-		setFirmwareStep("writing")
-		return runEsptool(port, image)
+		return writeFirmware(port, image, erase)
 	}
 	return "", errors.New("RB-Cloud has no package " + file)
 }
@@ -271,12 +273,13 @@ func firmwareError(err error) string {
 	return err.Error()
 }
 
-// handleFirmwareInstallPost is POST /updates/remote/install {model, file, device, manual}: file
-// from GET /updates/remote, device from GET /devices. Without manual the package must match what
+// handleFirmwareInstallPost is POST /updates/remote/install {model, file, device, manual, erase}:
+// file from GET /updates/remote, device from GET /devices. Without manual the package must match what
 // the device says now: another one may have been connected since the page was read.
+// Without erase the settings of the device are kept, or nothing is written.
 // 202 started, 409 one is running or no match.
 //
-// Requirement: RB-HLR-FWU-600
+// Requirement: RB-HLR-FWU-300, RB-HLR-FWU-600
 func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 	setNoCache(w)
 	if r.Method != http.MethodPost {
@@ -285,7 +288,7 @@ func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Model, File, Device string
-		Manual              bool
+		Manual, Erase       bool
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Model == "" || req.File == "" {
 		http.Error(w, "model, file and device are needed", http.StatusBadRequest)
@@ -313,9 +316,9 @@ func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 	}
 	firmwareStatus = FirmwareStatus{State: "running", Message: "starting", Device: req.Device, File: req.File}
 	firmwareMu.Unlock()
-	log.Printf("Firmware: installing %s %q on %s, match %v, manual %v\n", req.Model, req.File, req.Device, matches, req.Manual)
+	log.Printf("Firmware: installing %s %q on %s, match %v, manual %v, erase %v\n", req.Model, req.File, req.Device, matches, req.Manual, req.Erase)
 	go func() {
-		out, err := installFirmware(req.Model, req.File, req.Device)
+		out, err := installFirmware(req.Model, req.File, req.Device, req.Erase)
 		if len(out) > firmwareLogMax {
 			out = out[len(out)-firmwareLogMax:]
 		}
@@ -327,6 +330,7 @@ func handleFirmwareInstallPost(w http.ResponseWriter, r *http.Request) {
 		firmwareMu.Lock()
 		defer firmwareMu.Unlock()
 		firmwareStatus.State, firmwareStatus.Message, firmwareStatus.Log = state, message, out
+		firmwareStatus.Erase = errors.Is(err, errFirmwareSettings)
 	}()
 	w.WriteHeader(http.StatusAccepted)
 }

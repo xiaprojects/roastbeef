@@ -138,7 +138,7 @@
                     <div ng-show="!pendingRemote.offer && remoteDevices.length == 0">No device: add its serial port in Settings, AHRS.</div>
                     <div id="otaRemoteRisk" ng-show="!pendingRemote.offer">At your own risk: RB-01 does not check that this software is right for the device.</div>
                     <div id="otaRemoteNoMatch" ng-show="remoteNoMatch()"><strong>This package does not match the device.</strong></div>
-                    <div id="otaRemoteErase" ng-show="pendingRemote.model != 'RB-11'">The settings and the compass calibration of the device can be erased.</div>
+                    <div id="otaRemoteKeep">The settings of the device are kept. If RB-01 cannot do it, it asks before it writes.</div>
                     <div>Only on the ground. Do not remove power or the cable.</div>
                     <button id="otaRemoteConfirmInstall" ng-click="confirmRemote()" ng-disabled="!remote.device" class="btn btn-danger">CONFIRM</button>
                     <button id="otaRemoteCancel" ng-click="cancelRemote()" class="btn btn-default">CANCEL</button>
@@ -148,8 +148,14 @@
                     style="margin: 0px;padding:4px;font-size: 4cqmin;">
                     <div>{{remoteStatus.file}} on {{remoteStatus.device}}</div>
                     <div>{{remoteStatus.state}}: {{remoteStatus.message}}</div>
-                    <pre ng-show="remoteStatus.state == 'failed' && remoteStatus.log"
+                    <pre ng-show="remoteStatus.state == 'failed' && remoteStatus.log && !remoteStatus.erase"
                         style="max-height:40cqmin;overflow:auto;text-align:left;font-size: 3cqmin;">{{remoteStatus.log}}</pre>
+                    <div id="otaRemoteErase" ng-show="remoteEraseAsk()">
+                        <div><strong>Install it all the same? The settings and the compass calibration of the device can be erased.</strong></div>
+                        <div>Only on the ground. Do not remove power or the cable.</div>
+                        <button id="otaRemoteEraseInstall" ng-click="confirmRemoteErase()" class="btn btn-danger">ERASE AND INSTALL</button>
+                        <button id="otaRemoteEraseCancel" ng-click="cancelRemoteErase()" class="btn btn-default">CANCEL</button>
+                    </div>
                 </div>
                 <div ng-if="!remoteManual" ng-repeat="offer in remoteOffers" class="otaRemoteOffer"
                     style="border-top: 1px #acacac solid;padding:4px;font-size: 4cqmin;overflow-wrap: anywhere;">
