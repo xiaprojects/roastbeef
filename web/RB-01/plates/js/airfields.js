@@ -77,7 +77,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
     var glideComputedAt = 0;
 
     $scope.situation = window.situation;
-    $scope.GPSGroundSpeedReference = 200;
+    $scope.GPSGroundSpeedReference = GROUND_SPEED_REFERENCE_KT;
     $scope.gpx = { "routes": [] };
 
 
@@ -121,7 +121,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
         }
 
 
-        newTo.time = 60.0 * newTo.dist * 1.852 / $scope.GPSGroundSpeedReference;
+        newTo.time = minutesToFly(newTo.dist, $scope.GPSGroundSpeedReference);
         newTo.ete = textBySeconds(newTo.time);
         newTo.ata = textBySeconds(newTo.time + new Date().getHours() * 60 + new Date().getMinutes())
 
@@ -192,7 +192,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
                 }
                 else {
                 }
-                airfields[y].time = 60.0 * airfields[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
+                airfields[y].time = minutesToFly(airfields[y].dist, $scope.GPSGroundSpeedReference);
             }
     }
 
@@ -234,7 +234,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
                     $scope.gpx.routes[x].points[y].ata = 0;
                     */
                 }
-                $scope.gpx.routes[x].points[y].time = 60.0 * $scope.gpx.routes[x].points[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
+                $scope.gpx.routes[x].points[y].time = minutesToFly($scope.gpx.routes[x].points[y].dist, $scope.GPSGroundSpeedReference);
                 $scope.gpx.routes[x].points[y].ete = textBySeconds($scope.gpx.routes[x].points[y].time);
                 $scope.gpx.routes[x].points[y].ata = textBySeconds($scope.gpx.routes[x].points[y].time + new Date().getHours() * 60 + new Date().getMinutes())
 
@@ -480,7 +480,7 @@ function AirfieldsCtrl($rootScope, $scope, $state, $http, $interval) {
             var point = r.field;
             point.trk = r.trackDeg;
             point.dist = r.distM / 1852;
-            point.time = 60.0 * point.dist * 1.852 / $scope.GPSGroundSpeedReference;
+            point.time = minutesToFly(point.dist, $scope.GPSGroundSpeedReference);
             point.glideArrival = pilotDisplayedAltitudeFromMeters(r.arrivalAglFt * 0.3048);
             point.index = x;
             return point;

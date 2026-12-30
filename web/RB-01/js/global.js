@@ -150,6 +150,15 @@ function distance(lon1, lat1, lon2, lat2) {
 }
 
 
+// The ground speed that the pages use for times until a real one is known, knots: 200 km/h
+const GROUND_SPEED_REFERENCE_KT = 108;
+
+// Minutes to fly distanceNM at groundSpeedKt. GPSGroundSpeed is in knots, so nothing is converted:
+// until 2026-12-30 the pages multiplied by 1.852 and every time was that much too long (#280).
+function minutesToFly(distanceNM, groundSpeedKt) {
+  return 60.0 * distanceNM / groundSpeedKt;
+}
+
 function pilotDisplayedSpeedFromKT(GPSGroundSpeedIsInKt) {
   const kmh = GPSGroundSpeedIsInKt * 1.852;
   const ratio = window.aircraftData?.units?.speedConversionFromKmh?.multiply ?? 1;

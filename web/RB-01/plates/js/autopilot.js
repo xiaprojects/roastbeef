@@ -82,7 +82,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.situation = window.situation;
     $scope.QNH = 1013.25;
     $scope.overrideHSI = 0;
-    $scope.GPSGroundSpeedReference = 200;
+    $scope.GPSGroundSpeedReference = GROUND_SPEED_REFERENCE_KT;
     $scope.gpx = { "routes": [] };
     $scope.gmeterIcons = [
         { "value": 1, "text": "Min: 1", "name": "gmeter_min", "class": "label-default" },
@@ -215,7 +215,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
         }
 
 
-        newTo.time = 60.0 * newTo.dist * 1.852 / $scope.GPSGroundSpeedReference;
+        newTo.time = minutesToFly(newTo.dist, $scope.GPSGroundSpeedReference);
         newTo.ete = textBySeconds(newTo.time);
         newTo.ata = textBySeconds(newTo.time + new Date().getHours() * 60 + new Date().getMinutes())
 
@@ -412,7 +412,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
                 }
                 else {
                 }
-                $scope.airfields[y].time = 60.0 * $scope.airfields[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
+                $scope.airfields[y].time = minutesToFly($scope.airfields[y].dist, $scope.GPSGroundSpeedReference);
             }
     }
 
@@ -454,7 +454,7 @@ function AutopilotCtrl($rootScope, $scope, $state, $http, $interval) {
                     $scope.gpx.routes[x].points[y].ata = 0;
                     */
                 }
-                $scope.gpx.routes[x].points[y].time = 60.0 * $scope.gpx.routes[x].points[y].dist * 1.852 / $scope.GPSGroundSpeedReference;
+                $scope.gpx.routes[x].points[y].time = minutesToFly($scope.gpx.routes[x].points[y].dist, $scope.GPSGroundSpeedReference);
                 $scope.gpx.routes[x].points[y].ete = textBySeconds($scope.gpx.routes[x].points[y].time);
                 $scope.gpx.routes[x].points[y].ata = textBySeconds($scope.gpx.routes[x].points[y].time + new Date().getHours() * 60 + new Date().getMinutes())
 
