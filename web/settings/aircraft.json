@@ -30,6 +30,7 @@
         "clearanceAglFt": 500,
         "useWind": true
     },
+    "vSpeeds": [],
     "GPSGroundSpeed": {
         "startSpeedDegree": 0,
         "endSpeedDegree": 350,

@@ -14,11 +14,10 @@ pinned by `main/airdata_test.go`, `common/equations_test.go`, `sensors/ms4525do_
 `test/display/test_speed_source.py`. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
-The function comes out well. Of fifteen requirements, fourteen are met and traced; the
+The function comes out well: of the first fifteen requirements fourteen are met and traced; the
 pitot chain was rebuilt in October and November 2026 with FHA-SPD-4 in hand, and it
-shows. The one open finding is the one `fha.md` §5 item 2 already asks about: **the colour
-arcs are drawn on a ground speed** (RB-HLR-SPD-220). The label says GS; the arcs say
-airspeed.
+shows. The fifteenth, no colour arcs on a ground speed (RB-HLR-SPD-220), was withdrawn on
+2026-12-29. The V-speeds (280 to 350) are of 2026-12-30.
 
 What is not here, deliberately: a plausibility check of the airspeed against the ground
 speed (FHA-SPD-4's "flag IAS vs GS disagreement > 30 kt outside a plausible wind"). It is
@@ -223,11 +222,10 @@ source is the indicated airspeed.**
   `aircraft.json` whatever the source)
 - **Verification:** test
 - **Derived:** no
+- **Status:** withdrawn
 
-**Open finding.** The arcs are drawn on ground speed too. `test_speed_source.py`
-`check_gauge_arcs` fails on it and carries no `Covers:` tag, so the requirement stays in
-the untraced budget until it passes. The label is right (RB-HLR-SPD-210); the arcs undo
-it.
+Withdrawn 2026-12-29 with its parent, by the function owner's decision (issue #324): the arcs stay on a ground speed, and the label (RB-HLR-SPD-210)
+says that it is one. `test_speed_source.py` `check_gauge_arcs` now checks that. `fha.md` §5 item 2 records the risk that remains.
 
 ### RB-HLR-SPD-230 — A ground speed without a fix is marked failed
 
@@ -312,3 +310,106 @@ not draw it while the GPS has no fix.**
 Derived: the cue of RB-HLR-SPD-240 on the synthetic view, which has no speed tape. The rate
 is that of the ground speed the readout shows, as the synthetic view shows no airspeed. It
 keeps the tape's 0.6cqmin per unit so that a trend is as long on both pages.
+
+## V-speeds
+
+The function owner's requirements (issue #324), built 2026-12-30. The arithmetic is in `web/RB-01/js/vspeeds.js`; how it works and what the pilot sees is in
+[`../docs/v-speeds.md`](../docs/v-speeds.md). Tests: `test/display/test_vspeeds.py`, and `vspeeds_check.js` without a browser.
+
+### RB-HLR-SPD-280 — V-speeds are data of the aircraft
+
+**The system shall keep a list of V-speeds in `aircraft.json`, each with a name of 1 to 4 characters, a speed in knots IAS and a switch to show it, and shall
+draw nothing for an empty or missing list.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedList()`; `web/settings/aircraft.json`; `addons/js/settings.js` `normalizeAircraft()`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. `Vg` has no speed of its own: it is `bestGlide.speedKt`, and it is not drawn when that is missing. The delivered list is empty, because a pilot could take
+example speeds for the limits of the aircraft.
+
+### RB-HLR-SPD-290 — The V-speeds on the speed gauge
+
+**The system shall draw on the speed gauge the letters of each shown V-speed, with a tick within 1 degree of where the needle points at that speed, in any display unit.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedDial()`; `plates/speed.html`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. A speed outside the dial has no tick. Letters with no room beside their tick stand further in with a line to it; equal speeds share one label. They never
+cover the speed.
+
+### RB-HLR-SPD-300 — The V-speeds on the speed tapes
+
+**The system shall draw on the attitude plate's speed tape and on the G5 viewer's speed tape the letters of each shown V-speed, level with the pointer, within 1
+unit of the display, when the speed is that V-speed.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedTape()`, `vSpeedCell()`; `SixPackInstruments.js` `colourSpeedTape()`; `G5Viewer.js` `drawSpeedTape()`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The attitude tape has one colour in each step of 10 units. The last arc, never exceed, is the exception: it starts at its threshold, so red never starts
+above Vne.
+
+### RB-HLR-SPD-310 — The V-speeds beside the synthetic view's speed
+
+**The system shall draw beside the synthetic view's speed a moving scale with the arc colours and the letters, 30cqmin up and down, when at least one V-speed is
+shown and the GPS has a fix.**
+
+- **Parent:** none
+- **Source:** `plates/js/synthview.js` `updateSpeedScale()`; `synthview.html` `.SynthView-speed-scale`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. 50 units up and down, at the scale of the trend vector (RB-HLR-SPD-260).
+
+### RB-HLR-SPD-320 — The synthetic view's speed is labelled GS
+
+**The system shall label the synthetic view's speed `GS`, with its unit.**
+
+- **Parent:** RB-SYS-SPD-020
+- **Source:** `plates/js/synthview.js` `pilotGPSGroundSpeedUnit`; issue #324
+- **Verification:** test
+- **Derived:** no
+
+That speed is always the GPS ground speed, also with an airspeed board.
+
+### RB-HLR-SPD-330 — The arcs from the V-speeds
+
+**The system shall fill the arcs of the speed gauge from the V-speeds when the pilot asks for it, with degrees and thresholds of the same speeds, and store them
+only on Save.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedArcs()`; `addons/js/settings.js` `fillArcs()`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. White from Vs0 to Vs, green to Vno, yellow to Vne, a red mark at Vne, and a thin white arc from Vs to Vfe over the green; without Vs0 or Vfe no white.
+It replaces the arcs that are there, after a question. The arcs do not follow a later change of a speed, the unit or the dial.
+
+### RB-HLR-SPD-340 — Wrong V-speeds are refused, with the reason
+
+**The system shall refuse to fill the arcs, with the reason, when Vs, Vno or Vne is missing, and refuse to save V-speeds that are out of range, duplicated, without
+a name or in a wrong order, with the reason.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedProblem()`, `vSpeedArcs()`; `addons/js/settings.js` `validateAircraft()`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The order: Vs0 < Vs < Vno < Vne; Vs < Vfe < Vne; Vs < Va < Vne; Vs < Vx <= Vy < Vne, only for speeds that are there. Of Vr, Vmc, Vyse, Vg and free
+names only the range is checked.
+
+### RB-HLR-SPD-350 — An unusable V-speed is left out
+
+**The system shall leave out a V-speed that is not a finite number from 20 to 400 kt, without affecting the others or the speed itself.**
+
+- **Parent:** none
+- **Source:** `vspeeds.js` `vSpeedKt()`; issue #324
+- **Verification:** test
+- **Derived:** yes
+
+Derived: the file can also be written by hand.

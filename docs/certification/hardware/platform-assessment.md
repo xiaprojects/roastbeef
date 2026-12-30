@@ -11,7 +11,7 @@ controlled document. Nothing here is a DER/CVE opinion.
 derogated to do it, and would a different ARM64 board make the certification checklist
 shorter?
 
-**Short answer:** the Pi 5 is usable for the DAL D / NORSEE / CS-STAN target *with
+**Short answer:** the Pi 5 is usable for the DAL D / NORSEE target, and for the CS-STAN changes that ask for no ETSO, *with
 documented derogations*, and its single disqualifying figure is the **0 °C** lower
 operating limit — no DO-160G §4 category allows it. Moving from the Pi 5 board to the
 **Compute Module 5 on an in-house carrier** fixes the temperature floor, the memory ECC,
@@ -124,8 +124,10 @@ it is not a loophole — it is the designed-in treatment of non-required equipme
   pilot/flightcrew."* — this is the regulatory hook for the missing stale-data flag
   already raised as FHA-ATT-3 and FHA-ALT-3.
 
-([PS-AIR-21.8-1602][norsee]. EASA CS-STAN standard changes play the equivalent role in
-Europe — **[confirm]** the applicable standard change and its declaration content.)
+([PS-AIR-21.8-1602][norsee]. EASA CS-STAN is not its equivalent: it is a list
+of standard changes, each with its own conditions. The one for a secondary attitude indicator, CS-SC060a, asks
+for ETSO-C4c and ETSO-C113 or equivalent standards and a certification on a similar aircraft, and not
+only for a declaration: [roadmap.md](../roadmap.md), "Realistic targets".)
 
 ### 2.4 Multi-core: free at DAL D, expensive at DAL C
 
@@ -202,8 +204,10 @@ no temperature or humidity control — a light aircraft is harsher than ground-m
 vibration and worse for temperature):
 
 - 16 000 h MTBF ≈ **6 × 10⁻⁵ failures per hour**.
-- A **Major** failure condition budget is on the order of 10⁻⁵ per flight hour. A single
-  Pi, unmonitored, is **~6× over budget on its own** before any software failure is counted.
+- The budget of a **Major** failure condition is below 10⁻⁴ per flight hour in class I (single
+  reciprocating engine, 6,000 lb or less) and below 10⁻⁵ in classes II to IV (AC 23.1309-1E, figure 2). A single
+  Pi, unmonitored, takes **more than half of it in class I and is ~6× over it in the others**, before
+  the display, the sensors, the power supply or any software failure is counted.
 - A **Minor** failure condition has no such numerical constraint under AC 23.1309-1E for
   this class, and NORSEE assumes failure outright.
 
@@ -340,7 +344,7 @@ suitability, "R" = RB-01 compatibility (§1).
 
 ## 8. Recommendation and the resulting checklist changes
 
-**Now (first baseline, NORSEE/CS-STAN, DAL D):** stay on BCM2712 and move the product from
+**Now (first baseline, NORSEE, DAL D):** stay on BCM2712 and move the product from
 the Pi 5 board to **CM5 on an in-house carrier**. It is the only change that improves the
 certification position without touching the software, and it converts four derogations
 (D-1 temperature, D-7 ECC, D-8 storage, D-9 monitor) from paper arguments into design

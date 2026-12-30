@@ -287,6 +287,27 @@ def ems_test(d, res):
     d.shot("settings_ems")
 
 
+# Covers: RB-HLR-DSP-180
+def check_navigation_empty(d, res):
+    """An empty navigation.json (#241) opens with the built-in lists, and Save writes them."""
+    d.srv.rest["/settings/navigation.json"] = b""
+    try:
+        tab(d, "Navigation")
+        d.page.eval(SCOPE + ".reload('navigation')")
+        d.page.pump(0.8)
+        why = d.page.eval(SCOPE + ".state.navigation.saveError") or ""
+        res.check("Save writes it" in why, "an empty navigation.json says so", why)
+        before = count(d, "/settings/navigation.json")
+        save(d)
+        body = posts(d, "/settings/navigation.json", before)[-1]
+        res.check(sorted(body) == ["navigationSort", "navigationSortLandscape", "navigationSortPortrait", "navigationSortSquare"]
+                  and all(len(v) > 10 for v in body.values()), "Save writes a list for every shape", {k: len(v) for k, v in body.items()})
+    finally:
+        del d.srv.rest["/settings/navigation.json"]
+        d.page.eval(SCOPE + ".reload('navigation')")
+        d.page.pump(0.8)
+
+
 def navigation_test(d, res):
     """navigation.json: the plate order the knob rotates through."""
     tab(d, "Navigation")
@@ -506,7 +527,9 @@ def devices_test(d, res):
               image="RB-02-TOUCH-30hz-USB-2.8-20MHz"),
         entry("/dev/ttyACM2", available=True, source="hello", ageMs=100, product=11, version="<b>1.0</b>",
               serial="A1B2C3D4E5F6", protocol=1, groups="2AF0", chip="esp32c3", image="RB-11-C3-GY91-GNSS-USB"),
-        entry("/dev/ttyACM3")]
+        entry("/dev/ttyACM3"),
+        entry("/dev/ttyACM4", available=True, source="boot", ageMs=90000, product=11, version="0.9.1", serial="B1B2C3D4E5F6",
+              image="RB-11-C3-SIM-BENCH")]
     logged = len(d.js_errors())
     res.check(panel() is None, "no Connected Devices when no port is configured", panel())
     d.srv.rest["/devices"] = lambda: calls.append(1) or answer
@@ -521,6 +544,8 @@ def devices_test(d, res):
               "product, version, serial number and model of each device", text)
     res.check("<b>1.0</b>" in text, "a version with HTML in it is shown as text", text)
     res.check("Not available" in text and "/dev/ttyACM3" in text, "a port with no device says so", text)
+    res.check(text.count("Older software") == 1 and text.index("0.9.1") < text.index("Older software"),
+              "a device known only from its start: the version, and that it can be wrong", text)
     for size in ((480, 480), (800, 480), (1024, 600)):
         d.page.send("Emulation.setDeviceMetricsOverride", width=size[0], height=size[1], deviceScaleFactor=1, mobile=False)
         d.page.pump(0.3)
@@ -733,7 +758,7 @@ def receiver_test(d, res):
         disabled, why = blocked(d)
         res.check(disabled and "dump file" in why, "a relative dump file path blocks Save", why)
         set_input_nth(d, "serial.DumpFile", " /var/log/serialout0.log ", nth=0)
-        select_text(d, "serial.InputProtocol", "Input: $RBATT (RB-02 attitude)", nth=0)
+        select_text(d, "serial.InputProtocol", "Input: $RBATT (sensor data and messages)", nth=0)
 
     before = count(d)
     save(d)
@@ -785,6 +810,29 @@ def receiver_test(d, res):
         body = posts(d, since=before)[-1]
         res.check(body.get("AttitudeSerialInDevice") == "" and "RB-SERIAL" in body.get("AttitudeSourcePriority", ["RB-SERIAL"]),
                   "the empty device is posted, RB-02 serial kept", json.dumps(body))
+        messages_port_test(d, res)
+
+
+# Covers: RB-HLR-CMD-130
+def messages_port_test(d, res):
+    """A port with a display: messages only, no sensor data."""
+    tab(d, "Receiver")
+    select_text(d, "serial.InputProtocol", "Input: messages only (displays)", nth=0)
+    before = count(d)
+    save(d)
+    sent = [b["SerialOutput"]["InputProtocol"] for b in posts(d, since=before) if "SerialOutput" in b]
+    res.check(sent == [2], "messages only is posted as the number 2", json.dumps(sent))
+    d.show("emsegt", None)  # another page, and back: read again from the daemon
+    d.show("addons/settings", VIEW + ".addonSettingsTabs", timeout=25)
+    tab(d, "Receiver")
+    d.page.pump(0.5)
+    shown = d.page.eval("(e => e.options[e.selectedIndex].textContent)(document.querySelector(%s))"
+                        % json.dumps(VIEW + "select[ng-model='serial.InputProtocol']"))
+    res.check("messages only" in shown, "and read back as messages only", shown)
+    res.check(d.page.eval(SCOPE + ".rbattSerialOutputs()") == [], "a port for messages is no input of attitude",
+              d.page.eval(SCOPE + ".rbattSerialOutputs()"))
+    select_text(d, "serial.InputProtocol", "Input: $RBATT (sensor data and messages)", nth=0)
+    save(d)
 
 
 def hardware_test(d, res):
@@ -1399,7 +1447,7 @@ def main():
         d.page.pump(0.4)
 
         load_test(d, res)
-        for section_test in (aircraft_test, ems_test, navigation_test, keypad_test,
+        for section_test in (aircraft_test, ems_test, navigation_test, check_navigation_empty, keypad_test,
                              autopilot_test, ahrs_test, knobs_test, devices_test, check_magnetometer, trim_test, offsets_test, receiver_test, hardware_test,
                              switchboard_test, audio_test, display_test, cloud_test, storage_test):
             section_test(d, res)

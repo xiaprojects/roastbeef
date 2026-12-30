@@ -21,7 +21,10 @@ const (
 
 // BMP280 represents a BMP280 sensor and implements the PressureSensor interface.
 type BMP280 struct {
-	sensor  *bmp280.BMP280
+	sensor *bmp280.BMP280
+
+	// dataMu guards data, running and lastT: run writes them, the daemon's reads and Close use them.
+	dataMu  sync.Mutex
 	data    *bmp280.BMPData
 	running bool
 
@@ -101,7 +104,12 @@ func (bmp *BMP280) rearm() {
 	log.Printf("BMP280 Info: the sensor was reset (power-on value read); set up again")
 }
 
+// bmp280FirstSampleTimeout: how long NewBMP280 waits for the first measurement. The chip takes about 0.1 s.
+const bmp280FirstSampleTimeout = 300 * time.Millisecond
+
 // NewBMP280 looks for a BMP280 connected on the I2C bus having one of the valid addresses and begins reading it.
+// It returns when the first measurement is there, so that the first read has one (#240), or after
+// bmp280FirstSampleTimeout: a chip that stays silent is then found by the checks of current.
 func NewBMP280(i2cbus *embd.I2CBus, freq time.Duration) (*BMP280, error) {
 	var (
 		bmp    *bmp280.BMP280
@@ -118,25 +126,62 @@ func NewBMP280(i2cbus *embd.I2CBus, freq time.Duration) (*BMP280, error) {
 		return nil, errbmp
 	}
 
-	newbmp := BMP280{sensor: bmp, data: new(bmp280.BMPData)}
+	newbmp := BMP280{sensor: bmp}
 	newbmp.resetTemp, newbmp.resetPress = resetReading(bmp.DigT, bmp.DigP)
-	go newbmp.run()
+	newbmp.start(bmp.C, bmp280FirstSampleTimeout)
 
 	return &newbmp, nil
 }
 
-func (bmp *BMP280) run() {
+// start reads the driver's samples from c, every 100 ms, and waits for the first measurement, at most timeout.
+func (bmp *BMP280) start(c <-chan *bmp280.BMPData, timeout time.Duration) {
+	bmp.dataMu.Lock()
 	bmp.running = true
-	clock := time.NewTicker(100 * time.Millisecond)
-	for bmp.running {
-		<-clock.C
-		bmp.accept(<-bmp.sensor.C, time.Now())
+	bmp.dataMu.Unlock()
+	first := make(chan struct{})
+	go bmp.run(c, first)
+	select {
+	case <-first:
+	case <-time.After(timeout):
 	}
+}
+
+// run publishes the samples until Close, or until the driver closes c. It closes first after the first measurement.
+func (bmp *BMP280) run(c <-chan *bmp280.BMPData, first chan struct{}) {
+	clock := time.NewTicker(100 * time.Millisecond)
+	defer clock.Stop()
+	for bmp.isRunning() {
+		d, ok := <-c
+		if !ok {
+			bmp.stop()
+			return
+		}
+		bmp.accept(d, time.Now())
+		if first != nil && d != nil && d.T > 0 {
+			close(first)
+			first = nil
+		}
+		<-clock.C
+	}
+}
+
+func (bmp *BMP280) isRunning() bool {
+	bmp.dataMu.Lock()
+	defer bmp.dataMu.Unlock()
+	return bmp.running
+}
+
+func (bmp *BMP280) stop() {
+	bmp.dataMu.Lock()
+	bmp.running = false
+	bmp.dataMu.Unlock()
 }
 
 // accept takes a sample from the driver, read at now. It is fresh only when its
 // measurement time moved: a negative time is the driver's "nothing read yet".
 func (bmp *BMP280) accept(d *bmp280.BMPData, now time.Time) {
+	bmp.dataMu.Lock()
+	defer bmp.dataMu.Unlock()
 	if d != nil && d.T > 0 && d.T != bmp.lastT {
 		bmp.lastT = d.T
 		bmp.fresh.mark(now)
@@ -148,6 +193,8 @@ func (bmp *BMP280) accept(d *bmp280.BMPData, now time.Time) {
 // is the chip's reset value, or when the chip has not measured for
 // BaroStaleAfter (RB-HLR-ALT-038).
 func (bmp *BMP280) current() (*bmp280.BMPData, error) {
+	bmp.dataMu.Lock()
+	defer bmp.dataMu.Unlock()
 	if !bmp.running {
 		return nil, errBMP
 	}
@@ -192,7 +239,7 @@ var errNoHumidity = errors.New("BMP280 has no humidity sensor")
 
 // Humidity returns the relative humidity in % measured by a BME280.
 func (bmp *BMP280) Humidity() (float64, error) {
-	if !bmp.running {
+	if !bmp.isRunning() {
 		return 0, errBMP
 	}
 	if !bmp.HasHumidity() {
@@ -207,6 +254,6 @@ func (bmp *BMP280) Humidity() (float64, error) {
 
 // Close stops the measurements of the BMP280
 func (bmp *BMP280) Close() {
-	bmp.running = false
+	bmp.stop()
 	bmp.sensor.Close()
 }

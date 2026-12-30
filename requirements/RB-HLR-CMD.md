@@ -5,12 +5,36 @@ phases, send it commands (`$RBCMD`).
 
 Requirement of all repositories: RBP-008 in
 [rb-platform](https://github.com/xiaprojects/rb-platform/blob/main/requirements/RBP-008-remote-commands.md).
-Plan, with the numbers kept for the parts not built (010, 020, 060 and 080):
+Plan, with the numbers kept for the parts not built (060 and 080):
 [`../docs/tech-debt/rbcmd-plan.md`](../docs/tech-debt/rbcmd-plan.md) §11. Rules and field definitions:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
-start texts of an older RB-11; the rules of the commands (030, 040, 050, 070 and 120), which nothing uses yet: RB-01 sends no command. Not tried with a real device.
+start texts of an older RB-11; the rules of the commands (030, 040, 050, 070 and 120), and the ports they go to (010, 020), which nothing uses yet: RB-01 sends no command. Not tried with a real device.
+
+### RB-HLR-CMD-010 — A command goes to one serial port
+
+**The system shall write a command to one serial port of the settings (a serial output, a remote sensor, a knob or RB-12) and to no other port
+or client. It shall drop a command that has waited more than 2 s, and a port that takes nothing shall hold up no other.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_targets.go` `rbcmdTargets()`; `main/portwriter.go`; `main/remotesensor.go` `remoteWriter()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-40). The GPS receiver, the radios, the FLARM input and every network and Bluetooth client are no target. On a serial
+output the command is the first of the queue.
+
+### RB-HLR-CMD-020 — A command that comes in is never passed on
+
+**The system shall send to no output an `$RBCMD` received on any input.**
+
+- **Parent:** none
+- **Source:** `main/network.go` `sendNetFLARMTo()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-42). RB-01 passes on only the sentences meant for it.
 
 ### RB-HLR-CMD-030 — Only a well-formed command line is made
 
@@ -122,14 +146,16 @@ Derived (RBP-008-50). A test compares the catalogue with the table of rb-platfor
 ### RB-HLR-CMD-130 — The settings show the device on each port
 
 **The settings page shall show, for each configured serial port, the product, software version
-and serial number of its device, or "not available" and none of them.**
+and serial number of its device, or "not available" and none of them, and shall offer the three input settings of a serial output:
+none, sensor data and messages, messages only.**
 
 - **Parent:** none
 - **Source:** `web/RB-01/addons/js/settings.js` `readDevices()`
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-008-16, -18). The page reads `GET /devices` every 5 s while its AHRS section is open.
+Derived (RBP-008-16, -18, -19). The page reads `GET /devices` every 5 s while its AHRS section is open. A device known only from
+its start texts is marked: they can be of a device that is no longer there.
 
 ### RB-HLR-CMD-160 — A missing engine value is an empty field
 

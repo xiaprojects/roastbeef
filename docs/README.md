@@ -42,6 +42,8 @@ hardware integration). User-facing how-tos live in the
 - **[tech-debt/top-bottom-bars.md](tech-debt/top-bottom-bars.md#changing-the-top-bar)** — the
   RB-01 top and bottom bars; how to hide, show, reorder or add top bar slots, per unit or in
   the code.
+- **[v-speeds.md](v-speeds.md)** — the V-speeds of `aircraft.json` (`vSpeeds`): their letters on the speed gauge, the speed tapes and the
+  synthetic view, the arcs made from them, and what they do not say on a ground speed.
 - **[glide-range.md](glide-range.md)** — the glide range on the RB-01 map and synthetic view:
   the `bestGlide` parameters in `aircraft.json`, the `glideRange` curtain style in
   `synthview.json`, how the reachable area is computed over terrain and wind, and what is not
@@ -260,6 +262,10 @@ status line of each document says so.
   suites, hardware check, release and OTA.
 - **[certification/provenance.md](certification/provenance.md)** — every prebuilt binary and
   vendored library with version, origin, licence and SHA-256; verified by `make check`.
+- **[certification/attitude-as396b.md](certification/attitude-as396b.md)** — our attitude against the limits of
+  SAE AS396B (TSO-C4c, ETSO-C4c), by simulation, and what does not meet them.
+- **[certification/installer-checklist.md](certification/installer-checklist.md)** — what the installer checks and records:
+  hazards, electrical load, interference, cooling (AC 43.13-2C).
 - **[certification/fha.md](certification/fha.md)** — preliminary functional hazard
   assessment: installation assumptions, failure conditions and proposed DAL per function.
 - **[certification/standards/requirements.md](certification/standards/requirements.md)** —

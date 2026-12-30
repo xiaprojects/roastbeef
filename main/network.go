@@ -867,7 +867,13 @@ func sendNetFLARMFull(msg string, maxAge time.Duration, priority int32) {
 	sendNetFLARMTo(msg, NETWORK_FLARM_NMEA, maxAge, priority)
 }
 
+// sendNetFLARMTo never passes on a command to a device: a command goes to one port only.
+//
+// Requirement: RB-HLR-CMD-020
 func sendNetFLARMTo(msg string, msgType uint8, maxAge time.Duration, priority int32) {
+	if strings.Contains(msg, "$RBCMD") {
+		return
+	}
 	rememberNmeaSent(msg, time.Now())
 	sendMsg([]byte(msg), msgType, maxAge, priority)
 }

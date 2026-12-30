@@ -265,6 +265,12 @@ the pilot a way to set the altitude.
 - `ALTSEL` bands: 200 ft deviation with 50 ft hysteresis is from `spoken-callouts.md`; confirm
   them in flight.
 
+## The spoken limits and the V-speeds can differ (owner, 2026-12-29)
+
+The arcs and V-speeds of the display are in `aircraft.json`; the spoken overspeed and low speed warnings keep their own limits in `rbvoice-aircraft-rules.json`.
+The two may differ, and **nothing compares them**: with a Vne changed on one side only, the voice warns at another speed than the red mark. Left like this by decision
+(issue #324). If it is taken up one day, one of the two should be the source of the other.
+
 ## Improvement from the 2026-12-12 flights (owner)
 
 Built in #229 (RB-HLR-ALR-350). What is left is in [flight-20261212/README.md](flight-20261212/README.md).

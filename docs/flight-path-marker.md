@@ -64,7 +64,7 @@ The ladder is drawn as HTML on the horizon's scale: 1 % of the plate's height pe
 
 - A rung every 5°, with the tens long and numbered on both sides. There is no rung on the
   horizon line.
-- It moves and rolls with the horizon, so the rung for the present pitch sits on the
+- It moves and rolls with the horizon, at right angles to it since 2026-12-30 (issue #387), so the rung for the present pitch sits on the
   aircraft symbol.
 - It is clipped to a circle 28° of pitch in radius around the symbol. The clip does not
   roll, so the ladder never runs over the roll scale or the tapes.

@@ -939,7 +939,7 @@ not eased in from the centre.
 
 **The system shall draw the attitude plate's pitch ladder with a rung every 5° of pitch,
 numbered every 10°, on the scale the horizon moves in for pitch, turned with the horizon in
-roll, and only inside a circle round the aircraft symbol 28° of pitch in radius.**
+roll and moved at right angles to it, and only inside a circle round the aircraft symbol 28° of pitch in radius.**
 
 - **Parent:** RB-SYS-ATT-030
 - **Source:** `web/RB-01/plates/attitude.html` `.attitude-ladder-window`, `ticks.pitch` in
@@ -953,6 +953,10 @@ it the aircraft symbol showed about 1.4 times the pitch, so an attitude within R
 was indicated outside it. Found while building the flight path marker. The owner asked for
 the fix on 2026-12-09. The window keeps the ladder inside the roll scale and off the tapes.
 The six-pack ball shares the plate and the fix.
+
+**Corrected 2026-12-30 (issue #387):** with pitch and bank together the ladder, the horizon and the flight path marker read pitch × cos(bank) at the
+aircraft symbol, 7.1° for 10° at 45° of bank: they moved down the screen and not at right angles to the horizon
+(`docs/certification/attitude-as396b.md`).
 
 ### RB-HLR-ATT-560 — The internal attitude can be trimmed in small steps
 

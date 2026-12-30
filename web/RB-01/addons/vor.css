@@ -41,6 +41,45 @@
     padding: 1cqmin 4cqmin;
 }
 
+/* RBP-003: the published identifier below the centre and the listening switch above it, inside the
+   circle that the head of the course pointer goes round, so that they never hide it */
+.addonVorIdent {
+    position: absolute;
+    top: 62.5%;
+    pointer-events: none;               /* its box reaches a corner of the TO/FROM button */
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    color: white;
+    font-size: 4.5cqmin;
+    line-height: 1.15;
+    text-align: center;
+    white-space: nowrap;
+}
+.addonVorIdentRow {
+    background: rgba(0, 0, 0, 0.6);     /* the tail of the pointer shows through, the Morse stays readable */
+}
+.addonVorMorse {
+    font-family: monospace;
+    font-weight: bold;
+    white-space: pre;
+}
+.btn.addonVorListen {
+    position: absolute;
+    top: 33.5%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    margin: 0;
+    min-width: 18cqmin;
+    font-size: 4cqmin;
+    padding: 1.2cqmin 1.6cqmin;
+}
+.addonVorListenOn {
+    border-color: #5bc0de;
+    border-width: 2px;
+}
+
 /* RB-VOR-IF v2.3 localizer: the notice under the rose, on the glass of the round panel */
 .addonVorLocNotice {
     position: absolute;

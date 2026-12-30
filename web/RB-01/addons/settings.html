@@ -125,6 +125,41 @@
                 </div>
             </div>
         </div>
+        <!-- V-speeds: letters on every speed indication (js/vspeeds.js, docs/v-speeds.md) -->
+        <div class="panel-group col-sm-12" ng-if="section == 'aircraft' && aircraft && aircraft.vSpeeds">
+            <div class="panel panel-default">
+                <div class="panel-heading">V-Speeds</div>
+                <div class="panel-body">
+                    <form name="VSpeedForm" novalidate>
+                        <table class="addonSettingsArcs addonSettingsVSpeeds" ng-if="aircraft.vSpeeds.length > 0">
+                            <tr>
+                                <td>Name</td>
+                                <td>IAS, kt</td>
+                                <td>{{aircraft.units.speed}}</td>
+                                <td>Show</td>
+                                <td></td>
+                            </tr>
+                            <tr ng-repeat="v in aircraft.vSpeeds">
+                                <td><input type="text" maxlength="4" ng-model="v.name" /></td>
+                                <td>
+                                    <input type="number" step="1" min="{{vSpeedLimits[0]}}" max="{{vSpeedLimits[1]}}" ng-model="v.kt" ng-if="!vSpeedIsGlide(v)" />
+                                    <span ng-if="vSpeedIsGlide(v)">{{aircraft.bestGlide.speedKt}}<br /><small>Best Glide</small></span>
+                                </td>
+                                <td>{{vSpeedShown(v)}}</td>
+                                <td><ui-switch ng-model="v.show"></ui-switch></td>
+                                <td><a ng-click="removeVSpeed($index)" class="btn"><i class="fa fa-trash"></i></a></td>
+                            </tr>
+                        </table>
+                        <div class="addonSettingsVSpeedAdd">
+                            <a class="btn btn-default" ng-repeat="name in vSpeedsToAdd()" ng-click="addVSpeed(name)">+ {{name}}</a>
+                            <a class="btn btn-default" ng-click="addVSpeed('')">+ Other</a>
+                        </div>
+                    </form>
+                    <div class="addonSettingsHint">From the flight manual, in knots IAS. The letters are drawn on every speed, also on
+                        a ground speed (GS), where they do not apply. The spoken speed warnings have limits of their own.</div>
+                </div>
+            </div>
+        </div>
         <!-- EMS gauges -->
         <div class="panel-group col-sm-12" ng-if="section == 'ems' && ems">
             <div class="panel panel-default">
@@ -327,12 +362,14 @@
                         <div><b>{{d.available ? deviceProduct(d.product) : 'Not available'}}</b>
                             <span ng-if="d.available">{{d.version || 'version not known'}}</span>
                             <small class="pull-right">{{d.device}}</small></div>
+                        <div ng-if="d.source == 'boot'" class="addonSettingsHint">Older software: it says what it is only when it starts.
+                            After another device is connected, this can be wrong.</div>
                         <div ng-if="d.available"><small>Serial {{d.serial || '-'}} &middot; Model {{d.image || '-'}} &middot;
                             Chip {{d.chip || '-'}} &middot; Features {{d.features || '-'}} &middot;
                             Protocol {{d.protocol || '-'}} &middot; Commands {{d.groups}}</small></div>
                     </div>
                     <div class="addonSettingsHint">The RB-02 family and the RB-11 say what they are every 10 s, on the ports
-                        RB-01 reads: the devices of Attitude Source, and the serial outputs set to Input: $RBATT in Receiver.
+                        RB-01 reads: the devices of Attitude Source, and the serial outputs with an Input set in Receiver.
                         Not available: nothing heard for 30 s, the port is not read, or older software.</div>
                 </div>
             </div>
@@ -955,7 +992,7 @@
                             <input class="col-xs-3 col-xs-offset-1" type="number" step="any" ng-model="gauge.maxSpeed" />
                         </div>
                         <div class="form-group addonSettingsRow">
-                            <label class="control-label col-xs-5">Start / End Degree<br /><small>scale sweep, 0 = bottom</small></label>
+                            <label class="control-label col-xs-5">Start / End Degree<br /><small>scale sweep, 0 = top</small></label>
                             <input class="col-xs-3" type="number" step="1" min="-360" max="720"
                                 ng-model="gauge.startSpeedDegree" />
                             <input class="col-xs-3 col-xs-offset-1" type="number" step="1" min="-360" max="720"
@@ -982,6 +1019,14 @@
                     <a ng-click="addArc()" class="btn pull-right"><i class="fa fa-plus"></i></a>
                 </div>
                 <div class="panel-body">
+                    <div ng-if="section == 'aircraft'" class="addonSettingsFill">
+                        <a class="btn btn-default" id="fillArcs" ng-class="{ 'disabled': fillArcsReason() != '' }" ng-click="fillArcs()" ng-if="!fillAsk.open">Fill from V-speeds</a>
+                        <span ng-if="fillAsk.open">Replace the {{gauge.arcs.length}} arcs below?
+                            <a class="btn btn-warning" id="fillArcsYes" ng-click="fillArcs(true)">Replace</a>
+                            <a class="btn btn-default" id="fillArcsNo" ng-click="fillAsk.open = false">Keep</a>
+                        </span>
+                        <div class="addonSettingsHint">{{fillArcsReason() || "Replaces all the arcs below; nothing is stored before Save. Press it again after a change of a V-speed, the unit or the dial: the arcs do not follow by themselves."}}</div>
+                    </div>
                     <table class="addonSettingsArcs">
                         <tr>
                             <td>Color</td>
@@ -998,11 +1043,11 @@
                                     ng-model="degreeField(arc, 'startDegree')" ng-model-options="{ getterSetter: true }" /></td>
                             <td><input type="number" step="1" min="0" max="360"
                                     ng-model="degreeField(arc, 'sizeDegree')" ng-model-options="{ getterSetter: true }" /></td>
-                            <td><input type="number" step="any" ng-model="arc.threshold" /></td>
+                            <td><input type="number" step="any" ng-model="arc.threshold" /><small ng-if="arc.thin"> to {{arc.thresholdEnd}}, thin</small></td>
                             <td><a ng-click="removeArc($index)" class="btn"><i class="fa fa-trash"></i></a></td>
                         </tr>
                     </table>
-                    <div class="addonSettingsHint">Start and Size are degrees of the gauge circle, clockwise from the bottom.
+                    <div class="addonSettingsHint">Start and Size are degrees of the gauge circle, clockwise from the top.
                         <span ng-if="section == 'ems'">Above its Threshold an arc lights up and colours the value with its Bkg.</span>
                     </div>
                 </div>
@@ -1135,7 +1180,7 @@
                         </div>
                     </form>
                     <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length == 0">No serial output ports on this Stratux.</div>
-                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new settings on save. A dump file gets every byte the port receives, appended. $RBATT input feeds the RB-02 serial attitude source (list it in AHRS attitude sources); do not also set this port as the RB-02 device there.</div>
+                    <div class="addonSettingsHint" ng-if="receiver.SerialOutputs.length > 0">Each changed port is reopened with its new settings on save. A dump file gets every byte the port receives, appended. $RBATT input feeds the RB-02 serial attitude source (list it in AHRS attitude sources); do not also set this port as the RB-02 device there. For a display, as an RB-04 or RB-09, use messages only: RB-01 then reads what the display says, and never takes attitude or engine data from it.</div>
                 </div>
             </div>
         </div>

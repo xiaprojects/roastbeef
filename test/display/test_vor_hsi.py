@@ -40,7 +40,7 @@ from plates import Display, Result
 
 PANELS = [(480, 480), (800, 480), (1024, 600), (1280, 800), (1920, 1080)]
 ROUND_RADIUS = 240
-STALE_S = 3.0             # RB-VOR-IF v2.3 4.2, the recommended timeout
+STALE_S = 6.0             # RB-HLR-DSP-200, longer than the 3 s of RB-VOR-IF 4.2
 TOLERANCE = 3.0           # degrees, for the pointer's measured angle
 PERUGIA_MAGVAR = 3.7      # degrees east, the shipped list's entry for 109.40
 
@@ -179,6 +179,7 @@ def corners_ok(d, res, label, selector, width, height, what):
                   "%.0f px from the centre" % far)
 
 
+# Covers: RB-HLR-DSP-200
 def check_status(d, res, label):
     """Every vorstatus: its word, and the radial drawn only when usable (4.1)."""
     words = {0: "OFF", 1: "NO SIGNAL", 2: "TUNING", 3: "ACQUIRING", 4: "DEGRADED", 5: "FIX"}
@@ -218,6 +219,7 @@ def check_labels(d, res, label):
     res.check(shows["name"] == "", "%-9s a channel not in the list names nothing" % label, shows)
 
 
+# Covers: RB-HLR-DSP-205
 def check_duplicate(d, res, label):
     """Pisa and Catania share 112.10: the one picked stays named when the daemon answers.
     Pisa is also a TACAN on 108.30, so the row is found by name and frequency."""
@@ -280,16 +282,58 @@ def check_pointer(d, res, label, width, height):
         press(d, TOFROM)
 
 
+# Covers: RB-HLR-DSP-200
 def check_stale(d, res, label):
     """A daemon that stops sending: its last FIX must not stay on the plate (4.2)."""
-    frame(d, **vor(status=5, radial=130))
+    # values of its own: the page counts from the last change, and the check before sent radial 130
+    frame(d, **vor(status=5, radial=130, snr=47))
     res.check(d.page.eval(POINTER)["drawn"], "%-9s FIX: drawn" % label)
-    d.page.pump(STALE_S + 1.0)
+    # rb-vor on a steady signal was silent for up to 4.0 s, measured 2026-12-30
+    d.page.pump(4.8)
+    settle(d)
+    shows, ptr = d.page.eval(SHOWS), d.page.eval(POINTER)
+    res.check(ptr["drawn"] and shows["word"] == "FIX", "%-9s a healthy silence of 5 s: the pointer and FIX stay" % label, (shows, ptr))
+    d.page.pump(STALE_S + 1.0 - 4.8)
     settle(d)
     shows, ptr = d.page.eval(SHOWS), d.page.eval(POINTER)
     res.check(not ptr["drawn"] and shows["word"] != "FIX",
               "%-9s %.0f s with no frame: no pointer, no FIX (4.2)" % (label, STALE_S + 1),
               (shows, ptr))
+
+
+# Covers: RB-HLR-DSP-200
+def check_stale_among_others(d, res, label):
+    """Another sender's values bring the whole map again: they do not keep a dead receiver alive.
+    A receiver that measures does stay, for longer than the timeout."""
+    frame(d, **vor(status=5, radial=131))
+    for i in range(17):
+        d.srv.push("/bridge/float/ws", dict(vor(status=5, radial=131), ias_mps=40 + i))
+        d.page.pump(0.4)
+    shows, ptr = d.page.eval(SHOWS), d.page.eval(POINTER)
+    res.check(not ptr["drawn"] and shows["word"] == "NO DATA",
+              "%-9s only another sender's values change: no pointer, NO DATA" % label, (shows, ptr))
+    seen = set()
+    for i in range(6):
+        d.srv.push("/bridge/float/ws", vor(status=5, radial=131, snr=41 + i % 2))
+        d.page.pump(1.0)
+        seen.add((d.page.eval(SHOWS)["word"], d.page.eval(POINTER)["drawn"]))
+    res.check(seen == {("FIX", True)}, "%-9s the receiver measures again: FIX, and it stays" % label, seen)
+
+
+# Covers: RB-HLR-DSP-205
+def check_ils_station(d, res, label):
+    """Bologna ILS 30 shares 109.75 with Aosta ILS 27, first in the list: its name and its course."""
+    d.page.click(STATUS)
+    d.page.wait("%s.length > 0" % CELLS, timeout=5, label="the list")
+    d.page.eval("[...%s].find(e => e.textContent.trim() === 'Bologna ILS 30').click()" % CELLS)
+    d.page.pump(0.3)
+    for visit in ("chosen", "after a visit to another page"):
+        frame(d, **dict(vor(status=0, radial=0, khz=0), vorfreq=109.75, locfreqactive=109750, locstatus=5, locdev=0,
+                        locsnr=40 + len(visit)))
+        got = d.page.eval("[%s.items.locname, %s.items.loccourse, %s.HSI.showCourse]" % (SCOPE, SCOPE, SCOPE))
+        res.check(got == ["Bologna ILS 30", 292.8, True], "%-9s the ILS %s: its name, its course" % (label, visit), got)
+        d.show("addons/timers", "[ui-view]")
+        d.show("addons/vor", ROOT)
 
 
 def check_bar(d, res, label):
@@ -314,6 +358,8 @@ def main():
             check_pointer(d, res, label, width, height)
             check_bar(d, res, label)
             check_stale(d, res, label)
+            check_stale_among_others(d, res, label)
+            check_ils_station(d, res, label)
             res.check(not d.js_errors(), "%-9s no errors" % label, d.js_errors()[:2])
     print("\n%d/%d checks passed" % (len(res.checks) - len(res.failed), len(res.checks)))
     return 1 if res.failed else 0

@@ -199,6 +199,11 @@ Notes:
   hardware): `python3 test_display_commands.py` runs the real daemon, two real browsers and a
   simulated knob and RB-12 on pseudo-terminals, and checks which display moves on each `$RBCMD`,
   the list `$RBSTA,DSP`, and a display that goes silent and comes back.
+- **Device update integration test** in `test/integration/` (also needs Chromium, no root, no
+  hardware): `python3 test_device_update.py` runs the real daemon and the real OTA page with a
+  simulated RB-Cloud, `esptool` and RB-11, and checks which packages AUTO offers, that the settings
+  of the device are kept, a damaged package, settings that cannot be kept, and MANUAL back to the
+  old version. It never reads the `rb-cloud.json` of this computer.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
@@ -219,6 +224,9 @@ Notes:
   (`plates/js/airfields.js`, `css/airfields.css`). Tests: `test/display/test_map_glide.py`,
   `test_synthview_glide.py`, `test_settings_glide.py`, `test_airfields_glide.py`. See
   `docs/glide-range.md`.
+- **V-speeds** (`web/RB-01/js/vspeeds.js`, pure): the letters on the speed gauge, the attitude and G5 tapes and the synthetic
+  view, and the arcs of the gauge made from them. Tests: `node test/display/vspeeds_check.js`,
+  `test/display/test_vspeeds.py`. See `docs/v-speeds.md`.
 - **Airfield database** (`web/settings/db.airfields.json`, same rows in
   `databases/airfields_with_freq/IT.json`): rebuilt from OurAirports by
   `tools/airfields/build_airfields.py` (dry run by default, `--write` to write, `--report` for

@@ -414,6 +414,11 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 db.bestGlide[key] = GLIDE_DEFAULTS[key];
             }
         });
+        // V-speeds: only what the form can show; a value out of range is kept, for validate
+        db.vSpeeds = (Array.isArray(db.vSpeeds) ? db.vSpeeds : []).filter(function (v) {
+            return v !== null && typeof v === "object" && !Array.isArray(v);
+        });
+        db.vSpeeds.forEach(function (v) { v.show = v.show !== false; });
         return db;
     }
 
@@ -430,8 +435,43 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
                 return glideLabels[key] + ": from " + limits[0] + " to " + limits[1] + ".";
             }
         }
-        return "";
+        return vSpeedProblem(obj);
     }
+
+    // V-speeds (js/vspeeds.js), all on the profile being edited
+    $scope.vSpeedLimits = VSPEED_LIMITS;
+    $scope.vSpeedIsGlide = vSpeedIsGlide;
+    $scope.vSpeedShown = function (v) {
+        const kt = vSpeedKt(v, $scope.aircraft);
+        return kt === null ? "" : Math.round(vSpeedToDisplay(kt, $scope.aircraft));
+    };
+    $scope.vSpeedsToAdd = function () {
+        const have = $scope.aircraft.vSpeeds.map(function (v) { return String(v.name).toLowerCase(); });
+        return VSPEED_NAMES.filter(function (name) { return have.indexOf(name.toLowerCase()) < 0; });
+    };
+    $scope.addVSpeed = function (name) {
+        const entry = { name: name, show: true };
+        if (!vSpeedIsGlide(entry)) {
+            entry.kt = null;
+        }
+        $scope.aircraft.vSpeeds.push(entry);
+    };
+    $scope.removeVSpeed = function (index) {
+        $scope.aircraft.vSpeeds.splice(index, 1);
+    };
+    // The arcs of the speed gauge from them; nothing is stored before Save
+    $scope.fillArcsReason = function () {
+        return $scope.aircraft ? vSpeedArcs($scope.aircraft).reason : "";
+    };
+    $scope.fillAsk = { open: false };
+    $scope.fillArcs = function (confirmed) {
+        const result = vSpeedArcs($scope.aircraft);
+        const gauge = $scope.aircraft.GPSGroundSpeed;
+        $scope.fillAsk.open = result.arcs !== null && gauge.arcs.length > 0 && confirmed !== true;
+        if (result.arcs !== null && !$scope.fillAsk.open) {
+            gauge.arcs = result.arcs;
+        }
+    };
     // The speed and the clearance in the pilot's display units, when those are
     // not knots and feet already
     $scope.glideSpeedHint = function () {
@@ -1195,7 +1235,8 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
     // What a serial output port parses from what it receives (InputProtocol).
     $scope.serialInputProtocols = [
         { value: 0, label: "Input: none" },
-        { value: 1, label: "Input: $RBATT (RB-02 attitude)" }
+        { value: 1, label: "Input: $RBATT (sensor data and messages)" },
+        { value: 2, label: "Input: messages only (displays)" }
     ];
     $scope.serialCapabilities = [
         { value: 0, label: "Disabled" },
@@ -1435,6 +1476,15 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         if ($scope.displayShape && Array.isArray(db["navigationSort" + $scope.displayShape])) {
             $scope.edit.navigationList = "navigationSort" + $scope.displayShape;
         }
+        return db;
+    }
+
+    // What the keys walk while navigation.json is empty or broken (#241), for every shape, so that Save repairs the file
+    function builtInNavigation() {
+        const db = {};
+        $scope.navigationLists.forEach(function (list) {
+            db[list.key] = angular.copy(KEYPAD_NAVIGATION_DEFAULT);
+        });
         return db;
     }
 
@@ -2150,7 +2200,7 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         audio: audioSection,
         display: displaySection,
         navigation: { getUrl: URL_NAVIGATION_SETTINGS, postUrl: URL_NAVIGATION_SETTINGS, name: "navigation.json",
-            normalize: normalizeNavigation, serialize: angular.toJson, applyLive: applyNavigationLive },
+            normalize: normalizeNavigation, serialize: angular.toJson, applyLive: applyNavigationLive, builtIn: builtInNavigation },
         keypad: { getUrl: URL_KEYPAD_SETTINGS, postUrl: URL_KEYPAD_SETTINGS, name: "keypad.json",
             normalize: normalizeKeypad, serialize: angular.toJson, applyLive: applyKeypadLive },
         cloud: cloudSection,
@@ -2330,21 +2380,37 @@ function SettingsCtrl($rootScope, $scope, $state, $http, $interval, $q, $timeout
         refreshGauge();
     }
 
+    // The file is there but has nothing to edit: its built-in content where it has one, not yet saved.
+    function loadEmpty(section) {
+        const file = files[section];
+        if (!file.builtIn) {
+            loadFailed(section, file.name + " is empty or broken");
+            return;
+        }
+        applyLoaded(section, file.builtIn());
+        $scope.state[section].saveStatus = "error";
+        $scope.state[section].saveError = file.name + " is empty or broken: this is the built-in content, Save writes it";
+    }
+
     // Fetch one URL and hand the document to every section that reads it, so
     // the stratux.conf sections share a single /getSettings.
     function fetch(url, sections) {
         // Bypass the static server's max-age so a fresh save is visible.
         return $http.get(url, { params: { "_": Date.now() } }).then(function (response) {
-            var db = angular.fromJson(response.data);
+            var db = response.data === "" ? null : angular.fromJson(response.data);
             sections.forEach(function (section) {
                 if (db === undefined || db === null || Object.keys(db).length == 0) {
-                    loadFailed(section, files[section].name + " is empty");
+                    loadEmpty(section);
                 } else {
                     applyLoaded(section, angular.copy(db));
                 }
             });
         }, function (response) {
             sections.forEach(function (section) {
+                if (response.status === undefined) { // an answer, but not JSON
+                    loadEmpty(section);
+                    return;
+                }
                 loadFailed(section, "Cannot load " + files[section].name + " (HTTP " + response.status + ")");
             });
         });
