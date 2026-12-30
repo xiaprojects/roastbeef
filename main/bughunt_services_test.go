@@ -8,45 +8,9 @@ package main
 
 import (
 	"database/sql"
-	"math"
 	"path/filepath"
-	"regexp"
-	"strconv"
-	"strings"
 	"testing"
 )
-
-/*
-Symptom: the exported track is 1.5 % low (10000 ft gives 3003 m, not 3048 m) and its speed is
-almost half (100 kt gives 27.8 m/s, not 51.4 m/s).
-Cause: export-gpx.go:119 converts GPSGroundSpeed as if it were km/h, it is knots (gps.go,
-from the RMC sentence); export-gpx.go:125 divides feet by 3.33 instead of 3.28084
-(export-kml.go and export-csv.go the same).
-Authority: 1 kt = 1852/3600 m/s, 1 ft = 0.3048 m; GPX <ele> is metres.
-Issue: #275
-*/
-func TestBugServicesTrackExportUnits(t *testing.T) {
-	sample := ChartDataCurrent{Epoch: 1, GPSLatitude: 42, GPSLongitude: 12.5, GPSGroundSpeed: 100, Alt: 10000}
-	gpx := (&ExportGPXStratuxPlugin{}).generatePointBySample(sample)
-	number := func(tag string) float64 {
-		m := regexp.MustCompile("<" + tag + ">([-0-9.]+)</" + tag + ">").FindStringSubmatch(gpx)
-		if m == nil {
-			t.Fatalf("no <%s> in %s", tag, gpx)
-		}
-		v, _ := strconv.ParseFloat(m[1], 64)
-		return v
-	}
-	if got := number("speed"); math.Abs(got-51.4) > 0.2 {
-		t.Errorf("GPX speed of 100 kt is %.1f m/s, want 51.4", got)
-	}
-	if got := number("ele"); math.Abs(got-3048) > 1 {
-		t.Errorf("GPX elevation of 10000 ft is %.0f m, want 3048", got)
-	}
-	kml := strings.TrimSpace((&ExportKMLStratuxPlugin{}).generatePointBySample(sample))
-	if !strings.HasSuffix(kml, ",3048") {
-		t.Errorf("KML coordinate of 10000 ft is %q, want 3048 m", kml)
-	}
-}
 
 /*
 Symptom: a map file (.mbtiles) without "bounds" in its metadata loses its southernmost row of

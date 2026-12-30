@@ -35,6 +35,12 @@ const (
 	GPX_ITEM_ROUTE_POINT = "rtept"
 )
 
+// The samples are in knots and feet; also for export-kml.go and export-csv.go
+const (
+	EXPORT_MPS_PER_KNOT    = 1852.0 / 3600.0
+	EXPORT_METERS_PER_FOOT = 0.3048
+)
+
 type ExportGPXStratuxPlugin struct {
 	SessionName    string
 	FilePath    string
@@ -116,13 +122,13 @@ func (exportGPXInstance *ExportGPXStratuxPlugin) generatePointBySample(sample Ch
 	// TODO: use only sample without issuing mySituation or other variables which may not be locked
 	// TODO: this will work today because it is invoked by an existing lock
 	// TODO: this may be a standlone code without instance
-	speedms := sample.GPSGroundSpeed * 1000 / 60 / 60
+	speedms := sample.GPSGroundSpeed * EXPORT_MPS_PER_KNOT
 	dateISO := time.Unix(sample.Epoch, 0).Format(time.RFC3339)
 
 	line00 := fmt.Sprintf("<rtept lat=\"%.6f\" lon=\"%.6f\">",
 		sample.GPSLatitude,
 		sample.GPSLongitude)
-	line01 := fmt.Sprintf("    <ele>%.0f</ele>", sample.Alt/3.33)
+	line01 := fmt.Sprintf("    <ele>%.0f</ele>", sample.Alt*EXPORT_METERS_PER_FOOT)
 	line02 := fmt.Sprintf("    <%s></%s>", GPX_NAME, GPX_NAME)
 	line03 := fmt.Sprintf("    <cmt></cmt>")
 	line04 := fmt.Sprintf("	<desc></desc>")
@@ -142,8 +148,8 @@ func (exportGPXInstance *ExportGPXStratuxPlugin) generatePointBySample(sample Ch
 	line12 := fmt.Sprintf("")
 	line13 := fmt.Sprintf("")
 	line14 := fmt.Sprintf("")
-	line15 := fmt.Sprintf("		<baro_ele>%.0f</baro_ele>", sample.BaroPressureAltitude/3.33)
-	line16 := fmt.Sprintf("		<ele_diff>%.0f</ele_diff>", (sample.Alt-sample.BaroPressureAltitude)/3.33)
+	line15 := fmt.Sprintf("		<baro_ele>%.0f</baro_ele>", sample.BaroPressureAltitude*EXPORT_METERS_PER_FOOT)
+	line16 := fmt.Sprintf("		<ele_diff>%.0f</ele_diff>", (sample.Alt-sample.BaroPressureAltitude)*EXPORT_METERS_PER_FOOT)
 	line17 := fmt.Sprintf("		<gps_head>%.0f</gps_head>", sample.GPSTrueCourse)
 	line18 := ""
 	if !isAHRSInvalidValue(sample.AHRSMagHeading) {

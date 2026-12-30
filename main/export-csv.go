@@ -54,7 +54,7 @@ func (exportCSVInstance *ExportCSVStratuxPlugin) appendStringToFile(String strin
 }
 
 func (exportCSVInstance *ExportCSVStratuxPlugin) generateHeaderByData(name string) string {
-	ret := fmt.Sprintf("Epoch,Time,GPSLatitude,GPSLongitude,GPSGroundSpeed,GPSTrueCourse,Alt,BaroPressureAltitude,AHRSPitch,AHRSRoll,AHRSGLoad,BaroTemperature,BaroVerticalSpeed,GPS_satellites_locked,TrafficCount,CPUTemp,AHRSMagHeading,MagX,MagY,MagZ\n")
+	ret := fmt.Sprintf("Epoch,Time,GPSLatitude,GPSLongitude,GPSGroundSpeed (kt),GPSTrueCourse,Alt (m),BaroPressureAltitude (m),AHRSPitch,AHRSRoll,AHRSGLoad,BaroTemperature,BaroVerticalSpeed (ft/min),GPS_satellites_locked,TrafficCount,CPUTemp,AHRSMagHeading,MagX,MagY,MagZ\n")
 	return ret
 }
 
@@ -83,8 +83,8 @@ func (exportCSVInstance *ExportCSVStratuxPlugin) generatePointBySample(sample Ch
 		sample.GPSLongitude,
 		sample.GPSGroundSpeed,
 		sample.GPSTrueCourse,
-		sample.Alt/3.33,
-		sample.BaroPressureAltitude/3.33,
+		sample.Alt*EXPORT_METERS_PER_FOOT,
+		sample.BaroPressureAltitude*EXPORT_METERS_PER_FOOT,
 		sample.AHRSPitch,
 		sample.AHRSRoll,
 		sample.AHRSGLoad,
