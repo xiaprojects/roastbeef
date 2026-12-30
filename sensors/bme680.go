@@ -455,10 +455,10 @@ func (b *BME680) compensateTemp(adcTemp int32) float64 {
 
 func (b *BME680) compensatePressure(adcPress int32) float64 {
 	var1 := (int64(b.tFine) >> 1) - 64000
-	var2 := (((var1 >> 2) * (var1 >> 2)) >> 11) * int64(b.parP6)
+	var2 := ((((var1 >> 2) * (var1 >> 2)) >> 11) * int64(b.parP6)) >> 2
 	var2 += (var1 * int64(b.parP5)) << 1
 	var2 = (var2 >> 2) + (int64(b.parP4) << 16)
-	var1 = (((int64(b.parP3) * ((var1 >> 2) * (var1 >> 2) >> 13)) >> 3) + ((int64(b.parP2) * var1) >> 1)) >> 18
+	var1 = ((((int64(b.parP3) << 5) * ((var1 >> 2) * (var1 >> 2) >> 13)) >> 3) + ((int64(b.parP2) * var1) >> 1)) >> 18
 	var1 = ((32768 + var1) * int64(b.parP1)) >> 15
 
 	if var1 == 0 {

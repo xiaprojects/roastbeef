@@ -85,3 +85,51 @@ func TestBME680RangeSwitchErrorSign(t *testing.T) {
 		}
 	}
 }
+
+// Pressure coefficients: examples in the range of real chips, not of one chip.
+var bme680Pressures = []BME680{
+	{parP1: 36477, parP2: -10381, parP3: 88, parP4: 6842, parP5: -83, parP6: 30, parP7: 44, parP8: -3226, parP9: -2611, parP10: 30},
+	{parP1: 35820, parP2: -10300, parP3: 88, parP4: 7000, parP5: -120, parP6: 30, parP7: 30, parP8: -500, parP9: -2200, parP10: 30},
+	{parP1: 37200, parP2: -10550, parP3: 60, parP4: 9500, parP5: -200, parP6: 20, parP7: 50, parP8: 1000, parP9: -3000, parP10: 20},
+}
+
+// bme680PressureFloat is calc_pressure of Bosch's BME68x_SensorAPI v4.4.8, floating point version, in Pa.
+// Not the integer one: it overflows 32 bits above about 1050 hPa.
+func bme680PressureFloat(b *BME680, adc int32) float64 {
+	v1 := float64(b.tFine)/2 - 64000
+	v2 := v1*v1*float64(b.parP6)/131072 + v1*float64(b.parP5)*2
+	v2 = v2/4 + float64(b.parP4)*65536
+	v1 = (float64(b.parP3)*v1*v1/16384 + float64(b.parP2)*v1) / 524288
+	v1 = (1 + v1/32768) * float64(b.parP1)
+	p := (1048576 - float64(adc) - v2/4096) * 6250 / v1
+	return p + (float64(b.parP9)*p*p/2147483648+p*float64(b.parP8)/32768+
+		math.Pow(p/256, 3)*float64(b.parP10)/131072+float64(b.parP7)*128)/16
+}
+
+// The pressure is the manufacturer's, whatever the temperature of the chip (issue #353).
+func TestBME680PressureOverTemperature(t *testing.T) {
+	for i := range bme680Pressures {
+		b := &bme680Pressures[i]
+		for temp := -25; temp <= 50; temp += 5 {
+			b.tFine = int32(temp * 5120)
+			for hPa := 500.0; hPa <= 1080; hPa += 20 {
+				// The reading that gives this pressure: a higher one is a lower pressure
+				lo, hi := int32(0), int32(1<<20)
+				for hi-lo > 1 {
+					if mid := (lo + hi) / 2; bme680PressureFloat(b, mid) > hPa*100 {
+						lo = mid
+					} else {
+						hi = mid
+					}
+				}
+				want := bme680PressureFloat(b, lo) / 100
+				if math.Abs(want-hPa) > 0.1 {
+					t.Fatalf("set %d, %d degC: no reading gives %v hPa: bad example", i, temp, hPa)
+				}
+				if got := b.compensatePressure(lo); math.Abs(got-want) > 0.1 {
+					t.Errorf("set %d, %d degC: %.2f hPa; want %.2f", i, temp, got, want)
+				}
+			}
+		}
+	}
+}
