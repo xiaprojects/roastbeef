@@ -1272,7 +1272,7 @@ func handleSettingsFileRest(w http.ResponseWriter, r *http.Request) {
 		indented.Write(body)
 	}
 	indented.WriteString("\n")
-	if err := ioutil.WriteFile(path, indented.Bytes(), 0644); err != nil {
+	if err := writeFileAtomic(path, indented.Bytes()); err != nil {
 		addSingleSystemErrorf("settings-file", "can't save %s: %s", path, err.Error())
 		http.Error(w, "{}", http.StatusInternalServerError)
 		return

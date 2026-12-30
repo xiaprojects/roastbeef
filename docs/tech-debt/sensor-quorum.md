@@ -55,7 +55,7 @@ rather than a standard, it says so.
 | DO-178C | Software assurance at the DAL from the FHA | The voter is in `stratuxrun`, same DAL as the display ([roadmap](../certification/roadmap.md) Step 7) |
 | DO-160G | Environment, incl. magnetic effect, power input | A USB-powered RB-11 shares the 5 V supply; power-input tests prove or not independence |
 | TSO-C201 (non-gimballed attitude, heading, turn and slip) with RTCA DO-334 (strapdown AHRS MOPS) | Accuracy, dynamic limits, failure flags for AHRS equipment | An RB-11 AHRS node would be measured against these if ever certified; it does not ask for voting |
-| TSO-C4c attitude, C6e magnetic heading, C3e turn and slip, C10b altimeter, C8e VSI, C2d airspeed, C106 air data computer | Minimum performance per instrument | Already in the roadmap's standards table; each defines "invalid", which our validity rules (§3.2) should match |
+| TSO-C4c attitude, C6e magnetic heading, C3e turn and slip, C10c altimeter, C8e VSI, C2d airspeed, C106 air data computer | Minimum performance per instrument | Already in the roadmap's standards table; each defines "invalid", which our validity rules (§3.2) should match |
 | AC 20-181 | Airworthiness approval of AHRS under TSO-C201 | How an AHRS is installed and checked, incl. heading |
 | PS-AIR-21.8-1602 (NORSEE) | Non-required safety equipment: status conveyed to the pilot | RB-01's current route; the miscompare annunciation is how the quorum meets it |
 

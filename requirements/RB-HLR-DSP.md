@@ -220,3 +220,42 @@ Derived (RBP-015-62).
 
 Derived (RBP-015-64). Names are compared as they go on the wire (any character but letters, digits, space, `.`, `-` and `_` is one `_`), without
 capitals.
+
+### RB-HLR-DSP-180 — The keys change page without a list of pages
+
+**When `navigation.json` is empty, cannot be read or has no list of pages, the display shall use its built-in list for the keys and swipes
+that change page, and the settings page shall say so and offer that list to save.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/services/servicekeypad.js` `KEYPAD_NAVIGATION_DEFAULT`; `web/RB-01/addons/js/settings.js` `loadEmpty()`; issue #241
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a unit that lost power during a save had an empty file, and its page controls did nothing. A list that the pilot saved empty on
+purpose stays empty.
+
+### RB-HLR-DSP-200 — A VOR course pointer only for a radial that can be used
+
+**The VOR page shall draw the course pointer in VOR mode only while the receiver reports the radial as usable (status 4 or 5) and its
+own values have changed in the last 4 s, and shall show "NO DATA" when they have not.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/vor.js` `vorShown()`, `renderHSI()`; `web/RB-01/addons/vor.html`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (rb-vor interface v2.4, 3.3, 3.12, 4.1, 4.2). The receiver sends the last radial also with no signal, and one that was killed
+leaves its last values on the bridge. A frame proves nothing: the daemon sends the whole map for a value of any sender.
+Not covered: the bar of a localizer and the marker of a glide slope whose receiver was killed.
+
+### RB-HLR-DSP-205 — The station is the one the pilot chose
+
+**While the receiver is on the channel the pilot chose, the VOR page shall show the name, and use the course and the magnetic variation, of
+the station chosen, also when another station has the same channel.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/vor.js` `setFrequency()`, `stationByFreq()`, `vorStationByFreq()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The list has 14 VOR channels and 15 ILS channels with more than one station. The choice is kept until the page is loaded again.

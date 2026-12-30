@@ -954,6 +954,10 @@ was indicated outside it. Found while building the flight path marker. The owner
 the fix on 2026-12-09. The window keeps the ladder inside the roll scale and off the tapes.
 The six-pack ball shares the plate and the fix.
 
+**Open finding (2026-12-30):** with pitch and bank together the ladder and the horizon read pitch × cos(bank) at the aircraft symbol, 7.1° for 10° at
+45° of bank: they move down the screen and not at right angles to the horizon
+(`docs/certification/attitude-as396b.md`).
+
 ### RB-HLR-ATT-560 — The internal attitude can be trimmed in small steps
 
 **The system shall, on request, turn the stored mounting orientation so that the internal

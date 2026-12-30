@@ -23,12 +23,13 @@
         <br />DDM: {{items.gsddm / 1000 | number:3}}
     </div>
     <div class="addonVorLabelTopRight" style="font-size: 4cqmin;" ng-click="enableSearchVor()" data-keypad="tap" data-keypad-name="SEARCH">
-        <div ng-if="!ilsMode() && items.vorstatus == 0 && !locUnavailable()" class="label label-default" style="font-size: 4cqmin;">OFF</div>
-        <div ng-if="!ilsMode() && items.vorstatus == 1" class="label label-danger" style="font-size: 4cqmin;">NO SIGNAL</div>
-        <div ng-if="!ilsMode() && items.vorstatus == 2" class="label label-danger" style="font-size: 4cqmin;">TUNING</div>
-        <div ng-if="!ilsMode() && items.vorstatus == 3" class="label label-warning" style="font-size: 4cqmin;">ACQUIRING</div>
-        <div ng-if="!ilsMode() && items.vorstatus == 4" class="label label-info" style="font-size: 4cqmin;">DEGRADED</div>
-        <div ng-if="!ilsMode() && items.vorstatus == 5" class="label label-success" style="font-size: 4cqmin;">FIX</div>
+        <div ng-if="!ilsMode() && vorShown() == 0 && !locUnavailable()" class="label label-default" style="font-size: 4cqmin;">OFF</div>
+        <div ng-if="!ilsMode() && vorShown() == 1" class="label label-danger" style="font-size: 4cqmin;">NO SIGNAL</div>
+        <div ng-if="!ilsMode() && vorShown() == 2" class="label label-danger" style="font-size: 4cqmin;">TUNING</div>
+        <div ng-if="!ilsMode() && vorShown() == 3" class="label label-warning" style="font-size: 4cqmin;">ACQUIRING</div>
+        <div ng-if="!ilsMode() && vorShown() == 4" class="label label-info" style="font-size: 4cqmin;">DEGRADED</div>
+        <div ng-if="!ilsMode() && vorShown() == -1" class="label label-danger" style="font-size: 4cqmin;">NO DATA</div>
+        <div ng-if="!ilsMode() && vorShown() == 5" class="label label-success" style="font-size: 4cqmin;">FIX</div>
         <!-- A localizer was picked and the receiver does not decode localizers (loc.enabled false) -->
         <div ng-if="locUnavailable() && items.vorstatus == 0" class="label label-default" style="font-size: 4cqmin;">NO LOC</div>
         <!-- LOC: the bar is drawn only on the last two; each other word is why it is parked -->
@@ -65,8 +66,8 @@
         <div class="hsi-ring"></div>
         <div class="hsi-cdi" ng-show="HSI.showCdi" style="transform: translate(-50%, -50%) translateX({{HSI.cdi}});"></div>
         <div class="hsi-dot" ng-repeat="i in HSI.courseDots track by $index" style="--i: {{::i}};"></div>
-        <div class="hsi-arrow"></div>
-        <div class="hsi-tail"></div>
+        <div class="hsi-arrow" ng-show="HSI.showCourse"></div>
+        <div class="hsi-tail" ng-show="HSI.showCourse"></div>
         <div class="hsi-bug-layer" style="transform: rotate({{HSI.bug}});"><div class="hsi-bug"></div></div>
       </div>
       <div class="hsi-lubber"></div>
@@ -108,7 +109,7 @@
             <span class="addonVorLocListNoticeText">LOC SUPPLEMENTAL<br />NOT APPROACH GUIDANCE</span>
         </td>
     </tr>
-    <tr ng-repeat="frequency in vorList" ng-click="setFrequency(frequency.freq,frequency.name)" data-keypad="tap" data-keypad-name="{{frequency.id}} {{frequency.freq}}"
+    <tr ng-repeat="frequency in vorList" ng-click="setFrequency(frequency.freq,frequency.name,frequency)" data-keypad="tap" data-keypad-name="{{frequency.id}} {{frequency.freq}}"
         style="margin: 0px;padding:0px;border-top: 1px #acacac solid;">
         <td class="text-center"
             style="font-size: 7cqmin;margin: 0px;padding:0px;border-right: 1px #acacac solid;height: 16cqmin;">

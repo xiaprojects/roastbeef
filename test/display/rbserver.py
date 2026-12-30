@@ -355,6 +355,13 @@ class FakeStratux:
                 if path in outer.rest:
                     value = outer.rest[path]
                     value = value() if callable(value) else value
+                    if isinstance(value, bytes):     # a file as it is on disk, also an empty one
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/json")
+                        self.send_header("Content-Length", str(len(value)))
+                        self.end_headers()
+                        self.wfile.write(value)
+                        return
                     if path in ("/wx/metar", "/wx/taf") and isinstance(value, list):
                         # as the daemon: the reports also go on /weather, first
                         query = urllib.parse.parse_qs(self.path.partition("?")[2])

@@ -1693,15 +1693,14 @@ func overlayctl(cmd string) {
 }
 
 func saveSettings() {
-	fd, err := os.OpenFile(configLocation, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, os.FileMode(0644))
+	jsonSettings, err := json.MarshalIndent(&globalSettings, "", "  ")
+	if err == nil {
+		err = writeFileAtomic(configLocation, jsonSettings)
+	}
 	if err != nil {
 		addSingleSystemErrorf("save-settings", "can't save settings %s: %s", configLocation, err.Error())
 		return
 	}
-	defer fd.Close()
-	jsonSettings, _ := json.MarshalIndent(&globalSettings, "", "  ")
-	fd.Write(jsonSettings)
-	fd.Sync()
 	log.Printf("wrote settings.\n")
 }
 

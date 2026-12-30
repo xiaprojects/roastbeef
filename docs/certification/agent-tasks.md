@@ -196,7 +196,7 @@ tests are first-class evidence, not just Go unit tests:
 | [AT-15](#at-15--sbom-and-build-identity) | SBOM per build + build identity evidence | **A** | 1 | — |
 | [AT-16](#at-16--coupling-analysis-for-the-process-split) | Data/control coupling analysis for the Level E split | **A** | 7 | AT-03 |
 | [AT-17](#at-17--close-rb-hlr-trf-330-the-efb-target-count-limit) | `RB-HLR-TRF-330`: the EFB target count limit | **B** | 4, 5 | a cap + drop policy |
-| [AT-18](#at-18--ems-requirements-across-two-repositories) | EMS (`EMS`) requirements across `roastbeef` + `rb-ems-go` | **B** | 4 | primary/supplemental scope |
+| [AT-18](#at-18--ems-requirements-across-two-repositories) | EMS (`EMS`) requirements across `roastbeef` + `rb-ems-go` | **A** | 4 | none (supplemental only, C8) |
 | ~~[AT-19](#at-19--altimetry-and-speed-requirements)~~ **done** | Altimetry (`ALT`) and speed (`SPD`) requirements against `main/airdata_test.go` | **A** | 4 | — |
 | ~~[AT-20](#at-20--heading-and-situation-requirements)~~ **done** | Heading (`HDG`) and situation (`SIT`) requirements against `main/gps_test.go` | **A** | 4 | — |
 
@@ -723,14 +723,13 @@ question put to the owner in one paragraph they can answer with a sentence.
 
 ### AT-18 — EMS requirements across two repositories
 
-**Grade B.** *Blocked on one decision: is the engine display supplemental or primary?*
+**Grade A.** *Unblocked 2026-12-30: the engine display is **supplemental only** (certification point C8; `fha.md` §1, assumption A7).*
 
-The FHA row `FHA-EMS-1` is Major if the pilot acts on the parameter and the roadmap scopes
-EMS into the first baseline "supplemental only". That limitation has to be a recorded
-decision with an installation-manual consequence before the requirements are worth writing,
-because it changes the DAL of `rb-ems-go`.
+The consequence for the installation manual: the required engine instruments stay, and the manual says that the page does not
+replace them. The class of a wrong value is a separate question: `FHA-EMS-1` proposes Major for fuel, oil and hydraulic
+pressure and Minor for the rest (`fha.md` §3.1). `rb-ems-go` is DAL D in both cases.
 
-**Preparable now (grade A).** The interface requirements between the two repositories: the
+**To write.** The interface requirements between the two repositories: the
 `$RBEMS` sentence set that `rb-ems-go` sends and `main/bridge.go` parses (OAT arrives this
 way), the units, ranges and resolutions per channel, the sensor-loss and out-of-range
 behaviour, and the `web/settings/ems.json` configuration contract. `main/bridge_test.go`
