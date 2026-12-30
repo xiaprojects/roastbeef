@@ -50,9 +50,10 @@ var (
 	)
 )
 
-const (
-	configLocation = "/boot/firmware/stratux.conf"
+// configLocation is the settings file of the daemon. A variable for the tests.
+var configLocation = "/boot/firmware/stratux.conf"
 
+const (
 	// CPU temperature target, degrees C
 	defaultTempTarget = 50.
 
@@ -288,20 +289,15 @@ func readSettings() {
 	myFanControl.PWMPin = defaultPin
 	myFanControl.PWMDuty80PStartDelay = PWMDuty80PStartDelay
 
-	fd, err := os.Open(configLocation)
-	if err != nil {
-		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
-		return
-	}
-	defer fd.Close()
-	buf := make([]byte, 4096)
-	count, err := fd.Read(buf)
+	// The whole file: a default stratux.conf is longer than the 4096 bytes read until 2026-12-30,
+	// and a cut one is refused (#292)
+	buf, err := os.ReadFile(configLocation)
 	if err != nil {
 		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
 		return
 	}
 
-	err = json.Unmarshal(buf[0:count], &myFanControl)
+	err = json.Unmarshal(buf, &myFanControl)
 	if err != nil {
 		log.Printf("can't read settings %s: %s\n", configLocation, err.Error())
 		return
