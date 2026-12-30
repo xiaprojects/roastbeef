@@ -3049,8 +3049,10 @@ func readMbTilesMetadata(fname string, db *sql.DB) map[string]string {
 		rows.Next()
 		var xmin, ymin, xmax, ymax int
 		rows.Scan(&xmin, &ymin, &xmax, &ymax)
-		lonmin, latmin := tileToDegree(int(maxZoomInt), xmin, ymin)
-		lonmax, latmax := tileToDegree(int(maxZoomInt), xmax+1, ymax+1)
+		// tileToDegree gives the north-west corner of a tile, and the rows count from the south:
+		// the south edge of the first row is the north edge of the one before it
+		lonmin, latmin := tileToDegree(int(maxZoomInt), xmin, ymin-1)
+		lonmax, latmax := tileToDegree(int(maxZoomInt), xmax+1, ymax)
 		meta["bounds"] = fmt.Sprintf("%f,%f,%f,%f", lonmin, latmin, lonmax, latmax)
 	}
 
