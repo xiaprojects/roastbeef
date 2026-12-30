@@ -98,6 +98,7 @@ func TestRBEMSAndRBCYLNotOnFlarmNMEA9600(t *testing.T) {
 	withTrafficState(t)
 	withEMS(t)
 	sent := captureByCapability(t, NETWORK_FLARM_NMEA, NETWORK_FLARM_NMEA_9600)
+	ems.postFrame(map[string]float32{"enginerpm": 2450, "cht1": 145})
 	ems.emsIsSendingData = true
 	done := make(chan bool)
 	go func() { done <- ems.ListenerFunc() }()
@@ -113,6 +114,23 @@ func TestRBEMSAndRBCYLNotOnFlarmNMEA9600(t *testing.T) {
 	}
 	if len(got[NETWORK_FLARM_NMEA_9600]) != 0 {
 		t.Errorf("FLARM NMEA 9600: %v; want nothing", got[NETWORK_FLARM_NMEA_9600])
+	}
+}
+
+// With no engine data the EMS loop sends neither sentence: the display shows its warning.
+// Covers: RB-HLR-CMD-160
+func TestNoRBEMSWithoutEngineData(t *testing.T) {
+	withTrafficState(t)
+	withEMS(t)
+	sent := captureByCapability(t, NETWORK_FLARM_NMEA)
+	ems.emsIsSendingData = true
+	done := make(chan bool)
+	go func() { done <- ems.ListenerFunc() }()
+	time.Sleep(3400 * time.Millisecond)
+	ems.emsIsSendingData = false
+	<-done
+	if got := sent()[NETWORK_FLARM_NMEA]; len(got) != 0 {
+		t.Errorf("sent %v, want nothing", got)
 	}
 }
 

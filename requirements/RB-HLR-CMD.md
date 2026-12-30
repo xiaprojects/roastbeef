@@ -130,3 +130,16 @@ and serial number of its device, or "not available" and none of them.**
 - **Derived:** yes
 
 Derived (RBP-008-16, -18). The page reads `GET /devices` every 5 s while its AHRS section is open.
+
+### RB-HLR-CMD-160 — A missing engine value is an empty field
+
+**The system shall leave empty the field of `$RBEMS` and `$RBCYL` whose value no sender has sent in the last 5 s, and shall not send a sentence
+with every field empty.**
+
+- **Parent:** none
+- **Source:** `main/ems.go` `makeEMSString()`, `markReceived()`, `ListenerFunc()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-37). A display with colours would show a 0 red, and an old value green. A value received again without a change is new.
+A sender must repeat a steady value at least every 5 s. The rules, `/ems` and the pages of RB-01 do not use this age.
