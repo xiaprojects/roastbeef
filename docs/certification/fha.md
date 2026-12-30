@@ -253,6 +253,7 @@ This section is that feedback loop; `scripts/trace.py` reports any derived requi
 | RB-HLR-CMD-110 | A port read for messages only gives no flight data | Reduces FHA-ATT-2: a display that prints back what it receives would else be a second source that always agrees with the first. |
 | RB-HLR-CMD-120 | Only the commands that the device obeys are offered | Reduces FHA-CMD-1. With a wrong model set by hand, commands that the device ignores are offered. |
 | RB-HLR-CMD-130 | The settings show which device is on each port | No new condition. It is how a wrong device on a path is found (RB-HLR-QRM-010). |
+| RB-HLR-DSP-200 | A VOR course pointer only for a usable radial that changed in the last 6 s | Reduces FHA-NAV-1. For up to 6 s after a receiver stops, its last bearing is shown as current. It was 4 s until 2026-12-30: a healthy receiver was silent for up to 4.0 s, so a good bearing could blink, and a pilot learns to ignore a flag that blinks. |
 | RB-HLR-DSP-010 | Every connected display is listed by its identifier | No new condition: a list. |
 | RB-HLR-DSP-020 | A display silent for 60 s leaves the list | No new condition. For up to 60 s a display that is gone is still listed, with its age. |
 | RB-HLR-DSP-030 | A message that is not a good heartbeat is ignored, and at most 32 displays are listed | Bounds FHA-SYS-1: a client cannot fill the memory, nor close the socket of the keys. |
