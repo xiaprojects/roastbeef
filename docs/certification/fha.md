@@ -96,10 +96,11 @@ Sources (from `web/RB-01/plates/js/SixPackInstruments.js` and `main/sensors.go`)
 |---|---|---|---|---|---|
 | FHA-ALR-1 | Alerts (stale data, sensor loss, limits, traffic) | Alert missing / false / late | Major / Minor | D | The alert function is what turns several HMI rows above from Major into Minor; it inherits their DAL. Audio path (`alert.wav`, voice) included. |
 | FHA-TRF-1 | Traffic display | Missing target | Minor (A6) | D | See-and-avoid remains; TSO-C195b class of function if ever ETSO'd. |
-| FHA-TRF-2 | Traffic display | Ghost / wrong position / wrong altitude target | Minor–Major | D | Evasive manoeuvre against a ghost; Mode-S distance estimation is a known approximation. |
-| FHA-EMS-1 | Engine display (supplemental) | HMI on a parameter the pilot acts on (CHT, oil pressure, fuel) | Major (Minor if required engine instruments remain, A1) | D | Data arrives from an external probe over `/bridge`; the source's own assurance matters. |
+| FHA-TRF-2 | Traffic display | Ghost / wrong position / wrong altitude target | Major (**proposed, for the owner's review**; was Minor–Major, §3.1) | D | Evasive manoeuvre against a ghost; Mode-S distance estimation is a known approximation. |
+| FHA-EMS-1 | Engine display (supplemental) | HMI on a parameter the pilot acts on (CHT, oil pressure, fuel) | Major; for fuel, oil and hydraulic pressure also when the required engine instruments remain (**proposed, for the owner's review**, §3.1). Other parameters: Minor if they remain, A1 | D | Data arrives from an external probe over `/bridge`; the source's own assurance matters. |
 | FHA-SVS-1 | Synthetic vision | Misleading terrain | Major | D | Depends on terrain data quality (DO-200B/DO-276, roadmap Step 9.2). Second baseline. |
 | FHA-NAV-1 | HSI / VOR / map | Wrong course guidance | Minor–Major | D | Advisory VFR navigation; second baseline. |
+| FHA-NAV-2 | Moving map | The own aircraft is drawn at a wrong position, no indication | Major (**proposed, for the owner's review**, §3.1) | D | Until 2026-12-30 part of FHA-NAV-1. The pilot looks out of the window in VFR (A2), but terrain, airspace and traffic are read against this symbol. |
 | FHA-WX-1 | Weather (FIS-B) | Stale or wrong product | Minor | D/E | Advisory; product age must be shown. |
 | FHA-AP-1 | Autopilot guidance out (`$GPRMB`) | Wrong steering command to a coupled autopilot | Major (Hazardous with a full-authority AP) | C/D | **Scoped out** of the first baseline (A5). |
 | FHA-CMD-1 | Commands to RB devices (`$RBCMD`), not built yet | A command changes a stored correction in flight, and the attitude, heading or altitude that every display uses is wrong, also after a power cycle | Major (**proposed, for the owner's review**) | D | RB-01 has no limit by speed or flight state (RB-HLR-CMD-040; RBP-009 will add one). Mitigations: the pilot confirms the exact line, the device keeps its own checks, network clients are refused; the flight log row comes with the sender. |
@@ -110,6 +111,29 @@ Sources (from `web/RB-01/plates/js/SixPackInstruments.js` and `main/sensors.go`)
 | FHA-SYS-2 | Whole unit | Interference with other aircraft systems (RF emission, Wi-Fi, power transients) | Major | — | DO-160 §16/§17/§21, roadmap Step 8. |
 | FHA-SYS-3 | Whole unit | Distraction / excessive workload (unreadable display, spurious alerts) | Minor | — | Human-factors review of alerts and night mode. |
 | FHA-E-1 | Checklist, timers, camera, voice, radio remote, OTA UI, addons, X-Plane, CoT, charts, export | Any | No safety effect | E | Must be shown not to interfere with the core (partitioning, roadmap Step 7). |
+
+### 3.1 The classes the ETSOs give
+
+Read on 2026-12-30 in the texts of CS-ETSO, §3.2.1 of each. They are the classes of an article that asks for that
+ETSO; RB-01 holds none and is supplemental (A1). They are used here as a second opinion: where ours was
+lower, the higher class is **proposed for the owner's review**, and nothing is decided.
+
+| Function | ETSO | Class it gives | Our rows | Result |
+|---|---|---|---|---|
+| Traffic, ADS-B in | C195b | misleading, in the air or above 80 kt on the ground: **Major**; slower on the ground: Minor; loss: Minor | TRF-1 Minor, TRF-2 Minor–Major | **TRF-2: Major proposed** |
+| Moving map | C165b | wrong own position in flight: **Major** | NAV-1 Minor–Major, for map and course together | **new row NAV-2, Major proposed** |
+| Fuel, oil and hydraulic pressure | C47a A1 | any failure: **Major** | EMS-1 Major, or Minor with the required instruments | **EMS-1: Major proposed for these pressures** |
+| Direction (magnetic, gyro stabilised) | C6e | any failure: **Major** | HDG-2 Major, HDG-1 (loss) Minor | HDG-2 agrees. HDG-1 is lower: kept, because the loss is annunciated and the required compass remains. To confirm in the review |
+| Vertical speed | C8e | any failure: Minor | VSI-1 Minor | agrees |
+| Turn and slip | C3e | misleading or loss: Minor | TRN-1 Minor | agrees |
+| Terrain alerts | C151d | Class C: Minor; Class A and B: false, missing or misleading: Major | no row yet | for the row of the terrain alerts, still to write |
+| Attitude sensor, display, altimeter | C201, C113b, C10c | none in the text: it refers to CS-ETSO, Subpart A, 2.4 | ATT, ALT | our assessment decides |
+| Temperature, fuel flow | C43d, C44c A1 | none in the text, the same reference | EMS-1 | our assessment decides |
+| Radio altimeter; fuel and oil quantity | C87a; C55a A1 | "depends on the intended use"; by the assessment of the installation | none; EMS-1 | our assessment decides |
+| Attitude indicator, airspeed, VOR, localizer, glide slope | C4c, C2d, 2C40c, 2C36f, 2C34f | no class stated | ATT, SPD, NAV-1 | our assessment decides |
+
+No DAL changes: a Major row is D already. What a Major class adds is the failure limit of §1 and the need
+to annunciate every wrong value.
 
 ## 4. Derived requirements fed back from the software requirements
 

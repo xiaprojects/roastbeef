@@ -55,7 +55,7 @@ self-contained and produces value even if the next one never happens.
 | Attitude, airspeed, altimeter, VSI, turn/slip, heading, G | `main/sensors.go`, `main/gps.go`, `sensors/`, `SixPackInstruments.js` | Hazardously misleading attitude in IMC → Major (Hazardous if used as primary) | D (C if primary) | **Yes — the core** |
 | Alerts (stale data, sensor loss, limits) | `main/alerts.go`, `alerts.js` | Missing alert → Major | D | **Yes** |
 | Traffic display (ADS-B/UAT/OGN/FLARM/AIS) | `main/traffic.go`, `radar.js` | Misleading target → Minor/Major | D | Yes |
-| EMS engine display | `main/ems.go`, `bridge.go`, `ems.js` | Misleading engine data → Major if primary, Minor if supplemental | D | Yes (supplemental only) |
+| EMS engine display | `main/ems.go`, `bridge.go`, `ems.js` | Misleading engine data → Major if primary, Minor if supplemental; Major proposed for fuel, oil and hydraulic pressure in both cases (fha.md §3.1) | D | Yes (supplemental only) |
 | Synthetic vision, HSI/VOR, map, weather | `synthview.js`, `hsi.js`, `map.js`, `uatparse/` | Misleading terrain → Major; depends on DO-200B data quality | D | Second baseline |
 | Autopilot guidance out (`$GPRMB`/`$GPAPB` to an external AP) | `main/autopilot.go`, `autopilotudp.go` | Wrong steering to a coupled AP → Major | C/D | **No** — scope out ("not for coupled AP") |
 | GPIO switchboard | `main/switchboard.go` | Wrong load switching → Major | C/D | **No** |
