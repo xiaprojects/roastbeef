@@ -295,7 +295,7 @@ curl -X POST http://192.168.10.1/updates/remote/install -d '{"model":"RB-11","fi
 The running install, or the last one since the start of the daemon: `state` (`idle`, `running`, `done`, `failed`), `message` (the step, or the reason of a failure), `device`, `file`, `log` (the end of the output of `esptool`), `erase` (nothing was written, because the settings of the device cannot be kept). `done` means written and verified by `esptool`, not that the device works.
 
 #### `POST /updates/install`
-Installs one row of `/updates/available` on this unit, in the background. Never for a package of another model.
+Installs one row of `/updates/available` on this unit, in the background. Never for a package of another model. 400 with the reason, and nothing is started, when `file` or `component` has other characters than letters, digits, `.`, `_` and `-` (none of `.` and `-` first), when `md5sum` is not 32 hex digits, or when `rb-cloud.json` has an unusable `base_url`, `device_id` or `authorization`.
 
 #### `POST /updateUpload`
 Upload a `.deb` OTA update package directly via HTTP POST (multipart form).

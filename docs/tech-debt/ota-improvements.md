@@ -12,8 +12,8 @@ on the page only (O4); the other problems are still there.
    `model`, see [ota-model-url.md](ota-model-url.md)), asks RB-Cloud for the component list of
    that model, and compares each `version` with `/opt/stratux/<component>.version`
    (`main/ota.go`).
-2. `INSTALL` / `UPDATE` posts the row to `POST /updates/install`. `ApplyUpdate` starts, with
-   `nohup` in the background, `/opt/stratux/bin/update_script.sh <url> "systemctl stop stratux"
+2. `INSTALL` / `UPDATE` posts the row to `POST /updates/install`. `ApplyUpdate` checks
+   the names of the row and of `rb-cloud.json` and starts, in the background, `/opt/stratux/bin/update_script.sh <url> "systemctl stop stratux"
    "systemctl start stratux" <md5>`, logging to `/tmp/update-<component>.log`.
 3. The page asks to confirm first, then goes back to the home page (`#/`) at once.
 4. `update_script.sh` downloads the tar with `curl`, checks the **MD5**, stops stratux,
