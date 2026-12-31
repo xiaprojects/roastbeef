@@ -24,7 +24,7 @@ CORNERS = """(() => { const b = document.querySelector('%s'), r = b.getBoundingC
         .map(([x, y]) => ({x, y, reached: b.contains(document.elementFromPoint(x, y))})); })()""" % BUTTON
 # The box of the switch and the identifiers, and the text beside it that it must not cover
 ROOM = """(() => { const b = document.querySelector('%s').getBoundingClientRect(), out = [];
-    document.querySelectorAll('[ui-view] .addonVorLabelTopLeft, [ui-view] .addonVorLabelTopRight').forEach(e => {
+    document.querySelectorAll('[ui-view] .addonVorLabelTopLeft, [ui-view] .addonVorLabelTopRight, [ui-view] .addonVorLabelTopCenter').forEach(e => {
         const range = document.createRange(); range.selectNodeContents(e);
         Array.from(range.getClientRects()).forEach(r => { if (r.width > 1 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1
             && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) out.push([r.left, r.top, r.right, r.bottom]); }); });
@@ -68,15 +68,16 @@ def check_switch(d, res, label, seen):
     frame(d, **vor(voraudioactive=1, voraudio=1))
     res.check(text() == "LISTENING" and click(d) == [{"voraudio": 0}], "%-9s the receiver plays; a press asks to stop" % label, text())
     d.shot("vor_listen_%s" % label)
-    # The head goes round the centre with the course: turned straight up, its lower edge is the
-    # nearest it comes to the centre
+    # The head goes round the centre with the course. Its triangle is the outer half (Hsi.css):
+    # that part tells the direction, and no word or switch may cover it
     r = d.page.eval("""(() => { const c = document.querySelector('#vorHSI .hsi-course'), was = c.style.transform; c.style.transform = 'none';
         const s = document.querySelector('#vorHSI').getBoundingClientRect(), x = s.left + s.width / 2, y = s.top + s.height / 2;
-        const head = y - document.querySelector('#vorHSI .hsi-arrow').getBoundingClientRect().bottom; c.style.transform = was;
+        const a = document.querySelector('#vorHSI .hsi-arrow').getBoundingClientRect(), head = y - (a.top + a.bottom) / 2, tail = y - a.bottom; c.style.transform = was;
         const b = document.querySelector('%s').getBoundingClientRect(), i = document.querySelector('%s').getBoundingClientRect();
+        const w = document.querySelector('[ui-view] .addonVorLabelTopCenter').getBoundingClientRect();
         const far = r => Math.max(...[r.left, r.right].flatMap(p => [r.top, r.bottom].map(q => Math.hypot(p - x, q - y))));
-        return {head: head, button: far(b), ident: i.bottom - y}; })()""" % (BUTTON, BOX))
-    res.check(r["button"] <= r["head"] and r["ident"] <= r["head"], "%-9s the head of the course pointer never goes behind the switch" % label, r)
+        return {head: head, tail: tail, button: far(b), word: far(w), ident: i.bottom - y}; })()""" % (BUTTON, BOX))
+    res.check(max(r["button"], r["word"]) <= r["head"] and r["ident"] <= r["tail"], "%-9s the point of the course pointer never goes behind the word or the switch" % label, r)
 
 
 # Covers: RB-HLR-DSP-210, RB-HLR-DSP-220

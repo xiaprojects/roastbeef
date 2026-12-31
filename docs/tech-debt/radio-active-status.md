@@ -58,6 +58,9 @@ Two constraints on the design:
 - **Liveness needs a server change, not only a plate change.** See below.
 
 ## Same problem on the VOR plate
+**Done, 2026-12-31**, with an rb-vor that sends `vorheartbeat` (interface v2.6): NO DATA 6 s after the last beat
+(RB-HLR-DSP-201). The radio plate has no such signal yet. What follows is the state before.
+
 The VOR plate reads the real status, but it cannot tell when that status has gone stale.
 With `rb-vor` killed during a fix, the plate went on showing `FIX` and the last radial
 for the 15 s measured, with nothing to end it. `vor.js` has no timeout, although

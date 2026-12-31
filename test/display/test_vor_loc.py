@@ -43,10 +43,11 @@ POINTER = """(() => {
 })()"""
 
 ROOT = "[ui-view] .addonVorSquare"
-STATUS = "[ui-view] .addonVorLabelTopRight"
+STATUS = "[ui-view] .addonVorLabelTopCenter"     # the status word, also the button that opens the list
+STATION = "[ui-view] .addonVorLabelTopRight"     # the station and its channel: opens it too
 SCOPE = "angular.element(document.querySelector('%s')).scope()" % ROOT
-SHOWS = """document.querySelector('%s').innerText.split('\\n')
-    .map(s => s.trim()).filter(s => s)""" % STATUS
+SHOWS = """['%s', '%s'].flatMap(q => document.querySelector(q).innerText.split('\\n'))
+    .map(s => s.trim()).filter(s => s)""" % (STATUS, STATION)
 FIXTURE = {"name": "TEST LOC FIXTURE", "id": "TSTX", "type": "ILS", "freq": 110.3, "course": 90}
 VOR_KEYS = ("vorradial", "vorsnr", "voram", "vorstatus", "vorsub", "vorfreqactive")
 

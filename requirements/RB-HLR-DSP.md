@@ -248,7 +248,22 @@ Derived (rb-vor interface v2.4, 3.3, 3.12, 4.1, 4.2). The receiver sends the las
 leaves its last values on the bridge. A frame proves nothing: the daemon sends the whole map for a value of any sender.
 The limit was 4 s until 2026-12-30: the receiver, measured on a steady synthetic signal, was silent for up to 4.0 s, so a healthy bearing could
 blink. With 6 s the last bearing of a receiver that has stopped stays 2 s longer (maintainer, 2026-12-30).
-Not covered: the bar of a localizer and the marker of a glide slope whose receiver was killed.
+For a receiver that sends a heartbeat RB-HLR-DSP-201 applies instead. Without one, the bar of a localizer and the marker of a glide slope whose
+receiver was killed are not covered.
+
+### RB-HLR-DSP-201 — Nothing from a VOR receiver that has stopped
+
+**While a VOR, localizer or glide slope channel is selected on a receiver that sends a heartbeat, the VOR page shall show "NO DATA", and no
+VOR course pointer, deviation bar, glide slope marker or measured value, when the heartbeat has not changed for 6 s.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/vor.js` `receiverStopped()`, `vorShown()`, `locShown()`, `gsShown()`, `reading()`; `web/RB-01/addons/vor.html`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (rb-vor interface v2.6, 3.17 and 4.2). `vorheartbeat` changes every 2 s while a channel is selected; only a change counts, not its value.
+A receiver that was killed on a localizer left a bar in its last place, often the centre. The course of an ILS stays: it comes from the list. The
+heartbeat says that the receiver runs, not that the signal is good. After the page is opened, the values of a dead receiver can look alive for up to 6 s.
 
 ### RB-HLR-DSP-205 — The station is the one the pilot chose
 

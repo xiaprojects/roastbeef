@@ -23,7 +23,7 @@ PANELS = [(480, 480), (800, 480), (1024, 600), (1280, 800), (1920, 1080)]
 ROUND_RADIUS = 240
 
 ROOT = "[ui-view] .addonVorSquare"
-STATUS = "[ui-view] .addonVorLabelTopRight"     # also the button that opens the list
+STATUS = "[ui-view] .addonVorLabelTopCenter"    # also the button that opens the list
 CELLS = "document.querySelectorAll('[ui-view] tr[ng-click] td')"
 # The word's own box, not its cell's, and whether each corner of it reaches the row
 CORNERS = """(() => {

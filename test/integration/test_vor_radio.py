@@ -107,7 +107,8 @@ SETTINGS = {
 }
 
 VOR_ROOT = "[ui-view] .addonVorSquare"
-VOR_STATUS = "[ui-view] .addonVorLabelTopRight"    # also the button that opens the list
+VOR_STATUS = "[ui-view] .addonVorLabelTopCenter"     # the status word, also the button that opens the list
+VOR_STATION = "[ui-view] .addonVorLabelTopRight"     # the station and its channel: opens it too
 # The word in the list, which is where a finger goes: the middle of its row may be clear
 # when the word is not
 VOR_ROW = """[...document.querySelectorAll('[ui-view] tr[ng-click] td')]
@@ -119,9 +120,9 @@ VOR_STATION_ROW = """[...document.querySelectorAll('[ui-view] tr[ng-click]')]
     .filter(t => t.length > 1 && t[0].textContent.trim() === %s
                  && Math.round(parseFloat(t[1].textContent) * 1000) === %d)
     .map(t => t[0])[0]"""
-# What the status corner says, line by line: FIX, the station, the frequency
-VOR_SHOWS = """document.querySelector('%s').innerText.split('\\n')
-    .map(s => s.trim()).filter(s => s)""" % VOR_STATUS
+# What the page says, line by line: FIX, the station, the frequency
+VOR_SHOWS = """['%s', '%s'].flatMap(q => document.querySelector(q).innerText.split('\\n'))
+    .map(s => s.trim()).filter(s => s)""" % (VOR_STATUS, VOR_STATION)
 VOR_ITEMS = "angular.element(document.querySelector('%s')).scope().items" % VOR_ROOT
 VOR_SCOPE = "angular.element(document.querySelector('%s')).scope()" % VOR_ROOT
 # The HSI's deviation bar: drawn or parked, and where, in the course pointer's frame

@@ -85,6 +85,7 @@ const VOR_STALE_MS = 6000;
 // Its measurements. The daemon sends the whole bridge map for a value of any sender, so a frame
 // alone says nothing about the receiver
 const VOR_MEASURED = ["vorstatus", "vorfreqactive", "vorradial", "vorsnr", "voram", "vorsub"];
+const VOR_ALIVE = ["vorheartbeat", "vorfreqactive", "locfreqactive", "gsfreqactive"];
 // The station the pilot chose, also after a visit to another page: channels are shared
 let vorPicked = null;
 const VOR_MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..",
@@ -405,13 +406,33 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
 
     // v2.4: draw the glide-slope marker only while gsstatus >= 4 (false paths, no GS at all)
     $scope.gsUsable = function() {
-        return $scope.items.gsfreqactive > 0 && $scope.items.gsstatus >= 4;
+        return $scope.items.gsfreqactive > 0 && $scope.gsShown() >= 4;
     };
 
-    // The receiver's word for the radial, -1 when a usable one has stopped changing: a
-    // receiver that was killed leaves its last values on the bridge
+    // A receiver that was killed leaves its last values on the bridge. One of RB-VOR-IF v2.6 beats
+    // while a channel is selected (3.17), and without a beat none of its values counts (4.2). It
+    // does not beat with nothing selected: that is OFF
+    $scope.receiverStopped = function() {
+        return vorBeats && $scope.vorStale && ($scope.items.vorfreqactive > 0 || $scope.items.locfreqactive > 0
+            || $scope.items.gsfreqactive > 0);
+    };
+
+    // The receiver's word for the radial, -1 for no data. An older receiver sends no beat: then a
+    // usable radial that has stopped changing is no data
     $scope.vorShown = function() {
-        return $scope.items.vorstatus >= 4 && $scope.vorStale ? -1 : $scope.items.vorstatus;
+        return $scope.receiverStopped() || (!vorBeats && $scope.items.vorstatus >= 4 && $scope.vorStale)
+            ? -1 : $scope.items.vorstatus;
+    };
+    $scope.locShown = function() {
+        return $scope.receiverStopped() ? -1 : $scope.items.locstatus;
+    };
+    $scope.gsShown = function() {
+        return $scope.receiverStopped() ? -1 : $scope.items.gsstatus;
+    };
+
+    // A measurement, or dashes from a receiver that has stopped
+    $scope.reading = function(value, decimals) {
+        return $scope.receiverStopped() ? "--" : decimals === undefined ? value : value.toFixed(decimals);
     };
 
     // RBP-003: listening to the tuned VOR (RB-VOR-IF v2.5). The page shows the published identifier
@@ -450,6 +471,7 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
 
     $scope.vorStale = false;
     var vorMeasured = "";
+    var vorBeats = false;
     var vorChangedAt = 0;
     const vorStaleTimer = $interval(function () {
         const stale = performance.now() - vorChangedAt >= VOR_STALE_MS;
@@ -461,7 +483,7 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
     $scope.$on("$destroy", function () { $interval.cancel(vorStaleTimer); });
 
     $scope.locUsable = function() {
-        return $scope.locMode() && $scope.items.locstatus >= 4;
+        return $scope.locMode() && $scope.locShown() >= 4;
     };
 
     // A localizer was asked for and the receiver does not decode localizers
@@ -623,7 +645,9 @@ function VorCtrl($rootScope, $scope, $state, $http, $interval) {
         const listening = parseInt(status["voraudioactive"]);
         $scope.items.voraudioactive = isFinite(listening) ? listening : null;
         $scope.items.vorIdents = $scope.vorIdentsByFreq($scope.items["vorfreqactive"]);
-        const measured = JSON.stringify(VOR_MEASURED.map(function (k) { return status[k]; }));
+        vorBeats = "vorheartbeat" in status;
+        // With the channels: the first beat after a choice can come behind the frame that says it
+        const measured = JSON.stringify((vorBeats ? VOR_ALIVE : VOR_MEASURED).map(function (k) { return status[k]; }));
         if (measured != vorMeasured) {
             vorMeasured = measured;
             vorChangedAt = performance.now();
