@@ -2,9 +2,10 @@
 
 rb-vor, with gs.enabled, adds seven gs* fields. Two things are checked here:
 
-The LOC / GS switch (section 2.5). With one dongle for the ILS (gsshared 1) the pilot
-picks which half to receive: the switch posts gsselect 0 or 1 to the float bridge. It
-exists only while gsshared is 1 and no VOR is tuned. With GS selected the localizer is
+The LOC / GS label on the left is the switch (section 2.5). With one dongle for the ILS
+(gsshared 1) the pilot picks which half to receive: a press posts gsselect 0 or 1 to the
+float bridge. LOC/GS is on the localizer, GS/LOC on the glide slope. With two dongles a
+press posts nothing, and with a VOR there is no such label. With GS selected the localizer is
 not received (locfreqactive 0): the plate shows the glide slope's own words and values,
 never VOR OFF.
 
@@ -24,7 +25,8 @@ from plates import Display, Result
 from test_vor_loc import (PANELS, ROOT, SCOPE, SHOWS, FIXTURE, BAR, boot, corners_ok,
                           posted, vor)
 
-SWITCH = "[ui-view] .addonVorGsSwitch"
+SWITCH = "[ui-view] .addonVorLoc .label"
+STOPS = "[...document.querySelectorAll('[ui-view] [data-keypad]')].map(e => e.dataset.keypadName)"
 FULL = 125.0               # gsdev 100, in viewbox units
 
 DIAMOND = """(() => {
@@ -108,8 +110,7 @@ def switch_shown(d):
 
 
 def active(d):
-    return d.page.eval("[...document.querySelectorAll(%s)].filter(b => b.classList.contains('btn-warning'))"
-                       ".map(b => b.innerText.trim())" % json.dumps(SWITCH + " button"))
+    return d.page.eval("[...document.querySelectorAll(%s)].map(b => b.innerText.trim())" % json.dumps(SWITCH))
 
 
 def labels_ok(d, res, label, drawn, what=""):
@@ -141,7 +142,7 @@ def check(d, res, label, width, height):
 
     # Two dongles: both halves together, no switch, diamonds with the bar
     frame(d, **ils(False, 0, gsdev=50))
-    res.check(not switch_shown(d), "%-9s two dongles: no switch" % label)
+    res.check(press_and_read(d, SWITCH) is None, "%-9s two dongles: a press on LOC/GS asks for nothing" % label)
     diamonds_ok(d, res, label, True, -FULL / 2,
                 "two dongles, gsdev +50 (fly up): diamonds half scale above centre")
     res.check(d.page.eval(BAR)["drawn"], "%-9s ... and the LOC bar with them" % label)
@@ -149,19 +150,19 @@ def check(d, res, label, width, height):
     # One dongle, LOC selected: switch shown, LOC lit, on the glass and pressable
     frame(d, **ils(True, 0))
     res.check(switch_shown(d), "%-9s one dongle: the switch is shown" % label)
-    res.check(active(d) == ["LOC"], "%-9s ... on LOC" % label, active(d))
-    for i, word in ((1, "LOC"), (2, "GS")):
-        sel = "%s button:nth-child(%d)" % (SWITCH, i)
-        corners_ok(d, res, label, sel, width, height, "the %s button" % word, own=SWITCH)
+    res.check(d.page.eval(STOPS) == ["LOC", "SEARCH"], "%-9s the knob stops on it, then once on the search" % label, d.page.eval(STOPS))
+    res.check(active(d) == ["LOC/GS"], "%-9s ... on LOC" % label, active(d))
+    corners_ok(d, res, label, SWITCH, width, height, "the LOC/GS switch", own=ROOT)    # its corners are round
     diamonds_ok(d, res, label, False, what="LOC selected: no diamonds")
     shows = d.page.eval(SHOWS)
     res.check(shows[:1] == ["LOC"], "%-9s LOC selected: the LOC words" % label, shows)
 
-    # Press GS: posts gsselect 1, lights GS
-    body = press_and_read(d, SWITCH + " button:nth-child(2)")
-    res.check(body == {"gsselect": 1}, "%-9s GS posts gsselect 1" % label, repr(body))
-    d.page.pump(0.2)
-    res.check(active(d) == ["GS"], "%-9s ... and GS is lit" % label, active(d))
+    # On LOC a press asks for the glide slope
+    body = press_and_read(d, SWITCH)
+    res.check(body == {"gsselect": 1}, "%-9s a press on LOC/GS posts gsselect 1" % label, repr(body))
+    frame(d, **ils(True, 1))
+    res.check(active(d) == ["GS/LOC"], "%-9s ... and the receiver on GS turns it to GS/LOC" % label, active(d))
+    corners_ok(d, res, label, SWITCH, width, height, "the GS/LOC switch", own=ROOT)
 
     # GS received alone: its words, not VOR OFF, no LOC bar, the notice says GS
     for status, word in ((1, "GS NO SIGNAL"), (2, "GS TUNING"), (3, "GS ACQUIRING")):
@@ -190,16 +191,16 @@ def check(d, res, label, width, height):
     diamonds_ok(d, res, label, False, what="GS lost: diamonds parked")
 
     # Back to LOC
-    body = press_and_read(d, SWITCH + " button:nth-child(1)")
-    res.check(body == {"gsselect": 0}, "%-9s LOC posts gsselect 0" % label, repr(body))
+    body = press_and_read(d, SWITCH)
+    res.check(body == {"gsselect": 0}, "%-9s a press on GS/LOC posts gsselect 0" % label, repr(body))
     frame(d, **ils(True, 0, locdev=50))
     res.check(d.page.eval(SHOWS)[:1] == ["LOC"] and d.page.eval(BAR)["drawn"],
               "%-9s back on LOC: the bar again" % label)
     diamonds_ok(d, res, label, False, what="... and no diamonds")
 
-    # The bridge echoes gsselect 1 (another view pressed it): the switch follows
+    # Another view pressed it: the switch follows the receiver
     frame(d, **dict(ils(True, 1), gsselect=1))
-    res.check(active(d) == ["GS"], "%-9s gsselect echoed on the bridge lights GS" % label,
+    res.check(active(d) == ["GS/LOC"], "%-9s GS picked on another display: GS/LOC here too" % label,
               active(d))
 
     # Off: everything gone

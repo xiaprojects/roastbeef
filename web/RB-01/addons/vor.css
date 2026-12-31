@@ -10,7 +10,6 @@
     container-type: inline-size;
 }
 
-
 .addonVorLabelTopRight {
     position: absolute;
     top: 40%;
@@ -19,6 +18,20 @@
     margin-right: 20%;
     color: white;
     text-align: left;
+    max-width: 25%;                     /* a long name goes on more lines, not over the values on the left */
+    line-height: 1.2;
+}
+
+.addonVorLabelTopCenter {
+    position: absolute;
+    top: 23%;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1;                         /* over the course pointer: its tip stays outside the word */
+    font-size: 4cqmin;
+    color: white;
+    text-align: center;
+    white-space: nowrap;
 }
 .addonVorLabelTopLeft {
     position: absolute;
@@ -66,7 +79,7 @@
 }
 .btn.addonVorListen {
     position: absolute;
-    top: 33.5%;
+    top: 30%;
     left: 50%;
     transform: translateX(-50%);
     z-index: 2;

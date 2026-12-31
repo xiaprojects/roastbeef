@@ -45,18 +45,18 @@ TOLERANCE = 3.0           # degrees, for the pointer's measured angle
 PERUGIA_MAGVAR = 3.7      # degrees east, the shipped list's entry for 109.40
 
 ROOT = "[ui-view] .addonVorSquare"
-STATUS = "[ui-view] .addonVorLabelTopRight"     # also the button that opens the list
+STATUS = "[ui-view] .addonVorLabelTopCenter"     # the status word, also the button that opens the list
+STATION = "[ui-view] .addonVorLabelTopRight"     # the station and its channel: opens it too
 TOFROM = "[ui-view] .addonVorLabelTopLeft"      # also the TO/FROM button
 CELLS = "document.querySelectorAll('[ui-view] tr[ng-click] td')"
 SCOPE = "angular.element(document.querySelector('%s')).scope()" % ROOT
 
 # The status word (the first label), then the station and channel spans
 SHOWS = """(() => {
-    const el = document.querySelector('%s');
-    const word = el.querySelector('.label');
-    const spans = [...el.querySelectorAll('span')].map(s => s.innerText.trim());
+    const word = document.querySelector('%s .label');
+    const spans = [...document.querySelector('%s').querySelectorAll('span')].map(s => s.innerText.trim());
     return {word: word ? word.innerText.trim() : null, name: spans[0], freq: spans[1]};
-})()""" % STATUS
+})()""" % (STATUS, STATION)
 
 # The arrow head of the course pointer: its screen angle, clockwise from up, and whether
 # it is drawn (`.hsi-arrow` in the course layer, plates/js/hsi.js hsiUpdate).
