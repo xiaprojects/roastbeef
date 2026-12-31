@@ -41,9 +41,11 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 type OTAStratuxPlugin struct {
@@ -85,12 +87,26 @@ type Config struct {
 // what it is (docs/tech-debt/ota-model-url.md)
 const otaDefaultModel = "RB-01"
 
-// What RB-Cloud accepts as a model, case-sensitive. The model also goes into the shell
-// command of ApplyUpdate, so nothing else may pass
+// What RB-Cloud accepts as a model, case-sensitive
 var otaModelPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
+// What a package of RB-Cloud is named, <component>-<version>-<date>, and its component
+var otaNamePattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
+
+var otaMD5Pattern = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
+
+// The settings of rb-cloud.json in the download URL. device_id: rbCloudDeviceIDPattern
+var (
+	otaBaseURLPattern       = regexp.MustCompile(`^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$`)
+	otaAuthorizationPattern = regexp.MustCompile(`^[A-Za-z0-9._=-]+$`)
+)
+
 // Replaced by the tests
-var otaConfigPath = rbCloudConfigPath
+var (
+	otaConfigPath   = rbCloudConfigPath
+	otaUpdateScript = "/opt/stratux/bin/update_script.sh"
+	otaLogDir       = "/tmp"
+)
 
 // updatesURL is where the packages for this unit's model are, without the query
 func (config *Config) updatesURL() string {
@@ -144,6 +160,9 @@ func (otaInstance *OTAStratuxPlugin) FetchAvailableUpdates(model string) ([]Upda
 
 // 2. GetCurrentVersion reads the current installed version for a component
 func (otaInstance *OTAStratuxPlugin) GetCurrentVersion(component string) (int, error) {
+	if !otaNamePattern.MatchString(component) {
+		return -1, fmt.Errorf("invalid component %q", component)
+	}
 	filePath := fmt.Sprintf("/opt/stratux/%s.version", component)
 
 	data, err := ioutil.ReadFile(filePath)
@@ -208,31 +227,57 @@ func (otaInstance *OTAStratuxPlugin) GetAvailableUpdates() ([]UpdateInfo, error)
 	return available, nil
 }
 
-// 4. ApplyUpdate spawns a TRULY background nohup process that survives parent exit
+// checkUpdate refuses a package or a setting with a name that is not one of ours. The value of
+// the authorization is not in the error, which goes into the log.
+func (config *Config) checkUpdate(update UpdateInfo) error {
+	switch {
+	case !otaNamePattern.MatchString(update.File):
+		return fmt.Errorf("invalid file %q", update.File)
+	case !otaNamePattern.MatchString(update.Component):
+		return fmt.Errorf("invalid component %q", update.Component)
+	case !otaMD5Pattern.MatchString(update.MD5Sum):
+		return fmt.Errorf("invalid checksum %q", update.MD5Sum)
+	case !rbCloudDeviceIDPattern.MatchString(config.DeviceID):
+		return fmt.Errorf("invalid device_id %q in %s", config.DeviceID, otaConfigPath)
+	case !otaBaseURLPattern.MatchString(config.BaseURL):
+		return fmt.Errorf("invalid base_url %q in %s", config.BaseURL, otaConfigPath)
+	case !otaAuthorizationPattern.MatchString(config.Authorization):
+		return fmt.Errorf("invalid authorization in %s", otaConfigPath)
+	}
+	return nil
+}
+
+// 4. ApplyUpdate starts the update script in the background. The script stops the daemon and
+// goes on: stratux.service has KillMode=process, and the session of its own keeps signals away.
 func (otaInstance *OTAStratuxPlugin) ApplyUpdate(update UpdateInfo) error {
 	config, err := otaInstance.loadConfig()
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
-
-	fileURL := config.updatesDownloadURL(update.File)
-
-	// Build the full nohup command as a single string
-	updateCmd := fmt.Sprintf(`/opt/stratux/bin/update_script.sh "%s" "systemctl stop stratux" "systemctl start stratux" "%s"`,
-		fileURL, update.MD5Sum)
-
-	nohupCmd := fmt.Sprintf(`nohup bash -c '%s' > /tmp/update-%s.log 2>&1 &`,
-		updateCmd, update.Component)
-
-	// Execute via bash to ensure proper background detachment
-	cmd := exec.Command("/bin/bash", "-c", nohupCmd)
-
-	// No output redirection needed - already handled in nohupCmd
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("failed to spawn background update: %w", err)
+	if err := config.checkUpdate(update); err != nil {
+		return fmt.Errorf("update refused: %w", err)
 	}
 
-	log.Printf("Background update spawned for %s (log: /tmp/update-%s.log)",
-		update.Component, update.Component)
+	logPath := filepath.Join(otaLogDir, "update-"+update.Component+".log")
+	logFile, err := os.Create(logPath)
+	if err != nil {
+		return fmt.Errorf("failed to create the update log: %w", err)
+	}
+	defer logFile.Close() // the script has its own copy
+
+	cmd := exec.Command(otaUpdateScript, config.updatesDownloadURL(update.File),
+		"systemctl stop stratux", "systemctl start stratux", update.MD5Sum)
+	cmd.Stdout, cmd.Stderr = logFile, logFile
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to start the update: %w", err)
+	}
+	go func() {
+		if err := cmd.Wait(); err != nil {
+			log.Printf("Update of %s: %s (log: %s)", update.Component, err, logPath)
+		}
+	}()
+
+	log.Printf("Background update started for %s (log: %s)", update.Component, logPath)
 	return nil
 }
