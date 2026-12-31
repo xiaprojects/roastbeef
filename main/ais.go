@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"strings"
 	"time"
@@ -97,6 +98,19 @@ func parseAisMessage(data string) {
 	} else {
 		// Multiline sentences will have msg as nill without err
 	}
+}
+
+// aisTurnRate is the turn in degrees per second, right positive, of the ROT of a position report:
+// 4.733 times the root of the degrees per minute, with the sign (ITU-R M.1371). 0 when no number
+// is given: -128 is "not available", 127 and -127 "more than 5 degrees in 30 s, no turn indicator".
+//
+// Requirement: RB-HLR-TRF-420
+func aisTurnRate(rot int16) float32 {
+	if rot > 126 || rot < -126 {
+		return 0
+	}
+	perMinute := math.Pow(float64(rot)/4.733, 2)
+	return float32(math.Copysign(perMinute, float64(rot)) / 60)
 }
 
 // Datastructure for AIS parsing 
@@ -200,11 +214,7 @@ func importAISTrafficMessage(msg *aisnmea.VdmPacket) {
 			ti.Track = heading
 		}
 
-		var rot float32 = 0.0
-		if positionReport.RateOfTurn != -128 {
-			rot = float32(positionReport.RateOfTurn)
-		}
-		ti.TurnRate = (rot / 4.733) * (rot / 4.733)
+		ti.TurnRate = aisTurnRate(positionReport.RateOfTurn)
 
 		ti.ExtrapolatedPosition = false
 	}

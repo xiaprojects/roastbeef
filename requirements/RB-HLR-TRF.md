@@ -798,3 +798,17 @@ Before 2026-12-30 it also stopped the 1090 receiver, and ADS-B traffic was gone.
 - **Derived:** yes
 
 Derived: a pause of 5 s, as for the other receiver programs.
+
+### RB-HLR-TRF-420 — The turn rate of a ship
+
+**The system shall take as turn rate of a ship (ROT / 4.733)² / 60 degrees per second with the sign of the ROT of its AIS position report, right
+positive, and 0 for an ROT of -128, 127 or -127.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `main/ais.go` `aisTurnRate()`; ITU-R M.1371, messages 1 to 3; issue #436; FHA-TRF-2
+- **Verification:** test
+- **Derived:** no
+
+-128 is "not available"; 127 and -127 say only "more than 5° in 30 s, without a turn indicator". The traffic data have no way to say that a turn is not
+known: 0 draws the ship straight on between two reports, also when 127 or -127 say that it turns. Until 2026-12-31 the sign was lost and the
+degrees per minute were used as degrees per second.
