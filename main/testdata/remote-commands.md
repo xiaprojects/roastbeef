@@ -3,8 +3,10 @@
 The reference for `$RBDSP` (the hello) and `$RBCMD` (the commands) in every RB-Avionics repository. Requirement:
 [RBP-008](../requirements/RBP-008-remote-commands.md). If another document disagrees with this one, this one wins.
 
-**State, 2026-12-25.** Built: RB-02 family sends the hello up to field 14 (release 1.7.4); RB-11 obeys its commands.
-Everything else here is planned. RB-01 sends no command and reads no hello yet.
+**State, 2026-12-31.** Built, on the main branch of each repository and in no release yet: the whole hello, the P1 commands in the RB-02 family, the
+commands of RB-11, and RB-01, which reads the hello and sends commands from its page `#/addons/devicecommands`. The P2 and P3 commands of the RB-02 family are
+planned: [RBP-021](../requirements/RBP-021-remote-commands-p2.md) is a draft for P2. Released today, rb-esp 1.7.4: the hello up to field 14, and no command.
+**Bench test open:** no test with an RB-01 unit, an RB-02 or an RB-04 is reported ([packages and their state](rbp-008/README.md#the-packages)).
 
 ## Who does what
 
@@ -58,10 +60,10 @@ There is no session and no login. Either side can restart at any time, and the n
 | 8 | uptime, s | yes | yes | yes |
 | 9 | reset reason | yes | yes | empty |
 | 10-14 | supply, screen, working sensors, free memory, SD space | yes | empty | empty |
-| 15 | **protocol version** | new | new | new |
-| 16 | **command groups** it obeys, hexadecimal | new | new | 0 |
-| 17 | chip: `esp32s3`, `esp32p4`, `esp32c3` | new | new | empty |
-| 18 | image name: [which firmware file](#the-image-name) this is | new | new | empty |
+| 15 | **protocol version** | yes | yes | yes |
+| 16 | **command groups** it obeys, hexadecimal | yes | yes | 0 |
+| 17 | chip: `esp32s3`, `esp32p4`, `esp32c3` | yes | yes | empty |
+| 18 | image name: [which firmware file](#the-image-name) this is | yes | yes | empty |
 
 - **Software version** is text to show. Never compare it: a build without a tag has a date there. The one exception, planned, is the firmware
   update of [RBP-010](../requirements/RBP-010-usb-firmware-update.md), and only for a version of exactly `N.N.N`, each part 0 to 9.
@@ -71,7 +73,7 @@ There is no session and no login. Either side can restart at any time, and the n
   either a sensor node or an engine node. A device that sends a hello but obeys nothing yet sends `0`.
 - **Chip and image** say which firmware file fits the device: the firmware update over USB needs them. The display size and
   the letters do not tell it: 26 of the 80 templates of `rb-esp` (2026-12-27) share theirs with another one.
-- Fields 15 to 18 come together, in one release. A text field holds letters, digits, `.`, `-` and `_` only.
+- Fields 15 to 18 come together, in one release: the first one after rb-esp 1.7.4. A text field holds letters, digits, `.`, `-` and `_` only.
 - The sentence can be longer than 82 characters, as it is today. `$RBCMD` cannot.
 - RB-01 ignores a hello of product 1: an RB-09 prints back every line it receives.
 
@@ -89,8 +91,9 @@ Example, an RB-02 with every group but the two of RB-11:
 | `40` | BARO | `2000` | SYSTEM |
 | | | `4000` | GAUGES |
 
-RB-11 sensor node: `2BF0`, or `2AF0` without a GPS port. RB-11 engine node: `3000`. RB-04: `1001`, and `5001` when its
-numbers have colours.
+RB-11 sensor node: `2BF0`, or `2AF0` without a GPS port. RB-11 engine node: `3000`. RB-11 with a knob: `0`. RB-04: `5001`.
+RB-05: `1`. RB-09: `20D`. RB-02 and RB-07: by variant, from `201` to `23F`; COMPASS only in the images `GPS-2.8`, `GPS-2.8-TRK` and `MAG-2.8`. The image
+`GPS-2.8-USBHOST` says `0`: its USB port is a host and reads no command.
 
 ### The image name
 
@@ -175,7 +178,7 @@ column is the intention.
 | CALDATA | `CALIBRATION` | none | Reads the calibration: two `$RBDIA` lines | 11S | built | no |
 | CALDATA | `MAG`, `AXIS` | `CALIBRATION=` and numbers with `;` | Writes back what was read | 11S | built | **yes** |
 | ENGINE | `EMSBAR` | `CHT` or `EGT`, and 5 temperatures, [below](#the-engine-colour-bars-emsbar) | Scale and colours of the engine bars | 04 | P1 | **yes** |
-| GAUGES | `EMSNUM` | `OILT` `OILP` `RPM` `MAP` or `VOLT`, and 4 limits, [below](#the-engine-numbers-emsnum) | Colours of an engine number | 04, **prepared** | P1 | **yes** |
+| GAUGES | `EMSNUM` | `OILT` `OILP` `RPM` `MAP` or `VOLT`, and 4 limits, [below](#the-engine-numbers-emsnum) | Colours of an engine number | 04 | P1 | **yes** |
 | ENGINE | `TCCAL` | probe, scale, offset | Correction of one temperature probe | 11E | built | **yes** |
 | SYSTEM | `RESET` | `ALL`, serial number | A. Clears the settings | 02 04 05 09 11S 11E | P2 | **yes**, serial typed |
 | SYSTEM | `OFF` | serial number | A. Off until the next power cycle | 02 04 05 09 | P3 | **yes**, serial typed |
@@ -239,9 +242,11 @@ The [sources](#sources) are below.
 
 ### The engine numbers, `EMSNUM`
 
-**Prepared, not in use.** The RB-04 shows oil temperature, manifold pressure and RPM as white numbers, and does not show oil pressure or voltage. The
-command is fixed now, so that RB-01, the parser and the display can be built apart. An RB-04 announces the group GAUGES (`4000`) only when its screen
-has the colours. Until then RB-01 does not offer the command, and an RB-04 that gets it is silent.
+**Built** in `rb-esp` after 1.7.4, not yet run on a device. An RB-04 with it announces the group GAUGES (`4000`). To an older one RB-01 does not offer the
+command, and an RB-04 that gets it is silent.
+
+The screen always shows RPM and manifold pressure. The pilot changes the other two with the N and S zones, or with the knob: N oil temperature or oil
+pressure, S outside temperature or voltage. The choice is stored. **A gauge that is not on the screen can be red and the display does not say so.**
 
 `EMSNUM,<gauge>,<low red>,<low yellow>,<high yellow>,<high red>`. One line for each gauge.
 
@@ -267,12 +272,12 @@ A value **at** a limit is still inside it, as with `EMSBAR`.
 - **No limit on a side:** the end of the range. `RPM,0,0,2700,2700` has no low limit.
 - **All four at the ends of the range: no colours.** The number is white, as if never set. This is how to clear a gauge.
 - **No reading, no colour.** An empty field, or a source that stopped, is never green, yellow or red.
-- The pilot will choose which gauges are on the screen. **The limits of a gauge are stored also while it is not selected**, and are there when it is.
+- **The limits of a gauge are stored also while it is not selected**, and are there when it is.
 - A gauge that this software cannot show at all: confirmed, then `$RBDIA,1,<gauge>,not shown`. Nothing is stored.
 - Stored, and in effect at once. The colours give no alert.
 
-**Before the colours are used, RB-01 must stop sending 0 for a missing sensor** (RBP-008-37). Today `$RBEMS` has `0` for a sensor that is not fitted:
-with a low limit that is a false red.
+**Use the colours only with an RB-01 that sends an empty field for a missing sensor** (RBP-008-37, built 2026-12-30). Up to release 2.4.2 `$RBEMS` has `0` for a
+sensor that is not fitted: with a low limit that is a false red.
 
 **Examples.** The same warning: compare them with the manual of your engine, by type and serial number.
 
@@ -321,6 +326,13 @@ editions can exist.
 ## Differences to know
 
 - **`MAGCAL,ACCEPT`:** RB-02 waits for it. RB-11 stores a good result at once and needs it only to end a swing early.
+- **The end of a calibration:** RB-11 says it in `$RBDIA`, component `MAG`. RB-02 shows it only on its Setup screen
+  ([open question 6](../requirements/RBP-008-remote-commands.md#open-questions)).
+- **`PANEL`:** RB-02 takes decimals, RB-11 whole degrees only and drops `1.5`. RB-01 knows both.
+- **Decimals:** RB-01 sends at most 2 (`TCCAL` scale 4, `VOLT` exactly 1). The devices read more.
+- **Said, but with no effect to see:** `UNITSPD` and `UNITQNH` are obeyed and stored on every RB-02, 07 and 09, also where no screen shows a speed or a QNH.
+  RB-11 confirms `MAGSWING,MARK` with no swing begun, and `MAGCAL,ACCEPT` with nothing to accept, and says no reason.
+- **`MAG` and `AXIS`:** RB-01 checks how they are written, not the limits of each number. RB-11 drops a number out of its limits in silence: "no answer".
 - **Mounting:** RB-02 has `MAGMOUNT`. RB-11 has that, and `AXIS` for both sensors.
 - **Receive-only wire:** an RB-02 fed on its GPS input cannot answer there. RB-01 shows "no answer can be seen".
 - **Several devices on one wire** all obey the same line. An address is reserved, `$RBCMD,@<serial>,...`, and not built.
