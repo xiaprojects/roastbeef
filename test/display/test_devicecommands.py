@@ -41,6 +41,7 @@ class Daemon:
         self.result = "confirmed"
         self.answers = []
         self.gets = 0
+        self.delay = 0      # s, before a POST is answered
         self.port(RB02, 2, "21F", serial="F412FA9C1E20")
         self.port(SENSOR, 11, "2AF0", serial="A1B2C3D4E5F6")
         self.port(ENGINE, 11, "3000", serial="A1B2C3D4E5F7")
@@ -72,6 +73,7 @@ class Daemon:
                 for d, p in sorted(self.ports.items())]
 
     def post(self, body):
+        time.sleep(self.delay)
         if self.refuse:
             return self.refuse[1], self.refuse[0]
         req = json.loads(body)
@@ -268,8 +270,10 @@ def check_send(res):
         press(d, "cancel")
         res.check(len(sent(d)) == n + 1 and "confirmed" not in sent(d)[-1] and "nothing was sent" in status(d), "CANCEL sends nothing", sent(d)[n:])
         n = len(sent(d))
+        d.daemon.delay = 0.7    # slower than the time of a double press
         press(d, "CAGE", 0)
         d.page.wait(SC + ".view == 'ask'", timeout=5, label="question")
+        d.daemon.delay = 0
         d.page.eval("document.querySelector(%s).click()" % json.dumps(button("confirm")))
         d.page.pump(0.6)
         res.check(len(sent(d)) == n + 1 and view(d) == "ask", "the second half of a double press does not answer the question", sent(d)[n:])

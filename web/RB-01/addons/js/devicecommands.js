@@ -451,7 +451,7 @@ function DevicecommandsCtrl($rootScope, $scope, $state, $http, $interval, $q) {
         $scope.busy = true;
         refresh().then(function () {
             $scope.busy = false;
-            if (gone || $scope.question !== question || commandsIdentity($scope.target) != question.identity) {
+            if (gone || $scope.question !== question) {
                 return; // follow() has closed the question and said why, or the pilot has left it
             }
             $scope.go($scope.form.fields.length > 0 ? "values" : "commands");
