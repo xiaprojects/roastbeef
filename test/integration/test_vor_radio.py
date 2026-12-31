@@ -82,6 +82,7 @@ LOC_FIXTURE = {"name": "TEST LOC FIXTURE", "id": "TSTX", "type": "ILS",
                "freq": 110.3, "course": 90}
 LOC_QUIET_FIXTURE = {"name": "TEST LOC NOISE", "id": "TSTN", "type": "ILS",
                      "freq": 108.9, "course": 90}
+HEARTBEAT_S = 6           # RB-HLR-DSP-201
 LOC_DEV_TOLERANCE = 4    # % of full scale, against round(100 * DDM / 0.155)
 QUIET_S = 12             # how long the noise-only channel is watched for a bar
 FIX_S = 30               # to FIX from a press: debounce, settle, 2 s windows, the smoother
@@ -592,6 +593,24 @@ def loc_watch(b, until, timeout):
         b.page.pump(0.1)
 
 
+# Covers: RB-HLR-DSP-201
+def test_killed_on_loc(b, res):
+    """On the localizer: a crash must not leave the bar where it was."""
+    if "vorheartbeat" in b.bridge():        # rb-vor from RB-VOR-IF v2.6
+        print("\n-- rb-vor killed on the localizer")
+        _, bad = loc_watch(b, lambda: False, HEARTBEAT_S + 2)
+        res.check(b.vor_shows()[:1] == ["LOC"] and not bad and b.bar()["drawn"],
+                  "a steady localizer stays for longer than the limit", (b.vor_shows(), bad[:1]))
+        b.kill_vor()
+        gone, _ = loc_watch(b, lambda: b.vor_shows()[:1] == ["NO DATA"], HEARTBEAT_S + 2)
+        res.check(gone and not b.bar()["drawn"], "it was killed: NO DATA, no bar", (b.vor_shows(), b.bar()))
+        b.start_vor()
+        back, _ = loc_watch(b, lambda: b.vor_shows()[:1] == ["LOC"], COME_BACK_S)
+        res.check(back and b.bar()["drawn"], "it runs again: LOC and the bar", b.vor_shows())
+    else:
+        print("\nSKIP: this rb-vor sends no heartbeat, killed on a localizer it leaves its bar")
+
+
 def loc_round(b, res):
     if REAL:
         return        # nothing known is on the air: no localizer to find
@@ -657,6 +676,8 @@ def loc_round(b, res):
                               "/SUB:/.test(document.querySelector('[ui-view] .addonVorLabelTopLeft')"
                               ".innerText)"),
               "the VOR corner is gone again")
+
+    test_killed_on_loc(b, res)
 
     b.pick("OFF")
     off, bad = loc_watch(b, lambda: b.vor_shows()[:1] == ["OFF"], RELEASE_S)
