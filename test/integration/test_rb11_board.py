@@ -131,8 +131,9 @@ def on_the_ground(b, page):
     sit = b.situation()
     check("parked, by the GNSS of the board", sit["GPSGroundSpeed"] <= 5, sit["GPSGroundSpeed"])
 
+    asked = b.last()
     status, answer = b.send("CAGE")
-    check("CAGE: the pilot is asked first", status == 409 and answer["reason"] and not b.history(), answer)
+    check("CAGE: the pilot is asked first", status == 409 and answer["reason"] and not b.history(asked), answer)
     status, answer = b.send("CAGE", confirmed=True)
     check("CAGE is understood by the board", status == 200 and b.result(answer).get("result") == "confirmed", b.result(answer))
 
@@ -216,6 +217,10 @@ def run(url, port, tmp, image):
         check("its place in the circuit is known", until(40, lambda: b.phase() is not None), b.situation()["GPSTime"])
         # RB-01 opens it with the first fix: a command sent before is in the daemon log only
         check("the flight log is open", until(20, lambda: logged(tmp) is not None))
+        before_all = b.calibration()
+        if not check("its calibration is read before anything else is sent", len(before_all) == 2, before_all):
+            return
+        print("      %s" % before_all)
         if not check("it is parked", b.wait_phase("the board parked", STOP + 3, 30)):
             return
         on_the_ground(b, page)
@@ -224,8 +229,8 @@ def run(url, port, tmp, image):
         moving(b, "taxi")
         b.wait_phase("cruise", 300, 500)
         moving(b, "in flight")
-        calibration = b.calibration()  # a reading command passes in flight too
-        check("CALIBRATION is read in flight", len(calibration) == 2, calibration)
+        calibration = b.calibration()
+        check("CALIBRATION, a reading command, passes in flight, and is the same", calibration == before_all, calibration)
         before = b.last()
         if not page.has("CAGE"):
             page.press("back")
@@ -236,7 +241,7 @@ def run(url, port, tmp, image):
         status, answer = b.send("CAGE", confirmed=True)
         check("after the landing CAGE is accepted again", status == 200 and b.result(answer).get("result") == "confirmed", (answer, b.result(answer)))
         after = b.calibration()
-        check("the board has the calibration it had", after == calibration, (calibration, after))
+        check("the board has the calibration it had", after == before_all, (before_all, after))
     finally:
         page.page.close()
 
