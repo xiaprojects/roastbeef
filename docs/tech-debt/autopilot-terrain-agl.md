@@ -203,7 +203,7 @@ they are silent within 2 NM and 500 ft of a field.
 | O2 | Margin over the terrain inside 3.1 NM | To be measured on real approaches before choosing |
 | O3 | Aircraft below the floor | Show `MIN ALT` and the altitude; no climb sent to a coupled autopilot |
 | O4 | GPS height near the ground: the 30 m accuracy limit is loose for the last 300 ft | A stricter limit near the destination |
-| O5 | Requirements and hazard analysis for a descent sent to 0 ft | Before the release. Hazard row FHA-AP-2 written 2026-12-30 with a proposed severity; the requirements are still open |
+| O5 | Requirements and hazard analysis for a descent sent to 0 ft | Hazard row FHA-AP-2 written 2026-12-30, requirements RB-HLR-NAV-010 to -060 on 2026-12-31, for what is built. The severity is proposed. A terrain check needs its own requirements when it is built |
 
 ## Done when
 

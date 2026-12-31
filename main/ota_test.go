@@ -251,6 +251,7 @@ func TestOTAInstallStartsTheScript(t *testing.T) {
 }
 
 // Another name, checksum or setting is refused with the reason, and nothing is started.
+// Covers: RB-HLR-SYS-040
 func TestOTARefusesOtherNames(t *testing.T) {
 	good := map[string]string{"device_id": "I-TEST", "base_url": "https://cloud.test/api", "authorization": "TOKEN"}
 	var none []func()

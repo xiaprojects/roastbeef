@@ -107,6 +107,7 @@ func bme680PressureFloat(b *BME680, adc int32) float64 {
 }
 
 // The pressure is the manufacturer's, whatever the temperature of the chip (issue #353).
+// Covers: RB-HLR-ALT-300
 func TestBME680PressureOverTemperature(t *testing.T) {
 	for i := range bme680Pressures {
 		b := &bme680Pressures[i]

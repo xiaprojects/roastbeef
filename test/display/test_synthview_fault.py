@@ -80,7 +80,8 @@ def later(d, seconds):
     d.page.eval("window.__later += %d" % (seconds * 1000))
 
 
-def no_webgl(res):
+# Covers: RB-HLR-SVS-010, RB-HLR-SVS-020, RB-HLR-SVS-030
+def check_no_webgl(res):
     with Display(situation=HERE) as d:
         enter(d, webgl=False)
         res.check(d.page.eval(FAULT) == "3D VIEW NOT AVAILABLE: NO WEBGL",
@@ -111,7 +112,8 @@ def no_webgl(res):
         res.check(not script_errors(d), "no WebGL: no script error", script_errors(d)[:2])
 
 
-def load_fails(res, name):
+# Covers: RB-HLR-SVS-010, RB-HLR-SVS-030
+def check_load_fails(res, name):
     with Display(situation=HERE) as d:
         enter(d, fail=[name])
         res.check(until(d, FAULT + " == 'TERRAIN NOT LOADED, TRYING AGAIN'"),
@@ -131,7 +133,8 @@ def load_fails(res, name):
         res.check(not script_errors(d), "%s fails: no script error" % name, script_errors(d)[:2])
 
 
-def off_the_grid(res):
+# Covers: RB-HLR-SVS-010, RB-HLR-SVS-030
+def check_off_the_grid(res):
     with Display(situation=OFF_GRID) as d:
         enter(d, at=OFF_GRID)
         res.check(until(d, FAULT + " == 'NO TERRAIN DATA HERE'", at=OFF_GRID),
@@ -165,8 +168,8 @@ def no_airfields(res):
 
 def main():
     res = Result()
-    for step in (no_webgl, lambda r: load_fails(r, "synthview.json"),
-                 lambda r: load_fails(r, "elevations.json"), off_the_grid, no_airfields):
+    for step in (check_no_webgl, lambda r: check_load_fails(r, "synthview.json"),
+                 lambda r: check_load_fails(r, "elevations.json"), check_off_the_grid, no_airfields):
         try:
             step(res)
         except Exception as e:   # one broken scene must not hide the others

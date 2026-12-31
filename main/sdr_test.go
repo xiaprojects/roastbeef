@@ -15,6 +15,7 @@ import (
 // rtl_ais that ends by itself is started again after a pause, and not after the receiver was
 // switched off, neither in the pause nor while it runs. Until 2026-12-30 ships were gone until the
 // dongle was plugged in again (#291).
+// Covers: RB-HLR-TRF-410
 func TestAISReceiverIsStartedAgain(t *testing.T) {
 	if !inChild(t) {
 		return
@@ -71,6 +72,7 @@ exit 1
 
 // rtl_ais that cannot be started stops the AIS receiver only. Until 2026-12-30 it stopped the 1090
 // receiver: no ADS-B traffic until a dongle or a receiver setting changed (#291).
+// Covers: RB-HLR-TRF-400
 func TestAISReceiverMissingLeavesADSB(t *testing.T) {
 	if !inChild(t) {
 		return

@@ -33,6 +33,7 @@ func (l *errorLines) Write(p []byte) (int, error) {
 // A cut or invalid /setSettings or /setRegion ends with status 400, is logged once and changes
 // no setting that was not read completely. Until 2026-12-29 it left a goroutine that logged the
 // same error without end (#274). Valid requests, also several objects in one body, are applied.
+// Covers: RB-HLR-SYS-030
 func TestInvalidSettingsRequestEnds(t *testing.T) {
 	if !inChild(t) {
 		return

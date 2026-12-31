@@ -765,3 +765,36 @@ target, and shall not continue a climb or a descent by dead reckoning from then 
 
 Derived. 6 s is the limit of RB-HLR-TRF-150. The time counts from the reception, for OGN from the age of the report. It is looked at once a second and
 with each message, so it can end up to 1 s late. The outputs have no "not known" for it here: GDL90, `$PFLAA` and X-Plane get 0.
+
+### RB-HLR-TRF-390 — The position of an OGN internet report
+
+**The position of an OGN internet (APRS) report shall be decoded with its sign on the whole value, degrees and minutes, in the four hemispheres and below 1°.**
+
+- **Parent:** RB-SYS-TRF-010
+- **Source:** `main/ogn-aprs.go` `parseAprsMessage()`; #278; FHA-TRF-2
+- **Verification:** test
+- **Derived:** no
+
+
+### RB-HLR-TRF-400 — An AIS receiver that cannot start leaves the 1090 receiver running
+
+**When the AIS receiver program cannot be started, the system shall stop the AIS receiver only.**
+
+- **Parent:** RB-SYS-SYS-030
+- **Source:** `main/sdr.go` `AIS.read()`; #291; FHA-TRF-1
+- **Verification:** test
+- **Derived:** no
+
+Before 2026-12-30 it also stopped the 1090 receiver, and ADS-B traffic was gone.
+
+
+### RB-HLR-TRF-410 — An AIS receiver that has ended is started again
+
+**When the AIS receiver program ends by itself, the system shall start it again not sooner than 4 s and not later than 12 s after its end, unless the receiver was switched off.**
+
+- **Parent:** none
+- **Source:** `main/sdr.go` `AIS.read()`; #291
+- **Verification:** test
+- **Derived:** yes
+
+Derived: a pause of 5 s, as for the other receiver programs.

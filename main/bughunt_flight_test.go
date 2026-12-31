@@ -20,6 +20,7 @@ import (
 // Authority: docs/integration/nmea-navigation-output.md 6.1, "Ele == 0 means no altitude
 // (fail-safe)": $GPRMB carries no altitude, so VNAV must stay inactive.
 // Issue: #268
+// Covers: RB-HLR-NAV-050
 func TestBugFlightExternalTakeOverHasNoVnav(t *testing.T) {
 	if !inChild(t) {
 		return

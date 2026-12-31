@@ -554,3 +554,14 @@ source of the list is healthy.**
 - **Derived:** yes
 
 Derived: as `attitude-source` (RB-HLR-ATT-450).
+
+### RB-HLR-ALT-300 — The pressure of a BME680 is right with a cold and a hot sensor
+
+**The pressure read from a BME680 shall be within 0.1 hPa of the formula of the manufacturer, from −25 °C to 50 °C and from 500 hPa to 1080 hPa.**
+
+- **Parent:** RB-SYS-ALT-010
+- **Source:** `sensors/bme680.go` `compensatePressure()`; #353; FHA-ALT-2
+- **Verification:** test
+- **Derived:** no
+
+0.1 hPa is about 3 ft at sea level. It is the error of the calculation; that of the sensor comes on top.

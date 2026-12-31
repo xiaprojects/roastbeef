@@ -85,6 +85,23 @@ def enter_synthview(d):
     return d
 
 
+# Covers: RB-HLR-NAV-060
+def check_descent(d, res):
+    # The descent: the path the daemon steers to, exactly (vnavRouteTarget)
+    built = d.page.eval("window.__rbTunnelGroups")
+    d.page.eval(HOOK)
+    d.srv.route = [dict(w) for w in DESCENT]
+    d.srv.push_autopilot(Active=True, To={k: DESCENT[1][k] for k in ("Lat", "Lon", "Ele", "Cmt")})
+    d.fly(frames=3, interval=0.3, **START)
+    d.page.wait("window.__rbTunnelGroups > %d && !!window.__rbSetup" % built, timeout=15, label="descent")
+    errors, heights = descent_errors(d.page.eval(DESCENT_PROBE % json.dumps(DESCENT)), DESCENT)
+    res.check(len(errors) > 10 and max(errors) < 5, "descent drawn level, then 3 degrees to the point",
+              "%d frames, %.1f m off at most" % (len(errors), max(errors or [-1])))
+    res.check(abs(max(heights) - 304.8) < 1 and min(heights) < 90, "no floor above the terrain",
+              "%.0f m down to %.0f m" % (max(heights), min(heights)))
+    d.shot("synthview_descent")
+
+
 def main():
     res = Result()
     with Display(route=ROUTE, situation=START) as d:
@@ -131,19 +148,7 @@ def main():
         res.check(d.page.eval("window.__rbTunnelGroups") == settled,
                   "identical plan does not rebuild")
 
-        # The descent: the path the daemon steers to, exactly (vnavRouteTarget)
-        built = d.page.eval("window.__rbTunnelGroups")
-        d.page.eval(HOOK)
-        d.srv.route = [dict(w) for w in DESCENT]
-        d.srv.push_autopilot(Active=True, To={k: DESCENT[1][k] for k in ("Lat", "Lon", "Ele", "Cmt")})
-        d.fly(frames=3, interval=0.3, **START)
-        d.page.wait("window.__rbTunnelGroups > %d && !!window.__rbSetup" % built, timeout=15, label="descent")
-        errors, heights = descent_errors(d.page.eval(DESCENT_PROBE % json.dumps(DESCENT)), DESCENT)
-        res.check(len(errors) > 10 and max(errors) < 5, "descent drawn level, then 3 degrees to the point",
-                  "%d frames, %.1f m off at most" % (len(errors), max(errors or [-1])))
-        res.check(abs(max(heights) - 304.8) < 1 and min(heights) < 90, "no floor above the terrain",
-                  "%.0f m down to %.0f m" % (max(heights), min(heights)))
-        d.shot("synthview_descent")
+        check_descent(d, res)
 
         # An empty flight plan must clear the tunnel, not throw
         d.srv.route = []

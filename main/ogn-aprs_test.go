@@ -10,6 +10,7 @@ import (
 // 2026-12-29 only the whole degrees were made negative: 1 deg 30 min W became 0.5 deg W, and
 // 0 deg 30 min W became 0.5 deg E (#278). Own ship is at the true position: a target that is
 // read more than 50 km away is dropped.
+// Covers: RB-HLR-TRF-390
 func TestAPRSPositionInEveryHemisphere(t *testing.T) {
 	for _, c := range []struct {
 		pos, third string

@@ -1010,3 +1010,14 @@ variation. In a turn, when slow, or without a GPS track there is no conclusion: 
 Known limits: an error under 45° is not found, nor one in a turn until the next level flight; if the bridge stops, its last `mag_tx_valid` stays
 (RB-HLR-ATT-440). On the one recorded leg with a right heading `mag_tx_valid` was 0 for the whole flight: this rule would not have used it. Open point in
 `docs/tech-debt/flight-20261212/03-network-heading-validity.md`.
+
+### RB-HLR-ATT-590 — The GPS substitutes in `$RPYL` have its units
+
+**When the attitude has no heading or no turn rate, the `$RPYL` sentence shall carry the GPS track or the GPS turn rate in their place, in tenths of a degree.**
+
+- **Parent:** RB-SYS-ATT-070
+- **Source:** `main/flarm-nmea.go` `makeAHRSLevilReport()`; #284; FHA-HDG-2
+- **Verification:** test
+- **Derived:** no
+
+The sentence cannot say that the value is a track. An EFB draws it as the heading: they differ by the drift. Whether to send no heading instead is open (FHA-HDG-2).

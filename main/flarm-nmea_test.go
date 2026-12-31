@@ -426,6 +426,7 @@ func TestLevilAHRSReportCarriesAChecksum(t *testing.T) {
 // With an attitude but no heading or turn rate, $RPYL carries the GPS track and turn rate, in
 // the same tenths of a degree: until 2026-12-29 they went out as whole degrees, and an EFB
 // showed 27 degrees on a track of 270 (#284).
+// Covers: RB-HLR-ATT-590
 func TestLevilAHRSReportGPSSubstitutes(t *testing.T) {
 	for _, c := range []struct {
 		track             float32
