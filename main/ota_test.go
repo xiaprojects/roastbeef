@@ -210,7 +210,7 @@ func otaScript(t *testing.T) func(wait time.Duration) []string {
 	saved, savedLog := otaUpdateScript, otaLogDir
 	t.Cleanup(func() { otaUpdateScript, otaLogDir = saved, savedLog })
 	otaUpdateScript, otaLogDir = filepath.Join(dir, "update_script.sh"), dir
-	if err := os.WriteFile(otaUpdateScript, []byte("#!/bin/bash\n[ $(ps -o sid= $$) = $$ ] && echo own session\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/new\"\nmv \"$(dirname \"$0\")/new\" \"$(dirname \"$0\")/args\"\n"), 0755); err != nil {
+	if err := os.WriteFile(otaUpdateScript, []byte("#!/bin/bash\nread -a stat < /proc/$$/stat\n[ ${stat[5]} = $$ ] && echo own session\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/new\"\nmv \"$(dirname \"$0\")/new\" \"$(dirname \"$0\")/args\"\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	return func(wait time.Duration) []string {
