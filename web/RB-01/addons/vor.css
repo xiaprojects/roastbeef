@@ -10,7 +10,6 @@
     container-type: inline-size;
 }
 
-
 .addonVorLabelTopRight {
     position: absolute;
     top: 40%;
@@ -19,6 +18,16 @@
     margin-right: 20%;
     color: white;
     text-align: left;
+}
+
+.addonVorLabelTopCenter {
+    position: absolute;
+    top: 23%;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 4cqmin;
+    color: white;
+    text-align: center;
 }
 .addonVorLabelTopLeft {
     position: absolute;
@@ -66,7 +75,7 @@
 }
 .btn.addonVorListen {
     position: absolute;
-    top: 33.5%;
+    top: 30%;
     left: 50%;
     transform: translateX(-50%);
     z-index: 2;

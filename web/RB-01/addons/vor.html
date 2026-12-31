@@ -10,14 +10,14 @@
     <!-- RB-VOR-IF v2.4 §2.5: one dongle for the ILS, the pilot picks which half to receive -->
     <!-- RB-VOR-IF v2.3: a localizer. Measurements only; the deviation is the bar -->
     <div ng-if="locMode()" class="addonVorLabelTopLeft addonVorLoc" style="font-size: 4cqmin;" ng-click="gsSwitchVisible() && setGsSelect(1)" data-keypad="tap" data-keypad-name="LOC">
-        <div class="label label-warning" style="font-size: 4cqmin;">LOC</div>
+        <div class="label label-warning" style="font-size: 4cqmin;">LOC/GS</div>
         <br />SNR: {{items.locsnr}}
         <br />SDM: {{items.locsdm}}
         <br />DDM: {{items.locddm / 1000 | number:3}}
     </div>
     <!-- RB-VOR-IF v2.4: the glide slope, received alone on a shared dongle -->
     <div ng-if="gsMode()" class="addonVorLabelTopLeft addonVorLoc" style="font-size: 4cqmin;" ng-click="setGsSelect(0)" data-keypad="tap" data-keypad-name="GS">
-        <div class="label label-warning" style="font-size: 4cqmin;">GS</div>
+        <div class="label label-warning" style="font-size: 4cqmin;">GS/LOG</div>
         <br />SNR: {{items.gssnr}}
         <br />SDM: {{items.gssdm}}
         <br />DDM: {{items.gsddm / 1000 | number:3}}
@@ -35,7 +35,7 @@
         <span ng-if="listenShown() == 4">NO SOUND</span>
         <span ng-if="listenShown() == -1">NO DATA</span>
     </button>
-    <div class="addonVorLabelTopRight" style="font-size: 4cqmin;" ng-click="enableSearchVor()" data-keypad="tap" data-keypad-name="SEARCH">
+    <div class="addonVorLabelTopCenter" style="font-size: 4cqmin;" ng-click="enableSearchVor()" data-keypad="tap" data-keypad-name="SEARCH">
         <div ng-if="!ilsMode() && vorShown() == 0 && !locUnavailable()" class="label label-default" style="font-size: 4cqmin;">OFF</div>
         <div ng-if="!ilsMode() && vorShown() == 1" class="label label-danger" style="font-size: 4cqmin;">NO SIGNAL</div>
         <div ng-if="!ilsMode() && vorShown() == 2" class="label label-danger" style="font-size: 4cqmin;">TUNING</div>
@@ -58,8 +58,12 @@
         <div ng-if="gsMode() && items.gsstatus == 3" class="label label-warning" style="font-size: 4cqmin;">GS ACQUIRING</div>
         <div ng-if="gsMode() && items.gsstatus == 4" class="label label-info" style="font-size: 4cqmin;">GS DEGRADED</div>
         <div ng-if="gsMode() && items.gsstatus == 5" class="label label-success" style="font-size: 4cqmin;">GS</div>
+    </div>
+    <div class="addonVorLabelTopRight" style="font-size: 4cqmin;" ng-click="enableSearchVor()" data-keypad="tap" data-keypad-name="SEARCH">
         <br />
+        <strong>
         <span ng-if="!ilsMode()">{{items.vorname}}</span><span ng-if="ilsMode()">{{items.locname}}</span>
+        </strong>
         <br />
         <span ng-if="!ilsMode()">{{items.vorfreqactive}}</span><span ng-if="locMode()">{{items.locfreqactive}}</span><span ng-if="gsMode()">{{items.gsfreqactive}}</span>
     </div>
