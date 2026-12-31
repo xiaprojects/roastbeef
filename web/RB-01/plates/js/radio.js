@@ -854,13 +854,11 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
         });
     }
 
-    $scope.playbackCacheCount = 0;
     var playbackText = null; // The last list from the daemon, as JSON text
 
     // Show the last list again, as the frequency database has come
     $scope.playbackReload = function() {
         if (playbackText !== null) {
-            $scope.playbackCacheCount = 0;
             playbackShow(playbackText);
         }
     }
@@ -868,10 +866,10 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
     // Each row gets its fields set, so every showing parses its own copy
     function playbackShow(text) {
         var list = angular.fromJson(text);
-        if(list === undefined || list.length == 0 || list.length == $scope.playbackCacheCount)
-        {
+        if (!Array.isArray(list)) {
             return;
         }
+        // Every list is shown, also one as long as the last: the daemon sends it only when something changed (#210)
         // Performance improvements
         const MAX_PLAYBACK_ITEMS = 20;
         // Both prefixes together, newest first by date and time, then cut:
@@ -881,7 +879,6 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
         list = list.slice(0, MAX_PLAYBACK_ITEMS);
 
         list.sort((a, b) => new Date(a.ModTime) - new Date(b.ModTime));
-        $scope.playbackCacheCount = list.length;
         // {"Name":"radio_20240607_051225_130000000.mp3","Source":"RTL","Path":"/playback/radio_20240607_051225_130000000.mp3","Size":12380,"ModTime":"2024-06-07T06:12:30.20311712+01:00","Frequency":""}
         var listParsed = [];
         for (var i = list.length - 1; i >= 0; i--) {
@@ -917,12 +914,11 @@ function RadioCtrl($rootScope, $scope, $state, $http, $interval) {
             p.className = "keypadSelectedNo";
             listParsed.push(p);
         }
-        if ($scope.scrollItemCounter == RADIO_KNOB_PLAYBACK) {
-            $scope.scrollItemRight = Math.min($scope.scrollItemRight, listParsed.length - 1);
-            listParsed[$scope.scrollItemRight].className = "keypadSelectedYes";
-        }
-
         $scope.replayList = listParsed;
+        if ($scope.scrollItemCounter == RADIO_KNOB_PLAYBACK) {
+            radioKnobStayOnAStop();
+            radioShowKnob();
+        }
     }
 
     var playbackSocket = null;

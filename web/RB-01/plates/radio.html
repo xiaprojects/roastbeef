@@ -145,7 +145,7 @@
                         </td>
                     </tr>
 
-                    <tr ng-click="playAudio(playback.Path)" ng-repeat="playback in replayList" id="radio_playback_{{$index}}"
+                    <tr ng-click="playAudio(playback.Path)" ng-repeat="playback in replayList track by playback.Path" id="radio_playback_{{$index}}"
                         style="margin: 0px;padding:0px;border-top: 1px #acacac solid;{{playback.style}}" ng-class="playback.className" >
 
                         <td class="text-center" style="margin: 0px;padding:0px;border-right: 1px #acacac solid;">
