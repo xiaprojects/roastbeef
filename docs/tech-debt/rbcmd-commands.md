@@ -85,8 +85,8 @@ that relay (next point).
 - **The node never echoes or forwards** what it receives (RB-11 `docs/protocol.md`), and drops
   `$RB...` on its GPS port, so a command cannot loop back through it.
 - **No authentication on the wire.** Trust is the physical wiring. Whatever reaches the port is
-  obeyed, so the gatekeeper has to be the sender: RB-01, by origin and confirmation. There is no refusal in
-  flight, in RB-01 or in the device (section 7.2). Each device keeps the checks its buttons have.
+  obeyed, so the gatekeeper has to be the sender: RB-01, by origin, confirmation and, since 2026-12-31, the speed check of RBP-009. A device refuses nothing
+  because it is in flight (section 7.2). Each device keeps the checks its buttons have.
 
 ## 4. Which RB-01 port carries it
 
