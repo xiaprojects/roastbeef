@@ -128,6 +128,17 @@ class Inputs:
             return sum(1 for _, m in self.msgs[icao][:n] if m["SignalLevel"] > 0) >= SIGNAL_HISTORY
         return any(SOURCE[field](m) for _, m in self.msgs[icao][:n])
 
+    def rate_age(self, icao, n):
+        """Seconds from the last vertical speed to the n-th message for icao, None if an
+        ADS-B velocity message without one came after it."""
+        t = self.msgs[icao][n - 1][0]
+        for heard, m in reversed(self.msgs[icao][:n]):
+            if m["Speed_valid"] and m["Vvel"] is not None:
+                return t - heard
+            if m["DF"] in (17, 18) and m["TypeCode"] == 19:
+                return None
+        return None
+
     def position_age(self, icao, t):
         """Seconds since icao's last position message at t, or None."""
         ts = self.position_times.get(icao, [])
@@ -231,7 +242,7 @@ def check(run, exp, trace, res):
     offsets = message_offsets(rows, inputs)
     compared = collections.Counter()
     wrong = collections.defaultdict(list)
-    matched = unmatched = 0
+    matched = unmatched = ended = 0
     for i, r in enumerate(rows):
         icao = r["Icao_addr"]
         n = r["ReceivedMsgs"] - offsets[i]
@@ -253,6 +264,15 @@ def check(run, exp, trace, res):
                     if field == "Alt":
                         continue
                     a = fr[field + "_fix"]
+            if field == "Vvel":
+                # The aircraft kept the last one for ever; since #422 it ends after 6 s, and
+                # with an ADS-B velocity message that has none
+                age = inputs.rate_age(icao, n)
+                if age is not None and abs(age - AGE_LIMITS[0]) < AGE_SLACK:
+                    continue
+                if age is None or age > AGE_LIMITS[0]:
+                    b = 0
+                    ended += 1
             compared[field] += 1
             if not same(field, a, b):
                 wrong[field].append(("%06X" % icao, n, a, b))
@@ -260,7 +280,9 @@ def check(run, exp, trace, res):
               "message count" % (matched, len(rows)), "%d before the trace" % unmatched)
     for field in list(SOURCE) + ["SignalLevel"]:
         res.check(compared[field] and not wrong[field],
-                  "%-20s matches in %d states" % (field, compared[field]), wrong[field][:3])
+                  "%-20s matches in %d states" % (field, compared[field]) +
+                  (", 0 in %d where the last one had ended" % ended if field == "Vvel" else ""),
+                  "%d wrong, %s" % (len(wrong[field]), wrong[field][:3]) if wrong[field] else None)
 
     # -- geometry and currency, per cycle ------------------------------------------------
     print("\n-- geometry and currency")

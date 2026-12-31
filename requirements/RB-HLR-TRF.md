@@ -739,3 +739,29 @@ The X-Plane traffic message has no way to say it, and still sends 0.
 - **Derived:** no
 
 Until 2026-12-30 it was moved north. Not dead-reckoned, it leaves the outputs after 6 s without a report (RB-HLR-TRF-150), not after 25.
+
+### RB-HLR-TRF-380 — A message without a vertical speed does not end the last one
+
+**The system shall keep the last vertical speed of a target when a message has none, except an ADS-B airborne velocity message (DF17 or DF18,
+type 19), which ends it.**
+
+- **Parent:** RB-SYS-TRF-020
+- **Source:** `main/traffic.go` `parseDump1090Message()`, `parseDownlinkReport()`; `main/flarm-nmea.go` `parseFlarmPFLAA()`; issue #422
+- **Verification:** test
+- **Derived:** no
+
+Some Mode S replies give speed and track alone. From 2026-11-24 to 2026-12-31 they set the vertical speed to 0: a target that climbs or descends
+was shown and sent as level until its next ADS-B velocity message.
+
+### RB-HLR-TRF-381 — A vertical speed ends after 6 s
+
+**The system shall set the vertical speed of a target to 0 and not valid 6 s after the last report that gave one, whatever else is received from the
+target, and shall not continue a climb or a descent by dead reckoning from then on.**
+
+- **Parent:** none
+- **Source:** `main/traffic.go` `expireVerticalSpeed()`; issue #422
+- **Verification:** test
+- **Derived:** yes
+
+Derived. 6 s is the limit of RB-HLR-TRF-150. The time counts from the reception, for OGN from the age of the report. It is looked at once a second and
+with each message, so it can end up to 1 s late. The outputs have no "not known" for it here: GDL90, `$PFLAA` and X-Plane get 0.

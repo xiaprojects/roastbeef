@@ -734,8 +734,9 @@ func parseFlarmPFLAA(message []string) {
 	if ti.Speed_valid {
 		ti.Last_speed = stratuxClock.Time
 	}
-	ti.Vvel = int16(vspeed * 196.85) // m/s to feet/min
-	ti.Vvel_valid = message[10] != "" // ClimbRate is optional in PFLAA
+	if message[10] != "" { // ClimbRate is optional in PFLAA
+		ti.setVerticalSpeed(int16(vspeed * 196.85)) // m/s to feet/min
+	}
 
 	ti.ExtrapolatedPosition = false
 	ti.Last_seen = stratuxClock.Time
