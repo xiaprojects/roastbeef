@@ -438,8 +438,7 @@ func mavLinkFormat(x []byte) {
 			ti.Speed_valid = false
 			signalLevelSimulated -= 5
 		}
-		ti.Vvel = int16(float32(mavLink.ver_velocity) * 60.0 / 10.0 / 3.048)
-		ti.Vvel_valid = true
+		ti.setVerticalSpeed(int16(float32(mavLink.ver_velocity) * 60.0 / 10.0 / 3.048))
 		var callsignLen = 0
 		for a, b := range mavLink.callsign {
 			if b == ' ' || b == '\u0000' {

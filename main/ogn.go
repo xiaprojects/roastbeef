@@ -308,8 +308,7 @@ func importOgnTrafficMessage(msg OgnMessage, data string, fakeCurrentTime bool) 
 	if ti.TurnRate > 360 || ti.TurnRate < -360 {
 		ti.TurnRate = 0
 	}
-	ti.Vvel = int16(msg.Climb_mps * 196.85)
-	ti.Vvel_valid = true
+	ti.setVerticalSpeed(int16(msg.Climb_mps * 196.85))
 	ti.Lat = msg.Lat_deg
 	ti.Lng = msg.Lon_deg
 	ti.Track, ti.Track_valid = 0, msg.Track_deg != nil
@@ -331,6 +330,7 @@ func importOgnTrafficMessage(msg OgnMessage, data string, fakeCurrentTime bool) 
 	ti.Last_seen = ti.Last_seen.Add(-time.Duration(ageMs) * time.Millisecond)
 	ti.Last_alt = ti.Last_seen
 	ti.Last_speed = ti.Last_seen
+	ti.byRate.vvel = ti.Last_seen
 
 	emitter, err := strconv.ParseInt(msg.Acft_cat, 16, 8)
 	if len(msg.Acft_cat) == 2 && err == nil {

@@ -105,7 +105,7 @@ type TrafficInfo struct {
 	Speed               uint16    // knots
 	Speed_valid         bool      // set when speed report received.
 	Vvel                int16     // feet per minute
-	Vvel_valid          bool      // set when the last report carried a vertical rate; Vvel is 0 otherwise
+	Vvel_valid          bool      // set while a vertical rate received less than 6 s ago is known; Vvel is 0 otherwise
 	Timestamp           time.Time // timestamp of traffic message, UTC
 	PriorityStatus      uint8     // Emergency or priority code as defined in GDL90 spec, DO-260B (Type 28 msg) and DO-282B
 
@@ -139,6 +139,8 @@ type TrafficInfo struct {
 	by1090 struct{ alt time.Time }
 	// byPing: the last altitude a Ping receiver sent, feet as received, see setPingAltitude.
 	byPing struct{ alt int32 }
+	// byRate: when a report last gave the vertical speed (stratuxClock), see setVerticalSpeed.
+	byRate struct{ vvel time.Time }
 	//FIXME: Rename variables for consistency, especially "Last_".
 }
 
@@ -340,6 +342,7 @@ func sendTrafficUpdates() {
 		log.Printf("==================================================================\n")
 	}
 	for key, ti := range traffic { // ForeFlight 7.5 chokes at ~1000-2000 messages depending on iDevice RAM. Practical limit likely around ~500 aircraft without filtering.
+		ti.expireVerticalSpeed()
 		if isGPSValid() && ti.Position_valid {
 			// func distRect(lat1, lon1, lat2, lon2 float64) (dist, bearing, distN, distE float64) {
 			dist, bearing := common.Distance(float64(mySituation.GPSLatitude), float64(mySituation.GPSLongitude), float64(ti.Lat), float64(ti.Lng))
@@ -552,8 +555,27 @@ func postProcessTraffic(ti *TrafficInfo) {
 	estimateDistance(ti)
 }
 
+// VVEL_KEPT is how long a vertical speed is kept without a new one, as long as a position is
+// current. Not every message has one: some Mode S replies give speed and track alone (#422).
+const VVEL_KEPT = 6 * time.Second
+
+func (ti *TrafficInfo) setVerticalSpeed(fpm int16) {
+	ti.Vvel, ti.Vvel_valid, ti.byRate.vvel = fpm, true, stratuxClock.Time
+}
+
+func (ti *TrafficInfo) clearVerticalSpeed() {
+	ti.Vvel, ti.Vvel_valid = 0, false
+}
+
+func (ti *TrafficInfo) expireVerticalSpeed() {
+	if ti.Vvel_valid && stratuxClock.Since(ti.byRate.vvel) >= VVEL_KEPT {
+		ti.clearVerticalSpeed()
+	}
+}
+
 // Send update to attached JSON client.
 func registerTrafficUpdate(ti TrafficInfo) {
+	ti.expireVerticalSpeed()
 	//logTraffic(ti) // moved to sendTrafficUpdates() to reduce SQLite log size
 	/*
 		if !ti.Position_valid { // Don't send unless a valid position exists.
@@ -1046,8 +1068,9 @@ func parseDownlinkReport(s string, signalLevel int) {
 	ti.Track = track
 	ti.Track_valid = track_valid
 	ti.Speed = speed
-	ti.Vvel = vvel
-	ti.Vvel_valid = vvel_valid
+	if vvel_valid {
+		ti.setVerticalSpeed(vvel)
+	}
 	ti.Speed_valid = speed_valid
 	if ti.Speed_valid {
 		ti.Last_speed = stratuxClock.Time
@@ -1300,12 +1323,7 @@ func parseDump1090Message(buf string) {
 		}
 
 		if newTi.Vvel != nil {
-			ti.Vvel = int16(*newTi.Vvel)
-			ti.Vvel_valid = true
-		} else { // we'll still make the message without a valid vertical speed.
-			ti.Vvel = 0
-			ti.Vvel_valid = false
-			//log.Printf("Missing vertical speed in DF=17/18 TC19 airborne velocity message\n")
+			ti.setVerticalSpeed(int16(*newTi.Vvel))
 		}
 
 		ti.Track_valid = valid_speed
@@ -1318,6 +1336,11 @@ func parseDump1090Message(buf string) {
 	} else if ((newTi.DF == 17) || (newTi.DF == 18)) && (newTi.TypeCode == 19) { // invalid speed on velocity message only
 		ti.Speed_valid = false
 		ti.Track_valid = false
+	}
+	// The ADS-B velocity message has a place for the vertical speed: empty, the target does not know it.
+	// Other messages with a speed say nothing about it, and the last one stays (expireVerticalSpeed).
+	if (newTi.DF == 17 || newTi.DF == 18) && newTi.TypeCode == 19 && newTi.Vvel == nil {
+		ti.clearVerticalSpeed()
 	}
 
 	// Determine NIC (navigation integrity category) from type code and subtype code
@@ -1464,6 +1487,7 @@ func extrapolateStaleTraffic() {
 	trafficMutex.Lock()
 	defer trafficMutex.Unlock()
 	for key, ti := range traffic {
+		ti.expireVerticalSpeed() // the climb is not continued without it
 		if stratuxClock.Since(ti.Last_seen).Seconds() < 2 || !ti.Position_valid || !ti.Speed_valid {
 			continue
 		}
@@ -1595,8 +1619,7 @@ func updateDemoTraffic(icao uint32, tail string, relAlt float32, gs float64, off
 	} else {
 		ti.Speed_valid = true
 	}
-	ti.Vvel = 0
-	ti.Vvel_valid = true
+	ti.setVerticalSpeed(0)
 	ti.Tail = tail // "DEMO1234"
 	ti.Timestamp = time.Now()
 	ti.Last_seen = stratuxClock.Time
