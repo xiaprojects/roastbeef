@@ -22,6 +22,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"mime"
@@ -33,6 +34,12 @@ import (
 )
 
 const rbcmdBodyMax = 4096
+
+// rbcmdMotion says why the aircraft may be moving, or "": the rule of the calibrations of RB-01.
+// With no fix since the start and no airspeed, a hangar, it is "". Replaced by the tests.
+//
+// Requirement: RB-HLR-CMD-190
+var rbcmdMotion = notOnGround
 
 // requestIsLocal: the request comes from this computer, the RB-01 screen.
 func requestIsLocal(r *http.Request) bool {
@@ -109,7 +116,7 @@ func handleRbcmdHistory(w http.ResponseWriter, r *http.Request) {
 
 // handleRbcmdPost sends one command to one port. The answer of the device comes in the history.
 //
-// Requirement: RB-HLR-CMD-010, RB-HLR-CMD-050
+// Requirement: RB-HLR-CMD-010, RB-HLR-CMD-050, RB-HLR-CMD-200
 func handleRbcmdPost(w http.ResponseWriter, r *http.Request) {
 	if origin := r.Header.Get("Origin"); origin != "" {
 		if u, err := url.Parse(origin); err != nil || u.Host != r.Host {
@@ -124,7 +131,7 @@ func handleRbcmdPost(w http.ResponseWriter, r *http.Request) {
 		rbcmdRefuse(w, http.StatusUnprocessableEntity, "The request is not a command in JSON.")
 		return
 	}
-	req.Local = requestIsLocal(r)
+	req.Local, req.Moving = requestIsLocal(r), rbcmdMotion()
 
 	var target *rbcmdTarget
 	for _, t := range rbcmdTargets() {
@@ -159,6 +166,12 @@ func handleRbcmdPost(w http.ResponseWriter, r *http.Request) {
 	record := rbcmdBegin(target.Id, string(d.Line), d.Class, target.ReadBack, stratuxClock.Time)
 	if record == nil {
 		rbcmdRefuse(w, http.StatusTooManyRequests, "Too fast: the device takes one command at a time. Try again.")
+		return
+	}
+	if moving := rbcmdMotion(); moving != "" && !d.Flight { // it can have started to move since
+		reason := rbcmdOnGroundOnly(moving)
+		rbcmdEnd(record, req.Local, errors.New(reason))
+		rbcmdRefuse(w, http.StatusForbidden, reason)
 		return
 	}
 	err = target.write(d.Line)

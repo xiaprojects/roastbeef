@@ -120,7 +120,7 @@ In [rbcmd-plan.md](rbcmd-plan.md).
 | A client on Wi-Fi or BLE (EFB, RB-06, a phone), RB-Cloud, RB-Sim | Never forwarded by RB-01 (section 3). A browser on the network can use the settings page only if that is allowed on the RB-01 screen. RB-Sim talks to its own simulated devices |
 | Another RB device on the wire (RB-02 to RB-11) | Never: RB-01 does not relay |
 
-**7.2 When?** Decided by the owner, 2026-12-25: **no limits**. RB-01 sends every class on the ground, in flight and
+**7.2 When?** Since 2026-12-31 with the speed check of RBP-009 ([rbcmd-plan.md](rbcmd-plan.md) §6.3). Before, decided by the owner, 2026-12-25: **no limits**. RB-01 sends every class on the ground, in flight and
 without a GPS fix. The proposal had been to refuse classes C, E and F in flight and to count an unknown state as
 flight. The consequence is in [rbcmd-plan.md](rbcmd-plan.md) §6.3 and goes into the FHA.
 

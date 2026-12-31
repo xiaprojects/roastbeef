@@ -33,14 +33,34 @@ var rbcmdWarnings = map[string]string{
 	rbcmdCustom: "RB-01 does not know this command and cannot say what it does.",
 }
 
+// rbcmdInFlight: the command may go while the aircraft moves. Those that show, set the altimeter
+// or read, the rate of the attitude, and the compass procedures that need flight (RBP-009-20).
+//
+// Requirement: RB-HLR-CMD-180
+func rbcmdInFlight(e *rbcmdEntry) bool {
+	switch e.Class {
+	case "A", "B", "G":
+		return true
+	}
+	switch e.key() {
+	case "ATTRATE", "MAGCAL,START", "MAGCAL,ACCEPT", "MAGCAL,CANCEL", "MAGALIGN":
+		return true
+	}
+	return false
+}
+
+func rbcmdOnGroundOnly(moving string) string {
+	return "This command can be sent on the ground only: " + moving + "."
+}
+
 // rbcmdGate is the one place that decides whether a valid command may go: 200, or the HTTP
 // status of the refusal and its reason. 403: not from the network. 409: ask the pilot first, the
 // reason is the text of the question.
 //
-// It does not look at speed, flight state or GPS (RBP-008-46). RBP-009 will add that here.
+// flight: the command may go while the aircraft moves (rbcmdInFlight); a free line never does.
 //
-// Requirement: RB-HLR-CMD-040, RB-HLR-CMD-050, RB-HLR-CMD-070
-func rbcmdGate(req rbcmdRequest, line, name, class string, confirm bool, warning string, networkAllowed bool) (int, string) {
+// Requirement: RB-HLR-CMD-040, RB-HLR-CMD-050, RB-HLR-CMD-070, RB-HLR-CMD-170
+func rbcmdGate(req rbcmdRequest, line, name, class string, flight, confirm bool, warning string, networkAllowed bool) (int, string) {
 	if !req.Local {
 		if !networkAllowed {
 			return 403, "Commands can be sent only from the screen of RB-01."
@@ -49,6 +69,9 @@ func rbcmdGate(req rbcmdRequest, line, name, class string, confirm bool, warning
 		if class == "F" || name == "RESET" || name == "OFF" {
 			return 403, name + " can be sent only from the screen of RB-01."
 		}
+	}
+	if req.Moving != "" && !flight {
+		return 403, rbcmdOnGroundOnly(req.Moving)
 	}
 	if (confirm || class != "A" && class != "G") && !req.Confirmed {
 		if warning == "" {

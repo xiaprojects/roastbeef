@@ -43,11 +43,13 @@ type rbcmdRequest struct {
 	Confirmed bool     `json:"confirmed"` // the pilot said yes to the dialog
 	Raw       bool     `json:"raw"`       // send a listed command although a value is out of range. Refused for ARC, EMSBAR, EMSNUM
 	Local     bool     `json:"-"`         // from the RB-01 screen; set by the server, never by the request
+	Moving    string   `json:"-"`         // why the aircraft may be moving, "" on the ground; set by the server
 }
 
 type rbcmdDecision struct {
 	Line   []byte // the whole line with checksum, CR LF; nil when refused
 	Class  string // "A".."G", "CUSTOM"
+	Flight bool   // may go while the aircraft moves
 	Status int    // 200, or the HTTP status of the refusal: 403, 409, 422
 	Reason string // why refused, or for 409 the text of the dialog
 }
@@ -109,7 +111,7 @@ func rbcmdDecide(req rbcmdRequest, hello *rbdspHello, model string, networkAllow
 		serial = hello.Serial
 	}
 
-	class, confirm, warning := rbcmdCustom, true, ""
+	class, confirm, warning, flight := rbcmdCustom, true, "", false
 	entries, listed := rbcmdKnown.matching(product, name, values)
 	if listed {
 		var entry *rbcmdEntry
@@ -124,7 +126,7 @@ func rbcmdDecide(req rbcmdRequest, hello *rbdspHello, model string, networkAllow
 		}
 		switch {
 		case entry != nil:
-			class, warning = entry.Class, entry.Warning
+			class, warning, flight = entry.Class, entry.Warning, rbcmdInFlight(entry)
 			offered := entry.offeredTo(product, version, groups)
 			confirm = entry.Confirm || !offered
 			if warning == "" {
@@ -141,10 +143,10 @@ func rbcmdDecide(req rbcmdRequest, hello *rbdspHello, model string, networkAllow
 	}
 
 	line := appendNmeaChecksum("$RBCMD," + body)
-	if status, reason := rbcmdGate(req, line, name, class, confirm, warning, networkAllowed); status != 200 {
+	if status, reason := rbcmdGate(req, line, name, class, flight, confirm, warning, networkAllowed); status != 200 {
 		return refuse(class, status, reason)
 	}
-	return rbcmdDecision{Line: []byte(line + "\r\n"), Class: class, Status: 200}
+	return rbcmdDecision{Line: []byte(line + "\r\n"), Class: class, Flight: flight, Status: 200}
 }
 
 // rbcmdClean is the text a device sends back to confirm a line: without its line ending, ','

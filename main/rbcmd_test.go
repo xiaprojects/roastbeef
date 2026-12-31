@@ -254,8 +254,7 @@ func TestRbcmdClean(t *testing.T) {
 	}
 }
 
-// No limit by speed, flight state or GPS (RBP-008-46): these files do not read them. RBP-009
-// will change this test, and only rbcmdGate().
+// These files do not read the flight state: it comes with the request, and rbcmdGate() decides.
 // Covers: RB-HLR-CMD-040
 func TestRbcmdDoesNotLookAtTheFlight(t *testing.T) {
 	for _, file := range []string{"rbcmd.go", "rbcmd_gate.go", "rbcmd_catalogue.go"} {
@@ -279,4 +278,56 @@ func keys(offer []rbcmdEntry) []string {
 	}
 	slices.Sort(k)
 	return k
+}
+
+// Every command of the catalogue, and lines that are not in it, while the aircraft moves: only
+// what shows, reads or needs flight goes, confirmed or not, from the screen or an allowed client.
+// Covers: RB-HLR-CMD-170, RB-HLR-CMD-180
+func TestRbcmdWhileMoving(t *testing.T) {
+	const why = "the aircraft is moving at 95 kt"
+	inFlight := []string{"SCR", "LIGHT", "UNITSPD", "UNITQNH", "UNITTEMP", "SCRDEF", "DEMO", "QNH", "QNHAUTO", "ARC", "GRESET", "TIMER", "GSCALE",
+		"CLOCK", "HDG", "GYROADJ", "CALIBRATION", "ATTRATE", "MAGCAL,START", "MAGCAL,ACCEPT", "MAGCAL,CANCEL", "MAGALIGN"}
+	seen := []string{}
+	for _, e := range rbcmdKnown.Commands {
+		want := slices.Contains(inFlight, e.key())
+		seen = append(seen, e.key())
+		for _, local := range []bool{true, false} {
+			gate := func(moving string, confirmed bool) (int, string) {
+				req := rbcmdRequest{Local: local, Confirmed: confirmed, Moving: moving}
+				return rbcmdGate(req, "$RBCMD", e.Name, e.Class, rbcmdInFlight(&e), e.Confirm, "", true)
+			}
+			for _, confirmed := range []bool{true, false} {
+				status, reason := gate(why, confirmed)
+				ground, _ := gate("", confirmed)
+				if want && status != ground {
+					t.Errorf("%s local %v confirmed %v: %d %q while moving, %d on the ground", e.key(), local, confirmed, status, reason, ground)
+				}
+				if !want && (status != 403 || ground != 403 && !strings.Contains(reason, why)) {
+					t.Errorf("%s local %v confirmed %v: %d %q while moving; want 403 with the reason", e.key(), local, confirmed, status, reason)
+				}
+			}
+		}
+	}
+	for _, key := range inFlight {
+		if !slices.Contains(seen, key) {
+			t.Errorf("%s is not in the catalogue", key)
+		}
+	}
+
+	// The same through a whole request: a line typed, listed or not
+	for line, want := range map[string]int{"LIGHT,60": 200, "QNH,1013": 200, "ATTRATE,20": 200, "MAGCAL,START": 200, "MAGALIGN": 200,
+		"CAGE": 403, "MAGCAL,GROUND": 403, "MAGCAL,RESET": 403, "MAGSWING,START": 403, "PANEL,1,2,3": 403, "BT,1": 403, "NEW,1": 403,
+		"LIGHT,101": 403, "MAGCAL,START,1": 403, "MAGCAL,NEW": 403} { // the last three are sent unchecked
+		for _, hello := range []*rbdspHello{helloOf(t, helloP1), nil} {
+			req := rbcmdRequest{Line: line, Confirmed: true, Local: true, Raw: true, Moving: why}
+			d := rbcmdDecide(req, hello, "", false)
+			if d.Status != want || (d.Line != nil) != (want == 200) || want == 403 && !strings.Contains(d.Reason, why) {
+				t.Errorf("%s: %+v; want %d", line, d, want)
+			}
+			req.Moving = ""
+			if d := rbcmdDecide(req, hello, "", false); d.Status != 200 {
+				t.Errorf("%s on the ground: %+v", line, d)
+			}
+		}
+	}
 }
