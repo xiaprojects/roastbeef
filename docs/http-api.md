@@ -27,7 +27,7 @@ And what a **u-blox** receiver reports about itself, for the RB-01 `gnssdiag` ad
 The RB device (RB-02 family, RB-11) on each configured serial port, from its hello `$RBDSP` (`main/rbdsp.go`): a list with one entry per port, serial outputs included, sorted by `device`. `available` is true for 30 s after a hello, and `source` is then `"hello"`. An RB-11 with no hello is known from the two texts it sends at its start: `source` is `"boot"`, with `image`, `version` and `serial` only, until the port closes. Otherwise `source` is `"none"`, `ageMs` is -1 and every other value is empty or 0. `product` is the product line (2 = RB-02, 11 = RB-11), `version` the software version, `serial` the serial number, `image` the firmware model, `chip`, `features` (letters), `protocol` the command protocol version and `groups` the command groups it obeys, hexadecimal. A port is heard only if RB-01 reads it: `AttitudeSerialInDevice`, `RemoteSensorDevices`, `ControlSerialDevices`, or a serial output with `InputProtocol` `1` or `2`. It says who the device is, not whether its data is valid. Field meaning: rb-platform `docs/remote-commands.md`. For the RB-01 settings page, which asks every 5 s.
 
 #### `/rbcmd`: commands to the RB devices
-`main/rbcmd_rest.go`, since 2026-12-30. The full interface is in rb-platform `docs/rbp-008/interfaces.md`, E. All answer 403 while `RBCMD_Enabled` is `false`. A refusal is `{"reason": "…"}`.
+`main/rbcmd_rest.go`, since 2026-12-30, for the RB-01 `devicecommands` addon. The full interface is in rb-platform `docs/rbp-008/interfaces.md`, E. All answer 403 while `RBCMD_Enabled` is `false`. A refusal is `{"reason": "…"}`.
 
 | Address | Answer |
 |---|---|

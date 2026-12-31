@@ -167,7 +167,7 @@ Notes:
   The sensors status addon is covered by `test_sensors_addon.py`, the GNSS diagnostics addon
   (`#/addons/gnssdiag`, sky map, signals, DOP, trend) by `test_gnssdiag_addon.py`. The connected
   displays: `test_displays.py` (the heartbeat, which messages a display obeys) and
-  `test_displays_addon.py` (`#/addons/displays`). Marketing screenshots
+  `test_displays_addon.py` (`#/addons/displays`); `test_devicecommands.py` (`#/addons/devicecommands`, `$RBCMD`; its parts `offer send results knob panels` can run side by side). Marketing screenshots
   (not tests) come from `marketing.py` (released plates) and `marketing_upcoming.py`
   (features after the last release, each scene checked before it is shot, `captions.json`
   alongside); update the scene list in `marketing_upcoming.py` when a release ships.
@@ -207,6 +207,7 @@ Notes:
 - **Command integration test** in `test/integration/` (no root, no hardware, about 10 s):
   `python3 test_rbcmd.py` runs the real daemon with a simulated RB-02, RB-04 and RB-11, sends
   commands over HTTP, and checks the answers, the refusals and the cut serial numbers.
+  `python3 test_devicecommands_page.py` drives the commands page in Chromium against the real daemon.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,

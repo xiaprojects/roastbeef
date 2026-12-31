@@ -10,7 +10,7 @@ Plan:
 [`../docs/certification/standards/requirements.md`](../docs/certification/standards/requirements.md).
 
 Built 2026-12-27: the hello is read and shown. Built 2026-12-30: RB-01's own hello, the "messages only" input and the
-start texts of an older RB-11; the commands over HTTP (010 to 080 and 120). RB-01 has no page for them yet. Tried on 2026-12-30 with one real
+start texts of an older RB-11; the commands over HTTP (010 to 080 and 120). Built 2026-12-31: the page (140, 150), tried in a browser only. Tried on 2026-12-30 with one real
 RB-11 (ESP32-C3, simulated flight) on a computer, not on a unit: an answer, a refusal, no answer, and the flight log row.
 
 ### RB-HLR-CMD-010 — A command goes to one serial port
@@ -181,6 +181,32 @@ none, sensor data and messages, messages only.**
 
 Derived (RBP-008-16, -18, -19). The page reads `GET /devices` every 5 s while its AHRS section is open. A device known only from
 its start texts is marked: they can be of a device that is no longer there.
+
+### RB-HLR-CMD-140 — The page shows what will be sent before it is sent
+
+**The commands page shall show for the chosen port only the commands offered for its device, shall not send a value outside the limits
+of the catalogue, and, when the daemon asks for the confirmation, shall show the port, the exact line and what can go wrong, with "Cancel"
+as the default. One confirmation shall send once. If the device or its port changes or goes while the question is open, the page shall close it and send nothing.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/devicecommands.js` `DevicecommandsCtrl()`, `commandsWrong()`, `commandsIdentity()`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-44, -50). The page reads the port again at the confirmation. A press in the first 0.5 s of the question is not taken: it is the
+second half of a double press. The limits between two values stay with the daemon (RB-HLR-CMD-030).
+
+### RB-HLR-CMD-150 — The page does not say more than RB-01 knows
+
+**The commands page shall show a confirmed command as understood by the device and not as done, a command with no answer as one that may or may not
+have acted, a command to a port that RB-01 does not read as sent without a possible answer, and each refusal with its reason.**
+
+- **Parent:** none
+- **Source:** `web/RB-01/addons/js/devicecommands.js` `COMMANDS_WORDS`
+- **Verification:** test
+- **Derived:** yes
+
+Derived (RBP-008-54). The device confirms that it read the line. Whether a calibration worked is in its later messages, which are alerts.
 
 ### RB-HLR-CMD-160 — A missing engine value is an empty field
 

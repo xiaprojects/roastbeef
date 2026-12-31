@@ -355,6 +355,8 @@ class FakeStratux:
                 if path in outer.rest:
                     value = outer.rest[path]
                     value = value() if callable(value) else value
+                    if isinstance(value, tuple):     # (payload, status): a refusal
+                        return self._json(*value)
                     if isinstance(value, bytes):     # a file as it is on disk, also an empty one
                         self.send_response(200)
                         self.send_header("Content-Type", "application/json")
