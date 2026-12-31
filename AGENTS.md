@@ -209,6 +209,10 @@ Notes:
   `python3 test_rbcmd.py` runs the real daemon with a simulated RB-02, RB-04 and RB-11, sends
   commands over HTTP, and checks the answers, the refusals and the cut serial numbers.
   `python3 test_devicecommands_page.py` drives the commands page in Chromium against the real daemon.
+- **Command test with a real RB-11** in `test/integration/` (optional, skipped without a port, 13 to
+  26 minutes, needs Chromium): `RB11_PORT=/dev/ttyACM0 python3 test_rb11_board.py` with a board that has
+  the image `RB-11-C3-SIM-BENCH`, or `RB11_SIM=<path of rb11_sim>` without a board. Sends commands on the
+  ground, in flight and after the landing of its circuit, and checks what RBP-009 refuses.
 - **Sensor quorum integration test** in `test/integration/` (no root, no hardware):
   `python3 test_quorum.py` runs the real daemon with three simulated RB-11s on pseudo-terminals,
   makes the first one wrong, and checks the isolation, the switch, `/getStatus`, `GET /quorum`,
