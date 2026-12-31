@@ -1,0 +1,138 @@
+<div ui-content-for="title">Device Commands</div>
+<!-- Commands to the RB devices on the serial ports (GET and POST /rbcmd), js/devicecommands.js.
+     One view at a time: devices, commands, values, text, ask, history -->
+<div class="addonCommandsView" ng-class="{addonCommandsRound: round}">
+
+    <div class="addonCommandsBar">
+        <button type="button" class="addonCommandsKey" data-keypad="tap" data-keypad-name="back"
+            ng-if="view != 'ask'" ng-click="back()"><b>{{view == 'devices' ? 'CLOSE' : 'BACK'}}</b></button>
+        <div class="addonCommandsTitle"><b>{{title()}}</b><small ng-if="target && view != 'devices' && view != 'ask'">{{target.label}}</small></div>
+    </div>
+
+    <div class="addonCommandsNote addonCommandsError" ng-if="off">{{off}}</div>
+    <!-- What happened. Of a fixed height over the keys: a message that comes must not move a key under a finger -->
+    <div class="addonCommandsStatus" ng-if="!off && (view == 'commands' || view == 'values')">
+        <div class="addonCommandsNote" ng-if="error || note.text" ng-class="{addonCommandsError: error || note.bad}">{{error || note.text}}</div>
+        <div ng-if="!error && !note.text && !last">No command was sent to this port.</div>
+        <div ng-if="!error && !note.text && last">
+            <small>Last command, {{last.time | date:'HH:mm:ss'}}</small>
+            <div class="addonCommandsResult">{{words(last)}}</div>
+            <div class="addonCommandsLine">{{last.line}}</div>
+            <div ng-repeat="a in last.answers.slice().reverse() track by $index" class="addonCommandsAnswer">{{a}}</div>
+        </div>
+    </div>
+    <div class="addonCommandsNote" ng-if="(error || note.text) && !off && view != 'commands' && view != 'values'"
+        ng-class="{addonCommandsError: error || note.bad}">{{error || note.text}}</div>
+
+    <!-- 1. The device -->
+    <div ng-if="view == 'devices' && !off">
+        <div class="addonCommandsNote" ng-if="loaded && targets.length == 0">No serial port is set. Add the port of the
+            device in Settings.</div>
+        <button type="button" ng-repeat="t in targets track by t.id" class="addonCommandsKey addonCommandsWide" data-keypad="tap"
+            data-keypad-name="{{t.id}}" ng-click="choose(t)">
+            <b>{{product(t)}}</b>
+            <small>{{t.label}}</small>
+            <small ng-if="t.device.available">Software {{t.device.version || 'not known'}} &middot; Serial {{t.device.serial || 'not known'}}</small>
+            <small ng-repeat="s in states(t)" class="addonCommandsWarn">{{s}}</small>
+        </button>
+    </div>
+
+    <!-- 2. Its commands -->
+    <div ng-if="view == 'commands' && target && !off">
+        <div class="addonCommandsNote" ng-if="target.device.available">Software {{target.device.version || 'not known'}} &middot;
+            Serial {{target.device.serial || 'not known'}}</div>
+        <div class="addonCommandsNote addonCommandsWarn" ng-repeat="s in states(target)">{{s}}</div>
+        <div ng-if="target.device.source != 'hello'">
+            <div class="addonCommandsNote">The device does not say which commands it obeys. Choose its model:</div>
+            <div class="addonCommandsGrid">
+                <button type="button" ng-repeat="m in models track by m.id" class="addonCommandsKey" data-keypad="tap"
+                    data-keypad-name="model {{m.id}}" ng-class="{addonCommandsSelected: m.id == target.model}"
+                    ng-click="setModel(m.id)"><b>{{m.id}}</b></button>
+                <button type="button" class="addonCommandsKey" data-keypad="tap" data-keypad-name="model none"
+                    ng-class="{addonCommandsSelected: !target.model}" ng-click="setModel('')"><b>Not set</b></button>
+            </div>
+        </div>
+        <div class="addonCommandsNote" ng-if="groups.length == 0">{{target.device.source == 'hello' || target.model ?
+            'No listed command: this device does not say that it obeys any.' : 'No model is set: no listed command.'}}
+            A free line can still be sent.</div>
+        <div ng-repeat="g in groups track by g.name">
+            <h4>{{g.name}}</h4>
+            <div class="addonCommandsNote" ng-if="g.name == 'COMPASS'">{{targetProduct() == 11 ?
+                'Calibration: this device keeps a good one by itself. CANCEL brings the old one back.' :
+                'Calibration: start it, watch the messages, then ACCEPT or CANCEL. Without ACCEPT the new one is lost at power-off.'}}
+                Messages that come later than 5 s after the command are in Alerts.</div>
+            <div class="addonCommandsGrid">
+                <button type="button" ng-repeat="c in g.commands track by c.key" class="addonCommandsKey" data-keypad="tap"
+                    data-keypad-name="{{c.key}}" ng-disabled="busy" ng-click="open(c)"><b>{{c.key}}</b><small>{{c.entry.help}}</small></button>
+            </div>
+        </div>
+        <h4>OTHER</h4>
+        <div class="addonCommandsGrid">
+            <button type="button" class="addonCommandsKey" data-keypad="tap" data-keypad-name="free line" ng-click="openFree()">
+                <b>FREE LINE</b><small>any command, as text</small></button>
+            <button type="button" class="addonCommandsKey" data-keypad="tap" data-keypad-name="history" ng-click="go('history')">
+                <b>HISTORY</b><small>the last commands</small></button>
+        </div>
+    </div>
+
+    <!-- 3 and 4. The values, or the free line -->
+    <div ng-if="view == 'values' && !off">
+        <div class="addonCommandsNote" ng-if="form.entry">{{form.entry.help}}</div>
+        <div class="addonCommandsNote" ng-if="!form.entry">The name and its values, with commas: NAME,1,2. RB-01 adds $RBCMD and the checksum.</div>
+        <div ng-repeat="f in form.fields track by $index" class="addonCommandsField">
+            <div class="addonCommandsNote"><b>{{f.param.name}}</b> {{limits(f.param)}}</div>
+            <div class="addonCommandsGrid" ng-if="f.param.type == 'enum'">
+                <button type="button" ng-repeat="v in f.param.values track by v" class="addonCommandsKey" data-keypad="tap"
+                    data-keypad-name="{{f.param.name}} {{v}}" ng-class="{addonCommandsSelected: f.value == v}"
+                    ng-click="f.value = v"><b>{{v}}</b></button>
+            </div>
+            <button type="button" ng-if="f.param.type != 'enum'" class="addonCommandsKey addonCommandsWide" data-keypad="tap"
+                data-keypad-name="{{f.param.name}}" ng-click="edit(f)"><b>{{f.value || 'press to type'}}</b></button>
+            <div class="addonCommandsNote addonCommandsError" ng-if="f.value && wrong(f)">{{wrong(f)}}</div>
+        </div>
+        <button type="button" class="addonCommandsKey addonCommandsWide addonCommandsBlue" data-keypad="tap" data-keypad-name="send"
+            ng-disabled="busy || !ready()" ng-click="send()"><b>SEND</b></button>
+    </div>
+
+    <!-- The keyboard of the page: the panel has none, and the knob walks it too -->
+    <div ng-if="view == 'text' && !off">
+        <div class="addonCommandsNote"><b>{{typing.field.param.name}}</b> {{limits(typing.field.param)}}</div>
+        <input type="text" class="addonCommandsInput" ng-model="typing.text" ng-trim="false" autocomplete="off" autocapitalize="characters"
+            spellcheck="false" maxlength="90" ng-keydown="$event.key == 'Enter' && typed()" />
+        <div class="addonCommandsBoard">
+            <button type="button" ng-repeat="k in typing.keys track by k" class="addonCommandsKey" data-keypad="tap"
+                data-keypad-name="key {{k}}" ng-click="typing.text = typing.text + k"><b>{{k}}</b></button>
+        </div>
+        <div class="addonCommandsPair">
+            <button type="button" class="addonCommandsKey" data-keypad="tap" data-keypad-name="delete"
+                ng-click="typing.text = typing.text.slice(0, -1)"><b>DELETE</b></button>
+            <button type="button" class="addonCommandsKey addonCommandsBlue" data-keypad="tap" data-keypad-name="ok"
+                ng-click="typed()"><b>OK</b></button>
+        </div>
+    </div>
+
+    <!-- 5. The question -->
+    <div ng-if="view == 'ask' && !off" class="addonCommandsAsk" role="dialog">
+        <div class="addonCommandsNote">Port: <b class="addonCommandsPort">{{target.label}}</b>, {{product(target)}}</div>
+        <div class="addonCommandsLine">{{question.line}}</div>
+        <div class="addonCommandsReason">{{question.reason}}</div>
+        <div class="addonCommandsPair">
+            <button type="button" class="addonCommandsKey addonCommandsBlue" data-keypad="tap" data-keypad-name="cancel"
+                ng-click="back()"><b>CANCEL</b></button>
+            <button type="button" class="addonCommandsKey addonCommandsDanger" data-keypad="tap" data-keypad-name="confirm"
+                ng-disabled="busy" ng-click="confirm()"><b>SEND IT</b></button>
+        </div>
+    </div>
+
+    <!-- 6. The history -->
+    <div ng-if="view == 'history' && !off">
+        <div class="addonCommandsNote" ng-if="history.length == 0">No command was sent since RB-01 started.</div>
+        <!-- A stop with no action: the knob scrolls with it -->
+        <div ng-repeat="r in history track by r.id" class="addonCommandsRecord" data-keypad="tap" data-keypad-name="command {{r.id}}">
+            <small>{{r.time | date:'HH:mm:ss'}} &middot; {{r.target}}</small>
+            <div class="addonCommandsLine">{{r.line}}</div>
+            <div class="addonCommandsResult">{{words(r)}}</div>
+            <div ng-repeat="a in r.answers track by $index" class="addonCommandsAnswer">{{a}}</div>
+        </div>
+    </div>
+</div>
