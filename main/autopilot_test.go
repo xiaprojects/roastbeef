@@ -224,6 +224,7 @@ func TestVnavWorkedExample(t *testing.T) {
 
 // The owner's rule (2026-12-28): one 3 degree path to the destination itself, 1000 ft
 // above it at 3.14 NM and down to 0 ft.
+// Covers: RB-HLR-NAV-010
 func TestVnavPathReachesTheDestination(t *testing.T) {
 	for _, c := range []struct{ nm, aboveFt float64 }{{3.14, 1000}, {2, 637}, {0.64, 204}, {0.27, 86}, {0.05, 16}} {
 		in := vnavExample()
@@ -235,6 +236,7 @@ func TestVnavPathReachesTheDestination(t *testing.T) {
 	}
 }
 
+// Covers: RB-HLR-NAV-030
 func TestVnavInactiveCases(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -263,6 +265,7 @@ func TestVnavInactiveCases(t *testing.T) {
 
 // Just before a waypoint in the middle of a descent the aircraft can be below that
 // waypoint's altitude: the cue stays, says below, and never asks for a climb.
+// Covers: RB-HLR-NAV-040
 func TestVnavKeepsTheCueThroughAWaypoint(t *testing.T) {
 	in := vnavExample()
 	in.TargetFt, in.EndFt, in.DistNM, in.AltitudeFt = 600, 30, 0.3, 580
@@ -289,6 +292,7 @@ func TestVnavFieldFiveIndependentOfProfile(t *testing.T) {
 	}
 }
 
+// Covers: RB-HLR-NAV-010, RB-HLR-NAV-020
 func TestVnavRouteTarget(t *testing.T) {
 	// 0.05 degrees of latitude is 3.0 NM: 956 ft at 3 degrees
 	w := func(lat float32, ele int32) Waypoint { return Waypoint{Lat: lat, Lon: 12, Ele: ele} }
@@ -315,6 +319,7 @@ func TestVnavRouteTarget(t *testing.T) {
 // The three points of a circuit, base, final and threshold, on an east-west runway,
 // flown by the real routine: each leg in turn, the vertical cue on every one, and on
 // the last one down to the threshold.
+// Covers: RB-HLR-NAV-010
 func TestAutopilotCircuitDownToTheThreshold(t *testing.T) {
 	if !inChild(t) {
 		return

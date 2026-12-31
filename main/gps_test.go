@@ -526,6 +526,7 @@ func TestEveryGPSFieldHasAWriter(t *testing.T) {
 
 // Each GpsManualChip of docs/hardware/gps.md chooses its receiver type, which decides the
 // configuration; a u-blox 6 has that of a u-blox 7. Issue #289.
+// Covers: RB-HLR-SIT-270
 func TestManualGPSChipChoosesTheReceiverType(t *testing.T) {
 	set, detected := globalSettings, globalStatus.GPS_detected_type
 	t.Cleanup(func() { globalSettings, globalStatus.GPS_detected_type = set, detected })

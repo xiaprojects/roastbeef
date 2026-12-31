@@ -58,6 +58,7 @@ def agree(rows, speed):
     return [r for r in rows if abs(r[0] - r[1] * 60 / speed) > 0.6]
 
 
+# Covers: RB-HLR-NAV-070
 def check_route(d, res, legs, total, label):
     d.page.eval(SCOPE % AUTOPILOT + ".$root.$$phase || " + SCOPE % AUTOPILOT + ".reindex()")
     d.page.eval(SCOPE % AUTOPILOT + ".$apply()")

@@ -517,3 +517,26 @@ there is no fix, no new fix for 3 s, or the ground speed is 3 kt or less.**
 Until 2026-12-30 it was a pin that stood on the position: it showed no direction and hid the start of the projected path. At 3 kt or less the
 daemon keeps the last track. The page looks twice a second, so the ring can come up to 0.5 s later. The ring says nothing about the position, which
 stays at the last one known, as before.
+
+### RB-HLR-SIT-260 — A download of the recorded track does not stop the GPS
+
+**The system shall go on updating the situation from the GPS during and after an export of the recorded track, also when the export fails.**
+
+- **Parent:** RB-SYS-SYS-030
+- **Source:** `main/charts.go` `snapshot()`; #266; FHA-NAV-2
+- **Verification:** test
+- **Derived:** no
+
+Before 2026-12-30 one download could stop the position until the next start.
+
+
+### RB-HLR-SIT-270 — The GPS chip set by hand decides its configuration
+
+**With the manual GPS configuration, the chip chosen in the settings shall decide the receiver type that is configured, `ublox6` having that of `ublox7`.**
+
+- **Parent:** none
+- **Source:** `main/gps.go` `initGPSSerial()`; #289; `docs/hardware/gps.md`
+- **Verification:** test
+- **Derived:** yes
+
+Derived. A receiver without its configuration can stay at one position per second.

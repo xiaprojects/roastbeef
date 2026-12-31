@@ -60,6 +60,7 @@ func getCharts(path string) (body string, panicked any) {
 // series has a value per sample, and the GPS reader goes on, also after an export that failed.
 // Until 2026-12-30 thirteen engine series stayed empty, any export failed on them with the mutex
 // locked, and the position froze until a restart (#266).
+// Covers: RB-HLR-SIT-260
 func TestChartsExportDoesNotStopTheGPS(t *testing.T) {
 	if !inChild(t) {
 		return

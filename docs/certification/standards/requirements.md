@@ -45,7 +45,8 @@ RB-ICD-<IFACE>-<nnn>     interface requirement
   of one function compared, docs/tech-debt/sensor-quorum.md), `CMD` RB devices and the
   commands to them (docs/tech-debt/rbcmd-plan.md), `DSP` the connected displays
   (docs/tech-debt/connected-displays.md), `FWU` the firmware of RB devices
-  (docs/tech-debt/usb-firmware-update.md), `SYS` whole-unit behaviour.
+  (docs/tech-debt/usb-firmware-update.md), `NAV` the navigation guidance and the times to waypoints,
+  `SVS` the synthetic view, `SYS` whole-unit behaviour.
 - `<nnn>` is a zero-padded three-digit number, allocated in steps of 10 within a file so
   related requirements can be inserted later without renumbering.
 - **Identifiers are permanent.** A requirement that is withdrawn keeps its number and is

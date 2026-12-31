@@ -29,3 +29,26 @@ and only then put it in the place of the first; when it cannot, it shall leave t
 
 Derived: before, the file in use was emptied first and then written, so a power cut in between left an empty file. The boot partition is FAT:
 this makes the loss much less likely, and does not exclude it.
+
+### RB-HLR-SYS-030 — An invalid settings request ends
+
+**A settings request with invalid or cut data shall end with the HTTP status 400 at the first error.**
+
+- **Parent:** RB-SYS-SYS-030
+- **Source:** `main/managementinterface.go` `/setSettings`, `/setRegion`; #274
+- **Verification:** test
+- **Derived:** no
+
+The complete objects before the error are applied. Before 2026-12-30 such a request took processor time without end.
+
+### RB-HLR-SYS-040 — An update of RB-01 starts only with names of the known form
+
+**The system shall refuse an update, with the reason and without starting anything, unless the file and the component have only letters, digits, `.`, `_` and `-`
+and do not begin with `.` or `-`, the checksum has 32 hexadecimal digits, and the address, the device and the authorization of RB-Cloud have their known form.**
+
+- **Parent:** none
+- **Source:** `main/ota.go` `checkUpdate()`, `ApplyUpdate()`; FHA-FWU-2
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The checksum finds a damaged file, not a wrong package.
