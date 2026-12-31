@@ -11,15 +11,20 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
+	"github.com/xiaprojects/serial"
 	"golang.org/x/net/websocket"
 )
 
@@ -77,7 +82,7 @@ func TestRadioSdrChannelNames(t *testing.T) {
 		{"118.7", 118.7, true},     // digits as a person types them
 		{"121", 121, true},
 
-		{"108.000", 108, true},     // the VOR band, on its 50 kHz grid
+		{"108.000", 108, true}, // the VOR band, on its 50 kHz grid
 		{"108.050", 108.05, true},
 		{"108.100", 108.1, true}, // a localiser: only audio here, so it passes
 		{"109.400", 109.4, true},
@@ -920,4 +925,72 @@ func TestRadioPostToAMissingRadioDoesNotLockTheList(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("GET /radio hangs: the radio list was left locked")
 	}
+}
+
+// The SL40 checksum: the example of the installation manual, and sentences recorded from an EFB
+// (main/autopilotudp.go). Issue #64.
+func TestRadioNmeaChecksum(t *testing.T) {
+	for _, want := range []string{"$PMRRC00G4N29", "$PGRMC00Q70149", "$PGRMC01MS0061", "$PGRMC01V4014<"} {
+		if got := appendNmeaRadioChecksum(want[:len(want)-2]); got != want {
+			t.Errorf("%s, want %s", got, want)
+		}
+	}
+	sentence, err := makePGRMCRadioString(false, "125.880", false)
+	if got := appendNmeaRadioChecksum(sentence); err != nil || got != "$PGRMC01MSN180" {
+		t.Errorf("125.880 on standby: %s, %v", got, err)
+	}
+}
+
+// A radio with a port of its own gets the whole sentence there, and the GPS port nothing. Issue #64.
+func TestRadioNmeaGoesToThePortOfTheRadio(t *testing.T) {
+	radioPort, radioEnd := testPty(t)
+	gpsPort, gpsEnd := testPty(t)
+	saved := serialPort
+	serialPort = gpsPort
+	t.Cleanup(func() { serialPort = saved })
+	sdrRadioState(t, RADIO_DRIVER_RS232_NMEA).serialPort = radioPort
+
+	if !radio.radioSetFrequency(0, "119.100", true, "") || !radio.radioSetDual(0, true) {
+		t.Error("not sent")
+	}
+	const want = "$PGRMC00G4N059\r\n$PGRMC01F0M054\r\n"
+	if got := readPty(radioEnd, len(want)); got != want {
+		t.Errorf("the radio got %q, want %q", got, want)
+	}
+	if got := readPty(gpsEnd, 1); got != "" {
+		t.Errorf("the GPS got %q", got)
+	}
+}
+
+// testPty is a serial port and its other end.
+func testPty(t *testing.T) (*serial.Port, *os.File) {
+	t.Helper()
+	end, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		t.Skip("no pseudo-terminals: ", err)
+	}
+	t.Cleanup(func() { end.Close() })
+	raw, err := end.SyscallConn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var number, unlock int32
+	raw.Control(func(fd uintptr) {
+		syscall.Syscall(syscall.SYS_IOCTL, fd, syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock)))
+		syscall.Syscall(syscall.SYS_IOCTL, fd, syscall.TIOCGPTN, uintptr(unsafe.Pointer(&number)))
+	})
+	port, err := serial.OpenPort(&serial.Config{Name: fmt.Sprintf("/dev/pts/%d", number), Baud: 9600})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { port.Close() })
+	return port, end
+}
+
+// readPty is what comes in half a second, up to n bytes.
+func readPty(end *os.File, n int) string {
+	end.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	got := make([]byte, n)
+	read, _ := io.ReadFull(end, got)
+	return string(got[:read])
 }

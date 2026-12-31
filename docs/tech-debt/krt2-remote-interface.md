@@ -25,9 +25,9 @@ not been tried on a radio. See [Status](#status) for what is done and what is st
 `ParsePMRRCCompact` (`main/autopilotudp.go`) reads `$PGRMC`/`$PMRRC` from UDP and BLE.
 That is the NMEA path, not the KRT2 binary protocol.
 
-**Related bug, to fix first.** With `Driver: "NMEA"` and a `Path`, `radioSetFrequency`
-and `radioSetDual` test `thisRadio.serialPort` but write to `serialPort`, the global
-**GPS** port of `main/gps.go`. The radio gets nothing and the GPS port gets the sentence.
+**Related bug, fixed 2026-12-31 (#64).** With `Driver: "NMEA"` and a `Path`, `radioSetFrequency`
+and `radioSetDual` wrote to the global **GPS** port of `main/gps.go`, without a checksum. They now
+write the whole sentence to the port of the radio (`radioNmeaSend`).
 
 ## Protocol sources
 | Document | Notes |

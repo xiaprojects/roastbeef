@@ -271,23 +271,32 @@ func (radioInstance *RadioStratuxPlugin) ShutdownFunc() bool {
 	return true
 }
 
+// appendNmeaRadioChecksum ends a sentence of the SL40 compact form, $PGRMC or $PMRRC and then the
+// message, with its checksum: the sum of the characters after the header, as two characters, each a
+// half of the byte + 0x30 ('0' to '?'). It is not the checksum of NMEA. $PMRRC00G4N29 is the
+// example in the SL40 installation manual.
 func appendNmeaRadioChecksum(nmea string) string {
-	start := 0
-
-	if nmea[0] == '$' {
-		start = 1
-	}
-
 	checksum := byte(0x00)
-	for i := start; i < len(nmea); i++ {
+	for i := len("$PGRMC"); i < len(nmea); i++ {
 		checksum = checksum + byte(nmea[i])
 	}
-	high := (checksum >> 4) & 0x07
-	low := checksum & 0x07
+	high := checksum >> 4
+	low := checksum & 0x0F
 	pack := []byte{high + 0x30, low + 0x30}
 	ret := fmt.Sprintf("%s%s", nmea, string(pack))
 	log.Println("Radio NMEA: ", ret)
 	return ret
+}
+
+// radioNmeaSend writes a sentence to the port of the radio, or to every NMEA output when it has none.
+func radioNmeaSend(thisRadio *RadioStatus, nmea string) bool {
+	line := appendNmeaRadioChecksum(nmea) + "\r\n"
+	if thisRadio.serialPort != nil {
+		written, err := thisRadio.serialPort.Write([]byte(line))
+		return err == nil && written == len(line)
+	}
+	sendNetFLARM(line, radioNmeaCommandMaxAge, radioNmeaCommandPriority)
+	return true
 }
 
 func makePGRMCRadioString(setToActive bool, frequency string, monitor bool) (string, error) {
@@ -356,19 +365,7 @@ func (radioInstance *RadioStratuxPlugin) radioSetFrequency(index int, frequency 
 		if err != nil {
 			return false
 		}
-		// if the user specified a dedicated port we use it
-		if(thisRadio.serialPort != nil) {
-			written, err := serialPort.Write([]byte(nmeaRadioUpdate))
-				if err != nil || written==0 {
-				return false
-			} else {
-				return true
-			}
-		} else {
-			// use existing NMEA output channel
-			sendNetFLARM(appendNmeaRadioChecksum(nmeaRadioUpdate)+"\r\n", radioNmeaCommandMaxAge, radioNmeaCommandPriority)
-			return true
-		}
+		return radioNmeaSend(thisRadio, nmeaRadioUpdate)
 	case RADIO_DRIVER_SDR:
 		// Standby reaches the radio only with Dual on, through radioSdrTune. It is not
 		// checked either: the 5 kHz spinner in radio.js steps through names that are not
@@ -410,19 +407,7 @@ func (radioInstance *RadioStratuxPlugin) radioSetDual(index int, dual bool) bool
 		if err != nil {
 			return false
 		}
-		// if the user specified a dedicated port we use it
-		if thisRadio.serialPort != nil {
-			written, err := serialPort.Write([]byte(nmeaRadioUpdate))
-			if err != nil || written == 0 {
-				return false
-			} else {
-				return true
-			}
-		} else {
-			// use existing NMEA output channel
-			sendNetFLARM(appendNmeaRadioChecksum(nmeaRadioUpdate)+"\r\n", radioNmeaCommandMaxAge, radioNmeaCommandPriority)
-			return true
-		}
+		return radioNmeaSend(thisRadio, nmeaRadioUpdate)
 	case RADIO_DRIVER_SDR:
 		// The caller stores Dual, and radioSdrTune sends what it means
 		return true
