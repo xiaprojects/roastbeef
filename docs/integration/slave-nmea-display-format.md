@@ -213,7 +213,7 @@ the magnetic heading Invalid. The last `$RBAIR` has QNH 1015 hPa.
 
 ## 5. `$RBDIA`, `$RBCMD` and `$RBDSP` — messages, commands, hello
 
-RB-01 sends only `$RBDSP` today. Every serial input reads `$RBDIA`, `$RBDSP` and, of `$RBCMD`, only
+RB-01 sends its hello `$RBDSP`, and since 2026-12-31 the `$RBCMD` that the pilot sends from the page `#/addons/devicecommands`, to one serial port. Every serial input reads `$RBDIA`, `$RBDSP` and, of `$RBCMD`, only
 `NAV` and `SHOW`. `$RBDIA` comes from the RB-11 sensor node (`../rb-remote-sensor/docs/protocol.md`).
 
 ### `$RBDIA` — a message for a person
@@ -249,9 +249,12 @@ entry in the alert list and the flight log, titled `<component>: <text>`:
   a component stays active until that component sends another line, also after the node is
   unplugged. Open point: tie it to the `RB-SERIAL` input being alive.
 
-### `$RBCMD` — a command to a node
+### `$RBCMD` — a command to a device
 
-RB-01 sends none today, and obeys two, from a serial input only (`main/displaycmd.go`, 2026-12-30):
+**RB-01 sends** one command to one serial port when the pilot asks for it (`main/rbcmd_rest.go`, `POST /rbcmd` in [http-api.md](../http-api.md)), never by itself and never to a UDP, TCP or
+Bluetooth client. The device sends the line back in a `$RBDIA`: it understood it. Not in a release, and not tried on a unit.
+
+**RB-01 obeys** two, from a serial input only (`main/displaycmd.go`, 2026-12-30):
 
 ```
 $RBCMD,NAV,,UP*2A
@@ -268,7 +271,7 @@ Both work every display with the name between the commas, or, with no name, each
 name that no display has works none. What is dropped: [the lines](https://github.com/xiaprojects/rb-platform/blob/main/docs/display-control/interfaces.md).
 
 The table of commands, devices and priorities:
-[rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md). The plan to send it:
+[rb-platform `docs/remote-commands.md`](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md). How RB-01 sends it:
 [`docs/tech-debt/rbcmd-plan.md`](../tech-debt/rbcmd-plan.md). What each class can do wrong:
 [`docs/tech-debt/rbcmd-commands.md`](../tech-debt/rbcmd-commands.md).
 
@@ -286,7 +289,7 @@ code of `SHOW`, or for another page its own name, at most 16 characters. In a na
 ### `$RBDSP` — the hello
 
 The RB-02 family sends it at boot and every 10 s (rb-esp 1.7.4, 14 fields): product line, software version, serial
-number, health. rb-esp 1.7.5 adds four (protocol version, command groups, chip, image name) and RB-11 sends it too.
+number, health. The first release after it adds four (protocol version, command groups, chip, image name), and RB-11 sends them too.
 RB-01 reads it (`main/rbdsp.go`, 2026-12-27) and shows the device in Settings > AHRS, `GET /devices`. Since 2026-12-30 it sends its own every 10 s, on the serial
 outputs that carry NMEA (`Capability` 8 or 64), never to a UDP, TCP or Bluetooth client:
 

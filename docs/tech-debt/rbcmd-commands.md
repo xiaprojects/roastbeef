@@ -1,8 +1,8 @@
 # `$RBCMD`: commands to RB devices, and who may send them
 
-**Status:** written 2026-12-23; the decisions were taken on 2026-12-23 and 2026-12-25 (section 7). RB-01 neither
-sends nor obeys `$RBCMD` yet: its serial inputs skip the sentence (`handleSerialLine()`,
-`main/remotesensor.go`, test `TestRBCMDIsSkipped`).
+**Status:** written 2026-12-23; the decisions were taken on 2026-12-23 and 2026-12-25 (section 7). Since
+2026-12-31 RB-01 sends commands, from its page `#/addons/devicecommands` (`main/rbcmd_rest.go`), and since 2026-12-30 it obeys two that come in on a
+serial input, `NAV` and `SHOW` (`main/displaycmd.go`). Not in a release, and not tried on a unit.
 
 **The reference is in rb-platform**, [docs/remote-commands.md](https://github.com/xiaprojects/rb-platform/blob/main/docs/remote-commands.md): the hello, the handshake, and one table
 of commands, devices and priorities. This document keeps what the table does not say: what each class of command can do
@@ -11,8 +11,8 @@ wrong, and why it was decided so. The design of the sender is [rbcmd-plan.md](rb
 Sources, read 2026-12-23:
 
 - rb-esp `docs/tech-debt/rbcmd-display-settings.md`: the proposal (2026-12-18) and the command
-  catalogue for RB-02 and the other displays. Not implemented in rb-esp `2bb67c4`, and not published
-  (that folder is ignored by git): its commands are now in the rb-platform table.
+  catalogue for RB-02 and the other displays. It is not published (that folder is ignored by git): its commands are now in the rb-platform table.
+  The P1 commands are built in rb-esp after release 1.7.4; P2 and P3 are planned.
 - rb-remote-sensor `docs/protocol.md` ("Input to the node") and `components/rs_core/src/rs_cmd.c`:
   the first implementation, in the RB-11 sensor and EMS nodes. "Whichever firmware implements it
   first fixes the details for both": RB-11 did.
@@ -33,8 +33,8 @@ $RBCMD,<command>[,<value>...]*hh<CR><LF>
 | Absolute values only, no toggles and no `+1` | A confirmation can be lost and the pilot sends again: a repeat must be harmless |
 | Unknown commands dropped silently, a line never partly applied | Old firmware meets new commands |
 
-**Confirmed since 2026-12-25.** A device says each command it understands as `$RBDIA,0,SYS,<line>`: RB-11 does it today in
-the sensor node, RB-02 will when it obeys commands. It means understood, not succeeded. On a receive-only wire (the
+**Confirmed since 2026-12-25.** A device says each command it understands as `$RBDIA,0,SYS,<line>`: RB-11 does it, and the
+RB-02 family with the P1 commands (after rb-esp 1.7.4). It means understood, not succeeded. On a receive-only wire (the
 RB-02 UART has only RX connected) nothing comes back, and what a sender can see is indirect: `$RBATT`
 field 16 filled after a compass calibration, `$RBAIR` carrying the QNH, `$RBDSP` field 11 the screen shown.
 
@@ -63,7 +63,7 @@ decisions hang on.
 
 ```
  PC (tools/rb11.py, terminal) ──USB──► node / display          exists today, no RB-01
- RB-01 serial output port ─────USB──► RB-11 / RB-02            the line RB-01 already writes
+ RB-01 serial port ────────────USB──► RB-11 / RB-02 / ...      one command to one port, from the commands page
  GPS receiver or master ────UART──► RB-02 UART (RX only)     the RB-02 GPS port
 ```
 
@@ -73,30 +73,30 @@ that relay (next point).
 
 - **One wire, every listener obeys.** RB-01's NMEA sending (`sendNetFLARM`, `sendNetFLARMFull`,
   `main/network.go`) goes to *every* output with the capability, UDP and TCP clients included.
-  A command must never go through it: it would reach every device on every port, and a PC or
-  tablet on Wi-Fi. A command needs its own path to **one** port.
+  A command never goes through it: it would reach every device on every port, and a PC or
+  tablet on Wi-Fi. It has its own path to **one** port (`main/rbcmd_targets.go`).
 - **Several devices on one wire** cannot be told apart today. rb-esp open decision 5 proposes
   an optional serial number: `$RBCMD,@F412FA9C1E20,LIGHT,60`. To reserve before the first
   release that reads `$RBCMD`, not to add after.
 - **RB-01 never relays `$RBCMD`.** Its two passthroughs are allow-lists: UDP from an EFB
   (`passthruePrefixes`, `main/autopilotudp.go`: `$GPRMB`, `$GPAPB`, ...) and BLE
   (`main/network.go`). Adding `$RBCMD` to either would let any Wi-Fi or Bluetooth client
-  recalibrate the aircraft's sensors. Keep it off them; a test should pin it (section 8).
+  recalibrate the aircraft's sensors. Keep it off them: `TestCommandIsNeverPassedOn` pins it.
 - **The node never echoes or forwards** what it receives (RB-11 `docs/protocol.md`), and drops
   `$RB...` on its GPS port, so a command cannot loop back through it.
 - **No authentication on the wire.** Trust is the physical wiring. Whatever reaches the port is
   obeyed, so the gatekeeper has to be the sender: RB-01, by origin and confirmation. There is no refusal in
   flight, in RB-01 or in the device (section 7.2). Each device keeps the checks its buttons have.
 
-## 4. Which RB-01 port would carry it
+## 4. Which RB-01 port carries it
 
 Every serial port in the settings, except the GPS and the radios: [rbcmd-plan.md](rbcmd-plan.md) §2.
 A port that RB-01 does not read is marked blind. For a display, the new input setting "messages only" gives the hello
 and the confirmation without taking back RB-01's own data (§2.4 there).
 
-## 5. What RB-01 would add
+## 5. What RB-01 added
 
-Moved to [rbcmd-plan.md](rbcmd-plan.md).
+In [rbcmd-plan.md](rbcmd-plan.md).
 
 ## 6. What the devices already decided
 
@@ -104,7 +104,7 @@ Moved to [rbcmd-plan.md](rbcmd-plan.md).
   `IASZERO`, `MAGCAL` keep the button's checks.
 - RB-11: `ATTRATE` and `GPSCOMP` are not stored (back to 10 Hz and on at power-on); a good
   compass fit is applied and saved with no `ACCEPT`; display commands are dropped.
-- RB-11 PLAN Q8, "who sends `$RBCMD`": the PC tool today, RB-01 with RBP-008.
+- RB-11 PLAN Q8, "who sends `$RBCMD`": the PC tool, and RB-01 (RBP-008).
 
 ## 7. Decisions
 
@@ -145,6 +145,7 @@ restored. Proposal: yes, with the restore a class C command, confirmed.
 - **Mounting:** `MAGMOUNT` in both, `AXIS` in RB-11 only.
 - **Addressing:** reserved, not built.
 
-## 8. Tests to write with the implementation
+## 8. Tests
 
+`main/rbcmd*_test.go`, `test/integration/test_rbcmd.py`, `test_devicecommands_page.py` and `test/display/test_devicecommands.py`. The list planned:
 [rbcmd-plan.md](rbcmd-plan.md) §10.
