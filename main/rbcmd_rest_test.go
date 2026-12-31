@@ -399,3 +399,97 @@ func TestRbcmdSettings(t *testing.T) {
 		t.Error("the defaults")
 	}
 }
+
+// Moving is the rule of the calibrations, and a hangar without GPS and airspeed refuses nothing.
+// Covers: RB-HLR-CMD-170, RB-HLR-CMD-190
+func TestRbcmdSpeedCheck(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	_, out1, _ := rbcmdBench(t)
+	globalStatus.GPS_connected = true
+	total := 0
+	written := func() int { // since the last call
+		n := len(queuedLines(out1)) - total
+		total += n
+		return n
+	}
+	for _, c := range []struct {
+		name   string
+		fixAge time.Duration // -1: no fix since the start
+		gs     float64
+		ias    float32 // 0: no pitot
+		reason string
+	}{
+		{"a hangar, no fix and no airspeed", -1, 0, 0, ""},
+		{"parked", 0, 1.2, 0, ""},
+		{"parked in a breeze", 0, 0, 15, ""},
+		{"ground speed", 0, 6, 0, "the aircraft is moving at 6 kt"},
+		{"airspeed without a fix", -1, 0, 31, "airspeed is 31 kt"},
+		{"the fix lost while moving", time.Minute, 95, 0, "lost while moving at 95 kt"},
+	} {
+		stratuxClock.Time = stratuxClock.Time.Add(2 * time.Minute)
+		mySituation.GPSLastFixLocalTime, mySituation.PitotLastMeasurementTime, mySituation.GPSFixQuality = time.Time{}, time.Time{}, 1
+		if c.fixAge >= 0 {
+			mySituation.GPSLastFixLocalTime = stratuxClock.Time.Add(time.Second - c.fixAge)
+		}
+		mySituation.GPSGroundSpeed, mySituation.IndicatedAirSpeed = c.gs, c.ias
+		if c.ias > 0 {
+			mySituation.PitotLastMeasurementTime = stratuxClock.Time.Add(time.Second)
+		}
+		for _, line := range []string{"CAGE", "NEW,1"} {
+			status, answer := post(t, fromScreen, command("/dev/out1", line, true))
+			n := written()
+			if c.reason == "" && (status != 200 || n != 1) {
+				t.Errorf("%s, %s: %d %v, %d written; want it sent", c.name, line, status, answer, n)
+			}
+			if c.reason != "" && (status != 403 || n != 0 || !strings.Contains(fmt.Sprint(answer["reason"]), c.reason)) {
+				t.Errorf("%s, %s: %d %v, %d written; want 403, %s", c.name, line, status, answer, n, c.reason)
+			}
+		}
+		if status, answer := post(t, fromScreen, command("/dev/out1", "LIGHT,60", true)); status != 200 || written() != 1 {
+			t.Errorf("%s, LIGHT: %d %v; want it sent", c.name, status, answer)
+		}
+	}
+}
+
+// The aircraft starts to move after the question, and after the request was accepted.
+// Covers: RB-HLR-CMD-200
+func TestRbcmdSpeedCheckBeforeTheWrite(t *testing.T) {
+	if !inChild(t) {
+		return
+	}
+	_, out1, _ := rbcmdBench(t)
+	defer func(f func() string) { rbcmdMotion = f }(rbcmdMotion)
+	const why = "the aircraft is moving at 12 kt"
+	rbcmdMotion = func() string { return "" }
+	if status, _ := post(t, fromScreen, command("/dev/out1", "CAGE", false)); status != 409 {
+		t.Fatalf("the question: %d", status)
+	}
+	rbcmdMotion = func() string { return why }
+	if status, answer := post(t, fromScreen, command("/dev/out1", "CAGE", true)); status != 403 || !strings.Contains(fmt.Sprint(answer["reason"]), why) {
+		t.Errorf("moving when the pilot confirms: %d %v", status, answer)
+	}
+	if h := history(t, 0); len(h) != 0 {
+		t.Errorf("refused at the request, and in the history: %+v", h)
+	}
+	for _, line := range []string{"CAGE", "LIGHT,60"} {
+		asked, want := 0, 200
+		if line == "CAGE" {
+			want = 403
+		}
+		rbcmdMotion = func() string {
+			if asked++; asked == 1 {
+				return ""
+			}
+			return why
+		}
+		status, answer := post(t, fromScreen, command("/dev/out1", line, true))
+		if written := queuedLines(out1); status != want || (len(written) == 1) != (want == 200) {
+			t.Errorf("%s, moving just before the write: %d %v, written %q; want %d", line, status, answer, written, want)
+		}
+		if h := history(t, 0); want == 403 && (len(h) == 0 || h[len(h)-1].Result != "failed" || !strings.Contains(h[len(h)-1].Reason, why)) {
+			t.Errorf("%s: history %+v; want it failed, with the reason", line, h)
+		}
+	}
+}

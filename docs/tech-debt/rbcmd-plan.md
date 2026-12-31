@@ -20,7 +20,7 @@ are in [rbcmd-commands.md](rbcmd-commands.md) §2.
 
 Decided on 2026-12-25:
 
-4. **No limits for now**, so that it is easy to test in the hangar. A speed check comes later (RBP-009). RB-01 does not refuse a command because of speed, flight state or a missing GPS
+4. **Replaced on 2026-12-31 by the speed check of RBP-009** (#433, RB-HLR-CMD-170 to -200). It was: **No limits for now**, so that it is easy to test in the hangar. A speed check comes later (RBP-009). RB-01 does not refuse a command because of speed, flight state or a missing GPS
    fix. The ground/flight gate of the first version of this plan is removed. The checks inside the
    devices stay.
 5. **RB-02 confirms** a command as RB-11 does.
@@ -339,6 +339,9 @@ Each of these becomes the same line:
 
 ### 6.3 No limit by flight state for now (owner, 2026-12-25)
 
+**Replaced on 2026-12-31:** while the aircraft moves, `rbcmdGate()` refuses the classes C, D, E and F and free lines, but `ATTRATE`,
+`MAGALIGN` and `MAGCAL` with `START`, `ACCEPT` or `CANCEL` (RBP-009, #433). The text below is the state before.
+
 The reason is testing in the hangar. **The place for the later check** (RBP-009) is one function, `rbcmdGate()`: it gets the request
 and the class, and will also ask `notOnGround()` (`main/ahrstrim.go`), which accepts a hangar without GPS. Nothing else
 should decide whether a command may go.
@@ -494,7 +497,7 @@ A new `requirements/RB-HLR-CMD.md`, draft:
 | CMD-010 | A command is written to exactly one configured port, never to a network client |
 | CMD-020 | RB-01 never relays an `$RBCMD` it receives on any input |
 | CMD-030 | Every line sent meets §5.2 and carries a correct checksum |
-| CMD-040 | A command is sent only with the confirmation of §6.2, and is not refused because of speed, flight state or a missing fix |
+| CMD-040 | A command is sent only with the confirmation of §6.2. The speed check: CMD-170 to -200 |
 | CMD-050 | A network client is refused unless the kiosk has allowed it, and then is limited as in §6.2 |
 | CMD-060 | Every command sent is written to the flight log with its origin, target and line |
 | CMD-070 | A line not in the catalogue is class CUSTOM: always confirmed |

@@ -50,18 +50,17 @@ limits shall be refused with the reason, unless it is sent unchecked; `ARC`, `EM
 
 Derived. A bad speed dial can stop an RB-02 at each start; engine colours in a wrong order hide a hot engine.
 
-### RB-HLR-CMD-040 — The pilot confirms, and nothing else decides
+### RB-HLR-CMD-040 — The pilot confirms
 
 **A command that the table marks "Confirm", one the device did not say it obeys, and one sent unchecked shall be refused until the pilot has
-confirmed it, with a question that holds the exact line and what can go wrong. A command shall not be refused because of speed,
-flight state or a missing GPS fix.**
+confirmed it, with a question that holds the exact line and what can go wrong.**
 
 - **Parent:** none
 - **Source:** `main/rbcmd_gate.go` `rbcmdGate()`
 - **Verification:** test
 - **Derived:** yes
 
-Derived (RBP-008-44, -46). RBP-009 will add the check of speed, in the same function.
+Derived (RBP-008-44). Until 2026-12-31 it also said that speed and flight state refuse nothing (RBP-008-46): RB-HLR-CMD-170 to -200 take its place.
 
 ### RB-HLR-CMD-050 — A network client sends nothing unless allowed
 
@@ -220,3 +219,47 @@ with every field empty.**
 
 Derived (RBP-008-37). A display with colours would show a 0 red, and an old value green. A value received again without a change is new.
 A sender must repeat a steady value at least every 5 s. The rules, `/ems` and the pages of RB-01 do not use this age.
+
+### RB-HLR-CMD-170 — No correction, procedure, link change or reset while the aircraft moves
+
+**While the aircraft moves, the system shall refuse each command that is not in RB-HLR-CMD-180, and each line that is not in the catalogue or is sent unchecked, with the reason, also when the pilot has confirmed it.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_gate.go` `rbcmdGate()`; RBP-009-10; FHA-CMD-1
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The reason says what shows that the aircraft moves.
+
+### RB-HLR-CMD-180 — What can be sent while the aircraft moves
+
+**While the aircraft moves, the system shall treat as on the ground the display commands, the altimeter setting, the reading commands, `ATTRATE`, `MAGCAL` with `START`, `ACCEPT` or `CANCEL`, and `MAGALIGN`.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_gate.go` `rbcmdInFlight()`; RBP-009-20
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The classes A, B and G of the catalogue, and five commands by name. The compass calibration needs turns in flight. `MAGCAL,ACCEPT` stores a new calibration in flight: the pilot confirms it.
+
+### RB-HLR-CMD-190 — When the aircraft moves
+
+**For its commands the system shall take the aircraft as moving with a ground speed over 5 kt, an airspeed over 30 kt, or a GPS fix lost at a ground speed over 5 kt, and as not moving with no fix since the start and no airspeed.**
+
+- **Parent:** none
+- **Source:** `main/ahrstrim.go` `notOnGround()`; RBP-009-30, -40
+- **Verification:** test
+- **Derived:** yes
+
+Derived. The rule of the calibrations of RB-01 itself (RB-HLR-ATT-570). A hangar without GPS refuses nothing. So does a unit that starts again in flight, until its first fix or airspeed.
+
+### RB-HLR-CMD-200 — The speed is checked again before the write
+
+**The system shall check that the aircraft does not move at each request, and again immediately before it gives the line to the port.**
+
+- **Parent:** none
+- **Source:** `main/rbcmd_rest.go` `handleRbcmdPost()`; RBP-009-50; RB-HLR-CMD-010
+- **Verification:** test
+- **Derived:** yes
+
+Derived. A serial output has a queue: a line can wait there for up to 2 s after the check (RB-HLR-CMD-010).
